@@ -1089,18 +1089,6 @@ pub(crate) async fn clip_export_path(ext: String) -> Result<String, String> {
     clip_export_path_impl(&ext)
 }
 
-// Thin wrapper so the frontend needs no Windows-only code path; same CF_HDROP mechanism as
-// copy_recording_to_clipboard.
-#[tauri::command]
-pub(crate) async fn copy_file_to_clipboard(path: String) -> bool {
-    let own_temp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
-    let p = Path::new(&path);
-    if !is_clip_export_file(&own_temp_dir, p) && !is_known_export_output(p) {
-        return false;
-    }
-    set_clipboard_file(&path, &[])
-}
-
 // FFmpeg and speech recognition models live in the per-user app folder. The folder is
 // independent of the chosen data folder and is unavailable when the profile path is unset.
 pub(crate) fn local_app_dir() -> Option<PathBuf> {
@@ -1110,19 +1098,6 @@ pub(crate) fn local_app_dir() -> Option<PathBuf> {
 pub(crate) fn local_app_dir_in(base: Option<std::ffi::OsString>) -> Option<PathBuf> {
     let base = base.filter(|b| !b.is_empty())?;
     Some(PathBuf::from(base).join(brand::DATA_FOLDER))
-}
-
-// Whether `path` is a file clip_export_path_impl hands out: a clip-export name directly in the
-// app's temp folder. The parent is compared canonicalized so a `..` hop cannot slip out.
-pub(crate) fn is_clip_export_file(temp_root: &Path, path: &Path) -> bool {
-    let prefix = format!("{}-clipexport-", brand::TEMP_PREFIX);
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    if !name.starts_with(&prefix) || is_network_path(&path.to_string_lossy()) {
-        return false;
-    }
-    // The parent decides first, so a path outside the temp folder is never itself touched.
-    let Some(parent) = path.parent().and_then(|d| d.canonicalize().ok()) else { return false };
-    temp_root.canonicalize().map(|c| c == parent).unwrap_or(false) && path.is_file()
 }
 
 // recDiscardKeepH has no expert-menu row yet (like recCanvasMode above); 0 disables the

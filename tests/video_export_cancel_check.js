@@ -47,7 +47,7 @@ function sandbox(over) {
     exportOperations: () => [], exportGraphSource: () => ({}),
     videoKbps: () => 1000, keptSegments: () => [{ a: 0, b: 5000 }], fmtBytes: () => "1 MB", LANG: "en",
     confirmDialog: async () => true, noteFfmpeg() {}, parseFfmpegError: (e) => ({ message: String(e), details: "" }),
-    addExportTile: async () => {}, exportRun: null,
+    exportAfterMessages: () => [], exportRun: null,
     invoke: async (cmd) => { sb.calls.push(cmd); return null; },
   }, over || {});
   vm.createContext(sb);

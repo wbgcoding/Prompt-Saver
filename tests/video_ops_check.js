@@ -411,6 +411,7 @@ async function exportLoadRaceCheck() {
     formatExt: () => "mp4", destPath: () => "C:/out/a.mp4", showExportErrorDetails: () => {},
     exportEta: { reset() {} }, setProgress: () => {},
     videoKbps: () => 1000, fmtBytes: String, LANG: "en", confirmDialog: async () => false, noteFfmpeg: () => {},
+    exportAfterMessages: () => [],
     parseFfmpegError: () => ({ message: "x", details: "" }), applyExportGate: () => {}, syncExportButton: () => {},
   };
   vm.createContext(sb);
@@ -465,6 +466,7 @@ async function exportIdleCheck() {
       exportEta: { reset() {} }, setProgress: () => el("ve-export-progress-row").classList.remove("hidden"),
       exportOperations: () => [], exportGraphSource: () => ({}), keptSegments: () => [{ a: 0, b: 5000 }],
       videoKbps: () => 1000, fmtBytes: String, LANG: "en", confirmDialog: async () => false, noteFfmpeg: () => {},
+    exportAfterMessages: () => [],
       parseFfmpegError: () => ({ message: "x", details: "" }), applyExportGate: () => {}, syncExportButton: () => {},
     };
     vm.createContext(sb);

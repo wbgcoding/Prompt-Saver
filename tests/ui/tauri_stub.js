@@ -639,7 +639,6 @@ const RESULTS = {
   // 336: "Copy to clipboard" export -- a temp path plus a clipboard write the
   // probe can observe without a real OS clipboard.
   clip_export_path: (a) => "C:\\Temp\\ps-clipexport-test." + ((a && a.ext) || "mp4"),
-  copy_file_to_clipboard: (a) => { window.__CLIP_EXPORT_COPIED__ = a && a.path; return true; },
   // 340: recordingDir's folder-size readout, a fixed fixture for the stats line.
   video_folder_stats: () => [2, 5242880],
   // The media manager window: a fixed set of files per kind (window.__MM_FILES__ replaces it),
@@ -768,7 +767,19 @@ const RESULTS = {
     }
     window.__EXPORT_VIDEO_LAST_DEST__ = destPath;
     window.__EXPORT_RUN__ = a.req.run;
-    return new Promise((resolve) => setTimeout(() => resolve(null), window.__EXPORT_DELAY_MS__ || 80));
+    // The clipboard and tile steps run in the backend; a probe flips window.__TILE_FULL__
+    // to get the full-grid answer.
+    const after = a.req.after || {};
+    if (after.clipboard) window.__CLIP_EXPORT_COPIED__ = destPath;
+    const full = !!window.__TILE_FULL__;
+    const report = {
+      dest: destPath,
+      clipboard: after.clipboard ? "ok" : "none",
+      tile: after.tile ? (full ? "failed" : "ok") : "none",
+      tileError: after.tile && full ? "view-full" : null,
+      editorGone: false,
+    };
+    return new Promise((resolve) => setTimeout(() => resolve(report), window.__EXPORT_DELAY_MS__ || 80));
   },
   // 412: mirrors the shape of the real Rust estimate_export_bytes (a plain
   // byte figure for most formats, a low/high bracket for the three silent
@@ -783,12 +794,6 @@ const RESULTS = {
     return { bytes: Math.round((kbps * 1000) / 8 * secs), low_bytes: null, high_bytes: null };
   },
   set_taskbar_progress: () => null,
-  // "Add to a tile after saving": a probe flips window.__TILE_FULL__ to get the full-grid answer.
-  video_editor_add_tile: (a) => {
-    if (window.__TILE_FULL__) return Promise.reject("view-full");
-    window.__TILE_ADDED__ = a && a.path;
-    return "tile-1";
-  },
   reveal_export_output: () => null,
   open_export_output: () => null,
   save_recording_as: (a) => { window.__REC_SAVED_AS__ = a.srcPath; return "C:/fake/saved.mp4"; },

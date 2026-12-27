@@ -76,18 +76,56 @@ for (const sc of scenarios) {
 extractLine("request total_ms fed from total", "        total_ms: total,");
 extractLine("request carries the run id of its progress ticks", "        run,");
 extractLine("request includes the operation list", "        ops,");
+extractLine("request names the steps the backend runs after the export", 'after: { clipboard: toClipboard, tile: !toClipboard && $("ve-export-tile").checked },');
 extractLine("request includes source information", "        source,");
 extractLine("disk check durationMs fed from total", "destPath: dest, format, videoKbps: request.video_kbps, losslessQuality: request.lossless_quality, durationMs: total,");
 
 // A finished export is reported under the path the backend returned (it picks a free
 // name when the requested one is taken), never under the requested destination.
-if (!startExportBody.includes('const returned = await invoke("export_video", { req: request });')) {
+if (!startExportBody.includes('const report = await invoke("export_video", { req: request });')) {
   problems.push("startExport no longer keeps the path export_video returns");
 }
-const afterReturn = startExportBody.slice(startExportBody.indexOf("const returned"));
+const afterReturn = startExportBody.slice(startExportBody.indexOf("const report"));
 for (const bad of ['() => dest)', "path: dest }", "VE.lastExport = dest"]) {
   if (afterReturn.includes(bad)) problems.push(`startExport uses the requested destination after success: ${bad}`);
 }
+// The clipboard copy and the tile happen in the backend: the page only reports them.
+for (const gone of ['invoke("copy_file_to_clipboard"', 'invoke("video_editor_add_tile"']) {
+  if (src.includes(gone)) problems.push(`the export page still runs a step itself: ${gone}`);
+}
+
+// What the backend reports is told once: by the editor, or by the main window when the editor is gone.
+{
+  const shared = fs.readFileSync(path.join(__dirname, "..", "ui", "floatShared.js"), "utf8").replace(/\r\n/g, "\n");
+  const main = fs.readFileSync(path.join(__dirname, "..", "ui", "bgOps.js"), "utf8").replace(/\r\n/g, "\n");
+  const take = (text, name) => {
+    const at = text.indexOf(`export function ${name}(`);
+    return at < 0 ? "" : text.slice(at, text.indexOf("\n}\n", at) + 2).replace("export ", "");
+  };
+  const said = [];
+  const box = { t: (k) => (k === "veExportDone" ? "Exported: {path}" : k), toast: (x) => said.push(x), errMessageLogged: (e) => `error ${e}` };
+  vm.createContext(box);
+  vm.runInContext(take(shared, "exportAfterMessages") + "\n" + take(main, "showExportAfter"), box);
+  if (typeof box.showExportAfter !== "function") {
+    problems.push("the main window has no message for an export that outlived the editor");
+  } else {
+    const run = (report) => { said.length = 0; box.showExportAfter(report); return said.join("|"); };
+    const cases = [
+      [{ dest: "a", clipboard: "ok", tile: "ok", editorGone: false }, ""],
+      [{ dest: "a", clipboard: "ok", tile: "none", editorGone: true }, "veClipExportDone"],
+      [{ dest: "C:/$&.mp4", clipboard: "failed", tile: "none", editorGone: true }, "Exported: C:/$&.mp4"],
+      [{ dest: "a", clipboard: "none", tile: "ok", editorGone: true }, "veExportTileDone"],
+      [{ dest: "a", clipboard: "none", tile: "failed", tileError: "view-full", editorGone: true }, "gridFull"],
+      [{ dest: "a", clipboard: "none", tile: "failed", tileError: "disk", editorGone: true }, "error disk"],
+    ];
+    for (const [report, want] of cases) {
+      const got = run(report);
+      if (got !== want) problems.push(`after an export the main window said "${got}" instead of "${want}"`);
+    }
+    if (!main.includes('listen("video-export-after"')) problems.push("the main window never listens for the after-export report");
+  }
+}
+
 // Progress belongs to one export on one recording generation.
 if (!src.includes("exportRun.gen !== VE.loadGen")) problems.push("export progress is not tied to the load generation");
 if (!startExportBody.includes('if (!stillHere()) $("ve-export-progress-row").classList.add("hidden");')) {

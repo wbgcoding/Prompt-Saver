@@ -592,7 +592,7 @@ fn every_capture_command_keeps_its_capture_tools_guard() {
         "ocr_image", "ocr_image_data", "ocr_index_backfill", "start_recording", "switch_recording_target",
         "finish_and_continue_recording", "pause_recording", "resume_recording", "stop_recording",
         "cancel_recording", "set_audio_muted", "show_rec_bar", "convert_recording",
-        "crop_recording_to_used_area", "mux_mic_track", "open_video_editor", "video_editor_add_tile",
+        "crop_recording_to_used_area", "mux_mic_track", "open_video_editor",
         "extract_still_frame", "export_video", "export_recordings_batch", "open_camera_window",
         "camera_begin_recording", "open_media_manager", "media_open_in_main", "media_export_in_main",
         "begin_capture",

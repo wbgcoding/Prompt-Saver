@@ -58,5 +58,4 @@ mod window;
 pub(crate) use window::*;
 pub(crate) use window::{video_editor_load_ack, __cmd__video_editor_load_ack, __tauri_command_name_video_editor_load_ack};
 pub(crate) use window::{video_editor_close_ack, __cmd__video_editor_close_ack, __tauri_command_name_video_editor_close_ack};
-pub(crate) use window::{video_editor_add_tile, __cmd__video_editor_add_tile, __tauri_command_name_video_editor_add_tile};
 pub(crate) use window::{open_video_editor, __cmd__open_video_editor, __tauri_command_name_open_video_editor};

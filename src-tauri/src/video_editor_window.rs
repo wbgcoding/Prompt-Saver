@@ -4,6 +4,8 @@ use super::*;
 // resizable, with a custom HTML titlebar drawn by video.html, unlike the fixed-size
 // borderless-pill satellite windows.
 pub(crate) const VIDEO_WIN_LABEL: &str = "video-editor";
+// Counts the editor pages that booted, so a finished export knows whether its page is still there.
+pub(crate) static VE_PAGE_SEQ: AtomicU64 = AtomicU64::new(0);
 pub(crate) const VIDEO_WIN_W: u32 = 1100;
 pub(crate) const VIDEO_WIN_H: u32 = 720;
 pub(crate) const VIDEO_WIN_MIN_W: u32 = 920;
@@ -191,7 +193,10 @@ pub(crate) fn ask_editor_before_quit(app: &AppHandle) -> bool {
 #[tauri::command]
 pub(crate) fn video_editor_close_ack(app: AppHandle, state: String) {
     match state.as_str() {
-        "ready" => VE_CLOSE_READY.store(true, Ordering::SeqCst),
+        "ready" => {
+            VE_PAGE_SEQ.fetch_add(1, Ordering::SeqCst);
+            VE_CLOSE_READY.store(true, Ordering::SeqCst);
+        }
         // The page saw the question (it may now show a dialog for as long as the person needs).
         "seen" => VE_ASK_SENT_MS.store(0, Ordering::SeqCst),
         "allow" => {
@@ -237,15 +242,13 @@ pub(crate) fn export_tile_has_room(settings: &Settings) -> bool {
 }
 
 // "Add to a tile after saving": files the finished export as a new tile in the active view's
-// first free cell, holding the file the way a dropped file does. Only a file this session's
-// export wrote is accepted. A full grid answers "view-full" and creates nothing.
-#[tauri::command]
-pub(crate) async fn video_editor_add_tile(app: AppHandle, state: State<'_, Db>, path: String) -> Result<String, String> {
-    crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
-    let file = PathBuf::from(&path);
-    if !is_known_export_output(&file) || !file.is_file() {
+// first free cell, holding the file the way a dropped file does. A full grid answers
+// "view-full" and creates nothing.
+pub(crate) async fn add_export_tile(app: AppHandle, file: PathBuf) -> Result<(), String> {
+    if !file.is_file() {
         return Err("source-not-allowed".to_string());
     }
+    let state = app.state::<Db>();
     {
         let store = lock(&state);
         if !export_tile_has_room(&store.settings) {
@@ -253,7 +256,7 @@ pub(crate) async fn video_editor_add_tile(app: AppHandle, state: State<'_, Db>, 
         }
     }
     let name = export_tile_name(&file);
-    let prompt = crate::prompts::add_prompt(
+    crate::prompts::add_prompt(
         app.clone(),
         state.clone(),
         name.clone(),
@@ -263,7 +266,7 @@ pub(crate) async fn video_editor_add_tile(app: AppHandle, state: State<'_, Db>, 
         // Shows the clip's player on the tile, as a dropped video does.
         Some(true),
         Some(false),
-        Some(path),
+        Some(file.to_string_lossy().to_string()),
         None,
         None,
         None,
@@ -283,7 +286,7 @@ pub(crate) async fn video_editor_add_tile(app: AppHandle, state: State<'_, Db>, 
     .await?;
     // The main window holds its own copy of the grid.
     let _ = app.emit_to("main", "store-synced", StoreSyncRefresh::FULL);
-    Ok(prompt.id)
+    Ok(())
 }
 
 // Opens the editor for one recording; a second call re-targets the open window instead of

@@ -2,6 +2,15 @@
 import { $, EMPTY_VALUE, errToast, invoke, listen, failToast, t, toast } from "./core.js";
 import { placePopover } from "./popover.js";
 import { confirmDialog } from "./dialog.js";
+import { errMessageLogged } from "./errors.js";
+import { exportAfterMessages } from "./floatShared.js";
+
+// An export finished its clipboard and tile steps. The editor that asked says so itself; only
+// when it is gone does this window.
+export function showExportAfter(report) {
+  if (!report?.editorGone) return;
+  for (const text of exportAfterMessages(report, t, (err) => errMessageLogged(err, t, "video"))) toast(text);
+}
 
 // ---- Background jobs popover (header button) --------------------------
 // The registry lives in Rust (see list_bg_ops/push_bg_op) and is shared with the taskbar
@@ -191,6 +200,7 @@ export function wireBgOps() {
   // done, error: regardless of which window (if any) started the job, so this
   // popover stays live without a separate poll timer.
   listen("bg-ops-changed", refreshBgOps);
+  listen("video-export-after", (e) => showExportAfter(e.payload));
   // Some Windows builds keep a window out of screenshots after the switch is turned
   // on; the backend says so once when its readback still shows it.
   listen("capture-restart-notice", () => toast(t("allowScreenshotRestart")));

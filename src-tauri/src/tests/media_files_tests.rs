@@ -133,29 +133,6 @@ fn sidecar_path_sits_next_to_the_recording_as_its_own_extension() {
 }
 
 #[test]
-fn only_clip_export_files_go_to_the_clipboard() {
-    let root = std::env::temp_dir().join(format!("ps-clipexp-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    let own = root.join("own");
-    let other = root.join("other");
-    for d in [&own, &other] {
-        fs::create_dir_all(d).unwrap();
-    }
-    let name = format!("{}-clipexport-1.mp4", brand::TEMP_PREFIX);
-    let good = own.join(&name);
-    let wrong_dir = other.join(&name);
-    let wrong_name = own.join("data.db");
-    for f in [&good, &wrong_dir, &wrong_name] {
-        fs::write(f, b"x").unwrap();
-    }
-    assert!(is_clip_export_file(&own, &good));
-    assert!(!is_clip_export_file(&own, &wrong_dir), "right name in another folder");
-    assert!(!is_clip_export_file(&own, &wrong_name), "some other file in the temp folder");
-    assert!(!is_clip_export_file(&own, &own.join(format!("..{}other{}{}", std::path::MAIN_SEPARATOR, std::path::MAIN_SEPARATOR, name))));
-    let _ = fs::remove_dir_all(&root);
-}
-
-#[test]
 fn native_helpers_live_in_the_per_user_app_folder() {
     let base = std::ffi::OsString::from("C:/Users/Public/example/AppData/Local");
     let dir = local_app_dir_in(Some(base)).unwrap();
@@ -272,34 +249,6 @@ fn a_running_parts_save_is_marked_in_flight_and_quit_waits_for_it() {
     let media = source!("../media_files.rs");
     let quit = media.split("pub(crate) fn save_take_on_quit").nth(1).unwrap().split("pub(crate) async fn save_recording_parts").next().unwrap();
     assert!(quit.contains("wait_for_part_saves(REC_PARTS_QUIT_WAIT)"));
-}
-
-#[test]
-fn a_clip_export_path_is_judged_by_its_parent_before_the_file_is_touched() {
-    let root = std::env::temp_dir().join(format!("ps-clipexp-parent-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    let temp = root.join("tmp");
-    let other = root.join("other");
-    fs::create_dir_all(&temp).unwrap();
-    fs::create_dir_all(&other).unwrap();
-    let name = format!("{}-clipexport-1.mp4", brand::TEMP_PREFIX);
-    fs::write(temp.join(&name), b"v").unwrap();
-    fs::write(other.join(&name), b"v").unwrap();
-    assert!(is_clip_export_file(&temp, &temp.join(&name)));
-    assert!(!is_clip_export_file(&temp, &other.join(&name)), "same name in a foreign folder");
-    assert!(!is_clip_export_file(&temp, &temp.join("..").join("other").join(&name)), "a dot-dot hop");
-    assert!(!is_clip_export_file(&temp, Path::new("//host/share/x")), "network text");
-    let _ = fs::remove_dir_all(&root);
-    // The disk is asked about the parent and the network spelling is judged on text first;
-    // the file itself is only touched once the parent has matched.
-    let src = source!("../media_files.rs");
-    let at = src.find("pub(crate) fn is_clip_export_file").unwrap();
-    let body = &src[at..];
-    let body = &body[..body.find("\n}\n").unwrap()];
-    let file_at = body.find(".is_file()").expect("still checks the file");
-    let parent_at = body.find("canonicalize()").expect("parent check");
-    assert!(body.find("is_network_path(").is_some_and(|n| n < parent_at), "text check first");
-    assert!(parent_at < file_at, "the parent decides before the file is touched");
 }
 
 // The dialog backend needs a single-threaded COM apartment. A pool thread that already joined

@@ -1,6 +1,14 @@
 use super::*;
 use crate::video_graph::{build_graphs, EditOp, ExportGraphs, GraphSource};
 
+// What the export does with the finished file itself, so an editor closed meanwhile loses neither step.
+#[derive(serde::Deserialize, Default, Clone, Copy)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct ExportAfter {
+    pub(crate) clipboard: bool,
+    pub(crate) tile: bool,
+}
+
 // Stream-copy trims use input seek and output duration so the picture can keep its packets.
 // FFmpeg starts copying at the preceding keyframe and the MP4 edit list hides the lead-in.
 #[derive(serde::Deserialize)]
@@ -29,6 +37,8 @@ pub(crate) struct ExportRequest {
     // Chosen by the editor and handed back with every progress tick.
     #[serde(default)]
     pub(crate) run: String,
+    #[serde(default)]
+    pub(crate) after: ExportAfter,
 }
 
 impl ExportRequest {

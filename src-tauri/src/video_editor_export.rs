@@ -90,11 +90,39 @@ pub(crate) fn vet_editor_open(
     Ok(overlay.filter(|p| Path::new(p).is_file()).map(str::to_string).unwrap_or_default())
 }
 
+// How the two steps after an export went: "ok", "failed", or "none" when not asked for.
+// editor_gone tells the main window that the page which asked can no longer say so itself.
+#[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ExportReport {
+    pub(crate) dest: String,
+    pub(crate) clipboard: &'static str,
+    pub(crate) tile: &'static str,
+    pub(crate) tile_error: Option<String>,
+    pub(crate) editor_gone: bool,
+}
+
+// A failed step is only reported: the export itself is finished and stays a success.
+pub(crate) async fn run_export_after(
+    after: ExportAfter,
+    dest: String,
+    copy: impl FnOnce(&str) -> bool,
+    tile: impl std::future::Future<Output = Result<(), String>>,
+) -> ExportReport {
+    let done = |ok: bool| if ok { "ok" } else { "failed" };
+    let clipboard = if after.clipboard { done(copy(&dest)) } else { "none" };
+    let (tile, tile_error) = match if after.tile { Some(tile.await) } else { None } {
+        Some(made) => (done(made.is_ok()), made.err()),
+        None => ("none", None),
+    };
+    ExportReport { dest, clipboard, tile, tile_error, editor_gone: false }
+}
+
 // Progress reuses convert_recording's "recording-convert-progress" event. The taskbar and
 // running-jobs registry are updated here rather than by the editor window's JS, so a job
 // keeps reporting after the window that started it has closed.
 #[tauri::command]
-pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: ExportRequest) -> Result<String, String> {
+pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: ExportRequest) -> Result<ExportReport, String> {
     crate::require_capture_tools(&lock(&state).settings.ui_flags)?;
     if !is_video_format(&req.format) {
         return Err("unsupported format".to_string());
@@ -164,6 +192,8 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     // frontend groups and labels by.
     let id = format!("export-{my_gen}");
     let target = req.dest_path.clone();
+    let after = req.after;
+    let editor_page = VE_PAGE_SEQ.load(Ordering::SeqCst);
     let total_ms = req.total_ms.max(1);
     let progress_app = app.clone();
     let progress_run = req.run.clone();
@@ -182,6 +212,19 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     // A panicked export task is an error result like any other, so the row below still leaves
     // "running" and the generation still leaves the cancel set.
     let result = result.unwrap_or_else(|e| Err(e.to_string()));
+    // Before the job row closes, so a quit in between is still asked about.
+    let report = match &result {
+        Ok(path) => {
+            let made = add_export_tile(app.clone(), PathBuf::from(path));
+            let mut report = run_export_after(after, path.clone(), |p| set_clipboard_file(p, &[]), made).await;
+            report.editor_gone = !editor_is_open(&app) || VE_PAGE_SEQ.load(Ordering::SeqCst) != editor_page;
+            if after.clipboard || after.tile {
+                let _ = app.emit_to("main", "video-export-after", report.clone());
+            }
+            Some(report)
+        }
+        Err(_) => None,
+    };
     match &result {
         Ok(_) => {
             push_bg_op(&app, &id, "export", "done", None, None);
@@ -193,7 +236,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
         Err(_) => push_bg_op(&app, &id, "export", "error", None, None),
     }
     video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&my_gen);
-    result
+    report.ok_or_else(|| result.err().unwrap_or_default())
 }
 
 // ---------- Batch export: several whole recordings, one dialog ----------

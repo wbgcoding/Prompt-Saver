@@ -549,7 +549,7 @@ VIDEO_PROBE_EXPORT = """\
     if (window.__EDIT_STATE_DISCARDED__) errs.push('F-clip: a clipboard export dropped the remembered edit state');
     if (!document.getElementById('ve-export-done-row').classList.contains('hidden')) errs.push('open-file: a clipboard export shows the folder/file buttons');
     if (!window.__CLIP_EXPORT_COPIED__) {
-      errs.push('"Copy to clipboard" never reached copy_file_to_clipboard');
+      errs.push('"Copy to clipboard" never asked the export to copy the file');
     } else if (!window.__CLIP_EXPORT_COPIED__.includes('clipexport')) {
       errs.push('"Copy to clipboard" copied something other than its own throwaway temp file');
     }

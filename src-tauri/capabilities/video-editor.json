@@ -28,7 +28,6 @@
     "allow-check-export-disk-space",
     "allow-clear-export-cancel",
     "allow-clip-export-path",
-    "allow-copy-file-to-clipboard",
     "allow-copy-text",
     "allow-current-theme",
     "allow-discard-edit-state",
@@ -62,7 +61,6 @@
     "allow-set-dir",
     "allow-stat-file",
     "allow-theme-vars",
-    "allow-video-editor-add-tile",
     "allow-video-editor-close-ack",
     "allow-video-editor-load-ack",
     "allow-video-editor-source"

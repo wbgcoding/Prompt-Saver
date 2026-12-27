@@ -658,7 +658,7 @@ def run_expert(browser, tmp):
     // 742: "Add to a tile after saving" opens on its remembered choice, files the finished export
     // as a tile, tells a full grid, and stays quiet once switched off.
     const tileBox = document.getElementById('ve-export-tile');
-    const addTileCalls = () => (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'video_editor_add_tile');
+    const tileAsked = () => exportCalls().pop()[1].req.after.tile;
     const toastText = () => document.getElementById('ve-toast').textContent;
     const exportOnce = async () => {
       const n = exportCalls().length;
@@ -668,12 +668,8 @@ def run_expert(browser, tmp):
       await sleep(120);
     };
     if (!tileBox || !tileBox.checked) errs.push('742: the remembered tile checkbox was not on');
-    const tilesBefore = addTileCalls().length;
     await exportOnce();
-    const added = addTileCalls().slice(tilesBefore);
-    if (added.length !== 1 || !added[0][1] || !/[.]webm$/.test(String(added[0][1].path))) {
-      errs.push('742: the export did not file one tile for the exported file: ' + JSON.stringify(added));
-    }
+    if (tileAsked() !== true) errs.push('742: the export did not ask for a tile');
     if (toastText() !== 'Added to a tile.') errs.push('742: the tile toast was ' + toastText());
     window.__TILE_FULL__ = true;
     await exportOnce();
@@ -684,9 +680,8 @@ def run_expert(browser, tmp):
     await sleep(80);
     const saved = (window.__SMOKE_ARGS__ || []).filter((c) => c[0] === 'set_ui_value' && c[1].key === 'veExportTile').pop();
     if (!saved || saved[1].value !== 0) errs.push('742: switching the tile box off was not remembered: ' + JSON.stringify(saved));
-    const callsBefore = addTileCalls().length;
     await exportOnce();
-    if (addTileCalls().length !== callsBefore) errs.push('742: a tile was filed with the box off');
+    if (tileAsked() !== false) errs.push('742: a tile was asked for with the box off');
 
     // 743: the quality options read Small, High, Lossless with High still the default.
     {

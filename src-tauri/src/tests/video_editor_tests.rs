@@ -445,16 +445,61 @@ fn an_export_tile_needs_a_free_cell_in_the_active_view() {
 }
 
 #[test]
-fn the_export_tile_command_takes_only_a_known_export_and_stays_off_the_other_windows() {
+fn the_export_runs_the_clipboard_and_tile_steps_itself() {
+    let run = |after: ExportAfter, copy_ok: bool, made: Result<(), String>| {
+        let copied = std::cell::RefCell::new(Vec::new());
+        let tiled = std::cell::Cell::new(false);
+        let report = tauri::async_runtime::block_on(crate::video_editor::run_export_after(
+            after,
+            "C:/out/a.mp4".to_string(),
+            |path| {
+                copied.borrow_mut().push(path.to_string());
+                copy_ok
+            },
+            async {
+                tiled.set(true);
+                made
+            },
+        ));
+        (report, copied.into_inner(), tiled.get())
+    };
+    let (report, copied, tiled) = run(ExportAfter::default(), true, Ok(()));
+    assert!(copied.is_empty() && !tiled, "nothing is done that was not asked for");
+    assert_eq!((report.clipboard, report.tile), ("none", "none"));
+    let (report, copied, tiled) = run(ExportAfter { clipboard: true, tile: false }, true, Ok(()));
+    assert_eq!(copied, ["C:/out/a.mp4"]);
+    assert!(!tiled);
+    assert_eq!((report.clipboard, report.tile), ("ok", "none"));
+    let (report, _, tiled) = run(ExportAfter { clipboard: true, tile: true }, false, Err("view-full".to_string()));
+    assert!(tiled, "a refused clipboard does not skip the tile");
+    assert_eq!((report.clipboard, report.tile), ("failed", "failed"));
+    assert_eq!(report.tile_error.as_deref(), Some("view-full"));
+    assert_eq!(report.dest, "C:/out/a.mp4");
+}
+
+#[test]
+fn the_export_command_does_the_after_steps_and_tells_the_main_window() {
     let src = video_editor_source();
-    let body = &src[src.find("pub(crate) async fn video_editor_add_tile").unwrap()..];
-    assert!(body.contains("is_known_export_output(&file)"), "only a file this session exported");
-    assert!(body.find("export_tile_has_room").unwrap() < body.find("add_prompt(").unwrap(), "the room check comes first");
-    let call = &body[body.find("add_prompt(").unwrap()..];
+    let body = src.split("pub(crate) async fn export_video(").nth(1).unwrap().split("\n}\n").next().unwrap();
+    let ok_arm = body.find("Ok(path) => {").expect("only a finished export");
+    assert!(ok_arm < body.find("run_export_after(after").unwrap());
+    assert!(body.contains("emit_to(\"main\", \"video-export-after\""));
+    assert!(body.find("run_export_after(after").unwrap() < body.find("\"export\", \"done\"").unwrap(), "the job stays open until the steps are done");
+    let tile = &src[src.find("pub(crate) async fn add_export_tile").unwrap()..];
+    assert!(tile.find("export_tile_has_room").unwrap() < tile.find("add_prompt(").unwrap(), "the room check comes first");
+    let call = &tile[tile.find("add_prompt(").unwrap()..];
     assert!(call.contains("None,\n        // Shows the clip's player on the tile, as a dropped video does.\n        Some(true),"), "the tile shows the player");
     let caps = source!("../../capabilities/video-editor.json");
-    assert!(caps.contains("allow-video-editor-add-tile"));
-    assert!(!caps.contains("allow-add-prompt"), "the editor reaches the store only through the one command");
+    assert!(!caps.contains("allow-add-prompt"), "the editor reaches the store only through the export");
+}
+
+#[test]
+fn an_export_request_names_its_after_steps_or_none() {
+    let base = r#"{"src_path":"a","dest_path":"b","lossless_copy":false,"lossless_quality":false,"format":"mp4","total_ms":1"#;
+    let plain: ExportRequest = serde_json::from_str(&format!("{base}}}")).unwrap();
+    assert!(!plain.after.clipboard && !plain.after.tile);
+    let both: ExportRequest = serde_json::from_str(&format!("{base},\"after\":{{\"clipboard\":true,\"tile\":true}}}}")).unwrap();
+    assert!(both.after.clipboard && both.after.tile);
 }
 
 #[test]
@@ -582,6 +627,7 @@ fn an_odd_sized_source_exports_to_mp4_once_an_edit_forces_a_re_encode() {
         trim_end_ms: None,
         total_ms: 1000,
         run: String::new(),
+        after: Default::default(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     super::video_common::run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("an odd source exports");
@@ -955,6 +1001,7 @@ fn a_ten_bit_or_full_colour_source_comes_out_as_eight_bit_four_two_zero() {
                 trim_end_ms: None,
                 total_ms: 1000,
                 run: String::new(),
+                after: Default::default(),
             };
             let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;

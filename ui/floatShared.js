@@ -576,6 +576,17 @@ export async function copyTextChecked(invoke, text, extra = {}) {
 // it; errors.js maps it to the "try again in a moment" text.
 export const CLIPBOARD_BUSY = "clipboard busy";
 
+// What to say about the clipboard and tile steps the backend ran after an export. "failed" turns
+// the reason a tile was refused for into the text of the window that says it.
+export function exportAfterMessages(report, t, failed) {
+  const out = [];
+  if (report?.clipboard === "ok") out.push(t("veClipExportDone"));
+  else if (report?.clipboard === "failed") out.push(t("veExportDone").replace("{path}", () => report.dest));
+  if (report?.tile === "ok") out.push(t("veExportTileDone"));
+  else if (report?.tile === "failed") out.push(report.tileError === "view-full" ? t("gridFull") : failed(report.tileError));
+  return out;
+}
+
 // Turns a rejected export_video/convert_recording call into what a person should see. The
 // backend wraps a classified ffmpeg (or ffmpeg-adjacent Windows IO) failure as
 // `{"key":..., "code":..., "raw":...}` JSON (ffmpeg_error_json in ffmpeg.rs); this is the one

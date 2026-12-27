@@ -1,5 +1,5 @@
 // Video editor: the export run, its size estimate and the ffmpeg presence check.
-import { makeEtaEstimator, formatEta, a11yProgressText, parseFfmpegError, fmtBytes, syncQualityToFormat } from "./floatShared.js";
+import { makeEtaEstimator, formatEta, a11yProgressText, parseFfmpegError, fmtBytes, syncQualityToFormat, exportAfterMessages } from "./floatShared.js";
 import { errMessageLogged } from "./errors.js";
 import { exportNameIsValid, exportNameTooLong, stripFormatExt } from "./exportName.js";
 import { confirmDialog } from "./dialog.js";
@@ -265,6 +265,8 @@ export async function startExport(toClipboard) {
         trim_end_ms: lossless ? Math.round(keptSegments().slice(-1)[0].b) : null,
         total_ms: total,
         run,
+        // Done by the backend once the file is in place, so closing the editor meanwhile loses neither.
+        after: { clipboard: toClipboard, tile: !toClipboard && $("ve-export-tile").checked },
       };
       // A stream copy has no bitrate-based estimate to check against (see
       // estimate_export_bytes): skipped the same way its size note above is.
@@ -290,8 +292,8 @@ export async function startExport(toClipboard) {
       try {
         // The backend lands the file on a free name when the requested one is
         // taken, so everything after success refers to the path it returns.
-        const returned = await invoke("export_video", { req: request });
-        const outPath = typeof returned === "string" && returned ? returned : dest;
+        const report = await invoke("export_video", { req: request });
+        const outPath = report?.dest || dest;
         invoke("record_tool_usage", { tool: "video_export" }).catch(() => {});
         // Only a real export saves the edits (a clipboard file is a temp file that gets swept), and
         // only when nothing was edited while it ran: a later edit is not in the file.
@@ -308,7 +310,7 @@ export async function startExport(toClipboard) {
         }
         if (stillHere()) setProgress(100);
         if (toClipboard) {
-          const clipOk = await invoke("copy_file_to_clipboard", { path: outPath }).catch(() => false);
+          const clipOk = report?.clipboard === "ok";
           if (stillHere()) $("ve-export-status").textContent = clipOk ? t("veClipExportDone") : t("veExportDone").replace("{path}", () => outPath);
           toast(clipOk ? t("veClipExportDone") : t("veExportDone").replace("{path}", () => outPath));
         } else {
@@ -319,7 +321,7 @@ export async function startExport(toClipboard) {
             $("ve-export-done-row").classList.remove("hidden");
           }
           toast(t("veExportDone").replace("{path}", () => outPath));
-          if ($("ve-export-tile").checked) await addExportTile(outPath);
+          for (const text of exportAfterMessages(report, t, (err) => errMessageLogged(err, t, "video"))) toast(text);
         }
         return;
       } catch (err) {
@@ -376,18 +378,6 @@ export async function startExport(toClipboard) {
     $("ve-export-eta").textContent = "";
     // The editor moved on to another recording: its progress row is not ours to leave showing.
     if (!stillHere()) $("ve-export-progress-row").classList.add("hidden");
-  }
-}
-
-// "Add to a tile after saving": the finished file becomes a tile in the main window's active
-// view. A full grid is told to the person and nothing is created. A failed tile never turns a
-// finished export into an error.
-async function addExportTile(path) {
-  try {
-    await invoke("video_editor_add_tile", { path });
-    toast(t("veExportTileDone"));
-  } catch (err) {
-    toast(String(err).includes("view-full") ? t("gridFull") : errMessageLogged(err, t, "video"));
   }
 }
 
