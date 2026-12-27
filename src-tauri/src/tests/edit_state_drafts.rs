@@ -451,3 +451,21 @@ fn the_scheduled_edit_state_sweep_expires_nothing_by_age_after_a_clock_jump() {
     let body = &rest[..rest.find("\n}\n").unwrap()];
     assert!(body.contains("if age_purges_paused() { 0.0 } else { edit_state_keep_days(app) }"));
 }
+
+#[test]
+fn a_finished_export_drops_only_the_draft_it_holds() {
+    let conn = edit_state_test_conn();
+    let path = "c:/clips/exported.mp4";
+    let exported = r#"{"v":1,"ops":[{"tool":"cut"}],"audio":{}}"#;
+    let count = || conn.query_row("SELECT COUNT(*) FROM edit_state", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert!(!edit_state_discard_exported(&conn, path, exported), "no draft, nothing to drop");
+    edit_state_write(&conn, "video", path, 1, 2, r#"{"v":1,"ops":[],"audio":{}}"#, 3).unwrap();
+    assert!(!edit_state_discard_exported(&conn, path, exported));
+    assert_eq!(count(), 1, "later edits are not in the file and stay");
+    edit_state_write(&conn, "video", path, 1, 2, exported, 3).unwrap();
+    let since = edit_state_discard_count("video", path);
+    assert!(edit_state_discard_exported(&conn, path, exported));
+    assert_eq!((count(), edit_state_discard_count("video", path)), (0, since), "a save on its way is still stored");
+    let body = include_str!("../video_editor_export.rs").split("fn export_video(").nth(1).unwrap();
+    assert!(body.split("Err(_) => None,").next().unwrap().contains("edit_state_discard_exported("), "done by the backend after success");
+}

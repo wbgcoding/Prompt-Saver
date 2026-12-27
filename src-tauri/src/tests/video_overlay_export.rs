@@ -127,6 +127,7 @@ fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate
     let lossless_dest = dir.join("lossless.mp4");
     let capped_dest = dir.join("capped.mp4");
     let lossless_req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: lossless_dest.to_string_lossy().to_string(),
         ops: vec![EditOp::Scale { w: 320, h: 240 }],
@@ -143,6 +144,7 @@ fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate
         after: Default::default(),
     };
     let capped_req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: capped_dest.to_string_lossy().to_string(),
         ops: vec![EditOp::Scale { w: 320, h: 240 }],
@@ -180,6 +182,7 @@ fn export_video_real_ffmpeg_gif_with_an_audio_source_produces_a_silent_gif() {
     let src = make_test_mp4_with_audio(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let dest = dir.join("out.gif");
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: vec![EditOp::Scale { w: 32, h: 32 }],
@@ -212,6 +215,7 @@ fn export_video_real_ffmpeg_two_clips_of_different_resolution_and_rate_concatena
     let extra = make_test_mp4_with_audio(&ffmpeg, &dir, "extra.mp4", 1, "100x80");
     let dest = dir.join("out.mp4");
     let req = ExportRequest {
+        draft: None,
         src_path: main.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: vec![test_edit_op(serde_json::json!({"type":"clip","path":extra,"position":"end","durationMs":1000,"hasAudio":true}))],
@@ -251,6 +255,7 @@ fn export_video_real_ffmpeg_a_silent_inserted_clip_gets_silence_and_does_not_shi
     let extra = make_test_mp4(&ffmpeg, &dir, "extra.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
     let req = ExportRequest {
+        draft: None,
         src_path: main.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: vec![test_edit_op(serde_json::json!({"type":"clip","path":extra,"position":"end","durationMs":1000,"hasAudio":false}))],

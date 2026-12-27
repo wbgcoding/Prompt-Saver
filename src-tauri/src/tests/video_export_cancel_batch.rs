@@ -75,6 +75,7 @@ fn export_video_real_ffmpeg_cancel_leaves_no_destination_file() {
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 8, "960x720");
     let dest = dir.join("out.mp4");
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: Vec::new(),
@@ -169,6 +170,7 @@ fn export_video_real_ffmpeg_a_stop_pending_at_registration_ends_the_export_cance
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 8, "960x720");
     let dest = dir.join("out.mp4");
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: Vec::new(),
@@ -409,6 +411,7 @@ fn export_video_real_ffmpeg_gif_cancel_in_either_pass_leaves_no_files() {
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 6, "960x720");
     let dest = dir.join("out.gif");
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: Vec::new(),

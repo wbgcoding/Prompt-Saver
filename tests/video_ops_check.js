@@ -13,6 +13,8 @@ function extractLine(label, exact) {
   if (!src.includes(exact)) throw new Error(`could not find ${label} in video.js: ${exact}`);
   return exact;
 }
+// One line of videoLoad.js that saving a draft and starting an export both use.
+const DRAFT_TEXT = fs.readFileSync(path.join(__dirname, "..", "ui", "videoLoad.js"), "utf8").match(/const editStateText = .*/)[0] + "\n";
 function extractBlock(label, marker) {
   const start = src.indexOf(marker);
   if (start === -1) throw new Error(`could not find ${label} in video.js: ${marker}`);
@@ -418,7 +420,7 @@ async function exportLoadRaceCheck() {
   vm.runInContext(
     [
       extractBlock("clearExportStatus", "function clearExportStatus() {"),
-      extractBlock("startExport", "async function startExport(toClipboard) {"),
+      DRAFT_TEXT + extractBlock("startExport", "async function startExport(toClipboard) {"),
       extractBlock("exportOperations", "function exportOperations() {"),
       extractBlock("exportGraphSource", "function exportGraphSource(ops) {"),
     ].join(String.fromCharCode(10)),
@@ -459,7 +461,7 @@ async function exportIdleCheck() {
   for (const [name, invokeStub, lossless] of scenarios) {
     for (const k of Object.keys(els)) delete els[k];
     const sb = {
-      VE: { exporting: false, ffmpeg: true, src: "C:/a.mp4" },
+      VE: { exporting: false, ffmpeg: true, src: "C:/a.mp4", ops: [] },
       $: el, t: (k) => k, toast: () => {}, invoke: invokeStub,
       totalOutMs: () => 5000, copyAudioMode: () => (lossless ? "all" : null), exportFormat: () => "mp4", exportQuality: () => "high",
       formatExt: () => "mp4", destPath: () => "C:/out/a.mp4", showExportErrorDetails: () => {},
@@ -473,7 +475,7 @@ async function exportIdleCheck() {
     vm.runInContext(
       [
         extractBlock("clearExportStatus", "function clearExportStatus() {"),
-        extractBlock("startExport", "async function startExport(toClipboard) {"),
+        DRAFT_TEXT + extractBlock("startExport", "async function startExport(toClipboard) {"),
       ].join(String.fromCharCode(10)),
       sb,
       { filename: "video.js (extracted)" }
@@ -1344,7 +1346,7 @@ async function lateKeepCheck() {
       extractLine("untouched", "const untouched = () => !VE.ops.length && (!VE.dirty || audioChanged());"),
       extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps) || audioChanged();"),
     "async " + extractBlock("checkEditState", "function checkEditState(path, myGen) {"),
-    extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
+    DRAFT_TEXT + extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
   ].join("\n"), sb);
   await vm.runInContext("checkEditState('a.mp4', 1)", sb);
   expect("with keep off no stored draft is read", !calls.some(([cmd]) => cmd === "load_edit_state"), calls.map(([cmd]) => cmd).join());
@@ -1374,7 +1376,7 @@ async function noRealEditCheck() {
     sb.VE = Object.assign(baseState([]), { audio: vm.runInContext("defaultAudio()", sb), w: 1920, h: 1080, floor: 0, redo: [], undoMax: 50, dirty: false, editStateKeepOn: true, editStateSize: 5, editStateMtime: 6, src: "a.mp4" });
     sb.afterOpsChanged = () => { sb.VE.dirty = true; };
     vm.runInContext(extractBlock("applyDefaultScale", "function applyDefaultScale(key) {"), sb);
-    vm.runInContext(extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), sb);
+    vm.runInContext(DRAFT_TEXT + extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), sb);
     vm.runInContext(`applyDefaultScale("${c.key}")`, sb);
     for (const step of c.edit) vm.runInContext(step, sb);
     await vm.runInContext("saveEditStateNow()", sb);
@@ -1407,7 +1409,7 @@ async function audioDraftCheck() {
   vm.runInContext([
     extractBlock("storedAudio", "function storedAudio(saved) {"),
     "async " + extractBlock("checkEditState", "function checkEditState(path, myGen) {"),
-    extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
+    DRAFT_TEXT + extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
     extractBlock("audioControl", "function audioControl(kind, muteId, volId) {"),
   ].join("\n"), sb);
   const fresh = () => {
@@ -1480,7 +1482,7 @@ async function failedDraftSaveCheck() {
       },
     });
     r.sb.VE = Object.assign(baseState([{ tool: "trim", startMs: 0, endMs: 900 }]), state(), over);
-    vm.runInContext(extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), r.sb);
+    vm.runInContext(DRAFT_TEXT + extractBlock("saveEditStateNow", "async function saveEditStateNow() {"), r.sb);
     vm.runInContext(extractBlock("video-editor-load", 'listen("video-editor-load"') + ");", r.sb);
     return r;
   };

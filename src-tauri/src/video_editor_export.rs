@@ -193,6 +193,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     let id = format!("export-{my_gen}");
     let target = req.dest_path.clone();
     let after = req.after;
+    let draft = req.draft.clone().map(|edits| (req.src_path.clone(), edits));
     let editor_page = VE_PAGE_SEQ.load(Ordering::SeqCst);
     let total_ms = req.total_ms.max(1);
     let progress_app = app.clone();
@@ -215,6 +216,14 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     // Before the job row closes, so a quit in between is still asked about.
     let report = match &result {
         Ok(path) => {
+            // Here too, not only in the page: the editor may be closed by now.
+            if let Some((target, edits)) = draft {
+                let draft_app = app.clone();
+                let dropped = tauri::async_runtime::spawn_blocking(move || {
+                    db_conn_write(&draft_app).map(|c| edit_state_discard_exported(&c, &target, &edits))
+                });
+                let _ = dropped.await;
+            }
             let made = add_export_tile(app.clone(), PathBuf::from(path));
             let mut report = run_export_after(after, path.clone(), |p| set_clipboard_file(p, &[]), made).await;
             report.editor_gone = !editor_is_open(&app) || VE_PAGE_SEQ.load(Ordering::SeqCst) != editor_page;

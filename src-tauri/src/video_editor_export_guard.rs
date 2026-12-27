@@ -39,6 +39,9 @@ pub(crate) struct ExportRequest {
     pub(crate) run: String,
     #[serde(default)]
     pub(crate) after: ExportAfter,
+    // The edits as a draft would hold them. None for a clipboard file, which saves no edits.
+    #[serde(default)]
+    pub(crate) draft: Option<String>,
 }
 
 impl ExportRequest {

@@ -276,6 +276,7 @@ fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
     let export = |name: &str, src: &std::path::Path, ops: serde_json::Value, duration_ms: u64| {
         let dest = dir.join(name);
         let mut req = ExportRequest {
+            draft: None,
             src_path: src.to_string_lossy().to_string(),
             dest_path: dest.to_string_lossy().to_string(),
             ops: serde_json::from_value(ops).unwrap(),

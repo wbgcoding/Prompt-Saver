@@ -29,10 +29,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
 - **Smooth motion**: menus slide out of their button and back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
-- **Smoother folding**: sections, groups and lists open and close without stutter, and their arrows turn along with them. Rows that depend on another setting, such as "Start in the background" under autostart, unfold and fold up instead of popping in. "Advanced options" in the editor open in one single motion, the editor glides to its new size when you switch "Rotation" on or off, and the About window no longer jumps in width when its license list closes.
 - **Movement that shows the way**: views and settings pages push each other aside while the window glides to its new size, a tile grows into its editor and goes back to its place, a dropped tile glides from the pointer into its cell, a new color theme fades in, and the tiles rise one after the other when the app starts.
 - **Smoother folding**: sections, groups and lists open and close without stutter, and their arrows turn along with them. Rows that depend on another setting, such as "Start in the background" under autostart, unfold and fold up instead of popping in, also under the switches of the expert menu, which no longer redraw the whole page. "Advanced options" in the editor open in one single motion, the editor glides to its new size when you switch "Rotation" on or off, and the About window no longer jumps in width when its license list closes. The quick voice settings of the microphone button fold their rows the same way and stay at that button.
-- **Movement that shows the way**: views and settings pages push each other aside while the window glides to its new size, a tile grows into its editor and goes back to its place, a new color theme fades in, and the tiles rise one after the other when the app starts.
 - **More room to read**: the header of the help and the settings shrinks as you scroll and shows how far down the page you are.
 - **Dropping files**: a folder opens as you drag a file closer and takes it in.
 - **Quick voice settings**: a second right-click on the microphone button closes them again.
@@ -45,7 +43,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 ### Fixed
 
 - **Undo in the video editor**: after changing a value a second time, Undo takes back the edits in the order they were made and no longer locks the earlier ones.
-- **Copy and tile after closing the editor**: an export left running in the background still copies the file to the clipboard or adds the tile, and the main window says how it went.
+- **Copy and tile after closing the editor**: an export left running in the background still copies the file to the clipboard or adds the tile, and the main window says how it went. The draft of the edits is gone then, too, instead of being offered again.
 - **Discarded video edits stay discarded**: edits thrown away or already exported no longer come back when the video is opened again.
 - **Video editor progress**: an export left running in the background no longer moves the progress bar of the next one.
 - **The export matches the preview**: "Save frame" stores the picture you see, a WebP screenshot is always a still image, and text sits where the preview shows it.

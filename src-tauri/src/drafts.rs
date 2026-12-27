@@ -157,6 +157,16 @@ pub(crate) fn edit_state_discard(conn: &Connection, kind: &str, target: &str) ->
     Ok(())
 }
 
+// A finished export takes the draft away only when it still holds the exported edits: whatever was
+// stored since is not in the file. Counts as no discard, so a save on its way is still stored.
+pub(crate) fn edit_state_discard_exported(conn: &Connection, target: &str, exported: &str) -> bool {
+    let id = edit_state_id("video", target);
+    let _one_at_a_time = edit_state_discards();
+    let stored = conn.query_row("SELECT ops FROM edit_state WHERE id = ?1", params![id], |r| r.get::<_, String>(0));
+    let same = stored.is_ok_and(|raw| dec_row(conn, &raw) == exported);
+    same && conn.execute("DELETE FROM edit_state WHERE id = ?1", params![id]).is_ok_and(|n| n > 0)
+}
+
 // How often each target was thrown away in this run. A save still checking its files when that
 // happens must not bring the row back, so the count is compared and the row written in one lock.
 static EDIT_STATE_DISCARDS: std::sync::LazyLock<Mutex<HashMap<String, u64>>> = std::sync::LazyLock::new(Default::default);
