@@ -1161,7 +1161,7 @@ export default {
     editGoneTitle: "İstem artık yok",
     editGoneMsg: "Bu istem siz düzenlerken silindi. Metniniz yeni bir istem olarak kaydedilsin mi?",
     editGoneSaveNew: "Yeni olarak kaydet",
-    editConflictTitle: "Bu prompt başka bir yerde değiştirildi",
+    editConflictTitle: "Bu istem başka bir yerde değiştirildi",
     editConflictMsg: "Metniniz ile kayıtlı metin farklı. Tutmadığınız sürüm sürüm geçmişinde kalır.",
     editConflictMsgNoHistory: "Metniniz ile kayıtlı metin farklı. Tutmadığınız sürüm kaybolur.",
     editConflictMine: "Benimkini tut",
