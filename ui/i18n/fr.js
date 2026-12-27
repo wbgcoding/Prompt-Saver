@@ -881,7 +881,7 @@ export default {
     tipRecBarSize: "Affiche la taille actuelle du fichier d'enregistrement dans la barre de contrôle à partir d'un certain seuil, et la met en évidence avec une estimation du temps restant à l'approche de la limite de taille configurée.",
     recBarSizeEta: "Environ {time} avant d'atteindre la limite de taille.",
     recDiscardedToast: "Enregistrement supprimé. Récupérable dans le dossier des enregistrements pendant {hours} heures.",
-    recDiscardFailed: "Impossible de supprimer l’enregistrement. Il se trouve toujours ici : {path}",
+    recDiscardFailed: "Impossible de supprimer l'enregistrement. Il se trouve toujours ici : {path}",
     videoDiscardedLabel: "Supprimés récemment",
     videoDiscardedRestore: "Restaurer",
     videoDiscardedDeleteNow: "Supprimer définitivement",
