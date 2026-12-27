@@ -58,6 +58,17 @@ fn a_full_import_never_brings_in_a_foreign_receiver_secret() {
 }
 
 #[test]
+fn a_full_import_keeps_the_readable_files_still_to_be_removed() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    for want_data in [true, false] {
+        let mut store = Store { prompts: vec![], trash: Vec::new(), settings: Settings::default(), prompts_locked: false, search_index: Default::default(), written: Default::default() };
+        store.settings.sync_secret_files = vec!["gone".into()];
+        apply_import(&mut store, Backup { prompts: vec![], settings: Settings::default() }, want_data, true, &[]);
+        assert_eq!(store.settings.sync_secret_files, ["gone"], "with prompts: {want_data}");
+    }
+}
+
+#[test]
 fn a_settings_file_cannot_set_consent_or_lock_switches() {
     let mut live = local_consent_settings();
     let mut file = SettingsOnlyExport::default();
@@ -136,6 +147,7 @@ fn restoring_prompts_on_a_synced_machine_leaves_the_folder_write_owed() {
         let staged = dir.join(format!("{}-test-owed-{scope}-staged-{}.db", brand::SLUG, std::process::id()));
         let mut synced = Settings::default();
         synced.ui_flags.insert("promptSync".into(), true);
+        synced.sync_secret_files = vec!["gone".into()];
         let t = full_schema_db(&target, "target");
         db_write_settings(&t, &synced).unwrap();
         drop(t);
@@ -150,6 +162,7 @@ fn restoring_prompts_on_a_synced_machine_leaves_the_folder_write_owed() {
             read_settings_row(&Connection::open(&target).unwrap(), "main").unwrap()
         };
         assert!(after.sync_restore_owed, "{scope}");
+        assert_eq!(after.sync_secret_files, ["gone"], "{scope}: a readable file would stay in the folder");
         let _ = std::fs::remove_file(&target);
         let _ = std::fs::remove_file(&staged);
     }

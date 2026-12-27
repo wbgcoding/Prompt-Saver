@@ -163,6 +163,17 @@ fn import_ignores_a_secret_flag_on_text_that_is_not_sealed() {
 }
 
 #[test]
+fn the_own_export_of_a_confidential_prompt_with_a_picture_is_a_duplicate() {
+    let (_, mut p, _) = vault_fixture();
+    p.image = "data:image/png;base64,AAAA".into();
+    let data = parse_json_data(&to_json(std::slice::from_ref(&p))).unwrap();
+    assert!(data.prompts[0].image.is_empty(), "the export leaves the picture out");
+    let mut store = bare_import_store();
+    store.prompts.push(p);
+    assert_eq!(append_imported_prompts(&mut store, data.prompts, &[]), 0);
+}
+
+#[test]
 fn csv_and_txt_exports_never_carry_confidential_entries() {
     assert!(secrets_exportable("json", true));
     assert!(!secrets_exportable("json", false));

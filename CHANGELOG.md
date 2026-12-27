@@ -10,6 +10,9 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Restore and full import**: a readable file a confidential prompt left in the sync folder is still removed afterwards.
+- **JSON import**: your own export of a confidential prompt with a picture is recognized as already present.
+- **Recordings after a folder change**: a take saved before the recording folder was changed keeps its microphone track in the video editor, and "Show in folder", conversion and export accept it. A microphone track that cannot be joined is reported.
 - **Converting a recording**: a Cancel button stands under the progress line and works with the keyboard too.
 - **Recording countdown**: its notice is gone before the recording starts, so it no longer shows up in the first second.
 - **Recent colors and "More..." menus**: arrow keys, Tab and Escape work in them.

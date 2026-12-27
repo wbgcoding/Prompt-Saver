@@ -36,11 +36,7 @@ pub(crate) async fn preview_import(app: AppHandle, state: State<'_, Db>) -> Resu
     let hash = import_file_hash(&bytes);
     let data = parse_import_bytes(&bytes, &path)?;
     let store = lock(&state);
-    let mut seen: std::collections::HashSet<String> = store
-        .prompts
-        .iter()
-        .map(|p| import_sig(&p.name, &p.text, &p.file_path, &p.image, p.copy_image, &p.variants))
-        .collect();
+    let mut seen: std::collections::HashSet<String> = stored_sigs(&store.prompts);
     let items = data
         .prompts
         .into_iter()
@@ -86,6 +82,14 @@ pub(crate) fn clear_network_paths(p: &mut Prompt) -> usize {
         }
     }
     n
+}
+
+// The signatures of the prompts already here. A confidential one also counts without its picture:
+// its own JSON export leaves the picture out.
+fn stored_sigs(prompts: &[Prompt]) -> std::collections::HashSet<String> {
+    let sig = |p: &Prompt, image: &str| import_sig(&p.name, &p.text, &p.file_path, image, p.copy_image, &p.variants);
+    let bare = prompts.iter().filter(|p| p.secret && !p.image.is_empty()).map(|p| sig(p, ""));
+    prompts.iter().map(|p| sig(p, &p.image)).chain(bare).collect()
 }
 
 // The dedup signature of a parsed item as it will be stored: the cleaned one-line name, a
@@ -144,11 +148,7 @@ pub(crate) fn append_imported_counted_with(store: &mut Store, items: Vec<Importe
 }
 
 pub(super) fn append_imported_rows(store: &mut Store, items: Vec<ImportedPrompt>) -> ImportOutcome {
-    let mut seen: std::collections::HashSet<String> = store
-        .prompts
-        .iter()
-        .map(|p| import_sig(&p.name, &p.text, &p.file_path, &p.image, p.copy_image, &p.variants))
-        .collect();
+    let mut seen: std::collections::HashSet<String> = stored_sigs(&store.prompts);
     let mut count = 0usize;
     let mut removed = 0usize;
     // Grows while importing so tags introduced by the file itself also settle on one casing.

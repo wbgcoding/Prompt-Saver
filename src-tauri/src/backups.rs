@@ -1399,6 +1399,8 @@ pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::pat
         vault_rows_for_restore(&ours, &theirs, &mut restored);
         // The restored prompts still have to win over the sync folder.
         restored.sync_restore_owed = sync_enabled(&restored);
+        // Readable files of confidential prompts deleted since the snapshot still have to go.
+        restored.sync_secret_files.clone_from(&local.sync_secret_files);
         db_write_settings(&conn, &restored).map_err(|e| e.to_string())?;
     }
     Ok(())
