@@ -210,3 +210,10 @@ fn sync_agents_md_is_written_once_and_never_overwritten() {
     assert_eq!(fs::read_to_string(dir.join("AGENTS.md")).unwrap(), "user's own edit, must survive");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sync_agents_md_tells_to_keep_the_delete_markers_and_the_folder_id() {
+    let text = sync_agents_md();
+    assert!(text.contains(".deleted"), "{text}");
+    assert!(text.contains(SYNC_FOLDER_ID_FILE), "{text}");
+}

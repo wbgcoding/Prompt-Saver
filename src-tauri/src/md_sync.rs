@@ -123,6 +123,7 @@ pub(crate) fn sync_agents_md() -> String {
     let head = sync_agents_md_head();
     let app = brand::DISPLAY_NAME;
     let item = brand::ITEM;
+    let marker = SYNC_FOLDER_ID_FILE;
     format!(
         "{head}
 
@@ -148,6 +149,10 @@ to it - leave it alone, it clears itself within seconds. If one lingers (e.g. af
 a crash), it is safe to delete by hand. A `<id>.conflict-<number>.md` is a copy
 {app} kept because the file and the {item} had both changed; nothing is lost, and
 the file is yours to keep or delete.
+
+Leave the `<id>.deleted` files and `{marker}` where they are: the first tell
+your other computers that a {item} was deleted (removing one can bring it back, and
+{app} clears them itself after a while), the second tells {app} which folder this is.
 "
     )
 }

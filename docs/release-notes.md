@@ -11,6 +11,7 @@
 - **Folder sync, confidential prompts**: the readable file of a deleted confidential prompt is removed at the next start.
 - **Folder sync, switching folders**: an old copy in another folder no longer brings a deleted prompt back from the trash.
 - **Folder sync, renamed files**: a file renamed only in upper or lower case no longer turns into a second prompt.
+- **Folder sync, note in the folder**: a newly written AGENTS.md also says to leave the delete markers and the folder id file in place.
 
 ### Changed
 
