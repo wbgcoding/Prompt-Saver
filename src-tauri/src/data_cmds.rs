@@ -408,8 +408,12 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
         // The installed app may be running in the tray and writing to this store.
         wait_for_closes(CLOSE_WAIT); // the copy replaces data.db, which a connection still closing holds
         // Attachments and recordings first: a copy that fails there leaves this library as it was.
-        let copied = copy_media_subdirs(&src, &dir).and_then(|_| copy_live_store_files(&src, &dir, &mut landed));
+        let media = copy_media_subdirs(&src, &dir)?;
+        let copied = copy_live_store_files(&src, &dir, &mut landed);
         let swapped = copied.is_ok() || landed;
+        if !swapped {
+            remove_placed_media(&media);
+        }
         // Whatever arrived is the store on disk now, while the one in memory (and its row
         // bookkeeping) still describes the empty one it replaced, so the next save would delete
         // every adopted row as gone. The source in %APPDATA% is untouched either way; reload from

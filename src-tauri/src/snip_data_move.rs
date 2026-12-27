@@ -33,15 +33,25 @@ fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
 // along: a file already there with the same content is kept, one with other content stops the
 // copy with AlreadyExists and is named.
 pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    copy_dir_placing(src, dst, &mut Vec::new())
+}
+
+// `placed` collects what this run created, folders before their content.
+fn copy_dir_placing(src: &Path, dst: &Path, placed: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    let new_folder = !dst.is_dir();
     fs::create_dir_all(dst)?;
+    if new_folder {
+        placed.push(dst.to_path_buf());
+    }
     for entry in fs::read_dir(src)? {
         let entry = entry?;
         let target = dst.join(entry.file_name());
         if entry.file_type()?.is_dir() {
-            copy_dir_all(&entry.path(), &target)?;
+            copy_dir_placing(&entry.path(), &target, placed)?;
         } else if !target.exists() {
             // Whole or not at all: a cut-off copy would read as other content and stop every retry.
             copy_file_atomic(&entry.path(), &target)?;
+            placed.push(target);
         } else if !(target.is_file() && same_content(&entry.path(), &target)?) {
             let message = format!("{} is already there with other content", target.display());
             return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, message));
@@ -235,7 +245,10 @@ const MEDIA_SUBDIRS: [&str; 2] = ["files", "recordings"];
 
 // Attachments and recordings of `current` into `new`, for a folder move and for adopting another
 // library. In place before the store goes live, so a failure leaves the store in use as it was.
-pub(crate) fn copy_media_subdirs(current: &Path, new: &Path) -> Result<(), String> {
+// Returns what it placed, for a caller whose later step fails; a failure here takes it back itself:
+// a file caught while still growing would stop every retry as other content.
+pub(crate) fn copy_media_subdirs(current: &Path, new: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut placed = Vec::new();
     for sub in MEDIA_SUBDIRS {
         let from = current.join(sub);
         if !from.is_dir() {
@@ -244,11 +257,22 @@ pub(crate) fn copy_media_subdirs(current: &Path, new: &Path) -> Result<(), Strin
         // Copying a directory into its own descendant would recurse forever, and a later
         // cleanup of the old folder would delete the new one along with it.
         if path_is_inside_dir(new, &from) {
+            remove_placed_media(&placed);
             return Err(format!("the new folder lies inside {sub}/, which has to be copied"));
         }
-        copy_dir_all(&from, &new.join(sub)).map_err(|e| format!("copy {sub}/: {e}"))?;
+        if let Err(e) = copy_dir_placing(&from, &new.join(sub), &mut placed) {
+            remove_placed_media(&placed);
+            return Err(format!("copy {sub}/: {e}"));
+        }
     }
-    Ok(())
+    Ok(placed)
+}
+
+// Takes back what copy_media_subdirs placed; a folder goes only once it is empty.
+pub(crate) fn remove_placed_media(placed: &[PathBuf]) {
+    for path in placed.iter().rev() {
+        let _ = if path.is_dir() { fs::remove_dir(path) } else { fs::remove_file(path) };
+    }
 }
 
 // Points what the live store names below `old` at the same files in `new`, and saves it.
@@ -416,6 +440,7 @@ pub(crate) fn move_store_dir(
     let adopted = new.join("data.db").exists();
     let mut all_copied = true;
     let mut placed = Vec::new();
+    let mut media = Vec::new();
     if !adopted {
         // Checked before the large folders are copied; the store copy below checks again.
         store_files_to_copy(current, new).map_err(|e| format!("copy store: {e}"))?;
@@ -423,7 +448,7 @@ pub(crate) fn move_store_dir(
         // by absolute path and the cleanup deletes the old copies. Copying them before the store
         // also means a failure leaves no data.db behind that a retry would take for a library
         // to adopt.
-        copy_media_subdirs(current, new)?;
+        media = copy_media_subdirs(current, new)?;
         // Bring the local backup history along, or the Backup panel shows no snapshots at the new
         // location while the old backups/ folder is offered for deletion. A copy that fails does not
         // stop the move, but then the old folder keeps the only copy and is not offered. Another file
@@ -433,6 +458,7 @@ pub(crate) fn move_store_dir(
         if old_backups.is_dir() {
             if let Err(e) = copy_dir_all(&old_backups, &new.join("backups")) {
                 if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    remove_placed_media(&media);
                     return Err(format!("copy backups/: {e}"));
                 }
                 append_crash_log(&format!("data dir move: could not copy backups/, old folder kept ({e})"));
@@ -449,7 +475,10 @@ pub(crate) fn move_store_dir(
                 all_copied = false;
             }
         }
-        placed = copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
+        placed = copy_store_files_or_undo(current, new).map_err(|e| {
+            remove_placed_media(&media);
+            format!("copy store: {}", e)
+        })?;
     }
     rebind();
     // Point future launches at the new folder (pointer lives in the canonical dir).
@@ -459,6 +488,7 @@ pub(crate) fn move_store_dir(
         // The app stays in the old folder: the copy would be adopted by a retry in place of
         // whatever is changed until then.
         remove_placed(new, &placed);
+        remove_placed_media(&media);
         return Err(e.to_string());
     }
     // The app went on running during the copy: a picture attached in that time lies only in the old
