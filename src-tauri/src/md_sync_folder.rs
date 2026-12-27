@@ -95,6 +95,9 @@ pub(crate) fn sync_note_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRou
         }
         let switched = !store.settings.sync_folder.id.is_empty();
         sync_swap_folder(&mut store.settings, &folder);
+        if switched {
+            store.settings.sync_folder.since = now_secs();
+        }
         host.save(store, false, true, false);
         if !switched {
             return;
@@ -113,6 +116,34 @@ pub(crate) fn sync_note_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRou
         store.settings.sync_trash_marks.insert(id, 0);
     }
     host.save(store, false, true, false);
+}
+
+// A cloud client may deliver the old copy only after the switch: a file that turns up then, last
+// edited before a delete made ahead of the switch, is judged like those that were already there.
+// True when the file is such a copy and so no restore.
+pub(crate) fn sync_judge_arrived(db: &Mutex<Store>, dir: &Path, stem: &str, prompts: &[Prompt], host: &dyn SyncRoundHost) -> bool {
+    let path = dir.join(format!("{stem}.md"));
+    let (row, marks) = {
+        let store = db.lock().unwrap_or_else(|e| e.into_inner());
+        let since = store.settings.sync_folder.since;
+        let Some(row) = store.trash.iter().find(|p| p.id == stem && !p.secret && p.trashed_at <= since) else { return false };
+        let older = sync_stamp_of(&path).is_some_and(|s| s.mtime_ns / 1_000_000_000 <= u128::from(row.trashed_at));
+        if !older || store.settings.sync_trash_marks.contains_key(stem) {
+            return false;
+        }
+        (sync_slim_prompts(std::slice::from_ref(row)), store.settings.sync_trash_marks.clone())
+    };
+    if sync_judge_trashed(dir, &row, prompts, &marks).is_empty() {
+        // The text could not be kept beside it: read again next round.
+        sync_requeue_candidates(dir, &[(stem.to_string(), String::new(), false)]);
+        return true;
+    }
+    let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
+    if store.trash.iter().any(|p| p.id == stem) {
+        store.settings.sync_trash_marks.insert(stem.to_string(), 0);
+        host.save(&store, false, true, false);
+    }
+    true
 }
 
 // A folder that knows nothing of a delete made here may hold an older copy of the prompt. A file

@@ -33,6 +33,9 @@ pub(crate) struct SyncFolderState {
     pub(crate) id: String,
     #[serde(default)]
     pub(crate) others: Vec<SyncFolderMarks>,
+    // When the sync last moved to this folder from another one; 0 while it never did.
+    #[serde(default)]
+    pub(crate) since: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]

@@ -913,6 +913,8 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
             // state: a machine that never had the prompt must not import it either.
             sync_state().beside_marker.lock().unwrap_or_else(|e| e.into_inner()).insert(stem);
             continue;
+        } else if sync_judge_arrived(db, &dir, &stem, &snapshot, host) {
+            continue;
         } else {
             read_hashes.push((stem.clone(), hash, stamp));
             candidates.push((stem, content, true));

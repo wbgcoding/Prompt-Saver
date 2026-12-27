@@ -1115,3 +1115,31 @@ fn multi_a_file_renamed_only_in_case_stays_one_prompt() {
     assert_eq!((rig.a.count(), rig.b.count()), (1, 1));
     assert!(!rig.dir.join(format!("{id}.deleted")).exists());
 }
+
+#[test]
+fn multi_an_old_copy_that_arrives_after_the_folder_switch_stays_deleted() {
+    let mut rig = Rig::new();
+    let other = sync_tmp_dir("late-copy");
+    let id = deleted_with_an_old_copy_elsewhere(&mut rig, &other);
+    let copy = other.join(format!("{id}.md"));
+    let held = other.join("held-back");
+    fs::rename(&copy, &held).unwrap();
+    rig.a.activate(&other);
+    one_machine_rounds(&rig, &other);
+    // The cloud client delivers it only now, with a text the trashed prompt does not have.
+    let text = fs::read_to_string(&held).unwrap().replace("gone for good", "an older text");
+    fs::write(&held, text).unwrap();
+    age_file(&held, 3600);
+    fs::rename(&held, &copy).unwrap();
+    one_machine_rounds(&rig, &other);
+    assert!(rig.a.in_trash(&id), "the late old copy restored the prompt");
+    assert!(!copy.exists(), "the old copy stayed in the folder");
+    assert!(other.join(format!("{id}.deleted")).exists(), "the folder got no delete marker");
+    let kept = fs::read_dir(&other)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains(".conflict-"))
+        .any(|e| fs::read_to_string(e.path()).is_ok_and(|c| c.contains("an older text")));
+    assert!(kept, "the differing text was not kept beside it");
+    let _ = fs::remove_dir_all(&other);
+}
