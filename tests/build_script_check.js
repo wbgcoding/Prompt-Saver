@@ -36,8 +36,11 @@ const cmdLines = (lines) => lines.join("\r\n") + "\r\n";
 function runBat(dir, lines, env) {
   write(path.join(dir, "harness.cmd"), cmdLines(lines).replace(/\r?\n/g, "\r\n"));
   const clean = { ...process.env, ...env };
-  delete clean.NoDefaultCurrentDirectoryInExePath;
-  const r = spawnSync("cmd.exe", ["/d", "/c", "harness.cmd"], {
+  // A parent process may hand the name down in any spelling.
+  for (const k of Object.keys(clean)) {
+    if (k.toLowerCase() === "nodefaultcurrentdirectoryinexepath") delete clean[k];
+  }
+  const r = spawnSync("cmd.exe", ["/d", "/c", ".\\harness.cmd"], {
     cwd: dir, encoding: "utf8", windowsHide: true, timeout: 120000,
     env: clean,
   });
