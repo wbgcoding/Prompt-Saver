@@ -44,6 +44,17 @@
 - **Help search**: a new search starts at the best hits instead of further down the list.
 - **Keyboard**: closing the help, language, speech model or update dialog with its X or a click beside it puts the focus back where it was.
 - **Screen readers**: floating buttons no longer say "Copied!" when settings change.
+- **Command line**: a refused command without a running app no longer adds an empty line to its error message.
+- **Command line**: after `screenshot` or `edit-image` started the app from a terminal, pressing Ctrl+C there or closing the terminal no longer ends the app.
+- **Command line**: with only the output or only the error messages redirected to a file, the other one still shows in the terminal.
+- **Command line**: two changing commands started at the same time now run one after the other, so neither undoes the other's change.
+- **Export**: a typed name such as `prompts.md` no longer replaces an existing `prompts.md.json`. The new file gets a number.
+- **Import**: comparing against a library with many pictures needs far less memory.
+- **Version history**: when it cannot be read, the editor says so instead of showing no versions.
+- **Attached files**: when the copy of an attached file cannot be made, the app now says so instead of saving in silence.
+- **JSON import**: a prompt that has only a picture or an attached file is no longer left out.
+- **Moving the data folder**: the move is refused while any prompt is still being saved, so no prompt keeps pointing into the old folder.
+- **Confidential prompts**: a changed note or caption is no longer dropped while the vault is locked. The app asks for the password or says why it cannot save.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Text recognition**: a frame around a single line of text now reads it, instead of answering that no text was found.
 - **Language pack notice**: "Later" now brings the notice back after a week, instead of hiding that update for good.

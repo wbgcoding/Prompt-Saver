@@ -89,6 +89,8 @@ pub(crate) fn dispatch_from_launch_args() -> Option<i32> {
             }
             None => SCREENSHOT_LAUNCH.store(true, Ordering::SeqCst),
         }
+        #[cfg(windows)]
+        detach_parent_console();
         return None;
     }
     Some(run_standalone(&argv, &cwd))
@@ -218,8 +220,16 @@ pub(crate) fn screenshot_answer(opened: Result<(), String>) -> (i32, String, Str
 }
 
 // A windows_subsystem="windows" release build starts with no console, so a launch typed into
-// an existing terminal would print nothing. Attaching to the caller's console (only that; a
-// debug build or a launch with a real std handle is left alone) makes the output show there.
+// an existing terminal would print nothing. Attaching to the caller's console makes the output
+// show there. Each standard handle is judged on its own: a redirected one stays as it is.
+pub(crate) fn handles_to_replace(present: [bool; 3]) -> [bool; 3] {
+    present.map(|there| !there)
+}
+
+// One bit per handle (stdin, stdout, stderr) that points at the attached console.
+#[cfg(windows)]
+static CONSOLE_HANDLES: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 #[cfg(windows)]
 pub(super) fn attach_parent_console_if_needed() {
     use windows::Win32::Storage::FileSystem::{
@@ -230,12 +240,13 @@ pub(super) fn attach_parent_console_if_needed() {
         AttachConsole, GetStdHandle, SetStdHandle, ATTACH_PARENT_PROCESS, STD_ERROR_HANDLE,
         STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
     };
+    let ids = [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE];
     unsafe {
-        // Already has a working handle (debug build or own console): attaching again would only fail.
-        if let Ok(h) = GetStdHandle(STD_OUTPUT_HANDLE) {
-            if !h.is_invalid() {
-                return;
-            }
+        let had = ids.map(|id| GetStdHandle(id).ok().filter(|h| !h.is_invalid()));
+        let replace = handles_to_replace(had.map(|h| h.is_some()));
+        // Nothing missing (debug build, own console, everything redirected): leave it alone.
+        if replace == [false; 3] {
+            return;
         }
         // No parent console to attach to (Explorer, a shortcut, the Task Scheduler): stay silent.
         if AttachConsole(ATTACH_PARENT_PROCESS).is_err() {
@@ -253,12 +264,40 @@ pub(super) fn attach_parent_console_if_needed() {
                 None,
             )
         };
-        if let Ok(h) = open("CONOUT$") {
-            let _ = SetStdHandle(STD_OUTPUT_HANDLE, h);
-            let _ = SetStdHandle(STD_ERROR_HANDLE, h);
+        // Attaching may reset the handles: the ones that were there go back.
+        for (id, handle) in ids.into_iter().zip(had) {
+            if let Some(h) = handle {
+                let _ = SetStdHandle(id, h);
+            }
         }
-        if let Ok(h) = open("CONIN$") {
-            let _ = SetStdHandle(STD_INPUT_HANDLE, h);
+        let console_in = replace[0].then(|| open("CONIN$").ok()).flatten();
+        let console_out = (replace[1] || replace[2]).then(|| open("CONOUT$").ok()).flatten();
+        let mut attached = 0u8;
+        for (i, handle) in [console_in, console_out, console_out].into_iter().enumerate() {
+            if let (true, Some(h)) = (replace[i], handle) {
+                let _ = SetStdHandle(ids[i], h);
+                attached |= 1 << i;
+            }
         }
+        CONSOLE_HANDLES.store(attached, Ordering::SeqCst);
+    }
+}
+
+// A launch that stays on as the app lets go of the caller's console: still attached, a Ctrl+C
+// at that prompt or closing the terminal would end it without its exit path.
+#[cfg(windows)]
+pub(super) fn detach_parent_console() {
+    use windows::Win32::System::Console::{FreeConsole, SetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE};
+    let attached = CONSOLE_HANDLES.swap(0, Ordering::SeqCst);
+    if attached == 0 {
+        return;
+    }
+    unsafe {
+        for (i, id) in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE].into_iter().enumerate() {
+            if attached & (1 << i) != 0 {
+                let _ = SetStdHandle(id, Default::default());
+            }
+        }
+        let _ = FreeConsole();
     }
 }

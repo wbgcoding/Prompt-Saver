@@ -1573,6 +1573,7 @@ export default {
     backupDone: "Sauvegarde créée",
     autoBackupFailed: "Échec de la sauvegarde automatique",
     persistFailed: "Votre modification n'a pas pu être enregistrée. Vérifiez l'espace disque disponible et que l'application peut écrire dans son dossier de données, puis réessayez.",
+    attachCopyFailed: "La copie du fichier joint a échoué. Le prompt pointe vers l'original, qui doit rester à sa place.",
     persistBannerWrite: "Les modifications n'ont pas pu être enregistrées dans la base de données et n'existent que dans cette session. Le disque est peut-être plein ou le dossier de données verrouillé par un autre programme. Libérez de l'espace ou fermez ce programme, la prochaine modification réessaiera.",
     persistBannerOpen: "La base de données n'a pas pu être ouverte : votre bibliothèque n'est pas affichée et rien ne peut être enregistré. Fermez les autres programmes qui pourraient utiliser le dossier de données ou libérez de l'espace disque, puis redémarrez {app}.",
     persistQuitTitle: "Modifications non enregistrées",

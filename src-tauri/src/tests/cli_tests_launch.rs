@@ -123,3 +123,23 @@ fn terminating_a_process_waits_until_it_is_really_gone() {
     // returns at once instead of blocking for the ping's remaining minute.
     assert!(child.try_wait().expect("wait").is_some(), "the process must already be reaped");
 }
+
+// One redirected stream leaves the other two to the console, and keeps the redirect.
+#[test]
+fn only_the_missing_standard_handles_go_to_the_console() {
+    assert_eq!(handles_to_replace([false, true, false]), [true, false, true], "stdout redirected");
+    assert_eq!(handles_to_replace([false, false, true]), [true, true, false], "stderr redirected");
+    assert_eq!(handles_to_replace([true, true, true]), [false; 3]);
+    let src = include_str!("../cli_launch.rs");
+    let attach = &src[src.find("fn attach_parent_console_if_needed").unwrap()..];
+    assert!(attach.contains("handles_to_replace("), "the launch decides per handle");
+}
+
+#[test]
+fn a_launch_that_becomes_the_app_leaves_the_callers_console_first() {
+    let src = include_str!("../cli_launch.rs");
+    let body = &src[src.find("fn dispatch_from_launch_args").unwrap()..];
+    let stays = &body[..body.find("Some(run_standalone(").unwrap()];
+    let becomes_app = stays.rfind("return None;").unwrap();
+    assert!(stays[..becomes_app].contains("detach_parent_console();"));
+}

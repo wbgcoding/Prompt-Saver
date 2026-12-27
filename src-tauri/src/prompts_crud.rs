@@ -87,6 +87,8 @@ pub(crate) async fn add_prompt(
     // plain text never reaches the database, a backup or the Markdown sync folder.
     secret: Option<bool>,
 ) -> Result<Prompt, String> {
+    // Counted until the command ends: a data folder move is refused meanwhile.
+    let _saving = SaveRunning::begin();
     // Text from outside (a pasted prompt, an old client) may still use the retired
     // placeholder spelling; the stored prompt never does.
     let text = unix_line_breaks(&upgrade_placeholders(&text));
@@ -206,6 +208,9 @@ pub(crate) async fn add_prompt(
         // After the pair landed: an early return above drops the staged copies uncommitted, which
         // removes them again.
         staged_copies.commit();
+        if staged_copies.copy_failed {
+            let _ = app.emit("attach-copy-failed", ());
+        }
         // The same file picked again clears the mark an import left on that path.
         if crate::asset_scope::trust_picked_paths(&mut store.settings, &[prompt.file_path.as_str(), prompt.icon_path.as_str()]) {
             save_settings(&app, &store.settings);
@@ -332,28 +337,23 @@ pub(crate) fn edit_conflicts(
     !untouched && !agreed
 }
 
-// What an edit does to a prompt's notes or caption. A confidential entry keeps both sealed, and
-// the window only ever holds them in the clear while the vault is open, so a write that arrives
-// while it is locked (a hotkey or rotate toggle sends the window's blank copy) must not replace
-// the stored value: it is kept. The same when the stored value does not open with this key.
-pub(crate) fn edited_aux_field(p: &Prompt, stored: &str, incoming: Option<String>, secret_key: Option<&[u8; 32]>) -> String {
+// What an edit does to a prompt's notes or caption. A confidential entry keeps both sealed, so a
+// new value needs the open vault and the key the stored one was sealed with. Without them the edit
+// is refused: the window then asks for the password or says why, and nothing typed is dropped.
+pub(crate) fn edited_aux_field(p: &Prompt, stored: &str, incoming: Option<String>, secret_key: Option<&[u8; 32]>) -> Result<String, String> {
     let Some(new) = incoming else {
-        return stored.to_string();
+        return Ok(stored.to_string());
     };
     if !p.secret {
-        return new;
+        return Ok(new);
     }
-    let Some(key) = secret_key else {
-        return stored.to_string();
-    };
-    if open_aux(stored, key).is_err() {
-        return stored.to_string();
+    // The stored value sent back changes nothing, and sealed text is never sealed a second time.
+    if new == stored && (secret_key.is_none() || looks_sealed(stored)) {
+        return Ok(stored.to_string());
     }
-    // The sealed text itself sent back (a copy of the stored row) is not sealed a second time.
-    if new == stored && looks_sealed(stored) {
-        return stored.to_string();
-    }
-    seal_aux_new(&new, key).unwrap_or_else(|_| stored.to_string())
+    let key = secret_key.ok_or("secret-locked")?;
+    open_aux(stored, key).map_err(|_| "secret-wrong-key".to_string())?;
+    seal_aux_new(&new, key)
 }
 
 // The recognized picture text of a replaced image, as the entry stores it: sealed for a
@@ -419,6 +419,8 @@ pub(crate) async fn update_prompt(
     base_text: Option<String>,
     base_variants: Option<Vec<String>>,
 ) -> Result<Option<SlimPrompt>, String> {
+    // Counted until the command ends: a data folder move is refused meanwhile.
+    let _saving = SaveRunning::begin();
     // Upgraded before anything below (the version snapshot included) sees the text.
     let text = text.map(|t| unix_line_breaks(&upgrade_placeholders(&t)));
     let variants = variants.map(|v| sanitize_variants(v.iter().map(|s| unix_line_breaks(&upgrade_placeholders(s))).collect()));
@@ -553,6 +555,9 @@ pub(crate) async fn update_prompt(
                     return Err("edit-conflict".into());
                 }
                 let (text, variants) = edited_text_and_variants(p, text, variants, secret_key.as_deref())?;
+                // Decided before the live entry changes: a refusal leaves it as it was.
+                let caption = edited_aux_field(p, &p.caption, caption, secret_key.as_deref())?;
+                let notes = edited_aux_field(p, &p.notes, notes, secret_key.as_deref())?;
                 if let Some(name) = &name { p.name = crate::md_sync::sync_clean_name(name); }
                 p.text = text;
                 if let Some(color) = color { p.color = color; }
@@ -603,7 +608,7 @@ pub(crate) async fn update_prompt(
                     p.media_height = h;
                     p.media_size_bytes = sz;
                 }
-                p.caption = edited_aux_field(p, &original.caption, caption, secret_key.as_deref());
+                p.caption = caption;
                 if let Some(cs) = caption_size { p.caption_size = clamp_caption_size(cs); }
                 if let Some(f) = font { p.font = canonical_font(&f); }
                 if let Some(fs) = font_size {
@@ -611,7 +616,7 @@ pub(crate) async fn update_prompt(
                 }
                 if let Some(fav) = favorite { p.favorite = fav; }
                 if let Some(t) = tags { p.tags = t; }
-                p.notes = edited_aux_field(p, &original.notes, notes, secret_key.as_deref());
+                p.notes = notes;
                 let rebind = apply_hotkey_fields(p, hotkey, hotkey_paste);
                 let clone = p.clone();
                 // Nothing reached the database - restore the pre-edit
@@ -642,6 +647,9 @@ pub(crate) async fn update_prompt(
                     return Err(save_refusal(&store));
                 }
                 staged_copies.commit();
+                if staged_copies.copy_failed {
+                    let _ = app.emit("attach-copy-failed", ());
+                }
                 // A file the user picked again is theirs now: the mark an import left on its path goes.
                 if crate::asset_scope::trust_picked_paths(&mut store.settings, &[clone.file_path.as_str(), clone.icon_path.as_str()]) {
                     save_settings(&app, &store.settings);

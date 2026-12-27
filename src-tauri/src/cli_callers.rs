@@ -144,6 +144,16 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         return 0;
     }
     let dir = resolve_dir();
+    // Declared first, so it is given back last: after the write and the folder claim.
+    let _turn = if writes_data_folder(&cmd) {
+        let Some(turn) = crate::cli::take_write_turn(&dir, crate::cli::WRITE_TURN_WAIT) else {
+            errln(format_args!("another command is still changing the data, try again"));
+            return 3;
+        };
+        Some(turn)
+    } else {
+        None
+    };
     if writes_data_folder(&cmd) && crate::db_schema_is_newer(&dir.join("data.db")) {
         errln(format_args!("{}", crate::newer_db_message()));
         return 3;
@@ -160,7 +170,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
     // Before the restore arm: a restore replaces the whole database, so a store another machine
     // holds locked must be refused for it like for every other change.
     if writes_data_folder(&cmd) && crate::DATA_DIR_READONLY.load(Ordering::Relaxed) {
-        errln(format_args!("the data folder is locked by another machine right now\n"));
+        err(format_args!("the data folder is locked by another machine right now\n"));
         return 3;
     }
     let (store, health) = load_store_headless_checked(&dir);
@@ -184,13 +194,13 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
     }
 
     if is_mutating(&cmd) && store.prompts_locked {
-        errln(format_args!("{}", locked_write_message(health.rows_unreadable)));
+        err(format_args!("{}", locked_write_message(health.rows_unreadable)));
         return 3;
     }
     // The rows loaded here are the database's: a prompts.json / settings.json beside it is taken in
     // only by the app at its next start, and would then be reconciled over this change.
     if is_mutating(&cmd) && leftover_files_beside(&dir) {
-        errln(format_args!("{LEFTOVER_FILES_MESSAGE}"));
+        err(format_args!("{LEFTOVER_FILES_MESSAGE}"));
         return 3;
     }
     if let Some(msg) = unreadable_store_message(&cmd, health.rows_unreadable, health.settings_ok) {
@@ -205,7 +215,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         Some(("autostart", Ok(_))) => match crate::autostart_command() {
             Ok(entry) => Some(entry),
             Err(e) => {
-                errln(format_args!("the Windows entry could not be read: {e}\n"));
+                err(format_args!("the Windows entry could not be read: {e}\n"));
                 return 3;
             }
         },
@@ -214,7 +224,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
     let outcome = exec(&mut store, &dir, &cmd, cwd);
     if outcome.mutated_prompts || outcome.mutated_trash || outcome.mutated_settings {
         let Some(mut conn) = db_conn_at(&dir) else {
-            errln(format_args!("could not open the store to save the change\n"));
+            err(format_args!("could not open the store to save the change\n"));
             return 3;
         };
         // Reuses the map load_store_headless() populated from the table, not an empty one:
@@ -231,7 +241,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         // Not written after a failed row write: the pair lands together or not at all.
         let settings_ok = if write_ok && outcome.mutated_settings { db_write_settings(&conn, &store.settings).is_ok() } else { true };
         if !write_ok || !settings_ok {
-            errln(format_args!("the write did not reach the database\n"));
+            err(format_args!("the write did not reach the database\n"));
             return 3;
         }
         keep_restore_point(&conn, &outcome, &store.settings);
@@ -251,7 +261,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
                     }
                     store.settings.autostart = prior_autostart;
                     let restored = db_write_settings(&conn, &store.settings).is_ok();
-                    errln(format_args!(
+                    err(format_args!(
                         "the Windows entry could not be changed{}: {e}\n",
                         if restored { "" } else { " and the setting could not be put back" }
                     ));
