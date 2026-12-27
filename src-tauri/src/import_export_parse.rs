@@ -339,7 +339,11 @@ pub(crate) fn import_sig(name: &str, text: &str, file: &str, image: &str, copy: 
     let text = text.trim_end();
     let variants = unix_line_breaks(&variants.join(VARIANT_SEP));
     let variants = variants.trim_end();
-    format!("{name}\u{1}{text}\u{1}{file}\u{1}{image}\u{1}{copy}\u{1}{variants}")
+    // One digest per field: the set is built under the store lock and must not hold a second copy
+    // of every picture.
+    let parts = [name, text, file, image, if copy { "1" } else { "0" }, variants];
+    let digests: Vec<u8> = parts.iter().flat_map(|p| crate::ffmpeg::sha256(p.as_bytes())).collect();
+    import_file_hash(&digests)
 }
 
 // An editor's UTF-8 byte-order mark is not part of the text: left in, it sticks to the first

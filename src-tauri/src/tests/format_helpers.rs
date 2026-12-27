@@ -428,9 +428,9 @@ fn parse_txt_reads_style_flags_and_sizes_with_defaults_for_bad_values() {
 // ---- Import and export: signature, byte-order mark, files ----
 
 #[test]
-fn the_import_signature_joins_fields_with_a_control_separator() {
-    assert_eq!(import_sig("n", "t", "f", "i", true, &[]), "n\u{1}t\u{1}f\u{1}i\u{1}true\u{1}");
-    assert_eq!(import_sig("n", "t", "", "", false, &["a".to_string(), "b".to_string()]), "n\u{1}t\u{1}\u{1}\u{1}false\u{1}a\n<!-- next -->\nb");
+fn the_import_signature_ignores_how_lines_break_and_what_trails_the_text() {
+    let two = ["a".to_string(), "b".to_string()];
+    assert_eq!(import_sig("n", "a\r\nb\n\n", "", "", false, &two), import_sig("n", "a\nb", "", "", false, &two));
 }
 
 #[test]
@@ -616,4 +616,10 @@ fn walking_a_missing_folder_finds_nothing() {
 fn a_json_entry_with_only_a_picture_or_a_file_is_imported() {
     let data = parse_json_data(r#"[{"image":"data:image/png;base64,AAAA"},{"file_path":"C:/a.pdf"},{}]"#).unwrap();
     assert_eq!(data.prompts.len(), 2);
+}
+
+#[test]
+fn the_import_signature_stays_small_for_a_large_picture() {
+    let picture = "A".repeat(5 * 1024 * 1024);
+    assert!(import_sig("n", "t", "", &picture, false, &[]).len() < 100);
 }
