@@ -1005,6 +1005,9 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   const inField = e.target instanceof HTMLElement && e.target.closest("input[type=search], input[type=text], select, textarea");
+  // One press removes one thing: a held Delete, or Enter held on the large view's button, must
+  // not go on through the neighbours.
+  if (e.repeat && (e.key === "Delete" || (e.key === "Enter" && e.target?.id === "mm-view-del"))) { e.preventDefault(); return; }
   if (e.key === "Escape" && !$("mm-ctx").classList.contains("hidden")) {
     closeCtx();
     if (ctxOpener?.isConnected) ctxOpener.focus();

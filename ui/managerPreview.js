@@ -323,10 +323,11 @@ export function createPreview(ctx) {
   }
 
   // After the list was reloaded: a file that is gone (deleted here or elsewhere) makes way for
-  // the one that moved into its place, and the view closes when nothing is left.
+  // the one that moved into its place, and the view closes when nothing is left. A file that
+  // merely left the filtered list stays shown, so Delete and Edit still mean that file.
   function sync() {
     if (!current) return;
-    if (!ctx.byName(current) || indexOf(current) < 0) {
+    if (!ctx.byName(current)) {
       const list = ctx.view();
       if (!list.length) { close(); return; }
       current = list[Math.min(lastAt, list.length - 1)].name;

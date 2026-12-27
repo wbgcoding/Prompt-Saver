@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- **Media manager, held keys**: holding Delete, or Enter on the large view's Delete button, removes one file instead of one after the other.
+- **Media manager, large view**: a file that changes and no longer matches the filter stays on show instead of being swapped for a neighbour.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.

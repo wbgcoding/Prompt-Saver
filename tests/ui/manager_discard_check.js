@@ -231,6 +231,50 @@ const finished = require("../finish_guard.js")();
     await newer;
   }
 
+  // A held Delete key discards one file, also across the relist that moves the focus on.
+  {
+    const sent = [];
+    let onKey = null;
+    const sb = {
+      HTMLElement: class {}, HTMLButtonElement: class {},
+      $: () => ({ classList: { contains: () => true } }),
+      preview: { isOpen: () => false },
+      document: { addEventListener: (_, fn) => { onKey = fn; }, querySelector: () => null },
+      focus: "a",
+      currentTargets: () => [sb.focus],
+      discardNames: (names) => { sent.push(...names); sb.focus = "b"; },
+    };
+    vm.createContext(sb);
+    vm.runInContext(extractBlock('document.addEventListener("keydown", (e) => {') + ");", sb);
+    const press = (key, repeat, target = {}) => {
+      let stopped = false;
+      onKey({ key, repeat, target, preventDefault: () => { stopped = true; } });
+      return stopped;
+    };
+    press("Delete", false);
+    press("Delete", true);
+    press("Delete", true);
+    check("held Delete: one file", sent, ["a"]);
+    check("held Enter on the large view's delete button clicks once", press("Enter", true, { id: "mm-view-del" }), true);
+  }
+
+  // A file that only left the filtered list stays in the large view.
+  {
+    const pv = fs.readFileSync(path.join(dir, "managerPreview.js"), "utf8").replace(/\r\n/g, "\n");
+    const from = pv.indexOf("  function sync() {");
+    const sb = { renders: 0 };
+    vm.createContext(sb);
+    vm.runInContext(`let current = "a", lastAt = 0;
+      const ctx = { byName: (n) => ({ name: n }), view: () => [{ name: "b" }] };
+      const indexOf = (n) => ctx.view().findIndex((f) => f.name === n);
+      const close = () => { current = ""; };
+      const render = () => { renders++; };
+      ${pv.slice(from, pv.indexOf("\n  }\n", from) + 4)}
+      sync();
+      globalThis.shown = current;`, sb);
+    check("filtered out: the large view keeps its file", sb.shown, "a");
+  }
+
   for (const p of problems) console.log("FAIL", p);
   finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
