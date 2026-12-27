@@ -3,6 +3,10 @@
 ### Fixed
 
 - **Grid size**: after a resize the tiles that still fit stay where they are, following the size you just came from.
+- **Failed backup, restore or import**: the job list and the taskbar show it as failed instead of finished.
+- **Storage overview**: a screenshot or recording kept as a prompt is counted once, no longer also under attachments.
+- **Open folder**: a folder with a comma in its name opens instead of another one.
+- **Duplicate search**: groups with the same score keep their order from one scan to the next.
 - **Tags**: renaming or deleting a tag no longer fails when the settings cannot be read.
 - **Cancelled jobs**: stopping an export, conversion, download or picture text run no longer says it is finished or shows 100 %.
 - **Theme editor**: a press beside the dialog, Escape, the close button, another theme in the list or an import now asks before edited colours are dropped.
