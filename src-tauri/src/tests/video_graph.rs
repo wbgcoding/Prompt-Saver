@@ -214,8 +214,9 @@ fn a_still_picture_keeps_its_chain_and_a_moving_one_loops_from_its_start() {
     assert!(still.contains("]trim=end=15.000,scale=100:80,format=rgba,colorchannelmixer=aa="), "{still}");
     assert!(!still.contains("loop") && !still.contains("transpose"), "{still}");
     let moving = image_overlay_graph(json!({"animated": true}));
-    assert!(moving.contains("]scale=100:80,format=rgba,colorchannelmixer=aa="), "{moving}");
-    assert!(moving.contains(",loop=loop=-1:size=32767,setpts=PTS-STARTPTS+10.000/TB,trim=end=15.000["), "{moving}");
+    // The loop holds the frames of the file, not the scaled ones.
+    let looped = "]loop=loop=-1:size=32767,setpts=PTS-STARTPTS+10.000/TB,trim=end=15.000,scale=100:80,format=rgba,";
+    assert!(moving.contains(looped), "{moving}");
     assert!(!moving.contains("]trim=end="), "{moving}");
 }
 
@@ -363,6 +364,158 @@ fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
     }]);
     together("late overlay sound", export("late-overlay-out.mp4", &black, overlay(&late), 6000), 3.0);
     together("overlay with a shifted clock", export("shifted-overlay-out.mp4", &black, overlay(&shifted), 6000), 3.0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// A dark 4 s recording with silent sound, the background the overlay tests lay a clip on.
+fn overlay_background(ffmpeg: &std::path::Path, dir: &std::path::Path) -> std::path::PathBuf {
+    std::fs::create_dir_all(dir).unwrap();
+    let out = dir.join("black.mp4");
+    run_ffmpeg(ffmpeg, &[
+        "-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=4", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=4",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "4",
+    ], &out);
+    out
+}
+
+// Lays a file over the background for the whole 4 s and returns the exported video.
+fn export_over(
+    ffmpeg: &std::path::Path, dir: &std::path::Path, name: &str, overlay: &std::path::Path, file_ms: u64, looping: bool,
+) -> std::path::PathBuf {
+    let src = dir.join("black.mp4");
+    let dest = dir.join(name);
+    let mut req = ExportRequest {
+        src_path: src.to_string_lossy().to_string(),
+        dest_path: dest.to_string_lossy().to_string(),
+        ops: serde_json::from_value(json!([{
+            "type": "video", "startMs": 0, "endMs": 4000, "rect": {"x": 0, "y": 0, "w": 64, "h": 64}, "opacity": 100,
+            "path": overlay, "videoDurationMs": file_ms, "hasAudio": true, "volume": 100, "loop": looping,
+        }])).unwrap(),
+        source: test_graph_source(4000, 64, 64, true),
+        lossless_copy: false,
+        copy_audio: CopyAudio::All,
+        lossless_quality: false,
+        format: "mp4".to_string(),
+        video_kbps: Some(1000),
+        trim_start_ms: None,
+        trim_end_ms: None,
+        total_ms: 60_000,
+        run: String::new(),
+        after: Default::default(),
+    };
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    req.measure_sections(ffmpeg);
+    run_editor_export(ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("the export succeeds");
+    dest
+}
+
+fn decode(ffmpeg: &std::path::Path, file: &std::path::Path, args: &[&str]) -> Vec<u8> {
+    let out = file.with_extension("raw");
+    let mut all = vec!["-i", file.to_str().unwrap()];
+    all.extend_from_slice(args);
+    run_ffmpeg(ffmpeg, &all, &out);
+    std::fs::read(out).unwrap()
+}
+
+// The loudness of each tenth of a second.
+fn sound_levels(ffmpeg: &std::path::Path, file: &std::path::Path) -> Vec<f64> {
+    let pcm = decode(ffmpeg, file, &["-vn", "-ac", "1", "-ar", "48000", "-f", "f32le"]);
+    let samples: Vec<f64> = pcm.chunks_exact(4).map(|b| f64::from(f32::from_le_bytes([b[0], b[1], b[2], b[3]]))).collect();
+    samples.chunks_exact(4800).map(|part| (part.iter().map(|s| s * s).sum::<f64>() / 4800.0).sqrt()).collect()
+}
+
+#[test]
+fn a_repeating_overlay_is_heard_in_every_pass() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-repeatsound-{}", std::process::id()));
+    overlay_background(&ffmpeg, &dir);
+    // 1 s of picture in every case; the tone starts late, outlasts the picture or ends early.
+    for (name, late, tone_s, heard) in [("late", "0.5", "0.4", (5, 9)), ("long", "0", "1.6", (0, 10)), ("short", "0", "0.4", (0, 4))] {
+        let clip = dir.join(format!("{name}.mp4"));
+        let tone = format!("sine=frequency=440:sample_rate=48000:duration={tone_s}");
+        run_ffmpeg(&ffmpeg, &[
+            "-f", "lavfi", "-i", "color=c=white:s=64x64:r=15:d=1", "-itsoffset", late, "-f", "lavfi", "-i", &tone,
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+        ], &clip);
+        let file_ms = if name == "long" { 1600 } else { 1000 };
+        let levels = sound_levels(&ffmpeg, &export_over(&ffmpeg, &dir, &format!("{name}-out.mp4"), &clip, file_ms, true));
+        for pass in 0..4 {
+            // The tenth at each edge of the tone holds the codec's ramp.
+            for tenth in 0..10 {
+                let level = levels[pass * 10 + tenth];
+                if tenth > heard.0 && tenth + 1 < heard.1 {
+                    assert!(level > 0.05, "{name}: silent in pass {pass} at tenth {tenth}: {levels:?}");
+                } else if tenth + 1 < heard.0 || tenth > heard.1 {
+                    assert!(level < 0.01, "{name}: sound in pass {pass} at tenth {tenth}: {levels:?}");
+                }
+            }
+        }
+        if name == "late" {
+            let once = sound_levels(&ffmpeg, &export_over(&ffmpeg, &dir, "once-out.mp4", &clip, file_ms, false));
+            assert!(once[6] > 0.05 && once[7] > 0.05, "{once:?}");
+            assert!(once[..4].iter().chain(&once[11..]).all(|level| *level < 0.01), "{once:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// The mean brightness of each 64x64 frame.
+fn frame_levels(ffmpeg: &std::path::Path, file: &std::path::Path) -> Vec<i64> {
+    let gray = decode(ffmpeg, file, &["-an", "-fps_mode", "passthrough", "-pix_fmt", "gray", "-f", "rawvideo"]);
+    gray.chunks_exact(4096).map(|frame| frame.iter().map(|&p| i64::from(p)).sum::<i64>() / 4096).collect()
+}
+
+#[test]
+fn a_repeating_overlay_moves_in_every_pass() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-repeatpicture-{}", std::process::id()));
+    overlay_background(&ffmpeg, &dir);
+    // 1 s that brightens frame by frame, with sound that outlasts it.
+    let clip = dir.join("ramp.mp4");
+    run_ffmpeg(&ffmpeg, &[
+        "-f", "lavfi", "-i", "nullsrc=s=64x64:r=15:d=1,geq=lum=N*16:cb=128:cr=128",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.4",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+    ], &clip);
+    let frames = frame_levels(&ffmpeg, &export_over(&ffmpeg, &dir, "ramp-out.mp4", &clip, 1400, true));
+    assert_eq!(frames.len(), 60, "{frames:?}");
+    assert!(frames[14] - frames[0] > 150, "{frames:?}");
+    for (i, level) in frames.iter().enumerate() {
+        assert!((level - frames[i % 15]).abs() <= 6, "frame {i} differs from the first pass: {frames:?}");
+    }
+    let once = frame_levels(&ffmpeg, &export_over(&ffmpeg, &dir, "ramp-once.mp4", &clip, 1400, false));
+    for i in 0..15 {
+        assert!((once[i] - frames[i]).abs() <= 6, "{once:?}");
+    }
+    // Without repeat the overlay shows for the file's 1.4 s: its last picture stands, then it is gone.
+    assert!(once[15..20].iter().all(|level| (level - once[14]).abs() <= 6), "{once:?}");
+    assert!(once[23..].iter().all(|level| *level < 30), "{once:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_overlay_picture_that_starts_late_in_its_file_shows_late() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-latepicture-{}", std::process::id()));
+    overlay_background(&ffmpeg, &dir);
+    // The sound starts at once, the white picture 0.4 s later and lasts 0.6 s.
+    let clip = dir.join("late.mp4");
+    run_ffmpeg(&ffmpeg, &[
+        "-itsoffset", "0.4", "-f", "lavfi", "-i", "color=c=white:s=64x64:r=15:d=0.6",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+    ], &clip);
+    let once = frame_levels(&ffmpeg, &export_over(&ffmpeg, &dir, "once.mp4", &clip, 1000, false));
+    assert!(once[..5].iter().all(|level| *level < 30), "white too early: {once:?}");
+    assert!(once[7..15].iter().all(|level| *level > 200), "{once:?}");
+    // Repeating, each pass keeps the file's 1 s: before its picture the last frame stands.
+    let repeated = export_over(&ffmpeg, &dir, "repeated.mp4", &clip, 1000, true);
+    let frames = frame_levels(&ffmpeg, &repeated);
+    assert!(frames[..5].iter().all(|level| *level < 30), "white too early: {frames:?}");
+    assert!(frames[7..].iter().all(|level| *level > 200), "{frames:?}");
+    let levels = sound_levels(&ffmpeg, &repeated);
+    assert!([2, 12, 22, 32, 37].iter().all(|&tenth| levels[tenth] > 0.05), "{levels:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

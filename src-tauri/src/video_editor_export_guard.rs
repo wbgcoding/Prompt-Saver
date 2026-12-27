@@ -55,6 +55,9 @@ impl ExportRequest {
         for (path, start) in self.ops.iter_mut().filter_map(EditOp::clock_start_mut) {
             *start = probe_recording_blocking(ffmpeg, Path::new(path)).map_or(0.0, |probe| probe.start_secs);
         }
+        for (path, length) in self.ops.iter_mut().filter_map(EditOp::pass_length_mut) {
+            *length = probe_picture_secs(ffmpeg, Path::new(path)).unwrap_or(0.0);
+        }
     }
 
     pub(crate) fn validated_graphs(&self, src: &Path, media_paths: &[String]) -> Result<ExportGraphs, String> {

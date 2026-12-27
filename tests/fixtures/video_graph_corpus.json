@@ -490,7 +490,7 @@
         "videoDurationMs": 3000
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];movie='C\\:/media/phone.mp4'[v5];[v5]setpts=PTS-STARTPTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v6];[v4][v6]overlay=10:20:enable='between(t,0.500,3.500)'[v7];[v7]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];movie='C\\:/media/phone.mp4'[v5];[v5]setpts=PTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v6];[v4][v6]overlay=10:20:enable='between(t,0.500,3.500)'[v7];[v7]null[vout]",
     "audio": null
   },
   {
@@ -527,7 +527,7 @@
         "rotQuarters": 0
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];movie='C\\:/media/phone.mp4'[v5];[v5]setpts=PTS-STARTPTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v6];[v4][v6]overlay=10:20:enable='between(t,0.500,3.500)'[v7];[v7]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];movie='C\\:/media/phone.mp4'[v5];[v5]setpts=PTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v6];[v4][v6]overlay=10:20:enable='between(t,0.500,3.500)'[v7];[v7]null[vout]",
     "audio": null
   },
   {
@@ -564,7 +564,7 @@
         "rotQuarters": 1
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]transpose=cclock[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=cclock[v9];[v9]setpts=PTS-STARTPTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]transpose=cclock[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=cclock[v9];[v9]setpts=PTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
     "audio": null
   },
   {
@@ -601,7 +601,7 @@
         "rotQuarters": 2
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]hflip,vflip[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]hflip,vflip[v9];[v9]setpts=PTS-STARTPTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]hflip,vflip[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]hflip,vflip[v9];[v9]setpts=PTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
     "audio": null
   },
   {
@@ -638,7 +638,7 @@
         "rotQuarters": 3
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]transpose=clock[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=clock[v9];[v9]setpts=PTS-STARTPTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]transpose=clock[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=clock[v9];[v9]setpts=PTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
     "audio": null
   },
   {
@@ -675,7 +675,7 @@
         "rotQuarters": 4
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];movie='C\\:/media/phone.mp4'[v5];[v5]setpts=PTS-STARTPTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v6];[v4][v6]overlay=10:20:enable='between(t,0.500,3.500)'[v7];[v7]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v4];movie='C\\:/media/phone.mp4'[v5];[v5]setpts=PTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v6];[v4][v6]overlay=10:20:enable='between(t,0.500,3.500)'[v7];[v7]null[vout]",
     "audio": null
   },
   {
@@ -712,7 +712,7 @@
         "rotQuarters": -1
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]transpose=clock[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=clock[v9];[v9]setpts=PTS-STARTPTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/Video Demo/it'\\\\\\''s 日本.mp4'[v2];[v2]transpose=clock[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=clock[v9];[v9]setpts=PTS+0.500/TB,trim=end=3.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.500,3.500)'[v8];[v8]null[vout]",
     "audio": null
   },
   {
@@ -749,7 +749,7 @@
         "rotQuarters": 3
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/media/clip.mp4'[v2];[v2]transpose=cclock[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=clock[v9];[v9]setpts=PTS-STARTPTS+0.000/TB,trim=end=3.000,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.000,3.000)'[v8];[v8]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS,setsar=1[v1];movie='C\\:/media/clip.mp4'[v2];[v2]transpose=cclock[v4];[v4]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=3.000,trim=duration=3.000,scale=iw*sar:ih,scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,setpts=PTS-STARTPTS[v3];[v1][v3]concat=n=2:v=1:a=0[v5];movie='C\\:/media/phone.mp4'[v6];[v6]transpose=clock[v9];[v9]setpts=PTS+0.000/TB,trim=end=3.000,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v7];[v5][v7]overlay=10:20:enable='between(t,0.000,3.000)'[v8];[v8]null[vout]",
     "audio": null
   },
   {
@@ -1681,7 +1681,7 @@
         "volume": 50.5
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]setpts=PTS/0.5[v2];movie='C\\:/media/phone.mp4'[v3];[v3]setpts=PTS-STARTPTS+4.000/TB,trim=end=8.000,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=0.63[v4];[v2][v4]overlay=10:20:enable='between(t,4.000,8.000)'[v5];[v5]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]setpts=PTS/0.5[v2];movie='C\\:/media/phone.mp4'[v3];[v3]setpts=PTS+4.000/TB,trim=end=8.000,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=0.63[v4];[v2][v4]overlay=10:20:enable='between(t,4.000,8.000)'[v5];[v5]null[vout]",
     "audio": "[0:a:0]aresample=async=1:first_pts=0,atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS,apad,asetpts=N/SR/TB,atrim=0:20.000[a0];[a0]volume=1.00[a1];[a1]atempo=0.5[a2];amovie='C\\:/media/phone.mp4'[a3];[a3]aresample=48000,aformat=channel_layouts=stereo,aresample=async=1:first_pts=0,atrim=0:4.000,asetpts=PTS-STARTPTS,adelay=4000|4000,volume=0.51[a4];[a2][a4]amix=inputs=2:normalize=0[aout]"
   },
   {
@@ -1719,7 +1719,7 @@
         "volume": 50.5
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/phone.mp4'[v2];[v2]setpts=PTS-STARTPTS+2.000/TB,trim=end=6.000,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=0.63[v3];[v1][v3]overlay=10:20:enable='between(t,2.000,6.000)'[v4];[v4]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];movie='C\\:/media/phone.mp4'[v2];[v2]setpts=PTS+2.000/TB,trim=end=6.000,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=0.63[v3];[v1][v3]overlay=10:20:enable='between(t,2.000,6.000)'[v4];[v4]null[vout]",
     "audio": "[0:a:0]aresample=async=1:first_pts=0,atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS,apad,asetpts=N/SR/TB,atrim=0:20.000[a0];[a0]volume=1.00[a1];amovie='C\\:/media/phone.mp4'[a2];[a2]aresample=48000,aformat=channel_layouts=stereo,aresample=async=1:first_pts=0,atrim=0:4.000,asetpts=PTS-STARTPTS,adelay=2000|2000,volume=0.51[a3];[a1][a3]amix=inputs=2:normalize=0[aout]"
   },
   {
@@ -1757,7 +1757,7 @@
         "volume": 50.5
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]setpts=PTS/2[v2];movie='C\\:/media/phone.mp4'[v3];[v3]setpts=PTS-STARTPTS+1.000/TB,trim=end=5.000,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=0.63[v4];[v2][v4]overlay=10:20:enable='between(t,1.000,5.000)'[v5];[v5]null[vout]",
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]setpts=PTS/2[v2];movie='C\\:/media/phone.mp4'[v3];[v3]setpts=PTS+1.000/TB,trim=end=5.000,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=0.63[v4];[v2][v4]overlay=10:20:enable='between(t,1.000,5.000)'[v5];[v5]null[vout]",
     "audio": "[0:a:0]aresample=async=1:first_pts=0,atrim=start=0.000:end=20.000,asetpts=PTS-STARTPTS,apad,asetpts=N/SR/TB,atrim=0:20.000[a0];[a0]volume=1.00[a1];[a1]atempo=2[a2];amovie='C\\:/media/phone.mp4'[a3];[a3]aresample=48000,aformat=channel_layouts=stereo,aresample=async=1:first_pts=0,atrim=0:4.000,asetpts=PTS-STARTPTS,adelay=1000|1000,volume=0.51[a4];[a2][a4]amix=inputs=2:normalize=0[aout]"
   },
   {
@@ -1840,8 +1840,8 @@
         "outMs": 2200
       }
     ],
-    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,split=2[v1][v2];[v1]trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v3];[v2]trim=start=2.000:end=20.000,setpts=PTS-STARTPTS[v4];[v3][v4]concat=n=2:v=1:a=0[v5];[v5]setpts=PTS/2[v6];movie='C\\:/media/phone.mp4':loop=3[v7];[v7]setpts=PTS-STARTPTS+1.750/TB,trim=end=9.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v8];[v6][v8]overlay=10:20:enable='between(t,1.750,9.500)'[v9];movie='C\\:/media/phone.mp4'[v10];[v10]setpts=PTS-STARTPTS+0.000/TB,trim=end=1.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v11];[v9][v11]overlay=10:20:enable='between(t,0.000,1.500)'[v12];[v12]fade=t=in:st=0:d=0.500[v13];[v13]fade=t=out:st=7.300:d=2.200[v14];[v14]null[vout]",
-    "audio": "[0:a:1]aresample=async=1:first_pts=0,asplit=2[a0][a1];[a0]atrim=start=0.000:end=1.000,asetpts=PTS-STARTPTS,apad,asetpts=N/SR/TB,atrim=0:1.000[a2];[a1]atrim=start=2.000:end=20.000,asetpts=PTS-STARTPTS,apad,asetpts=N/SR/TB,atrim=0:18.000[a3];[a2][a3]concat=n=2:v=0:a=1[a4];[a4]volume=1.00[a5];[a5]atempo=2[a6];[a6]afade=t=in:st=0:d=0.500[a7];[a7]afade=t=out:st=7.300:d=2.200[a8];amovie='C\\:/media/phone.mp4':loop=3[a9];[a9]aresample=48000,aformat=channel_layouts=stereo,aresample=async=1:first_pts=0,atrim=0:7.750,asetpts=PTS-STARTPTS,adelay=1750|1750,volume=2.00[a10];[a10]afade=t=in:st=0:d=0.500[a11];[a11]afade=t=out:st=7.300:d=2.200[a12];amovie='C\\:/media/phone.mp4'[a13];[a13]aresample=48000,aformat=channel_layouts=stereo,aresample=async=1:first_pts=0,atrim=0:1.500,asetpts=PTS-STARTPTS,adelay=0|0,volume=0.60[a14];[a14]afade=t=in:st=0:d=0.500[a15];[a15]afade=t=out:st=7.300:d=2.200[a16];[a8][a12][a16]amix=inputs=3:normalize=0[aout]"
+    "video": "[0:v]fps=29.97:start_time=0,tpad=stop_mode=clone:stop_duration=20.000,split=2[v1][v2];[v1]trim=start=0.000:end=1.000,setpts=PTS-STARTPTS[v3];[v2]trim=start=2.000:end=20.000,setpts=PTS-STARTPTS[v4];[v3][v4]concat=n=2:v=1:a=0[v5];[v5]setpts=PTS/2[v6];movie='C\\:/media/phone.mp4':loop=3[v7];[v7]setpts='st(0,ld(0)+lt(PTS,PREV_INPTS));PTS+ld(0)*3.000000/TB+1.750/TB',trim=end=9.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v8];[v6][v8]overlay=10:20:enable='between(t,1.750,9.500)'[v9];movie='C\\:/media/phone.mp4'[v10];[v10]setpts=PTS+0.000/TB,trim=end=1.500,scale=iw*sar:ih,scale=200:100:force_original_aspect_ratio=decrease,pad=200:100:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa=1.00[v11];[v9][v11]overlay=10:20:enable='between(t,0.000,1.500)'[v12];[v12]fade=t=in:st=0:d=0.500[v13];[v13]fade=t=out:st=7.300:d=2.200[v14];[v14]null[vout]",
+    "audio": "[0:a:1]aresample=async=1:first_pts=0,asplit=2[a0][a1];[a0]atrim=start=0.000:end=1.000,asetpts=PTS-STARTPTS,apad,asetpts=N/SR/TB,atrim=0:1.000[a2];[a1]atrim=start=2.000:end=20.000,asetpts=PTS-STARTPTS,apad,asetpts=N/SR/TB,atrim=0:18.000[a3];[a2][a3]concat=n=2:v=0:a=1[a4];[a4]volume=1.00[a5];[a5]atempo=2[a6];[a6]afade=t=in:st=0:d=0.500[a7];[a7]afade=t=out:st=7.300:d=2.200[a8];amovie='C\\:/media/phone.mp4'[a9];[a9]aresample=48000,aformat=channel_layouts=stereo,aresample=async=1:first_pts=0,apad,atrim=end_sample=144000,asetpts=N/SR/TB,aloop=loop=2:size=144000,asetpts=N/SR/TB,atrim=0:7.750,asetpts=PTS-STARTPTS,adelay=1750|1750,volume=2.00[a10];[a10]afade=t=in:st=0:d=0.500[a11];[a11]afade=t=out:st=7.300:d=2.200[a12];amovie='C\\:/media/phone.mp4'[a13];[a13]aresample=48000,aformat=channel_layouts=stereo,aresample=async=1:first_pts=0,atrim=0:1.500,asetpts=PTS-STARTPTS,adelay=0|0,volume=0.60[a14];[a14]afade=t=in:st=0:d=0.500[a15];[a15]afade=t=out:st=7.300:d=2.200[a16];[a8][a12][a16]amix=inputs=3:normalize=0[aout]"
   },
   {
     "name": "suppressed overlay windows",

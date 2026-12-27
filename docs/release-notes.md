@@ -1,5 +1,11 @@
 ## Unreleased
 
+### Fixed
+
+- **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
+- **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
+- **Animated picture overlay**: exporting a small animation drawn large needs far less memory.
+
 ### Changed
 
 - **MIT License**: Prompt Saver is now open source. You may use, change, share and sell it, as long as the license text stays with it.
