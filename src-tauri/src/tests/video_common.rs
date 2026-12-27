@@ -78,6 +78,7 @@ pub(super) fn ffmpeg_format_and_video_codec(ffmpeg: &Path, path: &Path) -> (Stri
 pub(super) fn run_format_export(ffmpeg: &Path, src: &Path, dest: &Path, format: &str) -> String {
     let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: Vec::new(),
@@ -153,6 +154,7 @@ pub(super) fn run_editor_export(
 pub(super) fn run_overlay_export(ffmpeg: &Path, src: &Path, dest: &Path, source: GraphSource, edit: EditOp) {
     let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: vec![edit],
@@ -253,6 +255,7 @@ pub(super) fn raw_frame_of_graph(ffmpeg: &Path, src: &Path, graph: &str) -> Vec<
 
 pub(super) fn copy_request(copy_audio: CopyAudio, ops: Vec<EditOp>, lossless_copy: bool) -> ExportRequest {
     ExportRequest {
+        draft: None,
         src_path: String::new(),
         dest_path: String::new(),
         ops,

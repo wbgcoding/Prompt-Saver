@@ -1676,6 +1676,7 @@ export default {
     errDataMoveBusy: "データフォルダーはすでに移動中です。",
     errDataMoveJobs: "バックグラウンド処理がまだ実行中です。完了してからデータフォルダーを移動してください。",
     errDataMoveDemo: "データフォルダーを変更する前にデモを終了してください。",
+    errDataMoveForeign: "移動先のフォルダーには別の Prompt Saver ライブラリのファイルがすでにあります。空のフォルダーを選んでください。何も移動されていません。",
     errToolStart: "動画ツールを起動できませんでした",
     errFfmpegTimeout: "ffmpeg が時間内に応答しませんでした。ファイルが低速なドライブ、または接続が切れたドライブにありませんか？",
     errMicMux: "マイクのトラックを追加できませんでした",

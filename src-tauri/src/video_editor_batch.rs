@@ -33,6 +33,7 @@ pub(crate) fn run_batch_job_blocking(
     let audio = if format == "gif" { None } else { batch_mic_graph(count_audio_streams(ffmpeg, &src), &src) };
     let graphs = ExportGraphs { audio, ..Default::default() };
     let req = ExportRequest {
+        draft: None,
         src_path: src_path.to_string(),
         dest_path: dest_path.to_string(),
         ops: Vec::new(),

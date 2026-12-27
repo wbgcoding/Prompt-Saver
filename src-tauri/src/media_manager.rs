@@ -133,7 +133,8 @@ pub(crate) fn unread_folder(err: &std::io::Error, dir: &Path, default: &Path) ->
     if err.kind() == std::io::ErrorKind::NotFound && path_matches_configured_dir(dir, default) {
         return Ok(());
     }
-    Err(format!("folder-unreachable:{}", dir.display()))
+    let path = dir.display();
+    Err(format!("folder-unreachable:{path}"))
 }
 
 pub(crate) fn folder_reachable(dir: &Path, default: &Path) -> Result<(), String> {
@@ -478,7 +479,10 @@ pub(crate) fn list_discarded_in(kind: MediaKind, root: &Path) -> Result<Vec<Disc
             folder_reachable(root, &default_media_dir(kind))?;
             Vec::new()
         }
-        Err(_) => return Err(format!("folder-unreachable:{}", root.display())),
+        Err(_) => {
+            let path = root.display();
+            return Err(format!("folder-unreachable:{path}"));
+        }
     };
     Ok(files.into_iter().map(|f| DiscardedRecording { name: f.name, size: f.size }).collect())
 }

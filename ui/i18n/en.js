@@ -1683,6 +1683,7 @@ export default {
     errDataMoveBusy: "The data folder is already being moved.",
     errDataMoveJobs: "Background jobs are still running. Move the data folder when they are done.",
     errDataMoveDemo: "Leave the demo before changing the data folder.",
+    errDataMoveForeign: "The target folder already holds files of another Prompt Saver library. Pick an empty folder; nothing was moved.",
     errToolStart: "The video tool could not be started",
     errFfmpegTimeout: "ffmpeg did not respond in time. Is the file on a slow or disconnected drive?",
     errMicMux: "The microphone track could not be added",

@@ -147,6 +147,7 @@ if (!startExportBody.includes('if (!stillHere()) $("ve-export-progress-row").cla
   const box = {
     VE: { editStateKeepOn: true, src: "a.mp4", ops: [{ tool: "trim" }], baseOps: [], editStateSize: 5, editStateMtime: 1, dirty: false },
     invoke: async (cmd) => { saved.push(cmd); },
+    editStateText: () => "{}",
     JSON,
   };
   vm.createContext(box);

@@ -6,6 +6,7 @@ import { confirmDialog } from "./dialog.js";
 import { exportFormat, exportQuality, effectiveSize, scaleTarget, exportOperations, exportGraphSource, copyAudioMode, isLosslessCopy } from "./videoGraph.js";
 import { $, clamp, ETA_MIN_PCT, ETA_MIN_SECS, EXPORT_KBPS, fmtTime, formatExt, invoke, LANG, showExportErrorDetails, SILENT_FORMAT_LENGTH_WARN_MS, SILENT_FORMATS, t, toast, VE } from "./videoCore.js";
 import { keptSegments, totalOutMs } from "./videoTimeline.js";
+import { editStateText } from "./videoLoad.js";
 import { updateAudioLabels } from "./videoPanels.js";
 
 // ---------------------------------------------------------------- export
@@ -214,6 +215,8 @@ export async function startExport(toClipboard) {
   const gen = VE.loadGen;
   const rev = VE.rev;
   const src = VE.src;
+  // The backend drops a stored draft that holds just these edits, also when the editor is gone.
+  const draft = toClipboard ? null : editStateText();
   const stillHere = () => VE.loadGen === gen;
   // Sent with the request and handed back with every progress tick of this export.
   const run = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -267,6 +270,7 @@ export async function startExport(toClipboard) {
         run,
         // Done by the backend once the file is in place, so closing the editor meanwhile loses neither.
         after: { clipboard: toClipboard, tile: !toClipboard && $("ve-export-tile").checked },
+        draft,
       };
       // A stream copy has no bitrate-based estimate to check against (see
       // estimate_export_bytes): skipped the same way its size note above is.

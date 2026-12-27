@@ -1676,6 +1676,7 @@ export default {
     errDataMoveBusy: "La carpeta de datos ya se está moviendo.",
     errDataMoveJobs: "Aún hay tareas en segundo plano. Mueve la carpeta de datos cuando terminen.",
     errDataMoveDemo: "Sal de la demo antes de cambiar la carpeta de datos.",
+    errDataMoveForeign: "La carpeta de destino ya contiene archivos de otra biblioteca de Prompt Saver. Elige una carpeta vacía; no se ha movido nada.",
     errToolStart: "No se pudo iniciar la herramienta de vídeo",
     errFfmpegTimeout: "ffmpeg no respondió a tiempo. ¿El archivo está en una unidad lenta o desconectada?",
     errMicMux: "No se pudo añadir la pista del micrófono",

@@ -1676,6 +1676,7 @@ export default {
     errDataMoveBusy: "De gegevensmap wordt al verplaatst.",
     errDataMoveJobs: "Er lopen nog achtergrondtaken. Verplaats de gegevensmap als ze klaar zijn.",
     errDataMoveDemo: "Verlaat eerst de demo voordat je de gegevensmap wijzigt.",
+    errDataMoveForeign: "De doelmap bevat al bestanden van een andere Prompt Saver-bibliotheek. Kies een lege map; er is niets verplaatst.",
     errToolStart: "Het videohulpprogramma kon niet worden gestart",
     errFfmpegTimeout: "ffmpeg reageerde niet op tijd. Staat het bestand op een trage of losgekoppelde schijf?",
     errMicMux: "Het microfoonspoor kon niet worden toegevoegd",

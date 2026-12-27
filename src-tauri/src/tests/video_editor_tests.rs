@@ -614,6 +614,7 @@ fn an_odd_sized_source_exports_to_mp4_once_an_edit_forces_a_re_encode() {
     assert!(status.success());
     let dest = dir.join("out.mp4");
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: vec![crate::video_graph::EditOp::Speed { rate: 1.0, pitch: None }],
@@ -988,6 +989,7 @@ fn a_ten_bit_or_full_colour_source_comes_out_as_eight_bit_four_two_zero() {
         for (format, lossless_quality) in [("mp4", false), ("mp4", true), ("webm", false), ("webm", true), ("avi", false)] {
             let dest = dir.join(format!("out-{}-{lossless_quality}.{format}", size.0));
             let req = ExportRequest {
+                draft: None,
                 src_path: src.to_string_lossy().to_string(),
                 dest_path: dest.to_string_lossy().to_string(),
                 ops: vec![crate::video_graph::EditOp::Speed { rate: 1.0, pitch: None }],

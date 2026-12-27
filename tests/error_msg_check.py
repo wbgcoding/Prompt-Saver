@@ -22,7 +22,7 @@ ALLOW = {
         "no adapter", "worker gone", "the worker failed", "{reason:?}", "no Vulkan device for the adapter",
     ],
     "the caller branches on the code and shows its own text": [
-        "canceled", "cancelled", "update-cancelled", "focus-failed", "no-target", "import-changed",
+        "canceled", "cancelled", "edit-conflict", "update-cancelled", "focus-failed", "no-target", "import-changed",
         "ocr-no-language", "ocr-index-busy", "voice-no-language", "voice-busy", "voice-online-required", "voice-failed",
         "recording-too-young-to-continue", "not-media", "no-source",
         "sync-backup-failed: {e}", "sync-write-failed: {failed}", "too-large:{}",
@@ -54,7 +54,7 @@ ALLOW = {
     ],
     "raw reason for the crash log or the technical details row, wrapped in a mapped code": [
         "serialize failed", "write failed ({:?})", "timeout",
-        "copy {sub}/: {e}", "the new folder lies inside {sub}/, which has to be copied",
+        "copy {sub}/: {e}", "copy backups/: {e}", "copy store: {e}", "{f}: {e}", "the new folder lies inside {sub}/, which has to be copied",
         "the new folder lies inside backups/, which the cleanup deletes",
         "the stored prompts are unreadable and cannot be rewritten",
         "the updated paths could not be saved",

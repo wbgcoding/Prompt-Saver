@@ -130,6 +130,7 @@ fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 4, "64x48");
     let dest = dir.join("out.mp4");
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: Vec::new(),
@@ -163,6 +164,7 @@ fn export_video_real_ffmpeg_crops_via_the_v_output_label() {
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: vec![test_edit_op(serde_json::json!({"type":"crop","rect":{"x":0,"y":0,"w":32,"h":32}}))],
@@ -195,6 +197,7 @@ fn export_video_real_ffmpeg_scales_to_the_requested_dimensions() {
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
     let req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: vec![EditOp::Scale { w: 32, h: 24 }],

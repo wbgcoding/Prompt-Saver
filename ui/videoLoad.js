@@ -32,6 +32,9 @@ export function armEditStateAutosave() {
   editStateTimer = setInterval(saveEditStateNow, EDIT_STATE_SAVE_SECS * 1000);
 }
 
+// What a draft of the current edits holds.
+export const editStateText = () => JSON.stringify({ v: 1, ops: VE.ops.filter((o) => o.tool !== "removal"), audio: VE.audio });
+
 // Answers false when there are edits that could not be stored. The autosave timer tries again on
 // its next tick; a close or a source switch has no next tick and must not go on.
 export async function saveEditStateNow() {
@@ -52,7 +55,7 @@ export async function saveEditStateNow() {
       target: VE.src,
       size: VE.editStateSize,
       mtime: VE.editStateMtime,
-      ops: JSON.stringify({ v: 1, ops: VE.ops.filter((o) => o.tool !== "removal"), audio: VE.audio }),
+      ops: editStateText(),
     });
     return true;
   } catch (_) {

@@ -895,7 +895,8 @@ TAG_REMOVE = """
     editor.openModal({ mode: 'create', title: 'New', tags: ['Alpha', 'Beta'] });
     await sleep(500);
     $('modal-advanced-head').click();
-    await sleep(500);
+    await sleep(300);
+    for (let i = 0; i < 40 && document.getAnimations().length; i++) await sleep(100);  // a moving section takes no press
     const xs = [...document.querySelectorAll('#modal-tag-chips .tag-x')];
     if (xs.length !== 2) errs.push('tag x: expected 2 chips, found ' + xs.length);
     for (const x of xs) {

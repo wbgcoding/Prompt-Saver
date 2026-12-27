@@ -1676,6 +1676,7 @@ export default {
     errDataMoveBusy: "A pasta de dados já está sendo movida.",
     errDataMoveJobs: "Ainda há tarefas em segundo plano. Mova a pasta de dados quando terminarem.",
     errDataMoveDemo: "Saia da demonstração antes de mudar a pasta de dados.",
+    errDataMoveForeign: "A pasta de destino já contém arquivos de outra biblioteca do Prompt Saver. Escolha uma pasta vazia; nada foi movido.",
     errToolStart: "Não foi possível iniciar a ferramenta de vídeo",
     errFfmpegTimeout: "O ffmpeg não respondeu a tempo. O arquivo está em uma unidade lenta ou desconectada?",
     errMicMux: "Não foi possível adicionar a faixa do microfone",

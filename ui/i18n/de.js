@@ -1683,6 +1683,7 @@ export default {
     errDataMoveBusy: "Der Datenordner wird gerade schon verschoben.",
     errDataMoveJobs: "Hintergrundaufgaben laufen noch. Verschiebe den Datenordner, wenn sie fertig sind.",
     errDataMoveDemo: "Beende zuerst die Demo, dann kannst du den Datenordner wechseln.",
+    errDataMoveForeign: "Im Zielordner liegen schon Dateien einer anderen Prompt-Saver-Bibliothek. Wähle einen leeren Ordner, es wurde nichts verschoben.",
     errToolStart: "Das Videowerkzeug konnte nicht gestartet werden",
     errFfmpegTimeout: "ffmpeg hat nicht rechtzeitig geantwortet. Liegt die Datei auf einem langsamen oder getrennten Laufwerk?",
     errMicMux: "Die Mikrofonspur konnte nicht hinzugefügt werden",
