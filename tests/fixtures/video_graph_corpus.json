@@ -280,7 +280,8 @@
         "h": 900
       }
     ],
-    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]scale=1500:900[v2];[v2]scale='min(iw,1280)':'min(ih,1280)':force_original_aspect_ratio=decrease[v3];[v3]fps=15,split[v4][v5];[v4]palettegen=stats_mode=diff[v6];[v5][v6]paletteuse=dither=bayer[vout]",
+    "video": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]scale=1500:900[v2];[v2]scale='min(iw,1280)':'min(ih,1280)':force_original_aspect_ratio=decrease[v3];[v3]fps=15[v4];[v4][1:v]paletteuse=dither=bayer[vout]",
+    "palette": "[0:v]fps=29.97,trim=start=0.000:end=20.000,setpts=PTS-STARTPTS[v1];[v1]scale=1500:900[v2];[v2]scale='min(iw,1280)':'min(ih,1280)':force_original_aspect_ratio=decrease[v3];[v3]fps=15[v4];[v4]split[v5][v6];[v5]palettegen=stats_mode=diff[vout];[v6]null[vtick]",
     "audio": null
   },
   {

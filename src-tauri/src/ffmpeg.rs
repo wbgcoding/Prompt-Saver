@@ -1270,6 +1270,48 @@ pub(crate) fn run_ffmpeg_to_staged(
     Ok(staged)
 }
 
+// A GIF's palette is known only after the last frame. Made and applied in one graph, every decoded
+// frame waits in memory for it, so a first pass writes the palette to a picture and a second one
+// applies it. The palette graph ends in [vout] and [vtick]; the second goes nowhere and is there
+// because ffmpeg reports no position while it writes a single picture. The GIF graph takes the
+// palette as input 1 and ends in [vout]. Each pass fills half of the reported time.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_gif_to_staged(
+    ffmpeg: &Path,
+    src: &Path,
+    dst: &Path,
+    input_args: &[String],
+    limit_args: &[String],
+    palette_graph: &[String],
+    gif_graph: &[String],
+    is_cancelled: impl Fn() -> bool,
+    mut on_progress: impl FnMut(u32),
+) -> Result<PathBuf, String> {
+    let mut args = palette_graph.to_vec();
+    args.extend_from_slice(limit_args);
+    args.extend(["-map", "[vtick]", "-f", "null", "-"].map(String::from));
+    args.extend_from_slice(limit_args);
+    args.extend(["-map", "[vout]", "-frames:v", "1", "-update", "1"].map(String::from));
+    let mut half = 0;
+    let palette = run_ffmpeg_to_staged(ffmpeg, src, &dst.with_extension("png"), input_args, &args, &is_cancelled, |ms| {
+        half = half.max(ms / 2);
+        on_progress(half);
+    })?;
+    // The first run dropped the picture from the journal; it is still a leftover until the GIF is done.
+    if let Some(journal) = EXPORT_JOURNAL.get() {
+        export_journal_add(journal, &palette);
+    }
+    // png_pipe reads the one file as named: a "%" in a folder name is not taken for a number pattern.
+    let mut args: Vec<String> = ["-f", "png_pipe", "-i"].map(String::from).to_vec();
+    args.push(palette.to_string_lossy().to_string());
+    args.extend_from_slice(gif_graph);
+    args.extend_from_slice(limit_args);
+    args.extend(["-map", "[vout]"].map(String::from));
+    let staged = run_ffmpeg_to_staged(ffmpeg, src, dst, input_args, &args, &is_cancelled, |ms| on_progress(half.saturating_add(ms / 2)));
+    remove_filter_script(&palette);
+    staged
+}
+
 // The name a conversion writes to. A different file already holding `dst` (an earlier rec.webm
 // beside rec.mp4) is never replaced: the result gets `<stem>-1.<ext>`, `-2` and so on. The
 // source's own path stays as it is, since the lossless mp4 pass replaces it in place.
@@ -1323,21 +1365,27 @@ pub(crate) fn convert_recording_blocking(
         "webm" => {
             args.extend(["-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0", "-c:a", "libopus"].map(String::from));
         }
-        "gif" => {
-            // Capped at 30s, palette-quantised, no audio: a straight per-frame GIF encode is huge and
-            // visibly banded.
-            args.extend([
-                "-t", "30", "-an", "-vf",
-                "fps=15,scale=iw:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer",
-            ].map(String::from));
-        }
+        // Its two passes bring their own arguments.
+        "gif" => {}
         // avi: the mp4 codec family in a container older programs handle better.
         "avi" => {
             args.extend(["-c:v", "mpeg4", "-q:v", "5", "-c:a", "libmp3lame", "-b:a", "192k"].map(String::from));
         }
         _ => unreachable!(),
     }
-    let staged = match run_ffmpeg_to_staged(ffmpeg, src, &dst, &[], &args, is_cancelled, &mut on_progress) {
+    let result = if format == "gif" {
+        // Capped at 30s, palette-quantised, no audio: a straight per-frame GIF encode is huge and
+        // visibly banded.
+        let cap = ["-t", "30"].map(String::from);
+        let picture = "[0:v:0]fps=15,scale=iw:-1:flags=lanczos";
+        let graph = |rest: String| ["-filter_complex".to_string(), format!("{picture}{rest}")];
+        let palette = graph(",split[a][b];[a]palettegen=stats_mode=diff[vout];[b]null[vtick]".to_string());
+        let gif = graph("[v];[v][1:v]paletteuse=dither=bayer[vout]".to_string());
+        run_gif_to_staged(ffmpeg, src, &dst, &[], &cap, &palette, &gif, is_cancelled, &mut on_progress)
+    } else {
+        run_ffmpeg_to_staged(ffmpeg, src, &dst, &[], &args, is_cancelled, &mut on_progress)
+    };
+    let staged = match result {
         Ok(p) => p,
         Err(e) => {
             append_crash_log(&format!("recording convert failed ({format}): {}", ffmpeg_error_log_text(&e)));

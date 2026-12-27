@@ -135,6 +135,21 @@ fn convert_recording_real_ffmpeg_gif_keeps_a_source_that_cannot_be_moved_aside()
     let _ = fs::remove_dir_all(&dir);
 }
 
+// The palette pass carries the same 30 second cap as the pass that writes the GIF.
+#[test]
+fn convert_recording_real_ffmpeg_a_long_gif_stops_at_thirty_seconds_and_leaves_no_palette() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-convtest-gif-long-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 40, "64x64");
+    let out = convert_recording_blocking(&ffmpeg, &src, "gif", false, &dir, || false, |_| {}).expect("conversion should succeed");
+    let secs = ffmpeg_stream_duration_secs(&ffmpeg, Path::new(&out), "0:v");
+    assert!((29.5..=30.5).contains(&secs), "{secs}");
+    let left: Vec<_> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name()).filter(|n| n.to_string_lossy().starts_with(".export-")).collect();
+    assert!(left.is_empty(), "{left:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn convert_recording_real_ffmpeg_lossless_replaces_the_source_in_place() {
     let Some(ffmpeg) = test_ffmpeg() else { return };

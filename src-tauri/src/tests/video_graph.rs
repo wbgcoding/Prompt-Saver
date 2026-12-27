@@ -12,6 +12,7 @@ struct Case {
     source: GraphSource,
     ops: Vec<EditOp>,
     video: Option<String>,
+    palette: Option<String>,
     audio: Option<String>,
 }
 
@@ -29,6 +30,7 @@ fn export_graphs_match_the_editor_corpus_byte_for_byte() {
             Some(mode) => panic!("unknown copy mode in corpus: {mode}"),
         };
         assert_eq!(graphs.video, case.video, "{} video", case.name);
+        assert_eq!(graphs.palette, case.palette, "{} palette", case.name);
         assert_eq!(graphs.audio, case.audio, "{} audio", case.name);
     }
 }
@@ -216,4 +218,13 @@ fn a_turned_picture_is_righted_before_it_is_scaled() {
     let graph = image_overlay_graph(json!({"rotQuarters": 3}));
     let turn = graph.find("transpose=clock").expect("turned");
     assert!(turn < graph.find("scale=100:80").unwrap(), "{graph}");
+}
+
+// A palette made and applied in one graph holds every frame in memory until the last one is in.
+#[test]
+fn a_gif_graph_never_makes_and_applies_the_palette_at_once() {
+    let source: GraphSource = serde_json::from_value(json!({"durationMs": 5000, "width": 1280, "height": 720, "fps": 30})).unwrap();
+    let built = build_graphs(&source, &[], "gif", "C:/fonts").unwrap();
+    let video = built.video.unwrap();
+    assert!(video.contains("paletteuse") && !video.contains("palettegen"), "{video}");
 }

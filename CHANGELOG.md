@@ -132,6 +132,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Folder sync** keeps a copy before it replaces a damaged prompt file, or a text in the app that the folder never had, also with history switched off.
 - **Folder sync** no longer overwrites newer files with older text after only the prompts or only the settings were restored or imported from a backup.
 - **Videos and the data folder**: converting or cropping a recording keeps every audio track and the files that belong to it, the data folder waits until a video is finished before it moves, and the taskbar icon no longer stays red after a failed job.
+- **Long GIF exports**: saving a recording or video as a GIF now needs only a fraction of the memory, so longer clips no longer slow down or stall the computer.
 
 <!-- release-notes:end -->
 

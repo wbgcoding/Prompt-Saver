@@ -31,7 +31,7 @@ pub(crate) fn run_batch_job_blocking(
     // A whole-recording export still carries the microphone, mixed into one stream as the
     // editor's own copy does, because most players only play the first audio track.
     let audio = if format == "gif" { None } else { batch_mic_graph(count_audio_streams(ffmpeg, &src), &src) };
-    let graphs = ExportGraphs { audio, video: None };
+    let graphs = ExportGraphs { audio, ..Default::default() };
     let req = ExportRequest {
         src_path: src_path.to_string(),
         dest_path: dest_path.to_string(),

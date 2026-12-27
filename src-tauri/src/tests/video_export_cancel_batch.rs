@@ -392,3 +392,60 @@ fn export_video_real_ffmpeg_copy_with_a_mic_track_leaves_one_audible_stream() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A GIF runs in two passes: the palette picture of the first and the staged files of both must go
+// when a cancel arrives in either one. The folder name holds a % pattern, which the palette input
+// must take literally.
+#[test]
+fn export_video_real_ffmpeg_gif_cancel_in_either_pass_leaves_no_files() {
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-exporttest-gifcancel %03d {}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 6, "960x720");
+    let dest = dir.join("out.gif");
+    let req = ExportRequest {
+        src_path: src.to_string_lossy().to_string(),
+        dest_path: dest.to_string_lossy().to_string(),
+        ops: Vec::new(),
+        source: test_graph_source(6000, 960, 720, false),
+        lossless_copy: false,
+        copy_audio: CopyAudio::All,
+        lossless_quality: false,
+        format: "gif".to_string(),
+        video_kbps: None,
+        trim_start_ms: None,
+        trim_end_ms: None,
+        total_ms: 6000,
+    };
+    let names = || -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        names
+    };
+    let second_pass = || names().iter().any(|n| n.starts_with(".export-") && n.ends_with(".gif"));
+    for cancel_second in [false, true] {
+        let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+        let mut cancelled_in_second = None;
+        let result = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {
+            let second = second_pass();
+            if cancelled_in_second.is_none() && second == cancel_second {
+                cancelled_in_second = Some(second);
+                video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).insert(my_gen);
+            }
+        });
+        video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&my_gen);
+        assert_eq!(cancelled_in_second, Some(cancel_second), "the pass to cancel never reported progress");
+        assert_eq!(result, Err("cancelled".to_string()), "second pass: {cancel_second}");
+        assert_eq!(names(), ["src.mp4"], "second pass: {cancel_second}");
+    }
+    let mut seen = Vec::new();
+    let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |ms| seen.push(ms)).expect("gif export");
+    assert_eq!(names(), ["out.gif", "src.mp4"]);
+    assert!(seen.windows(2).all(|w| w[0] <= w[1]), "the bar never moves back: {seen:?}");
+    assert!(seen.iter().any(|&ms| (2500..=3500).contains(&ms)), "the first pass fills the first half: {seen:?}");
+    assert!(seen.last().is_some_and(|&ms| (5500..=6100).contains(&ms)), "{seen:?}");
+    assert!((ffmpeg_stream_duration_secs(&ffmpeg, &dest, "0:v") - 6.0).abs() < 0.2);
+    let _ = fs::remove_dir_all(&dir);
+}

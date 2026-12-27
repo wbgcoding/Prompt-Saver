@@ -44,6 +44,10 @@ impl ExportRequest {
         };
         let fragments: Vec<_> = [graphs.video.as_deref(), graphs.audio.as_deref()].into_iter().flatten().collect();
         validate_export_request_graphs(src, media_paths, &fragments)?;
+        // The palette pass runs as a script of its own.
+        if let Some(palette) = graphs.palette.as_deref() {
+            validate_export_request_graphs(src, media_paths, &[palette])?;
+        }
         Ok(graphs)
     }
 }

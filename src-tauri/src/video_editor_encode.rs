@@ -88,6 +88,11 @@ pub(crate) fn export_video_blocking(
         output_args.push("-t".to_string());
         output_args.push(format!("{dur:.3}"));
     }
+    let is_cancelled = || video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).contains(&my_gen);
+    if let (Some(palette), Some(video)) = (&graphs.palette, &graphs.video) {
+        let staged = export_gif_to_staged(ffmpeg, src, dst, &input_args, &output_args, palette, video, is_cancelled, on_progress)?;
+        return place_staged_export(&staged, dst);
+    }
     let mut filter_script: Option<PathBuf> = None;
     if plan == CopyPlan::Plain {
         // Without an explicit -map, ffmpeg keeps only its single "best" audio stream, and a muxed-in
@@ -169,13 +174,32 @@ pub(crate) fn export_video_blocking(
             _ => unreachable!(),
         }
     }
-    let is_cancelled = || video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).contains(&my_gen);
     let staged = run_ffmpeg_to_staged(ffmpeg, src, dst, &input_args, &output_args, is_cancelled, &mut on_progress);
     if let Some(script) = &filter_script {
         remove_filter_script(script);
     }
     let staged = staged?;
     place_staged_export(&staged, dst)
+}
+
+// The two passes of an edited GIF, each with its graph in a script file of its own.
+#[allow(clippy::too_many_arguments)]
+fn export_gif_to_staged(
+    ffmpeg: &Path, src: &Path, dst: &Path, input_args: &[String], limit_args: &[String], palette: &str, video: &str,
+    is_cancelled: impl Fn() -> bool, on_progress: impl FnMut(u32),
+) -> Result<PathBuf, String> {
+    let from_file = |script: &Path| ["-/filter_complex".to_string(), script.to_string_lossy().to_string()];
+    let palette_script = write_filter_script(dst, palette)?;
+    let staged = write_filter_script(dst, video).and_then(|video_script| {
+        let staged = run_gif_to_staged(
+            ffmpeg, src, dst, input_args, limit_args, &from_file(&palette_script), &from_file(&video_script),
+            is_cancelled, on_progress,
+        );
+        remove_filter_script(&video_script);
+        staged
+    });
+    remove_filter_script(&palette_script);
+    staged
 }
 
 pub(super) const EVEN_SIZE_FILTER: &str = "scale=trunc(iw/2)*2:trunc(ih/2)*2";

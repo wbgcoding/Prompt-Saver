@@ -272,11 +272,14 @@ impl EditOp {
 pub(crate) struct ExportGraphs {
     pub(crate) video: Option<String>,
     pub(crate) audio: Option<String>,
+    // A GIF only: the graph of the first pass, which writes the palette that `video` takes as its
+    // second input.
+    pub(crate) palette: Option<String>,
 }
 
 impl ExportGraphs {
     pub(crate) fn copy_mix() -> Self {
-        Self { video: None, audio: Some("[0:a:0][0:a:1]amix=inputs=2:normalize=0[aout]".to_owned()) }
+        Self { audio: Some("[0:a:0][0:a:1]amix=inputs=2:normalize=0[aout]".to_owned()), ..Self::default() }
     }
 }
 
@@ -607,6 +610,7 @@ pub(crate) fn build_graphs(
     let timeline = Timeline::new(ops, source.duration_ms, rate);
     let mains = timeline.mains();
     let silent = format == "gif";
+    let mut palette = None;
     let video = if timeline.trimmed(&mains) || crop.is_some() || speed.is_some() || fade.is_some()
         || scale.is_some() || !overlays.is_empty() || silent
     {
@@ -636,21 +640,22 @@ pub(crate) fn build_graphs(
         }
         if silent {
             cur = graph.chain(&cur, &format!("scale='min(iw,{MAX_GIF_DIM})':'min(ih,{MAX_GIF_DIM})':force_original_aspect_ratio=decrease"));
-            let first = graph.label();
-            let second = graph.label();
-            let palette = graph.label();
-            graph.push(format!("[{cur}]fps=15,split[{first}][{second}]"));
-            graph.push(format!("[{first}]palettegen=stats_mode=diff[{palette}]"));
-            graph.push(format!("[{second}][{palette}]paletteuse=dither=bayer[vout]"));
+            cur = graph.chain(&cur, "fps=15");
+            let (first, second) = (graph.label(), graph.label());
+            let picture = graph.finish();
+            // The palette exists only after the last frame, so one graph that makes and applies it
+            // holds every frame in memory. The second output of this pass only reports progress.
+            palette = Some(format!("{picture};[{cur}]split[{first}][{second}];[{first}]palettegen=stats_mode=diff[vout];[{second}]null[vtick]"));
+            Some(format!("{picture};[{cur}][1:v]paletteuse=dither=bayer[vout]"))
         } else {
             graph.push(format!("[{cur}]null[vout]"));
+            Some(graph.finish())
         }
-        Some(graph.finish())
     } else {
         None
     };
     let audio = if silent { None } else { audio_graph(source, ops, &timeline, &mains, speed, fade)? };
-    Ok(ExportGraphs { video, audio })
+    Ok(ExportGraphs { video, audio, palette })
 }
 
 fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], source: &GraphSource) -> String {
