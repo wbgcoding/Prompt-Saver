@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- **Command line**: a changing command no longer runs on its own when another Windows account or program holds the app's command channel; it exits with 3 and changes nothing.
 - **Second start**: opening the app again while it is still starting slowly no longer ends the first one. The second start waits and then shows the window.
 - **Always on top**: when the setting cannot be saved, the switch goes back and the app says so; the command line exits with 3 instead of 0.
 - **Command line**: `export`, `import` and `backup list` on a slow or unreachable network drive no longer freeze the running app.

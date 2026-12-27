@@ -246,3 +246,22 @@ fn a_second_launch_asks_a_starting_instance_again_instead_of_ending_it() {
         drop(instance.await.unwrap());
     });
 }
+
+#[test]
+fn a_changing_command_never_runs_beside_a_pipe_owner_it_does_not_trust() {
+    use tokio::net::windows::named_pipe::ServerOptions;
+    let rt = time_rt();
+    rt.block_on(async {
+        for (tag, argv, expected) in [
+            ("foreign-write", &["settings", "set", "alwaysOnTop", "true", "--yes"][..], Some(3)),
+            ("foreign-backup", &["backup", "create"][..], Some(3)),
+            ("foreign-read", &["list"][..], None),
+        ] {
+            let name = probe_pipe_name(tag);
+            let _server = ServerOptions::new().first_pipe_instance(true).create(&name).unwrap();
+            let wait = std::time::Duration::from_millis(150);
+            let out = try_forward_trusting(&name, wait, &args(argv), Path::new("."), |_| false).await;
+            assert_eq!(out, expected, "{argv:?}");
+        }
+    });
+}

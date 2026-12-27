@@ -137,6 +137,16 @@ pub(super) async fn try_forward(argv: &[String], cwd: &Path) -> Option<i32> {
 }
 
 pub(crate) async fn try_forward_at(name: &str, busy_wait: std::time::Duration, argv: &[String], cwd: &Path) -> Option<i32> {
+    try_forward_trusting(name, busy_wait, argv, cwd, forward_target_trusted).await
+}
+
+pub(crate) async fn try_forward_trusting(
+    name: &str,
+    busy_wait: std::time::Duration,
+    argv: &[String],
+    cwd: &Path,
+    trusted: impl Fn(Option<u32>) -> bool,
+) -> Option<i32> {
     use tokio::net::windows::named_pipe::ClientOptions;
     let deadline = std::time::Instant::now() + busy_wait;
     let mut client = loop {
@@ -158,10 +168,15 @@ pub(crate) async fn try_forward_at(name: &str, busy_wait: std::time::Duration, a
             },
         }
     };
-    // The argv (paths, passwords of an import) goes only to a server of this same user; any
-    // other owner of the pipe name is not the app, so the command runs standalone instead.
-    if !forward_target_trusted(named_pipe_server_pid(&client)) {
-        return None;
+    // The argv (paths, passwords of an import) goes only to a server of this same user. Any other
+    // owner of the pipe name is not the app, but it keeps the app from serving the name, so a
+    // running instance cannot be ruled out: only a command that writes nothing runs standalone.
+    if !trusted(named_pipe_server_pid(&client)) {
+        if !run_cmd_of(argv).is_some_and(|cmd| writes_data_folder(&cmd)) {
+            return None;
+        }
+        errln(format_args!("prompt-saver: the command pipe is held by another account or program, so a running instance cannot be ruled out; nothing was changed"));
+        return Some(3);
     }
     let req = PipeRequest { argv: argv.to_vec(), cwd: cwd.to_string_lossy().to_string() };
     let bytes = serde_json::to_vec(&req).ok()?;
