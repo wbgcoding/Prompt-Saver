@@ -274,14 +274,16 @@ if defined BSSETUP set "BSART=!BSART!,!BSSETUP!.sha256,!BSSETUP!.sig"
 if exist "%BS%" powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Save -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%" -Expect "%BSPRINT%" -Artifact "!BSART!" >nul 2>&1
 :bs_nosave
 
+rem A copy that never reached dist fails the build: a caller would take the older file left there.
+if defined STAGE_FAILED goto :fail
+if defined INSTALLER if not defined DIST_SETUP goto :fail
+
 echo.
 echo ============================================
 echo  DONE
 echo  Portable : !DIST!\%APP_NAME%.exe
 if defined DIST_SETUP (
     echo  Installer: !DIST_SETUP!
-) else if defined INSTALLER (
-    echo  Installer: !INSTALLER!
 ) else (
     echo  [WARN] Installer not found - the bundle step may have failed.
 )
