@@ -1156,6 +1156,7 @@ export default {
     secretPasswordPh: "パスワード",
     secretWrongPassword: "パスワードが違います。",
     secretNeedsSaveFirst: "先に変更を保存してください。",
+    editorLockedMsg: "ロックされています。編集を続けるにはロックを解除してください。",
     editGoneTitle: "プロンプトはもう存在しません",
     editGoneMsg: "編集中にこのプロンプトが削除されました。入力したテキストを新しいプロンプトとして保存しますか？",
     editGoneSaveNew: "新規として保存",

@@ -1156,6 +1156,7 @@ export default {
     secretPasswordPh: "Password",
     secretWrongPassword: "Password errata.",
     secretNeedsSaveFirst: "Salva prima le tue modifiche.",
+    editorLockedMsg: "Bloccato. Sblocca per continuare a scrivere.",
     editGoneTitle: "Il prompt non esiste più",
     editGoneMsg: "Questo prompt è stato eliminato mentre lo modificavi. Salvare il testo come nuovo prompt?",
     editGoneSaveNew: "Salva come nuovo",

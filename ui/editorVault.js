@@ -5,6 +5,7 @@ import { renderGrid } from "./views.js";
 import { modalSession, modalInitial, assignModalInitial } from "./editorKernel.js";
 import { modalSnapshot } from "./editorFields.js";
 import { closeModal } from "./editorSession.js";
+import { commitTagInput } from "./tags.js";
 
 // Marking a prompt confidential only applies to a saved, plain text entry: an image/file
 // prompt has nothing in `text` worth encrypting, and a new "create" draft has no id yet for
@@ -214,6 +215,7 @@ async function unlockWithRecoveryFile() {
 // edit in the field is saved first or it would be discarded.
 export async function onModalSecretToggle() {
   if (!modalState || modalState.mode !== "edit") return;
+  commitTagInput(); // a tag still in the input is an unsaved edit too
   if (modalSnapshot() !== modalInitial) {
     toast(t("secretNeedsSaveFirst"));
     return;
@@ -221,6 +223,18 @@ export async function onModalSecretToggle() {
   const id = modalState.id;
   const session = modalSession;
   const next = !modalState.secret;
+  // Inert until the toggle is through: what is typed meanwhile would be dropped.
+  const box = modal.root.querySelector(":scope > .modal");
+  box.inert = true;
+  try {
+    await toggleSecret(id, session, next);
+  } finally {
+    box.inert = false;
+    if (modalState && session === modalSession) modal.secret.focus();
+  }
+}
+
+async function toggleSecret(id, session, next) {
   if (!(await ensureSecretVaultUnlocked())) return;
   try {
     await invoke("set_prompt_secret", { id, secret: next });

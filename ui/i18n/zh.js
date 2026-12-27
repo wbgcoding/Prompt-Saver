@@ -1156,6 +1156,7 @@ export default {
     secretPasswordPh: "密码",
     secretWrongPassword: "密码错误。",
     secretNeedsSaveFirst: "请先保存更改。",
+    editorLockedMsg: "已锁定。解锁后可继续编辑。",
     editGoneTitle: "提示词已不存在",
     editGoneMsg: "此提示词在你编辑时已被删除。要将你的文本另存为新的提示词吗？",
     editGoneSaveNew: "另存为新的",

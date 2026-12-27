@@ -114,7 +114,7 @@ later(async () => {
         if (cmd === "update_prompt") saved.push(args);
         return cmd === "update_prompt" ? { id: "1" } : null;
       },
-      syncModalImageUi() {}, commitTagInput() {}, rotationUiOn: () => false, rotationActive: () => false,
+      syncModalImageUi() {}, commitTagInput() {}, editorLocked: () => false, rotationUiOn: () => false, rotationActive: () => false,
       hasEmptyVarToken: () => false, rotateState: new Map(), prompts: [], closeModal() { sb.modalState = null; },
       patchPromptTile: () => true, renderGrid: async () => {}, pollMissingFiles() {},
       libraryEl: { classList: { contains: () => true } }, flag: () => false, maybeShowSimilarHint() {},

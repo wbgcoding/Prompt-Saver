@@ -94,6 +94,11 @@ async function refreshOpenLibraryViews() {
   if (isHistoryTabOpen()) renderJournal();
 }
 let historySeq = 0;
+// Drops the listed versions, and a load still under way.
+export function clearHistory() {
+  historySeq++;
+  $("modal-history-body")?.replaceChildren();
+}
 // Versions listed before the "show more" button.
 const HISTORY_VISIBLE = 3;
 export async function loadHistory(id) {

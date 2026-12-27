@@ -10,6 +10,7 @@ from .boots_startup import (
 )
 from .boots_vault import (
     SECRET_PROBE, SECRET_RECOVERY_PROBE, EDITOR_DRAFT_PROBE, COMPOSER_DRAFT_PROBE, CHAIN_LOCK_PROBE,
+    SECRET_VIEWS_PROBE,
 )
 from .boots_grid import (
     DRAG_VIEW_PROBE, TILE_HOTKEY_BADGE_PROBE, DEMO_PROBE, FOLDER_WORDING_PROBE, PILL_WORDING_PROBE,
@@ -111,6 +112,27 @@ def run(browser, tmp):
     failed += len(errs)
     if not errs:
         print("   ok")
+
+    # The vault timing out under an open editor or compare view.
+    for scenario in ("clean", "dirty", "compare"):
+        side = tmp / "ui" / f"secret-views-{scenario}.html"
+        side.write_text(
+            (REPO / "ui" / "index.html").read_text(encoding="utf-8")
+            .replace("<script",
+                     '<script>window.__SECRET_TEST__ = true; window.__SECRET_PRECONFIGURED__ = true;'
+                     ' window.__SECRET_EXPIRES_MS__ = 3000;</script>\n'
+                     '<script src="tauri_stub.js"></script>\n<script', 1)
+            .replace("</body>", SECRET_VIEWS_PROBE.replace("__SCENARIO__", scenario) + "</body>"),
+            encoding="utf-8")
+        proc = run_chrome(browser, tmp / f"profile-secret-views-{scenario}", "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
+        m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
+        errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
+        print(f"-- vault locks under an open view ({scenario})")
+        for e in errs:
+            print(f"   FAIL: {e}")
+        failed += len(errs)
+        if not errs:
+            print("   ok")
 
     # A chain holding a confidential step when the vault locks again.
     side = tmp / "ui" / "chain-lock.html"

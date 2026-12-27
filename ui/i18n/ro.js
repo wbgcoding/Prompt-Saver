@@ -1156,6 +1156,7 @@ export default {
     secretPasswordPh: "Parolă",
     secretWrongPassword: "Parolă greșită.",
     secretNeedsSaveFirst: "Salvează mai întâi modificările.",
+    editorLockedMsg: "Blocat. Deblochează pentru a continua editarea.",
     editGoneTitle: "Promptul nu mai există",
     editGoneMsg: "Acest prompt a fost șters cât timp îl editai. Salvezi textul ca prompt nou?",
     editGoneSaveNew: "Salvează ca nou",

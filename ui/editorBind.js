@@ -18,6 +18,7 @@ import { modalSession, mdEditing, assignMdEditing, assignVarsRevealed } from "./
 import { updateCaptionPreview } from "./editorFields.js";
 import { openModal, closeModal, confirmDiscardIfDirty, confirmDiscardOrProceed, startCreate, confirmModal, trackFilePreview } from "./editorSession.js";
 import { onModalSecretToggle } from "./editorVault.js";
+import { bindEditorLock } from "./editorLock.js";
 import { updateLenCounter, scheduleLenCounter, scheduleMdPreview, syncMdUi, syncVarsUi, setNotesOpen, fitEditorTextHeight, scheduleFitText } from "./editorMd.js";
 import { loadHistory } from "./editorHistory.js";
 import { syncModalImageUi, withDialog, loadFilePreview, openFileCreate } from "./editorFile.js";
@@ -29,6 +30,7 @@ import { glideLibrary } from "./libraryList.js";
 const HISTORY_WAIT = 60;
 
 export function bindEditor() {
+  bindEditorLock();
   inputEl.addEventListener("input", () => {
     autoGrow(inputEl);
     saveBtn.disabled = !inputEl.value.trim();
