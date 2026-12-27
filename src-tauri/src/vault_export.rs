@@ -297,7 +297,7 @@ pub(crate) fn settings_import_diff(current: &Settings, incoming: &SettingsOnlyEx
 // password hash and certificate values come in through the same helper the
 // generic setters use; every other `remote*` row is covered by the prefix, so
 // a receiver setting added later is denied without touching this list.
-pub(crate) const IMPORT_DENIED_FLAGS: [&str; 10] = [
+pub(crate) const IMPORT_DENIED_FLAGS: [&str; 12] = [
     "clipWatcher",
     "remoteApi",
     "remoteNetworkFilter",
@@ -309,6 +309,10 @@ pub(crate) const IMPORT_DENIED_FLAGS: [&str; 10] = [
     "promptSync",
     // Consent switch: a file never grants the online speech consent.
     "voiceOnlineOk",
+    // The key display in recordings: a file that switches it on, or widens it to every key,
+    // would put typed passwords into the video unnoticed.
+    "keyOverlay",
+    "keyOverlayShortcutsOnly",
 ];
 
 pub(crate) fn is_import_denied_flag(key: &str) -> bool {
