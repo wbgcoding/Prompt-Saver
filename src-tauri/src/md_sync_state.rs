@@ -392,16 +392,40 @@ pub(crate) fn sync_edit_unsaved(path: &Path, on_disk: &[u8], p: &Prompt, placeme
     sync_changed_since_seen(path, on_disk)
 }
 
+// A confidential prompt keeps no agreed version: the hashes of its old plain text would travel in
+// backups and let a guess be confirmed. Returns what was dropped.
+pub(crate) fn sync_forget_confidential(store: &mut Store) -> Vec<(String, (u64, u64))> {
+    let Store { prompts, trash, settings, .. } = store;
+    prompts.iter().chain(trash.iter()).filter(|p| p.secret).filter_map(|p| settings.sync_agreed.remove_entry(&p.id)).collect()
+}
+
+// A file still holding exactly a forgotten version would count as news once the prompt is plain
+// again, so it goes now. One that was edited since is left alone.
+pub(crate) fn sync_remove_forgotten(dir: &Path, forgotten: &[(String, (u64, u64))]) {
+    for (id, (file, _)) in forgotten {
+        let path = dir.join(format!("{id}.md"));
+        if sync_safe_id(id) && read_file_capped(&path, MAX_SYNC_MD_BYTES).is_ok_and(|b| sync_hash(&b) == *file) {
+            log_err("md_sync_state remove forgotten file", fs::remove_file(&path));
+        }
+    }
+}
+
 // Records what file and library agreed on, as (id, file byte hash, render hash), and forgets
 // prompts that are gone, except the deleted ones whose marker the folder has not got yet: their
 // file is judged by it. True when the settings changed and a save is owed.
 pub(crate) fn sync_note_agreed(store: &mut Store, agreed: Vec<(String, u64, u64)>) -> bool {
+    let mut changed = !sync_forget_confidential(store).is_empty();
     // A locked library lists nothing, so nothing could be told from it.
     if store.prompts_locked {
-        return false;
+        return changed;
     }
-    let mut changed = false;
+    // A write from an older copy can report a prompt that has turned confidential since.
+    let secret: std::collections::HashSet<&str> =
+        store.prompts.iter().chain(&store.trash).filter(|p| p.secret).map(|p| p.id.as_str()).collect();
     for (id, file, render) in agreed {
+        if secret.contains(id.as_str()) {
+            continue;
+        }
         changed |= store.settings.sync_agreed.insert(id, (file, render)) != Some((file, render));
     }
     let Settings { sync_agreed, sync_off_deletes, sync_trash_marks, .. } = &mut store.settings;

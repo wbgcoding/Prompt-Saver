@@ -76,6 +76,8 @@ pub(crate) struct StartupWrites {
     // Fallback files that exist but could not be read back. They may hold edits the database
     // never got, so they are renamed aside instead of being left or deleted.
     pub(crate) quarantine: Vec<&'static str>,
+    // Files with a superseded marker: set aside, never read.
+    pub(crate) superseded: Vec<&'static str>,
 }
 
 // Who a prompts.json / settings.json belongs to. The name proves nothing: the data folder of a
@@ -117,6 +119,90 @@ fn has_own_keys(path: &Path, text: &str) -> bool {
     }
 }
 
+// fallback_file, waiting a moment for a file another program (virus scanner, backup tool) holds.
+pub(crate) fn fallback_file_settled(path: &Path) -> FallbackFile {
+    let mut state = fallback_file(path);
+    for _ in 0..5 {
+        if state != FallbackFile::Unread {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        state = fallback_file(path);
+    }
+    state
+}
+
+// A marker beside a leftover file says the database has moved past it while the file could not
+// be read or renamed. Such a file is set aside by a later load and never read again.
+fn superseded_marker(path: &Path) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".superseded");
+    path.with_file_name(name)
+}
+
+pub(crate) fn leftover_superseded(path: &Path) -> bool {
+    superseded_marker(path).is_file()
+}
+
+pub(crate) fn mark_leftover_superseded(path: &Path) {
+    log_err("store_load mark leftover superseded", fs::write(superseded_marker(path), b""));
+}
+
+pub(crate) fn clear_leftover_marks(path: &Path) {
+    leftovers_unread().retain(|f| f != path);
+    let marker = superseded_marker(path);
+    if marker.is_file() {
+        log_err("store_load remove superseded marker", fs::remove_file(marker));
+    }
+}
+
+// Files a load could not read. The first successful write of their table marks them.
+static LEFTOVERS_UNREAD: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn leftovers_unread() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
+    LEFTOVERS_UNREAD.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn remember_unread_leftover(path: PathBuf) {
+    append_crash_log(&format!("leftover {} is held by another program and was not read", path.display()));
+    let mut unread = leftovers_unread();
+    if !unread.contains(&path) {
+        unread.push(path);
+    }
+}
+
+// The state of a leftover file as a load may use it. A superseded one reads as not there and is
+// queued to be set aside (or, with the file gone, to drop the marker).
+fn leftover_for_load(dir: &Path, file: &'static str, startup: &mut StartupWrites) -> FallbackFile {
+    let path = dir.join(file);
+    let state = fallback_file_settled(&path);
+    if !leftover_superseded(&path) {
+        return state;
+    }
+    if state != FallbackFile::Unread {
+        startup.superseded.push(file);
+    }
+    FallbackFile::Absent
+}
+
+// Renames a superseded file to `<name>.superseded-<ms>`; a foreign file of that name stays.
+fn set_aside_superseded(dir: &Path, file: &str) {
+    let path = dir.join(file);
+    match fallback_file(&path) {
+        FallbackFile::Unread => return,
+        FallbackFile::Own => {
+            let kept = format!("{file}.superseded-{}", now_ms());
+            if let Err(e) = fs::rename(&path, dir.join(&kept)) {
+                append_crash_log(&format!("{file} is older than the database and could not be set aside: {e}"));
+                return;
+            }
+            append_crash_log(&format!("{file} is older than the database; kept as {kept}"));
+        }
+        FallbackFile::Absent | FallbackFile::Foreign => {}
+    }
+    clear_leftover_marks(&path);
+}
+
 // Whether a file of the app's may still be waiting under this name.
 pub(crate) fn fallback_pending(path: &Path) -> bool {
     matches!(fallback_file(path), FallbackFile::Own | FallbackFile::Unread)
@@ -156,7 +242,12 @@ pub(crate) fn plan_fallback_reconcile(
     startup: &mut StartupWrites,
 ) {
     let pj = dir.join("prompts.json");
-    if fallback_file(&pj) == FallbackFile::Own {
+    let state = leftover_for_load(dir, "prompts.json", startup);
+    if state == FallbackFile::Unread {
+        remember_unread_leftover(pj.clone());
+    }
+    if state == FallbackFile::Own {
+        clear_leftover_marks(&pj);
         match read_sealed_json::<Vec<Prompt>>(&pj) {
             SealedRead::Loaded(fallback) => {
                 *prompts = fallback;
@@ -168,7 +259,12 @@ pub(crate) fn plan_fallback_reconcile(
         }
     }
     let sj = dir.join("settings.json");
-    if fallback_file(&sj) == FallbackFile::Own {
+    let state = leftover_for_load(dir, "settings.json", startup);
+    if state == FallbackFile::Unread {
+        remember_unread_leftover(sj.clone());
+    }
+    if state == FallbackFile::Own {
+        clear_leftover_marks(&sj);
         match read_sealed_json::<Settings>(&sj) {
             SealedRead::Loaded(s) => {
                 *settings = s;
@@ -206,6 +302,10 @@ pub(crate) fn leftover_is_owed_removal(path: &Path) -> bool {
 // Removes a leftover file; true once it is gone. A file another process still holds open stays,
 // and the caller keeps it pending so the next successful save tries again.
 fn remove_leftover(path: &Path) -> bool {
+    // Older than the database: it is kept under another name, not removed.
+    if leftover_superseded(path) {
+        return true;
+    }
     match fallback_file(path) {
         // Nothing of the app's is left under this name.
         FallbackFile::Absent | FallbackFile::Foreign => return true,
@@ -254,6 +354,13 @@ fn settle_startup_write(
 // After a successful database write of `kinds`: removes the leftover file of each kind whose
 // startup write had failed.
 pub(crate) fn drop_saved_leftovers(dir: &Path, kinds: &[&'static str]) {
+    for (kind, file) in [("prompts", "prompts.json"), ("settings", "settings.json")] {
+        let path = dir.join(file);
+        if kinds.contains(&kind) && leftovers_unread().contains(&path) {
+            mark_leftover_superseded(&path);
+            leftovers_unread().retain(|f| *f != path);
+        }
+    }
     let mut pending = leftovers_pending();
     if pending.is_empty() {
         return;
@@ -307,6 +414,9 @@ pub(crate) fn apply_startup_writes(
     }
     for file in &plan.quarantine {
         quarantine_fallback(dir, file);
+    }
+    for file in &plan.superseded {
+        set_aside_superseded(dir, file);
     }
     let mut written = written.borrow_mut();
     // Each file goes once its own table is in the database, so a refused half never leaves the
@@ -428,8 +538,12 @@ fn load_store_inner(app: &AppHandle) -> Store {
         // A newer database may hold data in places this version cannot read, so nothing is imported over it.
         let use_legacy_json = !newer_database();
         if use_legacy_json && prompts.is_empty() && settings_opt.is_none() && !settings_unreadable && decrypt_fails == 0 {
-            let j_settings_r: SealedRead<Settings> = read_fallback(&dir.join("settings.json"));
-            let j_prompts_r: SealedRead<Vec<Prompt>> = read_fallback(&dir.join("prompts.json"));
+            let p_state = leftover_for_load(&dir, "prompts.json", &mut startup);
+            let s_state = leftover_for_load(&dir, "settings.json", &mut startup);
+            let j_settings_r: SealedRead<Settings> =
+                if s_state == FallbackFile::Absent { SealedRead::Missing } else { read_fallback(&dir.join("settings.json")) };
+            let j_prompts_r: SealedRead<Vec<Prompt>> =
+                if p_state == FallbackFile::Absent { SealedRead::Missing } else { read_fallback(&dir.join("prompts.json")) };
             // An unreadable legacy file (wrong Windows account, corruption) is not "nothing to
             // import". Skip the whole import this launch and leave the file for inspection.
             if matches!(j_settings_r, SealedRead::Unreadable) || matches!(j_prompts_r, SealedRead::Unreadable) {
@@ -437,6 +551,12 @@ fn load_store_inner(app: &AppHandle) -> Store {
                     "legacy prompts.json/settings.json present but could not be decrypted/parsed; \
                      import skipped this launch, files kept",
                 );
+                // Once this session saves a table, its file is older than the database.
+                for (file, state) in [("prompts.json", p_state), ("settings.json", s_state)] {
+                    if matches!(state, FallbackFile::Own | FallbackFile::Unread) {
+                        remember_unread_leftover(dir.join(file));
+                    }
+                }
             } else {
                 let mut j_prompts = match j_prompts_r {
                     SealedRead::Loaded(v) => v,
@@ -451,7 +571,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
                     }
                     _ => Settings::default(),
                 };
-                if !j_prompts.is_empty() || fallback_pending(&dir.join("settings.json")) {
+                if !j_prompts.is_empty() || matches!(s_state, FallbackFile::Own | FallbackFile::Unread) {
                     // Written once the lock is resolved: this folder may belong to another machine.
                     startup.legacy_import = Some((j_prompts.clone(), j_settings.clone()));
                 }
@@ -549,6 +669,10 @@ fn load_store_inner(app: &AppHandle) -> Store {
             store.settings.data_version = DATA_VERSION;
             data_upgraded = true;
         }
+        let forgotten = sync_forget_confidential(&mut store);
+        if may_write && !forgotten.is_empty() {
+            sync_remove_forgotten(&sync_dir_path(app, &store.settings), &forgotten);
+        }
         if needs_mig || trash_plain {
             // One-time: re-encrypt legacy plaintext rows.
             if trash_plain {
@@ -557,7 +681,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
                 save_prompts(app, &store);
             }
             save_settings(app, &store.settings);
-        } else if pruned_removed_values || pin_retention || data_upgraded {
+        } else if pruned_removed_values || pin_retention || data_upgraded || !forgotten.is_empty() {
             save_settings(app, &store.settings);
         }
         // Rows sealed one by one before the row key existed are re-sealed under it in the

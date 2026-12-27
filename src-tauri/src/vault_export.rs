@@ -78,6 +78,7 @@ pub(crate) async fn export_all(app: AppHandle, state: State<'_, Db>) -> Result<u
         // The export itself takes the live block, so it is right either way: but
         // an export is also the moment the store on disk should agree with it.
         merge_pending_float_pos(&mut store.settings);
+        sync_forget_confidential(&mut store);
         flush_settings(&app, &store.settings);
         let mut backup_settings = store.settings.clone();
         strip_remote_secrets(&mut backup_settings.ui_texts);

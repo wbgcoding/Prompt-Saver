@@ -85,6 +85,8 @@ pub(crate) fn apply_import(store: &mut Store, backup: Backup, want_data: bool, w
         // What was agreed belongs to the prompts that were replaced.
         store.settings.sync_agreed.clear();
     }
+    // A file from an earlier build can bring an agreed version of a confidential prompt.
+    sync_forget_confidential(store);
     // A colliding or unusable accelerator must not fail the restore: drop
     // it and let the summary say so. Runs regardless of scope: an imported
     // app-level hotkey can collide with untouched prompts, and imported prompts
