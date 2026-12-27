@@ -80,6 +80,36 @@ fn copy_file_atomic(from: &Path, to: &Path) -> std::io::Result<()> {
     placed
 }
 
+// Which store files go along, settled before anything is written. A foreign prompts.json or
+// settings.json is not part of the store, and one already in the target is never replaced. One of
+// the app's own there would be read over the arriving library at the next start, so it stops the
+// copy unless it is the very file being brought.
+fn store_files_to_copy(src: &Path, dst: &Path) -> Result<Vec<&'static str>, String> {
+    let mut todo = Vec::new();
+    for f in STORE_FILES {
+        let (from, to) = (src.join(f), dst.join(f));
+        if f == "data.db" {
+            if from.exists() {
+                todo.push(f);
+            }
+            continue;
+        }
+        let brings = from.exists() && crate::fallback_file(&from) != crate::FallbackFile::Foreign;
+        if !to.exists() {
+            if brings {
+                todo.push(f);
+            }
+        } else if brings {
+            if !(to.is_file() && same_content(&from, &to).map_err(|e| format!("{f}: {e}"))?) {
+                return Err(format!("{f} in the target folder is a different file"));
+            }
+        } else if crate::fallback_pending(&to) {
+            return Err(format!("{f} in the target folder belongs to another library"));
+        }
+    }
+    Ok(todo)
+}
+
 // `placed` collects the names of the files that arrived, so a caller that owns the whole
 // destination can take them back out again after a later failure.
 fn copy_store_files_from(
@@ -89,28 +119,7 @@ fn copy_store_files_from(
     live: bool,
     placed: &mut Vec<&'static str>,
 ) -> Result<(), String> {
-    // Which files go along, settled before anything is written. A foreign prompts.json or
-    // settings.json is not part of the store, and one already in the target is never replaced.
-    let mut todo = Vec::new();
-    for f in STORE_FILES {
-        let (from, to) = (src.join(f), dst.join(f));
-        if !from.exists() {
-            continue;
-        }
-        if f != "data.db" {
-            if crate::fallback_file(&from) == crate::FallbackFile::Foreign {
-                continue;
-            }
-            if to.exists() {
-                if to.is_file() && same_content(&from, &to).map_err(|e| format!("{f}: {e}"))? {
-                    continue;
-                }
-                return Err(format!("{f} in the target folder is a different file"));
-            }
-        }
-        todo.push(f);
-    }
-    for f in todo {
+    for f in store_files_to_copy(src, dst)? {
         let from = src.join(f);
         if live && f == "data.db" {
             let tmp = dst.join("data.db.adopting");
@@ -328,6 +337,8 @@ pub(crate) fn move_store_dir(
     let adopted = new.join("data.db").exists();
     let mut all_copied = true;
     if !adopted {
+        // Checked before the large folders are copied; the store copy below checks again.
+        store_files_to_copy(current, new).map_err(|e| format!("copy store: {e}"))?;
         // Attachments and unsaved recordings come first and are critical: stored rows name them
         // by absolute path and the cleanup deletes the old copies. Copying them before the store
         // also means a failure leaves no data.db behind that a retry would take for a library

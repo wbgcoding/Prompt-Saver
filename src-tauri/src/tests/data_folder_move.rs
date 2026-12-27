@@ -407,3 +407,25 @@ fn a_backup_that_could_not_be_copied_keeps_the_old_folder() {
     assert_eq!(old_folder_offered(), None, "the only copy of that backup is in the old folder");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_move_stops_at_leftover_files_of_another_library() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let sealed = format!("{ENC_PREFIX}other");
+    let plain = r#"[{"id":"p1","name":"n","text":"t"}]"#;
+    // The old folder has no such file, or only one of another program.
+    for (name, theirs, mine) in [("prompts.json", sealed.as_str(), None), ("settings.json", &sealed, Some("{}")), ("prompts.json", plain, None)] {
+        let new = format!("new/{name}");
+        let old = format!("old/{name}");
+        let mut files = vec![("old/data.db", "db"), ("old/files/a.png", "x"), (new.as_str(), theirs)];
+        files.extend(mine.map(|m| (old.as_str(), m)));
+        let (root, moved) = move_case("other-leftover", &files);
+        let error = moved.expect_err(name);
+        assert!(error.contains(name), "{error}");
+        assert_eq!(content(&root, &new).as_deref(), Some(theirs), "{name} stays as it was");
+        for made in ["new/data.db", "new/files", "pointer/datapath"] {
+            assert!(!root.join(made).exists(), "{name}: {made}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
