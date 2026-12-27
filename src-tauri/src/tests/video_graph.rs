@@ -386,6 +386,7 @@ fn export_over(
     let src = dir.join("black.mp4");
     let dest = dir.join(name);
     let mut req = ExportRequest {
+        draft: None,
         src_path: src.to_string_lossy().to_string(),
         dest_path: dest.to_string_lossy().to_string(),
         ops: serde_json::from_value(json!([{
