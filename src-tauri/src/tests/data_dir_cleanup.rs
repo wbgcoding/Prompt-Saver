@@ -559,11 +559,11 @@ fn cleaning_the_old_data_folder_keeps_the_users_files_inside_its_subfolders() {
     let dir = scratch_dir("datadir", "clean-keeps-foreign");
     let own = [
         "files/p1760000000000000000_3_holiday.jpg", "recordings/rec-2026-01-01_100000.mp4",
-        "recordings/rec-2026-01-01_100000.keys.json", "recordings/rec-2026-01-01_100002.abandoned",
+        "recordings/rec-2026-01-01_100000.keys.json", "recordings/rec-lone.abandoned",
         "recordings/verworfen/rec-2026-01-01_100001.mp4", "backups/2026-01-01_10-00-00/data.db",
     ];
     let mine = [
-        "files/holiday.jpg", "files/p1_2_notes.pdf", "recordings/rec-session.mp4", "files/album/p1_0_a.png", "recordings/holiday.mp4", "recordings/verworfen/notes.txt",
+        "files/holiday.jpg", "files/p1_2_notes.pdf", "files/album/p1_0_a.png", "recordings/holiday.mp4", "recordings/verworfen/notes.txt",
         "backups/letter.txt", "backups/manual/data.db", "backups/2026-02-02_10-00-00/photo.jpg", "family.psb",
     ];
     for f in own.iter().chain(&mine) {

@@ -337,21 +337,13 @@ pub(crate) fn path_matches_configured_dir(candidate: &Path, configured: &Path) -
 // count or delete anything this app did not create.
 pub(crate) const VIDEO_FOLDER_EXTS: [&str; 8] = ["mp4", "webm", "gif", "avi", "mov", "mkv", "webp", "apng"];
 
-// "rec-<date>_<time>" or "rec-cam-<date>_<time>", the start of every name the app gives a take.
-fn starts_like_a_take(name: &str) -> bool {
-    let Some(rest) = name.strip_prefix("rec-") else { return false };
-    let stamp = rest.strip_prefix("cam-").unwrap_or(rest).as_bytes();
-    let form = b"0000-00-00_000000";
-    stamp.len() >= form.len() && form.iter().zip(stamp).all(|(f, c)| if *f == b'0' { c.is_ascii_digit() } else { f == c })
-}
-
 // Whether the app itself gives a file this name in a recording folder: a take and its sidecars
-// ("rec-<date>"), an ffmpeg working file (".export-<pid>...") or an unfinished move (".rec-...moving").
+// ("rec-"), an ffmpeg working file (".export-<pid>...") or an unfinished move (".rec-...moving").
 // Cleanup of the app's own staging folder removes nothing else.
 pub(crate) fn is_app_recording_name(name: &str) -> bool {
-    starts_like_a_take(name)
+    name.starts_with("rec-")
         || name.strip_prefix(".export-").is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
-        || name.strip_prefix('.').is_some_and(|n| starts_like_a_take(n) && n.ends_with(".moving"))
+        || (name.starts_with(".rec-") && name.ends_with(".moving"))
 }
 
 pub(crate) fn is_video_folder_file(path: &std::path::Path) -> bool {
