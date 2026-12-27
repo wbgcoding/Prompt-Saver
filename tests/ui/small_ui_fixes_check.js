@@ -86,6 +86,27 @@ later(async () => {
   check(dot.attrs["aria-expanded"] === "false", "a scroll of the page closes the palette");
 });
 
+// videoLoad.js: undo brings earlier versions back, so a restored draft reads them too.
+later(async () => {
+  const src = read("videoLoad.js");
+  const sandbox = run("async " + extractBlock(src, "function refreshExtraSourceAvailability(") + "\n;globalThis.refresh = refreshExtraSourceAvailability;", {
+    VE: { loadGen: 1, ops: [] },
+    invoke: async (cmd) => (cmd === "probe_extra_video_source" ? { rotation_quarters: 1 } : null),
+    pictureInfo: async () => ({ rotQuarters: 3, animated: true }),
+    renderClipList: () => {}, renderOverlayList: () => {},
+  });
+  const picture = { tool: "overlay", kind: "image", path: "p.jpg" };
+  const video = { tool: "overlay", kind: "video", path: "v.mp4" };
+  sandbox.VE.ops = [
+    { ...picture, _prev: { ...picture, _prev: { ...picture } } },
+    { ...video, _prev: { ...video } },
+  ];
+  await sandbox.refresh(1);
+  const [img, vid] = sandbox.VE.ops;
+  check([img, img._prev, img._prev._prev].every((o) => o.rotQuarters === 3 && o.animated === true), "every earlier version of a picture gets its orientation and movement");
+  check(vid.rotQuarters === 1 && vid._prev.rotQuarters === 1, "every earlier version of a video overlay gets its orientation");
+});
+
 // selectpop.js: only the primary button picks an entry or opens the list.
 later(async () => {
   let src = read("selectpop.js").replace(/^import .*$/m, "").replace(/export /g, "");

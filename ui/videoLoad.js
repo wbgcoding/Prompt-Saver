@@ -64,7 +64,13 @@ export async function saveEditStateNow() {
 // still restored into VE.ops, so a moved or deleted file shows up as missing
 // instead of the editor just going on as if it were still there.
 async function refreshExtraSourceAvailability(myGen) {
-  const extras = VE.ops.filter((o) => o.tool === "clip" || (o.tool === "overlay" && o.kind === "video"));
+  // Undo brings an earlier version of an operation back, so each version is read too.
+  const withEarlier = () => VE.ops.flatMap((op) => {
+    const versions = [];
+    for (let o = op; o; o = o._prev) versions.push(o);
+    return versions;
+  });
+  const extras = withEarlier().filter((o) => o.tool === "clip" || (o.tool === "overlay" && o.kind === "video"));
   for (const op of extras) {
     try {
       await invoke("stat_file", { path: op.path });
@@ -86,7 +92,7 @@ async function refreshExtraSourceAvailability(myGen) {
     if (VE.loadGen !== myGen) return;
   }
   // A picture kept from an earlier session may lack its orientation and movement.
-  const unread = VE.ops.filter((o) => o.tool === "overlay" && o.kind === "image"
+  const unread = withEarlier().filter((o) => o.tool === "overlay" && o.kind === "image"
     && (o.rotQuarters === undefined || o.animated === undefined));
   for (const op of unread) {
     const info = await pictureInfo(op.path);
