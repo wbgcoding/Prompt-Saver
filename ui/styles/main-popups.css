@@ -548,6 +548,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 .tag-chip.active { background: var(--accent-strong); color: var(--accent-fg); border-color: var(--accent-strong); }
 
 .tag-x {
+  position: relative;
   flex: 0 0 auto;
   padding: 0 0 0 2px;
   border: none;
@@ -558,6 +559,8 @@ button.tag-chip:hover { border-color: var(--accent); }
   cursor: pointer;
 }
 .tag-x:hover { color: var(--danger-text); }
+/* The glyph stays small; the press area around it does not. */
+.tag-x::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 24px; height: 24px; translate: -50% -50%; }
 
 /* The type-ahead list floats above the dialog it belongs to. */
 .tag-suggest {
@@ -657,7 +660,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 .import-preview-badge { flex: 0 0 auto; font-size: 0.85714286rem; color: var(--muted); }
 /* Keyboard shortcuts overview: one row per action, same list shape as the
    import preview above. */
-.shortcuts-list { display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow-y: auto; min-height: 0; }
+.shortcuts-list { display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow-y: auto; min-height: 8rem; }
 .shortcuts-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 6px; border-radius: 6px; }
 .shortcuts-list .shortcuts-section-title { margin: 12px 6px 2px; }
 .shortcuts-list .shortcuts-section-title:first-child { margin-top: 2px; }
@@ -716,7 +719,7 @@ button.tag-chip:hover { border-color: var(--accent); }
   cursor: pointer;
 }
 .theme-hex {
-  flex: 0 0 86px;
+  flex: 0 0 6.2rem;
   padding: 4px 6px;
   font-family: Consolas, "Cascadia Mono", monospace;
   font-size: 0.85714286rem;

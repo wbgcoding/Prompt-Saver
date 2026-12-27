@@ -9,8 +9,8 @@ use std::sync::{Condvar, MutexGuard};
 pub(crate) const MANAGER_WIN_LABEL: &str = "manager";
 const MANAGER_WIN_W: u32 = 1100;
 const MANAGER_WIN_H: u32 = 720;
-const MANAGER_WIN_MIN_W: u32 = 640;
-const MANAGER_WIN_MIN_H: u32 = 420;
+pub(crate) const MANAGER_WIN_MIN_W: u32 = 640;
+pub(crate) const MANAGER_WIN_MIN_H: u32 = 420;
 
 // Width of a poster picture. The tile grid shows them at about 200 px; the extra width keeps a
 // scaled display sharp.
@@ -799,6 +799,18 @@ fn manager_window_event(app: &AppHandle, win: &tauri::WebviewWindow, event: &Win
     }
 }
 
+// Open windows with a text-dependent minimum follow a new Windows text size.
+pub(crate) fn refit_media_windows(app: &AppHandle) {
+    for (label, base) in [
+        (MANAGER_WIN_LABEL, (MANAGER_WIN_MIN_W, MANAGER_WIN_MIN_H)),
+        (VIDEO_WIN_LABEL, (VIDEO_WIN_MIN_W, VIDEO_WIN_MIN_H)),
+    ] {
+        if let Some(win) = app.get_webview_window(label) {
+            hold_text_min_size(&win, base);
+        }
+    }
+}
+
 // Opens the manager on `kind`, or brings the open one forward and switches it to that kind.
 #[tauri::command]
 pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: String) -> Result<(), String> {
@@ -858,6 +870,8 @@ pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: 
     let geom = manager_geometry(&win, saved);
     let _ = win.set_size(tauri::LogicalSize::new(geom.width, geom.height));
     let _ = win.set_position(PhysicalPosition::new(geom.x, geom.y));
+    // After the restored or default size: large Windows text raises both to the grown minimum.
+    hold_text_min_size(&win, (MANAGER_WIN_MIN_W, MANAGER_WIN_MIN_H));
     if saved.is_some_and(|g| g.maximized) {
         let _ = win.maximize();
     }

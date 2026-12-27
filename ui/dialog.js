@@ -226,6 +226,7 @@ function inputExtras(row) {
     field2.className = "modal-input";
     field2.type = "password";
     field2.autocomplete = "off";
+    field2.setAttribute("aria-labelledby", "confirm-title");
     row2.appendChild(field2);
     const hint = document.createElement("p");
     hint.id = "confirm-input-hint";

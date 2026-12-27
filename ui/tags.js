@@ -95,7 +95,7 @@ export function renderTagChips() {
     const del = document.createElement("button");
     del.type = "button";
     del.className = "tag-x";
-    del.setAttribute("aria-label", t("tagRemove"));
+    del.setAttribute("aria-label", `${t("tagRemove")}: ${name}`);
     del.textContent = "×";
     del.addEventListener("click", () => {
       modalState.tags = modalState.tags.filter((n) => tagKey(n) !== tagKey(name));
