@@ -44,7 +44,7 @@ section(() => {
   const sel = extractBlock(src, "export function selectRow(").replace("export ", "");
   const el = () => {
     const cl = new Set();
-    return { value: "", dataset: {}, children: [], classList: { toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), remove: (c) => cl.delete(c), add: (c) => cl.add(c), has: (c) => cl.has(c) }, appendChild(c) { this.children.push(c); }, append() {}, setAttribute() {}, addEventListener(ev, fn) { (this.h = this.h || {})[ev] = fn; }, focus() {} };
+    return { value: "", dataset: {}, children: [], classList: { toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), remove: (c) => cl.delete(c), add: (c) => cl.add(c), contains: (c) => cl.has(c), has: (c) => cl.has(c) }, appendChild(c) { this.children.push(c); }, append() {}, setAttribute() {}, addEventListener(ev, fn) { (this.h = this.h || {})[ev] = fn; }, focus() {} };
   };
   const made = [];
   const settings = { ui_values: { retentionDays: 7 } };
@@ -52,7 +52,7 @@ section(() => {
     settings, EXPERT_SELECTS: { retentionDays: { label: "x", options: [1, 7, 30], def: 7, unit: "d" } },
     document: { createElement: () => { const e = el(); made.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null, labelControl() {},
     formatValue: (c, o) => String(o), TIME_UNITS: { d: "day" }, fmtUnitName: () => "d", LANG: "en", attachSelectPicker() {}, SELECT_CUSTOM_MIN: 1, SELECT_CUSTOM_MAX: 999,
-    invoke: async () => { throw new Error("denied"); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {},
+    invoke: async () => { throw new Error("denied"); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {}, unrollBox: (_, change) => change(),
   });
   sb.selectRow("retentionDays");
   later(async () => {
@@ -69,7 +69,7 @@ section(() => {
     settings: kept, EXPERT_SELECTS: { keepDays: { label: "x", options: [0, 30, 90], def: 30, unit: "d" } },
     document: { createElement: () => { const e = el(); e.addEventListener = (ev, fn) => { (e.h = e.h || {})[ev] = fn; }; own.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null, labelControl() {},
     formatValue: (c, o) => String(o), TIME_UNITS: { d: "day" }, fmtUnitName: () => "d", LANG: "en", attachSelectPicker() {}, SELECT_CUSTOM_MIN: 1, SELECT_CUSTOM_MAX: 999,
-    invoke: async (_, a) => { writes.push(a.value); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {},
+    invoke: async (_, a) => { writes.push(a.value); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {}, unrollBox: (_, change) => change(),
   });
   sb2.selectRow("keepDays");
   later(async () => {
