@@ -3,6 +3,7 @@
 ### Fixed
 
 - **Text recognition**: a frame around a single line of text now reads it, instead of answering that no text was found.
+- **Language pack notice**: "Later" now brings the notice back after a week, instead of hiding that update for good.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.

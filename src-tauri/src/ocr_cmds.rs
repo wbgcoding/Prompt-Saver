@@ -861,8 +861,8 @@ pub(crate) fn ocr_install_result(name: String) -> Option<OcrInstallResult> {
     }
 }
 
-// The "Later" button on the background update notice is an answer: the notice counts as seen and
-// the next automatic notice waits OCR_LANG_SNOOZE_H hours.
+// The "Later" button on the background update notice is a snooze: the update stays due and the
+// next automatic notice waits OCR_LANG_SNOOZE_H hours.
 #[tauri::command(async)]
 pub(crate) fn ocr_lang_snooze(app: AppHandle, state: State<Db>) {
     #[cfg(windows)]
@@ -972,12 +972,13 @@ pub(crate) fn lang_settle_round(settings: &mut Settings, kind: ocr::CapKind, now
     true
 }
 
-// The user answered the notice: the stored snapshot moves to what the notice reported, and the
-// next notice waits a check interval, or the snooze time for "Later". The check cadence and a
-// manual check (force: true) are unaffected.
+// The user answered the notice. Opening the manage dialog moves the stored snapshot to what the
+// notice reported and waits a check interval; "Later" keeps the snapshot, so the same notice
+// returns after the snooze time. The check cadence and a manual check (force: true) are
+// unaffected.
 #[cfg(windows)]
 pub(crate) fn lang_settle_answer(settings: &mut Settings, kind: ocr::CapKind, now: u64, seen: Option<&HashMap<String, OcrCapSnapshot>>, later: bool) {
-    if let Some(snapshots) = seen {
+    if let Some(snapshots) = seen.filter(|_| !later) {
         lang_save_snapshots(settings, kind, snapshots);
     }
     let hours = if later { lang_snooze_hours(kind) } else { lang_check_hours(kind) };

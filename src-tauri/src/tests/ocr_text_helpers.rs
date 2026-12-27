@@ -315,17 +315,22 @@ fn lang_quiet_round_saves_the_snapshot_and_waits_a_check_interval() {
     assert_eq!(next, 1_000 + (VOICE_LANG_CHECK_H * 3600.0) as u64);
 }
 
-// The user's answer records the notice as seen; Later waits the snooze time, opening the manage
-// dialog the check interval; with no remembered notice only the next-check time changes.
+// Later only waits the snooze time: the update is still due afterwards. Opening the manage dialog
+// records the notice as seen and waits the check interval; with no remembered notice only the
+// next-check time changes.
 #[cfg(windows)]
 #[test]
 fn lang_answer_records_the_snapshot_and_sets_the_next_notice_time() {
     let mut settings = Settings::default();
     lang_save_snapshots(&mut settings, ocr::CapKind::Ocr, &lang_snap("0.0.1.0"));
     lang_settle_answer(&mut settings, ocr::CapKind::Ocr, 5_000, Some(&lang_snap("0.0.2.0")), true);
-    assert_eq!(lang_load_snapshots(&settings, ocr::CapKind::Ocr)["de-DE"].version, "0.0.2.0");
+    let kept = lang_load_snapshots(&settings, ocr::CapKind::Ocr);
+    assert!(ocr_lang_needs_update(kept.get("de-DE"), "Installed", "0.0.2.0"), "Later keeps the update due");
     let next: u64 = settings.ui_texts[&lang_next_check_key(ocr::CapKind::Ocr)].parse().unwrap();
     assert_eq!(next, 5_000 + (OCR_LANG_SNOOZE_H * 3600.0) as u64, "Later snoozes for the snooze time");
+
+    lang_settle_answer(&mut settings, ocr::CapKind::Ocr, 5_000, Some(&lang_snap("0.0.2.0")), false);
+    assert_eq!(lang_load_snapshots(&settings, ocr::CapKind::Ocr)["de-DE"].version, "0.0.2.0", "the manage dialog records it");
 
     let mut settings = Settings::default();
     lang_save_snapshots(&mut settings, ocr::CapKind::Ocr, &lang_snap("0.0.1.0"));
