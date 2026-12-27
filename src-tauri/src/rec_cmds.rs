@@ -613,7 +613,9 @@ pub(crate) async fn finish_and_continue_recording(
                     let mut pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
                     *pending = Some((path.clone(), crop_rect.unwrap()));
                 }
-                let parts = std::mem::take(&mut *REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()));
+                // Copied, and cleared only after the result list has them: the stale sweep must find
+                // the parts in one of the two lists at any moment.
+                let parts = REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 let payload = RecordingStoppedPayload {
                     path: path.to_string_lossy().to_string(),
                     dropped_frames: dropped,
@@ -625,6 +627,7 @@ pub(crate) async fn finish_and_continue_recording(
                     parts,
                 };
                 register_result_parts(&REC_RESULT_PARTS, &payload.path, &payload.parts);
+                REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
                 reveal_main_for_result(&app2);
                 let _ = app2.emit("recording-captured", payload);
                 ContinueOutcome::StoppedInstead(format!("recording-continue-failed-stopped:{start_err}"))
@@ -820,9 +823,10 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode, take_closed: &dyn Fn()) 
         let mut pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
         *pending = Some((path.clone(), crop_rect.unwrap()));
     }
-    // Parts an earlier "finish and continue" chain closed (empty for a plain recording). Taken,
-    // not read, so the next recording starts clean.
-    let parts = std::mem::take(&mut *REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()));
+    // Parts an earlier "finish and continue" chain closed (empty for a plain recording). Copied,
+    // and cleared only after the result list has them: the stale sweep must find the parts in one
+    // of the two lists at any moment.
+    let parts = REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let payload = RecordingStoppedPayload {
         path: path.to_string_lossy().to_string(),
         dropped_frames: dropped,
@@ -836,6 +840,7 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode, take_closed: &dyn Fn()) 
     // The earlier parts wait for the result dialog's decision: registered before
     // the sweep below so it cannot take an old part.
     register_result_parts(&REC_RESULT_PARTS, &payload.path, &payload.parts);
+    REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
     let result_dialog_available = mode == StopMode::Normal && crate::require_capture_tools_for(app).is_ok();
     // Where the take ended up after a session-end save; the key sidecar goes beside it.
     let mut take_at: Option<PathBuf> = None;

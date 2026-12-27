@@ -402,3 +402,18 @@ fn the_recording_bar_and_outline_never_take_the_focus() {
     let bar = source!("../rec_bar.rs");
     assert!(!bar.contains(".show()"), "a plain show activates the window");
 }
+
+// The stale sweep reads the chain's list and the result list: a stop registers the earlier parts
+// there before it clears them here (a source-order check: the stop itself needs a live recording).
+#[test]
+fn a_stop_keeps_the_earlier_parts_listed_until_the_result_list_has_them() {
+    let cmds = source!("../rec_cmds.rs");
+    for name in ["fn finish_and_continue_recording(", "fn stop_recording_with("] {
+        let at = cmds.find(name).unwrap();
+        let body = &cmds[at..at + cmds[at..].find("\n}\n").unwrap()];
+        assert!(!body.contains("std::mem::take(&mut *REC_SESSION_PARTS"), "{name} must not empty the list first");
+        let register = body.find("register_result_parts(").expect("registers the parts");
+        let clear = body.find("REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clear();").expect("clears the chain");
+        assert!(register < clear, "{name}");
+    }
+}
