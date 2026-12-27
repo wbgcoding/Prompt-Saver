@@ -1029,9 +1029,10 @@ pub(crate) fn settle_lone_folder_members(views: &mut [View], folders: &[TileFold
         let cell = if in_grid && !taken { Some(folder.cell) } else { first_free_cell_excluding(view, &other_cells) };
         if let Some(cell) = cell {
             view.layouts.entry(key).or_default().insert(folder.members[0].clone(), cell);
-            if !view.members.contains(&folder.members[0]) {
-                view.members.push(folder.members[0].clone());
-            }
+        }
+        // Listed even without a cell: the overflow line counts members only.
+        if !view.members.contains(&folder.members[0]) {
+            view.members.push(folder.members[0].clone());
         }
     }
 }
@@ -1042,13 +1043,14 @@ pub(crate) fn settle_lone_folder_members(views: &mut [View], folders: &[TileFold
 pub(crate) fn seat_dissolved_members(view: &mut View, members: &[String], other_folder_cells: &[[u32; 2]]) {
     let key = grid_key(view.cols, view.rows);
     for member in members {
-        // Grid full: this and any remaining member stay library-only, same as a
-        // brand-new prompt would.
-        let Some(cell) = first_free_cell_excluding(view, other_folder_cells) else { break };
-        view.layouts.entry(key.clone()).or_default().insert(member.clone(), cell);
         if !view.members.contains(member) {
             view.members.push(member.clone());
         }
+    }
+    for member in members {
+        // Grid full: the rest stay members without a cell and show in the overflow line.
+        let Some(cell) = first_free_cell_excluding(view, other_folder_cells) else { break };
+        view.layouts.entry(key.clone()).or_default().insert(member.clone(), cell);
     }
 }
 

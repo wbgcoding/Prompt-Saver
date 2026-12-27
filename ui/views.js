@@ -1,5 +1,5 @@
 // View tabs, the view modal, the grid-size number popup and the examples banner.
-import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, hideRestoringFocus, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, PLUS_ICON, prompts, pruneThumbCache, readableInk, rememberOpener, settings, syncEdgeFade, t, TB_CHECK, toast, txt, undoToast, val, viewsEl } from "./core.js";
+import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, hideRestoringFocus, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, optFlag, PLUS_ICON, prompts, pruneThumbCache, readableInk, rememberOpener, settings, syncEdgeFade, t, TB_CHECK, toast, txt, undoToast, val, viewsEl } from "./core.js";
 import { pushContent } from "./scenes.js";
 import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
@@ -713,7 +713,8 @@ export function updateViewDropHover(x, y, copy) {
     drag.viewTarget = hit;
     if (hit) {
       drag.viewTargetTitle = hit.title;
-      hit.title = t("viewDropMoveHint"); // names the Ctrl-to-copy key while hovered
+      // Ctrl copies only while a prompt may sit in several views, so only then is it named.
+      hit.title = t(optFlag("multiViewPrompt") ? "viewDropMoveHint" : "viewDropMoveOnlyHint");
       hit.classList.add("tab-drop");
     }
   }

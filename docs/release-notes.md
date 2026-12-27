@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- **One view per prompt stays one**: with "Prompt in multiple views" off, a Ctrl drop on a view tab and "Add to view" in the library now move the prompt, and dissolving a folder on a full grid keeps every prompt in its view.
 - **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.
 - **View tabs and view dialog by keyboard**: Escape in a grid size list closes only that list, the focus stays on the tab or folder you came from, Enter switches tabs again after dragging one, and closing the view dialog while it saves keeps its color and grid size.
 - **Setup over an installed version**: the old version now stays until you click Install, so cancelling leaves it working, and an update into the same folder keeps your taskbar pin and desktop shortcut.

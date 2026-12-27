@@ -927,7 +927,7 @@ export function wireTiles() {
     // An already-placed tile (not a folder, not fresh from the library) can also be dropped on a
     // view tab above.
     if (flag("dragToView") && flag("multiView") && !drag.folderId && !drag.fromLibrary) {
-      updateViewDropHover(e.clientX, e.clientY, e.ctrlKey);
+      updateViewDropHover(e.clientX, e.clientY, e.ctrlKey && optFlag("multiViewPrompt"));
     } else if (drag.viewTarget) {
       clearViewDropHover();
     }
@@ -1003,7 +1003,7 @@ export function wireTiles() {
       const targetView = resolveViewDropTarget(viewTarget);
       if (targetView && targetView.id !== activeView().id) {
         const ids = gridSelected.has(id) && gridSelected.size > 1 ? [...gridSelected] : [id];
-        await dropTilesOnView(ids, targetView.id, activeView().id, e.ctrlKey);
+        await dropTilesOnView(ids, targetView.id, activeView().id, e.ctrlKey && optFlag("multiViewPrompt"));
       }
       return;
     }

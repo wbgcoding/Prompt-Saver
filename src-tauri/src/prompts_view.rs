@@ -158,7 +158,8 @@ pub(crate) fn take_ids_out_of_view_folders(settings: &mut Settings, view_id: &st
 // AppHandle so the rollback is unit-testable. save commits settings like save_settings does
 // and reports whether it landed; on false this restores the views and grid folders and reports
 // "save-failed", the contract batch_prompts gives its other actions. A missing view is a
-// silent no-op.
+// silent no-op. An empty source on a move means "out of every other view", for a caller that
+// keeps one placement per prompt and does not know where the ids sit.
 pub(crate) fn apply_view_batch_action(
     settings: &mut Settings,
     action: &str,
@@ -210,10 +211,17 @@ pub(crate) fn apply_view_batch_action(
         // or crash is seen only before or after the whole move, never midway.
         "moveView" => {
             let to_idx = settings.views.iter().position(|v| v.id == view_id);
-            let from_idx = settings.views.iter().position(|v| v.id == from_view_id);
-            let (Some(to_idx), Some(from_idx)) = (to_idx, from_idx) else {
+            let known = from_view_id.is_empty() || settings.views.iter().any(|v| v.id == from_view_id);
+            let (Some(to_idx), true) = (to_idx, known) else {
                 return Ok(());
             };
+            let sources: Vec<(usize, String)> = settings
+                .views
+                .iter()
+                .enumerate()
+                .filter(|(i, v)| *i != to_idx && (from_view_id.is_empty() || v.id == from_view_id))
+                .map(|(i, v)| (i, v.id.clone()))
+                .collect();
             let before = settings.views.clone();
             let before_folders = settings.tile_folders.clone();
             let (cols, rows) = (settings.views[to_idx].cols, settings.views[to_idx].rows);
@@ -231,9 +239,9 @@ pub(crate) fn apply_view_batch_action(
                     settings.views[to_idx].members.push(id.clone());
                 }
             }
-            if to_idx != from_idx {
-                strip_ids_from_view(&mut settings.views[from_idx], ids);
-                take_ids_out_of_view_folders(settings, from_view_id, ids);
+            for (idx, source) in &sources {
+                strip_ids_from_view(&mut settings.views[*idx], ids);
+                take_ids_out_of_view_folders(settings, source, ids);
             }
             if !save(settings) {
                 settings.views = before;

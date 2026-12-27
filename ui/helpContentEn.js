@@ -82,7 +82,7 @@ export const HELP_EN = [
       "Drag a tile to any empty cell.",
       "Drop a tile on an occupied cell to swap the two.",
       "Drop a tile on a view tab above the grid to move it into that view instead.",
-      "Hold Ctrl while dropping on a view tab to copy the tile there, so it stays in both places.",
+      "With \"Prompt in multiple views\" on, hold Ctrl while dropping on a view tab to show the tile in both views.",
       "Change the grid size by right-clicking a view tab or an empty spot of the grid and choosing Grid size.",
     ],
     whatHappens:

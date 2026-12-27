@@ -274,7 +274,7 @@ export async function doBatch(action, extra = {}, onIds = null) {
     else updateLibraryCount(prompts.filter(libMatches).length);
   } else {
     // favorite/color/view can reorder or change row content → one rebuild.
-    if (action === "addView" || action === "removeView") renderViews();
+    if (action === "addView" || action === "removeView" || action === "moveView") renderViews();
     glideLibrary({ keepPlace: true });
   }
   updateBatchBar();

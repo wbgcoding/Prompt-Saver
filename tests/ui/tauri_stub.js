@@ -1428,11 +1428,13 @@ const RESULTS = {
           const { cell } = firstFreeCell(to);
           if (cell) toLayout[id] = cell;
         }
-        if (from && from !== to) {
-          for (const layout of Object.values(from.layouts)) {
+        const sources = a.fromViewId ? [from] : SETTINGS.views;
+        for (const source of sources) {
+          if (!source || source === to) continue;
+          for (const layout of Object.values(source.layouts)) {
             for (const id of ids) delete layout[id];
           }
-          from.members = (from.members || []).filter((m) => !ids.includes(m));
+          source.members = (source.members || []).filter((m) => !ids.includes(m));
         }
       }
     }

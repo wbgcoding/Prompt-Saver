@@ -83,7 +83,7 @@ The main window's grid is a free-placement board of tiles, sized per view.
 1. Drag a tile to any empty cell.
 2. Drop a tile on an occupied cell to swap the two.
 3. Drop a tile on a view tab above the grid to move it into that view instead.
-4. Hold Ctrl while dropping on a view tab to copy the tile there, so it stays in both places.
+4. With "Prompt in multiple views" on, hold Ctrl while dropping on a view tab to show the tile in both views.
 5. Change the grid size by right-clicking a view tab or an empty spot of the grid and choosing Grid size.
 
 A tile keeps its cell until moved; the grid never rearranges itself. Shrinking the grid does not delete tiles that fall outside the new size; they stay assigned and reappear once it grows back. The 20x20 default is only a starting point; the expert menu's limit setting raises it up to 50x50.
@@ -955,7 +955,7 @@ Das Raster des Hauptfensters ist eine frei platzierbare Tafel für Kacheln, mit 
 1. Eine Kachel in eine beliebige leere Zelle ziehen.
 2. Eine Kachel auf einer besetzten Zelle loslassen, um beide zu tauschen.
 3. Eine Kachel auf einen Ansichts-Tab über dem Raster ziehen, um sie stattdessen in diese Ansicht zu verschieben.
-4. Beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel dorthin zu kopieren, statt zu verschieben, sodass sie an beiden Stellen bleibt.
+4. Ist „Prompt in mehreren Ansichten“ an, beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel in beiden Ansichten zu zeigen.
 5. Die Rastergröße per Rechtsklick auf einen Ansichts-Tab oder eine freie Stelle im Raster unter Rastergröße ändern.
 
 Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Die Standardgröße von 20x20 ist nur ein Startwert; die Limit-Einstellung im Expertenmenü hebt sie auf bis zu 50x50 an.
