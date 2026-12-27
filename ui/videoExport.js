@@ -206,15 +206,15 @@ export async function startExport(toClipboard) {
   // Claimed before the first await, so a double click cannot start a second export.
   VE.exporting = true;
   exportCancelRequested = false;
-  let dest = toClipboard
-    ? await invoke("clip_export_path", { ext: formatExt(format) }).catch((err) => { toast(errMessageLogged(err, t, "video")); return null; })
-    : destPath();
-  if (!dest || exportCancelRequested) { VE.exporting = false; applyExportGate(); return; }
-  // Another recording can be opened while this export still runs; its result
-  // must never touch that recording's state.
+  // Another recording can be opened while this export is prepared or runs; it must never
+  // export that one's edits or touch its state.
   const gen = VE.loadGen;
   const rev = VE.rev;
   const src = VE.src;
+  let dest = toClipboard
+    ? await invoke("clip_export_path", { ext: formatExt(format) }).catch((err) => { toast(errMessageLogged(err, t, "video")); return null; })
+    : destPath();
+  if (!dest || exportCancelRequested || VE.loadGen !== gen) { VE.exporting = false; applyExportGate(); return; }
   // The backend drops a stored draft that holds just these edits, also when the editor is gone.
   const draft = toClipboard ? null : editStateText();
   const stillHere = () => VE.loadGen === gen;
@@ -279,6 +279,7 @@ export async function startExport(toClipboard) {
           destPath: dest, format, videoKbps: request.video_kbps, losslessQuality: request.lossless_quality, durationMs: total,
         }).catch(() => null);
         if (diskWarn) {
+          if (stoppedBeforeStart()) return;
           const msg = t("recDiskWarnExportMsg")
             .replace("{drive}", () => diskWarn.drive)
             .replace("{free}", fmtBytes(diskWarn.free_mb * 1024 * 1024, LANG))
@@ -305,7 +306,10 @@ export async function startExport(toClipboard) {
         if (covered) VE.dirty = false;
         // The picked folder is now the authorized one; a typed or saved path left on the refused
         // folder would send every later export through the picker again.
-        if (destRetried && VE.destOverride && stillHere()) VE.destOverride = dest;
+        if (destRetried && VE.destOverride && stillHere()) {
+          VE.destOverride = dest;
+          updateExportNote();
+        }
         // A finished export leaves nothing "unfinished": clear the remembered row so reopening this
         // recording never offers to restore work that already made it out. Later edits get a fresh row
         // from the next autosave tick.
@@ -348,6 +352,7 @@ export async function startExport(toClipboard) {
           // The picked folder is the authorized one now. An auto-named export would otherwise keep
           // building its path from the refused folder and ask again every time.
           if (!VE.destOverride) VE.originDir = folder;
+          updateExportNote();
           continue;
         }
         throw err;

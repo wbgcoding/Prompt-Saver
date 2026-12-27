@@ -202,7 +202,122 @@ async function saveAsChecks() {
   expect("the button is usable again", !button.disabled);
 }
 
+// ---------------------------------------------------------------- scale preset
+{
+  const $ = dom();
+  const sb = load({ $, VE: { ops: [] }, effectiveSize: () => ({ w: 2560, h: 1440 }) }, [
+    ...helpers(),
+    "const opOf = (tool) => VE.ops.filter((o) => o.tool === tool).pop() || null;",
+    "const removeOps = (match) => { VE.ops = VE.ops.filter((o) => !match(o)); };",
+    "const pushReplacing = (match, op) => { removeOps(match); VE.ops.push(op); };",
+    line("videoEditPanel.js", "const SCALE_HEIGHT_PRESETS"), line("videoEditPanel.js", "const SCALE_PERCENT_PRESETS"),
+    block("videoPanels.js", "export function setScaleOp("),
+    block("videoEditPanel.js", "function scaleForHeightPreset("),
+    block("videoEditPanel.js", "export function scaleForPercent("),
+    block("videoEditPanel.js", "export function currentScalePresetKey("),
+    block("videoEditPanel.js", "export function applyScalePresetKey("),
+  ]);
+  for (const key of ["50", "720", "25", "360"]) {
+    sb.applyScalePresetKey(key);
+    expect(`the pressed scale preset ${key} stays the chosen one`, sb.currentScalePresetKey() === key, sb.currentScalePresetKey());
+  }
+  sb.applyScalePresetKey("50");
+  sb.setScaleOp(640, 360);
+  expect("a typed size names the preset it equals", sb.currentScalePresetKey() === "360" || sb.currentScalePresetKey() === "25", sb.currentScalePresetKey());
+}
+
+// ---------------------------------------------------------------- locked fade fields
+{
+  const src = block("videoEditPanel.js", "export function renderEditFields(");
+  const from = src.indexOf('const fade = opOf("fade");');
+  const fadePart = src.slice(from, src.lastIndexOf("}"));
+  for (const on of [false, true]) {
+    const $ = dom();
+    const controls = [{ tag: "input" }, { tag: "button" }];
+    let refreshed = 0;
+    $("ve-fade-fields").querySelectorAll = (sel) => controls.filter((c) => sel.split(", ").includes(c.tag));
+    for (const id of ["ve-fade-in", "ve-fade-out"]) $(id).numFieldRefresh = () => { refreshed++; };
+    load({ $, opOf: () => (on ? { inMs: 1, outMs: 1 } : null), isUncommitted: () => true }, [`(() => {\n${fadePart}\n})();`]);
+    expect(`fade ${on ? "on" : "off"}: field and step buttons follow`, controls.every((c) => c.disabled === !on), controls.map((c) => c.disabled).join());
+    if (on) expect("step buttons at a bound are locked again while a field is being typed in", refreshed === 2, refreshed);
+  }
+}
+
+// ---------------------------------------------------------------- export around its dialogs
+function exportSandbox(extra) {
+  const $ = dom();
+  const sent = [];
+  const sb = {
+    $, sent, VE: { exporting: false, ffmpeg: true, src: "C:/a.mp4", ops: [], loadGen: 1, rev: 0 }, t: (k) => k, toast() {},
+    totalOutMs: () => 5000, copyAudioMode: () => null, exportFormat: () => "mp4", exportQuality: () => "high",
+    formatExt: () => "mp4", destPath: () => "C:/no/a.mp4", winPath: (p) => p, showExportErrorDetails() {}, errMessageLogged: () => "",
+    exportEta: { reset() {} }, setProgress() {}, exportOperations: () => [], exportGraphSource: () => ({}),
+    exportCoveredEdits: () => false, videoKbps: () => 1000, fmtBytes: String, LANG: "en", noteFfmpeg() {},
+    confirmDialog: async () => false, exportAfterMessages: () => [], parseFfmpegError: () => ({ message: "x", details: "" }),
+    applyExportGate() {}, syncExportButton() {}, updateExportNote() {}, ...extra,
+  };
+  const invoke = extra.invoke;
+  sb.invoke = async (cmd, args) => { sent.push(cmd); return invoke(cmd, args, sb); };
+  return load(sb, [
+    "let exportCancelRequested = false; let exportRun = null;",
+    read("videoLoad.js").match(/const editStateText = .*/)[0],
+    block("videoExport.js", "function clearExportStatus("),
+    block("videoExport.js", "export function requestExportCancel("),
+    block("videoExport.js", "export async function startExport("),
+  ]);
+}
+
+async function exportDialogChecks() {
+  let fields = [];
+  let tries = 0;
+  const picked = exportSandbox({
+    invoke: async (cmd) => {
+      if (cmd === "export_video" && ++tries === 1) throw "export destination not recognized";
+      return cmd === "pick_export_folder" ? "D:\\ok" : null;
+    },
+  });
+  picked.updateExportNote = () => fields.push(picked.VE.originDir);
+  await picked.startExport(false);
+  expect("a picked folder reaches the destination field", fields.includes("D:\\ok"), JSON.stringify(fields));
+  const typed = exportSandbox({
+    invoke: async (cmd) => {
+      if (cmd === "export_video" && !typed.again) { typed.again = true; throw "export destination not recognized"; }
+      return cmd === "pick_export_folder" ? "D:\\ok" : null;
+    },
+  });
+  typed.VE.destOverride = "C:/no/a.mp4";
+  fields = [];
+  typed.updateExportNote = () => fields.push(typed.VE.destOverride);
+  await typed.startExport(false);
+  expect("a replaced typed path reaches the destination field", fields.includes("D:\\ok\\a.mp4"), JSON.stringify(fields));
+
+  const moved = exportSandbox({
+    invoke: async (cmd, args, sb) => {
+      if (cmd !== "clip_export_path") return null;
+      sb.VE.loadGen = 2;
+      return "C:/tmp/clip.mp4";
+    },
+  });
+  await moved.startExport(true);
+  expect("a copy export is dropped when another recording was opened", !moved.sent.includes("export_video"), moved.sent.join());
+  expect("the dropped export releases the flag", moved.VE.exporting === false);
+
+  let asked = 0;
+  const stopped = exportSandbox({
+    invoke: async (cmd, args, sb) => {
+      if (cmd !== "check_export_disk_space") return null;
+      sb.requestExportCancel();
+      return { drive: "C:", free_mb: 1, needed_mb: 99 };
+    },
+    confirmDialog: async () => { asked++; return true; },
+  });
+  await stopped.startExport(false);
+  expect("no disk question after Stop", asked === 0, asked);
+  expect("the stopped export is not sent", !stopped.sent.includes("export_video"), stopped.sent.join());
+}
+
 async function asyncChecks() {
+  await exportDialogChecks();
   await changeFileChecks();
   await addButtonChecks();
   await saveAsChecks();

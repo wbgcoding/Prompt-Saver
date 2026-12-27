@@ -309,7 +309,7 @@ for (const id of ["ve-fade-in", "ve-fade-out"]) {
 
 // The Edit tab's width/height/percent fields and the Export tab's read-only summary are two
 // faces of the one "scale" op; this is the only place that writes it, with no size guard.
-export function setScaleOp(w, h) {
+export function setScaleOp(w, h, preset) {
   if (w == null || h == null) { removeOps((o) => o.tool === "scale"); return; }
   // Past the limit both sides shrink together: capping one alone would distort the picture.
   const fit = Math.min(1, 7680 / Math.max(w, 1), 7680 / Math.max(h, 1));
@@ -319,7 +319,8 @@ export function setScaleOp(w, h) {
   // so the entry goes away.
   const eff = effectiveSize();
   if (eff.w && eff.h && cw === even(eff.w) && ch === even(eff.h)) { removeOps((o) => o.tool === "scale"); return; }
-  pushReplacing((o) => o.tool === "scale", { tool: "scale", w: cw, h: ch });
+  // The pressed preset is kept with the size: 50 % of 1440p is also 720p.
+  pushReplacing((o) => o.tool === "scale", { tool: "scale", w: cw, h: ch, preset });
 }
 
 $("ve-scale-w").addEventListener("change", () => {

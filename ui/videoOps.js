@@ -65,7 +65,7 @@ export const untouched = () => !VE.ops.length && (!VE.dirty || audioChanged());
 
 // Whether the operations or the audio differ from what the source was loaded with. Undo
 // bookkeeping (removal markers, the `_prev` chain) is not part of that comparison.
-const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== "removal"), (k, v) => (k.startsWith("_") ? undefined : v));
+const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== "removal"), (k, v) => (k.startsWith("_") || k === "preset" ? undefined : v));
 export const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps) || audioChanged();
 
 // Overlays bottom to top. Legacy ops without a number sort first, in list order

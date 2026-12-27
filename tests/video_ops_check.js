@@ -58,12 +58,13 @@ function makeSandbox(extra) {
       extractBlock("isLosslessCopy", "function isLosslessCopy() {"),
       extractBlock("pushOp", "function pushOp(op, opts) {"),
       extractBlock("pushReplacing", "function pushReplacing(match, op, opts) {"),
-      extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") ? undefined : v));"),
+      extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") || k === \"preset\" ? undefined : v));"),
       extractLine("defaultAudio", "const defaultAudio = () => ({ sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } });"),
       extractLine("audioChanged", "const audioChanged = () => JSON.stringify(VE.audio) !== JSON.stringify(defaultAudio());"),
       extractLine("untouched", "const untouched = () => !VE.ops.length && (!VE.dirty || audioChanged());"),
       extractLine("hasEdits", "const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps) || audioChanged();"),
       extractLine("liveOverlay", "const liveOverlay = (op) => VE.ops.find((o) => o.id === op.id) || op;"),
+      extractLine("draggedOp", "const draggedOp = (op) => (op.tool === \"overlay\" ? liveOverlay(op) : op);"),
       extractBlock("commitOverlay", "function commitOverlay(op, changes) {"),
       extractBlock("capPrevChain", "function capPrevChain(op, max) {"),
       extractLine("overlayStack", "const overlayStack = () => opsOf(\"overlay\").sort((a, b) => (a.z || 0) - (b.z || 0));"),
@@ -84,7 +85,7 @@ function makeSandbox(extra) {
       extractBlock("scaleForHeightPreset", "function scaleForHeightPreset(h) {"),
       extractBlock("scaleForPercent", "function scaleForPercent(pct) {"),
       extractBlock("applyScalePresetKey", "function applyScalePresetKey(key) {"),
-      extractBlock("setScaleOp", "function setScaleOp(w, h) {"),
+      extractBlock("setScaleOp", "function setScaleOp(w, h, preset) {"),
       extractBlock("restoreRemoved", "function restoreRemoved(marker) {"),
       extractLine("rectsEqual", "const rectsEqual = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;"),
       extractBlock("endRectDrag", "function endRectDrag() {"),
@@ -1102,7 +1103,7 @@ const pending = [];
     const sb = makeSandbox({ afterOpsChanged() {} });
     sb.VE = Object.assign(baseState(c.start.map((o) => ({ ...o }))), { floor: c.floor, redo: [], undoMax: c.undoMax });
     const run = (code) => vm.runInContext(code, sb);
-    const shot = () => JSON.stringify(sb.VE.ops, (k, v) => (k.startsWith("_") ? undefined : v));
+    const shot = () => JSON.stringify(sb.VE.ops, (k, v) => (k.startsWith("_") || k === "preset" ? undefined : v));
     const states = [shot()];
     for (const e of c.edits) { run(e); states.push(shot()); }
     const down = [shot()];
@@ -1340,7 +1341,7 @@ async function lateKeepCheck() {
     invoke: async (cmd, args) => { calls.push([cmd, args]); return cmd === "stat_file" ? [5, 6] : null; },
   });
   vm.runInContext([
-    extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") ? undefined : v));"),
+    extractLine("editsKey", "const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== \"removal\"), (k, v) => (k.startsWith(\"_\") || k === \"preset\" ? undefined : v));"),
     extractLine("defaultAudio", "const defaultAudio = () => ({ sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } });"),
       extractLine("audioChanged", "const audioChanged = () => JSON.stringify(VE.audio) !== JSON.stringify(defaultAudio());"),
       extractLine("untouched", "const untouched = () => !VE.ops.length && (!VE.dirty || audioChanged());"),
@@ -1531,7 +1532,7 @@ async function probeSizeCheck() {
   const sb = vm.createContext({
     VE: { probe: null, dur: 0, fps: 30, w: 0, h: 0, ops: [], dirty: false, pendingScaleKey: "480" },
     videoEl: { duration: NaN, videoWidth: 0, videoHeight: 0 },
-    $: () => node, fmtTime: String, updateAudioLabels() {}, layoutTrack() {}, renderRects() {},
+    $: () => node, fmtTime: String, updateAudioLabels() {}, layoutTrack() {}, renderRects() {}, syncOverlayAddButtons() {},
     applyDefaultScale: (key) => applied.push(`${key}@${sb.VE.w}x${sb.VE.h}`), untouched: () => !sb.VE.ops.length,
   });
   vm.runInContext(extractBlock("applyProbe", "function applyProbe(probe) {"), sb);
@@ -1664,7 +1665,7 @@ async function fieldRefreshCheck() {
     persistExportSettings() {}, updateExportNote() {}, scaleForPercent: () => null,
   });
   for (const [label, marker] of [["setTrim", "function setTrim(startMs, endMs) {"], ["renderEditFields", "function renderEditFields() {"],
-    ["setSpeed", "function setSpeed(rate) {"], ["updateScaleCurrent", "function updateScaleCurrent() {"], ["setScaleOp", "function setScaleOp(w, h) {"]]) {
+    ["setSpeed", "function setSpeed(rate) {"], ["updateScaleCurrent", "function updateScaleCurrent() {"], ["setScaleOp", "function setScaleOp(w, h, preset) {"]]) {
     vm.runInContext(extractBlock(label, marker), sb);
   }
   const wire = (from, to) => vm.runInContext(src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from))), sb);
@@ -1692,7 +1693,7 @@ async function scaleCapCheck() {
       clamp: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), even: (v) => Math.round(v / 2) * 2,
       effectiveSize: () => eff, removeOps() {}, pushReplacing: (m, op) => pushed.push(op),
     });
-    vm.runInContext(extractBlock("setScaleOp", "function setScaleOp(w, h) {"), sb);
+    vm.runInContext(extractBlock("setScaleOp", "function setScaleOp(w, h, preset) {"), sb);
     sb.setScaleOp(w, h);
     return pushed.length ? `${pushed[0].w}x${pushed[0].h}` : "none";
   };
@@ -1881,6 +1882,7 @@ async function waveResetCheck() {
   const sb = vm.createContext({
     VE: { dur: 60000, peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
     veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {}, syncAudioButtons() {}, showPanel() {},
+    syncOverlayAddButtons() {}, stopDragAutoscroll() {}, renderSnapGuides() {},
     applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
   });
   vm.runInContext(extractBlock("resetForNewSource", "function resetForNewSource() {"), sb);

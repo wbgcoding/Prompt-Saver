@@ -17,6 +17,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Dragging in the video editor**: text typed just before a drag is kept, and a box held while another recording opens no longer lands in the new one.
 - **Overlays in the video editor**: the add buttons wait until the recording has loaded, and a replaced file shows its new name at once.
 - **Save as after an export**: the button waits for its dialog, and a late answer no longer points "Open file" at the previous recording.
+- **Video size presets**: the pressed button stays lit and remembered, so 50 % of a 1440p recording no longer turns into 720p.
+- **Video export**: the destination field shows the folder you picked, Stop also skips the disk warning, and switching the fade off locks its step buttons too.
 
 ### Changed
 
