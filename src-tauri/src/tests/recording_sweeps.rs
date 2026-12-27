@@ -486,6 +486,140 @@ fn the_staging_folder_chosen_as_save_folder_is_not_swept() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+fn capture_folder_store(dir: &Path, recording_dir: &Path) -> Store {
+    let mut store = unavailable_store();
+    store.prompts_locked = false;
+    store.settings.ui_texts.insert("recordingDir".into(), recording_dir.to_string_lossy().into_owned());
+    store.settings.ui_texts.insert("screenshotDir".into(), dir.join("shots").to_string_lossy().into_owned());
+    store.settings.ui_values.insert("recordingRetentionDays".into(), 90.0);
+    store
+}
+
+fn old_take(path: &Path) {
+    fs::write(path, b"video").unwrap();
+    backdate(path, Duration::from_secs(200 * 86_400));
+}
+
+#[test]
+fn the_capture_folder_is_refused_as_recording_folder_in_any_spelling() {
+    use std::os::windows::process::CommandExt;
+    let dir = scratch_dir("rec-sweep", "refuse-capture");
+    let staging = dir.join("recordings");
+    let refused = |p: &str| refuse_capture_folder(&DirKind::Recording, p, &dir) == Err("recording-dir-is-capture-folder".to_string());
+    let text = staging.to_string_lossy().into_owned();
+    assert!(refused(&text), "before the folder exists");
+    fs::create_dir_all(&staging).unwrap();
+    let link = dir.join("link");
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"]).arg(&link).arg(&staging)
+        .creation_flags(0x0800_0000)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "the test junction could not be made");
+    for spelling in [text.clone(), format!("{text}\\"), text.to_uppercase(), link.to_string_lossy().into_owned()] {
+        assert!(refused(&spelling), "{spelling}");
+    }
+    assert_eq!(refuse_capture_folder(&DirKind::Recording, "", &dir), Ok(()));
+    assert_eq!(refuse_capture_folder(&DirKind::Recording, &dir.join("videos").to_string_lossy(), &dir), Ok(()));
+    let _ = fs::remove_dir(&link);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A store that already has the capture folder as recording folder: what lies there was saved.
+#[test]
+fn takes_saved_into_the_capture_folder_stay_after_the_setting_leaves_it() {
+    let dir = scratch_dir("rec-sweep", "leave-capture");
+    let staging = dir.join("recordings");
+    fs::create_dir_all(&staging).unwrap();
+    let saved = staging.join("rec-2026-01-01_100000.mp4");
+    let sidecar = staging.join("rec-2026-01-01_100000.mic.wav");
+    old_take(&saved);
+    old_take(&sidecar);
+    let mut store = capture_folder_store(&dir, &staging);
+    assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]), (0, 0));
+
+    // Set to another folder, and reset to the default.
+    for next in [dir.join("videos").to_string_lossy().into_owned(), String::new()] {
+        store.settings.ui_texts.insert("recordingDir".into(), next);
+        keep_saved_takes(&dir, &store.settings);
+        let later = staging.join("rec-2026-02-02_100000.mp4");
+        old_take(&later);
+        assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]).0, 1, "an undecided take still goes");
+        assert!(saved.exists() && sidecar.exists(), "the saved take stays");
+        assert!(!later.exists());
+    }
+    // Once the take itself is gone, its mark goes too and is not counted.
+    fs::remove_file(&saved).unwrap();
+    fs::remove_file(&sidecar).unwrap();
+    assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]), (0, 0));
+    assert_eq!(fs::read_dir(&staging).unwrap().count(), 0);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A take that came after the last sweep is marked by the settings write that leaves the folder.
+#[test]
+fn a_take_saved_after_the_last_sweep_is_marked_when_the_setting_is_written() {
+    let dir = scratch_dir("rec-sweep", "leave-capture-write");
+    let staging = dir.join("recordings");
+    fs::create_dir_all(&staging).unwrap();
+    let mut store = capture_folder_store(&dir, &staging);
+    keep_saved_takes(&dir, &store.settings);
+    let saved = staging.join("rec-2026-01-01_100000.gif");
+    old_take(&saved);
+    store.settings.ui_texts.remove("recordingDir");
+    keep_saved_takes(&dir, &store.settings);
+    assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]), (0, 0));
+    assert!(saved.exists());
+    let write = include_str!("../store_save.rs").split("pub(crate) fn save_settings(").nth(1).unwrap();
+    assert!(write.split("write_settings_outcome").next().unwrap().contains("keep_saved_takes("), "every settings write");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_capture_folder_is_no_export_folder() {
+    let dir = scratch_dir("rec-sweep", "refuse-export");
+    let staging = dir.join("recordings").to_string_lossy().into_owned();
+    assert!(refuse_capture_folder(&DirKind::VideoExport, &staging, &dir).is_err());
+    assert!(refuse_capture_folder(&DirKind::VideoExport, "", &dir).is_ok(), "beside the source");
+    // Screenshot files carry names the recording sweep never takes.
+    assert!(refuse_capture_folder(&DirKind::Screenshot, &staging, &dir).is_ok());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_library_takeover_marks_the_saved_takes_before_the_settings_are_replaced() {
+    let takeover = include_str!("../data_cmds.rs").split("let media = copy_media_subdirs(&src").next().unwrap();
+    assert!(takeover.contains("keep_saved_takes("), "the takeover swaps the settings without a write");
+}
+
+// The editor puts an export beside its source, which for a fresh take is the capture folder.
+#[test]
+fn a_finished_export_in_the_capture_folder_is_never_swept() {
+    let dir = scratch_dir("rec-sweep", "export-in-capture");
+    let staging = dir.join("recordings");
+    fs::create_dir_all(&staging).unwrap();
+    let store = capture_folder_store(&dir, &dir.join("videos"));
+    let take = staging.join("rec-2026-01-01_100000.mp4");
+    let export = staging.join("rec-2026-01-01_100000-edit.mp4");
+    old_take(&take);
+    old_take(&export);
+    mark_saved_export(&dir, &export);
+    let elsewhere = dir.join("rec-2026-01-01_100000-edit.mp4");
+    old_take(&elsewhere);
+    mark_saved_export(&dir, &elsewhere);
+    assert!(!saved_mark_path(&elsewhere).exists(), "only the capture folder is swept");
+    assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]).0, 1, "the undecided take goes");
+    assert!(export.exists() && !take.exists());
+    for (file, start) in [
+        (include_str!("../video_editor_export.rs"), "async fn export_video("),
+        (include_str!("../video_editor_batch.rs"), "async fn await_batch_export("),
+    ] {
+        let body = file.split(start).nth(1).unwrap().split("\n}").next().unwrap();
+        assert!(body.contains("mark_saved_export("), "{start}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
 // A snapshot holds the database only, so the recording it names has to stay on disk.
 #[test]
 fn the_recording_sweep_spares_what_a_kept_backup_names() {

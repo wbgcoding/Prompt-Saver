@@ -213,6 +213,10 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     // A panicked export task is an error result like any other, so the row below still leaves
     // "running" and the generation still leaves the cancel set.
     let result = result.unwrap_or_else(|e| Err(e.to_string()));
+    // Ahead of everything else done with the file, so the recording sweep never takes it.
+    if let Ok(path) = &result {
+        crate::prompts::mark_saved_export(&data_dir(&app), Path::new(path));
+    }
     // Before the job row closes, so a quit in between is still asked about.
     let report = match &result {
         Ok(path) => {

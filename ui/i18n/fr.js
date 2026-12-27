@@ -1675,6 +1675,7 @@ export default {
     errExportDest: "La destination de l'export n'est pas valide",
     errRecordingUnreadable: "L'enregistrement n'a pas pu être lu",
     errSourceNotAllowed: "Ce fichier se trouve sur un autre ordinateur et ne peut pas être utilisé ici.",
+    errRecDirIsCaptureFolder: "Ce dossier contient des enregistrements non sauvegardés, il ne peut donc pas être choisi. Choisissez-en un autre.",
     errVideoEditorBusy: "L'éditeur vidéo est encore en cours d'ouverture. Réessayez dans un instant.",
     errDataMoveRecording: "Arrêtez l'enregistrement avant de déplacer le dossier de données.",
     errDataMoveBusy: "Le dossier de données est déjà en cours de déplacement.",

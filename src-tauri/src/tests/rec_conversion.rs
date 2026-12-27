@@ -151,6 +151,30 @@ fn convert_recording_real_ffmpeg_a_long_gif_stops_at_thirty_seconds_and_leaves_n
 }
 
 #[test]
+fn convert_recording_real_ffmpeg_gif_palette_reads_only_the_shown_thirty_seconds() {
+    use std::os::windows::process::CommandExt;
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-convtest-gif-palette-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("src.mp4");
+    let status = std::process::Command::new(&ffmpeg)
+        .args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x64:r=15:d=30"])
+        .args(["-f", "lavfi", "-i", "testsrc=s=64x64:r=15:d=5", "-filter_complex", "[0:v][1:v]concat=n=2[v]"])
+        .args(["-map", "[v]", "-c:v", "libx264", "-pix_fmt", "yuv420p"])
+        .arg(&src)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let out = convert_recording_blocking(&ffmpeg, &src, "gif", false, &dir, || false, |_| {}).expect("conversion should succeed");
+    let gif = fs::read(out).unwrap();
+    let table = &gif[13..13 + 3 * (2usize << (gif[10] & 7))];
+    let colours: std::collections::HashSet<&[u8]> = table.chunks(3).collect();
+    assert!(colours.len() <= 8, "{} colours, from footage the GIF does not show", colours.len());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn convert_recording_real_ffmpeg_lossless_replaces_the_source_in_place() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-convtest-lossless-{}", std::process::id()));

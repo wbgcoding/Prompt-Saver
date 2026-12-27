@@ -48,6 +48,58 @@ pub(crate) fn recording_is_broken(path: &std::path::Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("mp4")) && !mp4_has_moov(path)
 }
 
+// Beside a take, this empty file says the take was in the capture folder while that folder was
+// the recording folder: it is a saved recording, whatever the setting says later.
+const SAVED_MARK: &str = ".saved";
+
+pub(crate) fn saved_mark_path(take: &Path) -> PathBuf {
+    let mut name = take.as_os_str().to_os_string();
+    name.push(SAVED_MARK);
+    PathBuf::from(name)
+}
+
+// Whether `staging` is the recording folder `save_dir`. While it is, and once more when it stops
+// being it, every take in there is marked as saved.
+fn mark_saved_takes(staging: &Path, save_dir: &Path) -> bool {
+    static CHOSEN: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+    // In this order a recording folder on a share is compared by its text alone.
+    let now = path_matches_configured_dir(save_dir, staging);
+    {
+        let mut chosen = CHOSEN.lock().unwrap_or_else(|e| e.into_inner());
+        match (now, chosen.iter().position(|p| p == staging)) {
+            (true, None) => chosen.push(staging.to_path_buf()),
+            (false, Some(left)) => drop(chosen.swap_remove(left)),
+            (false, None) => return false,
+            (true, Some(_)) => {}
+        }
+    }
+    let Ok(entries) = fs::read_dir(staging) else { return now };
+    for e in entries.flatten() {
+        let take = e.path();
+        if !is_video_folder_file(&take) || saved_mark_path(&take).is_file() {
+            continue;
+        }
+        if let Err(err) = fs::write(saved_mark_path(&take), b"") {
+            append_crash_log(&format!("recording sweep: saved mark not written: {err}"));
+        }
+    }
+    now
+}
+
+// Called with every settings write, so no change of the recording folder goes unseen.
+pub(crate) fn keep_saved_takes(data: &Path, settings: &Settings) {
+    let custom = settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
+    mark_saved_takes(&data.join("recordings"), &recording_dir(&custom));
+}
+
+// A finished export that landed in the capture folder is a saved file, not an undecided take.
+pub(crate) fn mark_saved_export(data: &Path, export: &Path) {
+    let swept = export.file_name().is_some_and(|n| is_app_recording_name(&n.to_string_lossy()));
+    if swept && export.parent().is_some_and(|p| path_matches_configured_dir(p, &data.join("recordings"))) {
+        log_err("recording saved mark", fs::write(saved_mark_path(export), b""));
+    }
+}
+
 // Removes recordings in <data>/recordings that nobody decided on. They sit there from the
 // moment WGC finishes writing until the post-capture menu decides attach, save or discard;
 // one never decided on (app closed with the menu open) would otherwise stay forever.
@@ -63,7 +115,8 @@ pub(crate) fn sweep_stale_recordings(
     // delete files in the folder another machine owns.
     let staging = data_dir(app).join("recordings");
     // After a jump of the clock no file's age can be trusted.
-    if data_dir_write_blocked_quiet() || plan.held_back || age_purges_paused() || plan.saves_into(&staging) {
+    // saves_into ahead of the pauses: it marks the takes, which must not wait for a later run.
+    if data_dir_write_blocked_quiet() || plan.saves_into(&staging) || plan.held_back || age_purges_paused() {
         return (0, 0);
     }
     sweep_stale_recordings_sparing(&staging, &plan.referenced, &[], broken_grace, plan.retention, || plan.snapshot_refs(&data_dir(app)))
@@ -114,7 +167,23 @@ pub(crate) fn sweep_stale_recordings_sparing(
     let mut candidates: Vec<(PathBuf, u64)> = Vec::new();
     for e in entries.flatten() {
         let path = e.path();
-        if !is_app_recording_name(&e.file_name().to_string_lossy()) {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !is_app_recording_name(&name) {
+            continue;
+        }
+        // A saved mark goes only once its take is gone, and counts as no removed file.
+        if let Some(take) = name.strip_suffix(SAVED_MARK) {
+            if !path.with_file_name(take).is_file() {
+                log_err("recording sweep remove saved mark", fs::remove_file(&path));
+            }
+            continue;
+        }
+        let marked = |take: &Path| saved_mark_path(take).is_file();
+        if marked(&path)
+            || mic_sidecar_video_path(&path).is_some_and(|v| marked(&v))
+            || keys_sidecar_video_path(&path).is_some_and(|v| marked(&v))
+            || camera::sidecar_video_path(&path).is_some_and(|v| marked(&v))
+        {
             continue;
         }
         if !path.is_file() || protected.iter().any(|p| p == &path) || camera::is_kept_abandoned(&path) || is_kept_by_marker(&path) {
@@ -296,18 +365,19 @@ impl RecordingSweepPlan {
 
     // Chosen as the save folder, the staging folder holds saved recordings, which never age out.
     fn saves_into(&self, staging: &Path) -> bool {
-        path_matches_configured_dir(staging, &self.save_dir)
+        mark_saved_takes(staging, &self.save_dir)
     }
 
     // The recording folder inside `dir` and the discard trash, in one total. `protected` is what a
     // running app is using right now (empty for a run with no app).
     pub(crate) fn run(&self, dir: &Path, protected: &[PathBuf]) -> (u32, u64) {
+        let staging = dir.join("recordings");
+        let saved_here = self.saves_into(&staging);
         // Everything here goes by age, so not after a jump of the clock. "Clean up now" still does it.
         if self.held_back || age_purges_paused() {
             return (0, 0);
         }
-        let staging = dir.join("recordings");
-        let (mut count, mut bytes) = if self.saves_into(&staging) {
+        let (mut count, mut bytes) = if saved_here {
             (0, 0)
         } else {
             sweep_stale_recordings_sparing(&staging, &self.referenced, protected, recording_broken_grace(), self.retention, || self.snapshot_refs(dir))

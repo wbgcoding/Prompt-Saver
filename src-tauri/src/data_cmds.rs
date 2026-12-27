@@ -421,6 +421,9 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
         // hotkey handlers, and saves are refused as during a data folder move.
         let gate = DataMoveWriteGate;
         DATA_MOVE_IN_PROGRESS.store(true, Ordering::SeqCst);
+        // The adopted settings replace these without a settings write, so takes saved here are
+        // marked now, before the other library's files arrive.
+        crate::prompts::keep_saved_takes(&dir, &lock(&state).settings);
         let media = copy_media_subdirs(&src, &dir)?;
         // One lock from the second empty-library check to the swap: a prompt added in between would
         // be replaced by the adopted database and lost.

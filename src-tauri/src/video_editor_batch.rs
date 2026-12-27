@@ -100,7 +100,8 @@ pub(crate) async fn await_batch_export(handle: ExportJoinHandle, id: String, gen
     // rest of the batch still runs and the item's row does not stay "running".
     let res = handle.await.unwrap_or_else(|e| Err(e.to_string()));
     let ok = match &res {
-        Ok(_) => {
+        Ok(path) => {
+            crate::prompts::mark_saved_export(&data_dir(&app), Path::new(path));
             push_bg_op(&app, &id, "export", "done", None, None);
             Some(true)
         }

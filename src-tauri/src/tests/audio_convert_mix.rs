@@ -265,3 +265,22 @@ fn the_capture_follows_the_default_device_but_never_swaps_a_picked_one() {
     assert!(!reopen_on_default("mic", "mic", Some("other"), false));
     assert!(!reopen_on_default("mic", "mic", Some("other"), true));
 }
+
+#[test]
+fn a_default_device_that_does_not_open_leaves_the_working_stream() {
+    use crate::audio::{follow_default, Followed};
+    use std::sync::atomic::AtomicBool;
+    let stop = AtomicBool::new(false);
+    let refuse = || Err::<&str, _>(windows::core::Error::from(windows::core::HRESULT(-1)));
+    let mut stream = "speakers";
+    let mut drained = 0;
+    let kept = follow_default(&mut stream, false, &stop, refuse, |_| drained += 1);
+    assert_eq!(kept.unwrap(), Followed::Kept);
+    assert_eq!(stream, "speakers");
+    assert!(drained > 0, "read on while the new one is tried");
+    assert!(follow_default(&mut stream, true, &stop, refuse, |_| {}).is_err(), "nothing left to read");
+    let switched = follow_default(&mut stream, false, &stop, || Ok("headset"), |_| {});
+    assert_eq!((switched.unwrap(), stream), (Followed::Switched, "headset"));
+    let loop_body = include_str!("../audio.rs").split("pub fn spawn_capture(").nth(1).unwrap();
+    assert!(loop_body.contains("follow_default(&mut stream"), "the capture thread follows this way");
+}
