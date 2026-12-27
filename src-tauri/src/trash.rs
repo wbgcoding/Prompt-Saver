@@ -452,6 +452,18 @@ pub(crate) fn ids_gone_for_good(trash: &[Prompt], live: &[Prompt], ids: &[String
 // can drop the store lock first and a big attachments folder does not lock out every other
 // window during the fs scan.
 pub(crate) fn purge_ids(app: &AppHandle, store: &mut Store, ids: &[String]) -> Result<Option<std::collections::HashSet<String>>, String> {
+    purge_core(store, ids, |st, original| save_settings_then_rows(app, st, original, |s| save_trash(app, s)), || db_conn(app))?;
+    Ok(orphan_cleanup_enabled(store).then(|| orphan_referenced_set(store)))
+}
+
+// The window-free half of purge_ids. `save` writes the settings (with the ones from before, for
+// the undo) and the trash; `history` opens the version history once that write went through.
+pub(crate) fn purge_core<C: std::borrow::Borrow<Connection>>(
+    store: &mut Store,
+    ids: &[String],
+    save: impl FnOnce(&Store, &Settings) -> bool,
+    history: impl FnOnce() -> Option<C>,
+) -> Result<(), String> {
     let idset: std::collections::HashSet<&str> = ids.iter().map(|s| s.as_str()).collect();
     let gone = ids_gone_for_good(&store.trash, &store.prompts, ids);
     let before = store.trash.clone();
@@ -463,22 +475,21 @@ pub(crate) fn purge_ids(app: &AppHandle, store: &mut Store, ids: &[String]) -> R
     // fallback like save_prompts), so its rotation position and version history must come back
     // with it rather than vanish for a purge that never persisted. The settings row goes first:
     // a purge reported as done must not leave a rotation pointer on a deleted id.
-    if save_settings_then_rows(app, store, &original_settings, |s| save_trash(app, s)) {
-        let orphan_scan = orphan_cleanup_enabled(store).then(|| orphan_referenced_set(store));
+    if save(store, &original_settings) {
         // save_trash above returns true only through a working connection, so losing it between
         // the two calls is a narrow window, but a purge that leaves the prompt's text in
         // prompt_versions must not pass unrecorded.
-        match db_conn(app) {
+        match history() {
             Some(c) => {
                 for id in &gone {
-                    db_delete_versions(&c, id);
+                    db_delete_versions(c.borrow(), id);
                 }
             }
             None => append_crash_log(
                 "purge: no database connection, version history of the purged prompts was left in place",
             ),
         }
-        Ok(orphan_scan)
+        Ok(())
     } else {
         // The disk-side trash still has these rows and they reappear on restart: restore the
         // in-memory copy so this session's trash view does not show them as gone.

@@ -462,10 +462,11 @@ pub(super) fn leftover_of(rig: &Rig, id: &str) -> PathBuf {
 
 // ---- an owed delete marker outlives the prompt's purge ----
 
-// What purging the trashed prompt does to the library (see purge_ids): the row goes, the settings
-// keep what they hold.
+// Purging the trashed prompt as the app does, with a write that goes through and an empty history.
 pub(super) fn purge_from_trash(inst: &SyncInst, id: &str) {
-    inst.lock().trash.retain(|p| p.id != id);
+    let history = Connection::open_in_memory().unwrap();
+    assert!(db_conn_init_schema(&history));
+    purge_core(&mut inst.lock(), &[id.to_string()], |_, _| true, || Some(&history)).unwrap();
 }
 
 // ---- Reads and writes that fail without the file being gone ----
