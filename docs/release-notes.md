@@ -81,6 +81,8 @@
 - **Reinstall over a newer version**: removing the old version no longer fails when its install folder is only recorded in quotes.
 - **Setup languages**: on Windows in Russian, Korean, Hindi, Indonesian, Vietnamese, Czech, Ukrainian or Swedish the setup is now fully English instead of partly blank.
 - **Setup texts**: a running app that the setup may not close is now explained in German, French, Polish and Romanian, the reinstall page has its subtitle again, and German says "du" throughout.
+- **Resizing in the video editor**: a box dragged past the picture edge now stops there instead of moving its other side.
+- **Dragging in the video editor**: text typed just before a drag is kept, and a box held while another recording opens no longer lands in the new one.
 
 ### Changed
 

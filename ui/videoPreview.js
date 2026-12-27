@@ -8,6 +8,7 @@ import { clamp, convertFileSrc, even, FONT_CSS, NUM_FIELD_BIG_STEP, RECT_MIN_PX,
 import { opOf, opsOf, overlayStack, pushReplacing, selectOverlay } from "./videoOps.js";
 import { outMs } from "./videoTimeline.js";
 import { pushCrop } from "./videoPanels.js";
+import { liveOverlay } from "./videoOverlays.js";
 
 // Own lookup: this module wires its listeners while it loads, before video.js has run.
 const $ = (id) => document.getElementById(id);
@@ -222,7 +223,7 @@ const veGuideY = document.createElement("div");
 veGuideY.className = "ve-snap-guide ve-snap-guide-y hidden";
 $("ve-rects").after(veGuideX, veGuideY);
 
-function renderSnapGuides(vb) {
+export function renderSnapGuides(vb) {
   const box = vb || videoBox();
   if (VE.guide && VE.guide.x != null) {
     veGuideX.style.left = `${box.left + VE.guide.x * box.scale}px`;
@@ -401,7 +402,14 @@ export function renderOverlayLive(vb) {
       continue;
     }
     const el = buildLiveOverlayEl(op, box, prev || null);
-    if (!el) continue;
+    if (!el) {
+      // Nothing to show any more (a video file found missing): the node of the last frame goes too.
+      if (prev) {
+        prev.hidden = true;
+        if (prev instanceof HTMLVideoElement && !prev.paused) prev.pause();
+      }
+      continue;
+    }
     if (el !== prev) {
       if (prev && prev.parentNode) prev.remove();
       layer.appendChild(el);
@@ -638,6 +646,10 @@ function resizeRect(orig, handle, point, keepRatio) {
   return next;
 }
 
+// The overlay as it is now: a text field committing during a drag replaces the op, and the
+// drag must not bring the old one back.
+const draggedOp = (op) => (op.tool === "overlay" ? liveOverlay(op) : op);
+
 // Starts moving (no handle) or resizing (a handle name) a crop box or an overlay.
 function beginRectDrag(op, handle, e) {
   if (!op) return;
@@ -676,7 +688,8 @@ $("ve-rects").addEventListener("pointermove", (e) => {
   // Alt disables snapping for the drag, as in the screenshot editor. Tolerance is in source
   // pixels like the drag math, so the on-screen setting is divided by the box scale.
   const tol = !e.altKey && VE.snapOn ? VE.snapTolPx / vb.scale : 0;
-  const targets = tol ? veSnapTargets(drag.op) : null;
+  const op = draggedOp(drag.op);
+  const targets = tol ? veSnapTargets(op) : null;
   VE.guide = null;
   if (drag.live) {
     let next;
@@ -687,6 +700,8 @@ $("ve-rects").addEventListener("pointermove", (e) => {
         anchor = { x: s.x, y: s.y };
         VE.guide = { x: s.guideX, y: s.guideY };
       }
+      // A handle stops at the picture edge; further out, snapRect would push the opposite one.
+      anchor = { x: clamp(anchor.x, 0, VE.w - (VE.w % 2)), y: clamp(anchor.y, 0, VE.h - (VE.h % 2)) };
       next = resizeRect(drag.orig, drag.handle, anchor, e.shiftKey);
     } else {
       next = {
@@ -701,7 +716,7 @@ $("ve-rects").addEventListener("pointermove", (e) => {
       }
     }
     drag.live = snapRect(next);
-    drag.op.rect = drag.live; // live preview only; the op is re-pushed on release
+    op.rect = drag.live; // live preview only; the op is re-pushed on release
   } else {
     let p = { x: drag.orig.x + (point.x - drag.start.x), y: drag.orig.y + (point.y - drag.start.y) };
     if (tol) {
@@ -710,8 +725,8 @@ $("ve-rects").addEventListener("pointermove", (e) => {
       VE.guide = { x: s.guideX, y: s.guideY };
     }
     drag.livePoint = { x: clamp(Math.round(p.x), 0, VE.w), y: clamp(Math.round(p.y), 0, VE.h) };
-    drag.op.x = drag.livePoint.x;
-    drag.op.y = drag.livePoint.y;
+    op.x = drag.livePoint.x;
+    op.y = drag.livePoint.y;
   }
   renderRects();
   renderSnapGuides(vb);
@@ -725,7 +740,7 @@ function endRectDrag() {
   VE.guide = null;
   renderSnapGuides();
   if (!drag || drag.kind !== "rect") return;
-  const op = drag.op;
+  const op = draggedOp(drag.op);
   // A point op (text) has no rect: the move already changed x/y in place for
   // the live preview, so put the old spot back before the op is re-pushed, or
   // the undo step would restore nothing.
