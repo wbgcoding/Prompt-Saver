@@ -1,5 +1,85 @@
 use super::*;
 
+// ---------- Default folders for pictures and videos ----------
+
+#[derive(Clone, Copy)]
+pub(crate) enum MediaHome {
+    Pictures,
+    Videos,
+}
+
+impl MediaHome {
+    fn dir_name(self) -> &'static str {
+        match self {
+            MediaHome::Pictures => "Pictures",
+            MediaHome::Videos => "Videos",
+        }
+    }
+}
+
+#[cfg(windows)]
+fn known_folder(home: MediaHome) -> Option<PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::UI::Shell::{FOLDERID_Pictures, FOLDERID_Videos, SHGetKnownFolderPath, KF_FLAG_DONT_VERIFY};
+    let id = match home {
+        MediaHome::Pictures => FOLDERID_Pictures,
+        MediaHome::Videos => FOLDERID_Videos,
+    };
+    // SAFETY: the returned string is copied before it is freed.
+    unsafe {
+        let raw = SHGetKnownFolderPath(&id, KF_FLAG_DONT_VERIFY, None).ok()?;
+        let path = PathBuf::from(std::ffi::OsString::from_wide(raw.as_wide()));
+        windows::Win32::System::Com::CoTaskMemFree(Some(raw.0 as *const _));
+        (!path.as_os_str().is_empty()).then_some(path)
+    }
+}
+
+#[cfg(not(windows))]
+fn known_folder(_home: MediaHome) -> Option<PathBuf> {
+    None
+}
+
+fn profile_dir() -> Option<PathBuf> {
+    std::env::var_os("USERPROFILE").map(PathBuf::from)
+}
+
+// The user's Pictures or Videos folder as Windows names it: it may have been moved (OneDrive
+// backup, another drive), which USERPROFILE does not show.
+pub(crate) fn media_home(home: MediaHome) -> PathBuf {
+    media_home_from(known_folder(home), profile_dir(), home)
+}
+
+pub(crate) fn media_home_from(known: Option<PathBuf>, profile: Option<PathBuf>, home: MediaHome) -> PathBuf {
+    known.unwrap_or_else(|| profile.unwrap_or_else(std::env::temp_dir).join(home.dir_name()))
+}
+
+// The default folder for saved screenshots or recordings. An older one under USERPROFILE that
+// already holds files stays the default, so they stay in reach.
+pub(crate) fn default_media_dir_from(known: Option<PathBuf>, profile: Option<PathBuf>, home: MediaHome, sub: &str) -> PathBuf {
+    let old = profile.as_ref().map(|p| p.join(home.dir_name()).join(sub));
+    match old.filter(|d| holds_files(d)) {
+        Some(old) => old,
+        None => media_home_from(known, profile, home).join(sub),
+    }
+}
+
+// Files directly inside or one folder down (discarded takes). desktop.ini is Windows' own.
+fn holds_files(dir: &std::path::Path) -> bool {
+    let entries = |d: &std::path::Path| fs::read_dir(d).into_iter().flatten().flatten();
+    let is_file = |e: &fs::DirEntry| e.file_type().is_ok_and(|t| t.is_file()) && !e.file_name().eq_ignore_ascii_case("desktop.ini");
+    entries(dir).any(|e| is_file(&e) || entries(&e.path()).any(|inner| is_file(&inner)))
+}
+
+// Settled once per run: the folder must not move under the manager or a running clean-up.
+pub(crate) fn default_media_dir(home: MediaHome) -> PathBuf {
+    static DIRS: [std::sync::OnceLock<PathBuf>; 2] = [std::sync::OnceLock::new(), std::sync::OnceLock::new()];
+    let sub = match home {
+        MediaHome::Pictures => "Screenshots",
+        MediaHome::Videos => brand::DISPLAY_NAME,
+    };
+    DIRS[home as usize].get_or_init(|| default_media_dir_from(known_folder(home), profile_dir(), home, sub)).clone()
+}
+
 // ---------- Paths + persistence ----------
 
 pub(crate) fn default_data_dir(app: &AppHandle) -> PathBuf {
@@ -430,6 +510,11 @@ pub(crate) fn attachment_path_refused(own_dirs: &[PathBuf], data_dir: &Path, raw
     }
     let (Ok(file), Ok(dir)) = (fs::canonicalize(raw), fs::canonicalize(data_dir)) else { return false };
     file.parent() == Some(dir.as_path()) && file.file_name().and_then(|n| n.to_str()).is_some_and(|n| is_app_data_file(n, false))
+}
+
+// A source on another machine and a local one the app will not take get different messages.
+pub(crate) fn source_refusal_code(own_dirs: &[PathBuf], raw: &str) -> &'static str {
+    if is_foreign_network_path(raw, own_dirs) { "source-not-allowed" } else { "source-not-picked" }
 }
 
 // `Volume{01234567-89ab-cdef-0123-456789abcdef}` followed by nothing or a separator.

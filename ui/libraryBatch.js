@@ -47,7 +47,11 @@ export function applyLibSelectionDom() {
 }
 export function updateBatchBar() {
   const n = libSelected.size;
-  $("lib-batch-count").textContent = t("selectedCount").replace("{n}", n.toLocaleString(LANG));
+  // Selected prompts a search or filter took off the list. Unknown while hits are still loading.
+  const listed = libraryHitsPartial() ? null : new Set(libDisplayOrder);
+  const unlisted = listed ? [...libSelected].filter((id) => !listed.has(id)).length : 0;
+  $("lib-batch-count").textContent = t(unlisted ? "selectedCountHidden" : "selectedCount")
+    .replace("{n}", n.toLocaleString(LANG)).replace("{h}", unlisted.toLocaleString(LANG));
   const bar = $("lib-batch-bar");
   const tagsEnabled = tagsOn();
   $("lib-batch-tag-add").classList.toggle("hidden", !tagsEnabled);
@@ -71,24 +75,25 @@ export function dropFromLibSelection(ids) {
 }
 // Same free-color palette as the editor (buildSwatches + openColorPop). No selection is
 // marked, since a batch can hold prompts of different colors.
-export let batchColorDebounce = 0;
 export function buildBatchColors(wrapId = "lib-batch-colors") {
   const wrap = $(wrapId);
   const palette = COLORS.join(",");
   if (!wrap || wrap.dataset.palette === palette) return; // rebuilt only when the palette changed
   wrap.dataset.palette = palette;
   wrap.innerHTML = "";
-  const run = wrapId === "grid-batch-colors"
-    ? (color) => doGridBatch("color", { color })
-    : (color) => doBatch("color", { color });
+  const grid = wrapId === "grid-batch-colors";
+  const run = (color, ids) => (grid ? doGridBatch : doBatch)("color", { color }, ids);
   // The free picker's SV field fires onPick on every drag frame (cheap for the editor's local
   // preview); a batch write per frame would spam the backend and clear the selection
-  // mid-drag, so settle before committing.
+  // mid-drag, so settle before committing. The ids are those of the pick, one timer per bar.
+  let timer = 0;
   const debouncedRun = (color) => {
-    clearTimeout(batchColorDebounce);
-    batchColorDebounce = setTimeout(() => run(color), 200);
+    const ids = [...(grid ? gridSelected : libSelected)];
+    if (!ids.length) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => run(color, ids), 200);
   };
-  buildSwatches(wrap, "", run, (anchor, cur) => openColorPop(anchor, cur, debouncedRun));
+  buildSwatches(wrap, "", (color) => run(color), (anchor, cur) => openColorPop(anchor, cur, debouncedRun));
 }
 export function fillBatchViews(selId = "lib-batch-view") {
   const sel = $(selId);
@@ -325,7 +330,7 @@ export async function trashPromptWithUndo(id, name) {
     const placements = await invoke("placement_snapshot", { ids: [id] }).catch(() => null);
     let removed;
     try {
-      removed = await invoke("delete_prompt", { id });
+      removed = await writeState(() => invoke("delete_prompt", { id }));
     } catch (err) {
       errToast(err);
       return false;
@@ -347,7 +352,7 @@ export async function restoreBatchDelete(ids, placements) {
   // falls back to a fresh cell in the active view.
   if (placements && placements.length) {
     try {
-      const st = await invoke("restore_prompts_batch", { placements });
+      const st = await writeState(() => invoke("restore_prompts_batch", { placements }));
       assignPrompts(st.prompts);
       assignSettings(st.settings);
       assignGridDirty(true);
@@ -358,7 +363,7 @@ export async function restoreBatchDelete(ids, placements) {
   }
   for (const id of ids) {
     try {
-      adoptRestored(await invoke("restore_prompt", { id }));
+      adoptRestored(await writeState(() => invoke("restore_prompt", { id })));
     } catch (err) { errToast(err); }
   }
   assignGridDirty(true);

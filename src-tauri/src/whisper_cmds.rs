@@ -165,7 +165,7 @@ pub(crate) fn open_whisper_folder() -> Result<(), String> {
     };
     let dir = whisper_dir().ok_or_else(|| fail("no per-user folder".to_string()))?;
     fs::create_dir_all(&dir)
-        .and_then(|_| std::process::Command::new(crate::webview2::windows_dir_exe("explorer.exe")).arg(&dir).spawn().map(|_| ()))
+        .and_then(|_| crate::bg_ops::explorer_folder_command(&dir).spawn().map(|_| ()))
         .map_err(|e| fail(e.to_string()))
 }
 

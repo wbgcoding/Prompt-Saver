@@ -26,6 +26,30 @@ pub(crate) fn default_custom_base() -> String {
     "light".to_string()
 }
 
+// The folder the delete marks below belong to, and the marks of folders used before.
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub(crate) struct SyncFolderState {
+    #[serde(default)]
+    pub(crate) id: String,
+    #[serde(default)]
+    pub(crate) others: Vec<SyncFolderMarks>,
+    // When the sync last moved to this folder from another one; 0 while it never did.
+    #[serde(default)]
+    pub(crate) since: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub(crate) struct SyncFolderMarks {
+    #[serde(default)]
+    pub(crate) id: String,
+    #[serde(default)]
+    pub(crate) trash_marks: HashMap<String, u64>,
+    #[serde(default)]
+    pub(crate) unmarks: HashMap<String, (String, u64)>,
+    #[serde(default)]
+    pub(crate) tomb_seen: HashMap<String, (String, u64)>,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 pub(crate) struct Settings {
     #[serde(default = "default_theme")]
@@ -179,6 +203,17 @@ pub(crate) struct Settings {
     // restore made on another machine.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub(crate) sync_trash_marks: HashMap<String, u64>,
+    // Delete markers a restore still owes the folder a removal of, per prompt id: the text the
+    // marker held when last seen and the time of the restore. A restart must not act on the
+    // marker of a prompt that was restored meanwhile.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub(crate) sync_unmarks: HashMap<String, (String, u64)>,
+    // Ids of deleted confidential prompts whose plain file may still lie in the folder. A purge
+    // takes the row and its flag, so the id is kept here until the file is gone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) sync_secret_files: Vec<String>,
+    #[serde(default)]
+    pub(crate) sync_folder: SyncFolderState,
     // Ids of prompts deleted while the folder sync was off, oldest first: their files may still
     // lie in the folder and must not be taken for new prompts when the sync is switched on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -299,6 +334,9 @@ impl Default for Settings {
             sync_file_cells: HashMap::new(),
             sync_float_members: Default::default(),
             sync_trash_marks: HashMap::new(),
+            sync_unmarks: HashMap::new(),
+            sync_secret_files: Vec::new(),
+            sync_folder: Default::default(),
             sync_off_deletes: Vec::new(),
             sync_tomb_seen: HashMap::new(),
             sync_agreed: HashMap::new(),

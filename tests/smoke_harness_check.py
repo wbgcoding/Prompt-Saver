@@ -75,6 +75,9 @@ VERDICT = "done_marker='<pre id=\"SMOKE\">"
 VERDICT_MARKERS = {
     "logic.py": VERDICT + "'",
     "side_windows.py": VERDICT + "'",
+    "video.py": VERDICT + "'",
+    "video_edit.py": VERDICT + "'",
+    "boots.py": VERDICT + "'",
     # The wrapper page always holds an empty verdict pre, so the marker must include the JSON start.
     "main_walk.py": VERDICT + "{'",
 }

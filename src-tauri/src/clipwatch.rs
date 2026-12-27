@@ -1,6 +1,7 @@
 use super::{append_crash_log, clip_inbox_cap, db_add_clip, db_conn_write, lock, now_secs, text_hash, ui_value, Db};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
 use crate::work_queue::WorkQueue;
+use std::collections::VecDeque;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -32,7 +33,10 @@ static WORKER: Mutex<Option<WorkQueue<Job>>> = Mutex::new(None);
 // Set by stop() so a thread that has not yet entered its message loop tears down
 // immediately instead of blocking join() forever (fast on/off toggle deadlock).
 static WATCHER_STOP: AtomicBool = AtomicBool::new(false);
-static LAST_OWN: AtomicU64 = AtomicU64::new(0);
+// Hashes of the texts the app itself put on the clipboard last. More than one, because two quick
+// copies can both be on their way to the worker before the first is judged.
+static LAST_OWN: Mutex<VecDeque<u64>> = Mutex::new(VecDeque::new());
+pub(crate) const LAST_OWN_KEPT: usize = 8;
 // Hash and row id of the copy stored last. The row is looked up again, so a copy the user has
 // dismissed or cleared can be stored once more.
 static LAST_INSERTED: Mutex<Option<(u64, i64)>> = Mutex::new(None);
@@ -50,6 +54,8 @@ static SESSION_EPOCH: AtomicU64 = AtomicU64::new(0);
 static PENDING_JUDGE: Mutex<Option<PasteJudge>> = Mutex::new(None);
 // Attempt counters for the timer driven retries of a busy clipboard.
 static REARM_ATTEMPT: AtomicU32 = AtomicU32::new(0);
+// Whether the pending retry belongs to the first arm of a session rather than to a re-arm.
+static REARM_FIRST: AtomicBool = AtomicBool::new(false);
 static END_ATTEMPT: AtomicU32 = AtomicU32::new(0);
 
 struct PasteJudge {
@@ -196,7 +202,15 @@ fn last_input_tick() -> u32 {
 
 // Record the hash of text WE just put on the clipboard, so the watcher ignores it.
 pub fn note_own(text: &str) {
-    LAST_OWN.store(text_hash(text.trim()), Ordering::Relaxed);
+    remember_own(&mut LAST_OWN.lock().unwrap_or_else(|e| e.into_inner()), text_hash(text.trim()));
+}
+
+pub(crate) fn remember_own(own: &mut VecDeque<u64>, hash: u64) {
+    own.retain(|h| *h != hash);
+    own.push_back(hash);
+    while own.len() > LAST_OWN_KEPT {
+        own.pop_front();
+    }
 }
 
 // The value of a DWORD-payload clipboard format, or None if absent or unreadable. Only
@@ -324,7 +338,7 @@ fn on_clipboard_update(app: &AppHandle, text: &str) {
     }
     let trimmed = text.trim();
     let h = text_hash(trimmed);
-    if h == LAST_OWN.load(Ordering::Relaxed) {
+    if LAST_OWN.lock().unwrap_or_else(|e| e.into_inner()).contains(&h) {
         return;
     }
     let Some(conn) = db_conn_write(app) else { return };
@@ -509,6 +523,15 @@ pub(crate) fn open_retry_delay(attempt: u32) -> Option<u32> {
     (attempt < OPEN_RETRY_MAX).then_some(OPEN_RETRY_MS)
 }
 
+// An untracked copy: the text as it is, private when it belongs to a confidential prompt.
+fn write_plain_copy(text: &str, secret: bool) -> bool {
+    if secret {
+        write_private_text(text)
+    } else {
+        arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string())).is_ok()
+    }
+}
+
 // Ends the running session when its promise cannot be made. With `rewrite` the text goes to the
 // clipboard as a plain copy (private when the session was secret); a failed re-arm also tells
 // the UI the session is gone, or the tile badge stays "active". The first arm never reached the UI.
@@ -516,11 +539,15 @@ fn end_session_with_plain_write(is_first: bool, rewrite: bool) {
     let dropped = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(session) = dropped {
         if rewrite {
-            if session.privacy.secret {
-                // The vault may have timed out since the text was opened.
-                write_private_text(deliverable_text(true, vault_is_live(session.secret_timeout_min), &session.text));
-            } else {
-                let _ = arboard::Clipboard::new().and_then(|mut c| c.set_text(session.text));
+            // The vault may have timed out since the text was opened.
+            let live = !session.privacy.secret || vault_is_live(session.secret_timeout_min);
+            let text = deliverable_text(session.privacy.secret, live, &session.text);
+            if !write_plain_copy(text, session.privacy.secret) {
+                // The copy was already reported as done: say that it is not.
+                append_crash_log("clipboard: a rotating copy could not be written, another program holds the clipboard");
+                if let Some(app) = WATCHER_APP.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+                    let _ = app.emit("clipboard-write-failed", ());
+                }
             }
         }
         if !is_first {
@@ -541,11 +568,12 @@ fn open_and_promise(hwnd: isize, is_first: bool, attempt: u32) {
     let opened = unsafe { OpenClipboard(hwnd) != 0 };
     if !opened {
         // A re-arm runs right after the pasting app's own render returned, while that app
-        // may still hold the clipboard open: give it a moment before giving up.
-        if !is_first {
-            if let Some(delay) = open_retry_delay(attempt) {
-                REARM_ATTEMPT.store(attempt + 1, Ordering::Release);
-                unsafe { SetTimer(hwnd, TIMER_REARM, delay, 0) };
+        // may still hold the clipboard open, and a first arm can meet a clipboard manager
+        // reading the copy before it: give it a moment before giving up.
+        if let Some(delay) = open_retry_delay(attempt) {
+            REARM_ATTEMPT.store(attempt + 1, Ordering::Release);
+            REARM_FIRST.store(is_first, Ordering::Release);
+            if unsafe { SetTimer(hwnd, TIMER_REARM, delay, 0) } != 0 {
                 return;
             }
         }
@@ -872,19 +900,13 @@ pub fn arm(id: &str, text: &str, resolved: Vec<String>, secret: bool, secret_tim
         }
     }
     let hwnd = WATCHER_HWND.load(Ordering::Acquire);
-    if hwnd != 0 {
-        unsafe { PostMessageW(hwnd, WM_APP_ARM, 0, 0) };
-    } else {
-        // The message window is not running: fall back to a normal, untracked
-        // copy rather than silently dropping the text.
-        *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        return if secret {
-            write_private_text(text)
-        } else {
-            arboard::Clipboard::new().and_then(|mut c| c.set_text(text.to_string())).is_ok()
-        };
+    if hwnd != 0 && unsafe { PostMessageW(hwnd, WM_APP_ARM, 0, 0) } != 0 {
+        return true;
     }
-    true
+    // The message window is not running, or takes no message any more: fall back to a normal,
+    // untracked copy rather than silently dropping the text.
+    *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    write_plain_copy(text, secret)
 }
 
 // The tile menu / editor toggle flips Auto off, or the prompt no longer
@@ -945,6 +967,8 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
             0
         }
         WM_APP_REARM => {
+            // A session started meanwhile brings its own arm message, which must stay a first arm.
+            KillTimer(hwnd, TIMER_REARM);
             let _ = std::panic::catch_unwind(|| open_and_promise(hwnd, false, REARM_ATTEMPT.load(Ordering::Acquire)));
             0
         }
@@ -961,7 +985,7 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
         WM_TIMER => {
             if w == TIMER_REARM {
                 KillTimer(hwnd, TIMER_REARM);
-                let _ = std::panic::catch_unwind(|| open_and_promise(hwnd, false, REARM_ATTEMPT.load(Ordering::Acquire)));
+                let _ = std::panic::catch_unwind(|| open_and_promise(hwnd, REARM_FIRST.load(Ordering::Acquire), REARM_ATTEMPT.load(Ordering::Acquire)));
             } else if w == TIMER_END {
                 KillTimer(hwnd, TIMER_END);
                 let _ = std::panic::catch_unwind(|| handle_app_end(hwnd, END_ATTEMPT.load(Ordering::Acquire), 0));
@@ -1048,7 +1072,8 @@ pub fn stop() {
         unsafe { PostMessageW(hwnd, 0x0010, 0, 0); }
     }
     if let Some(h) = WATCHER.lock().unwrap_or_else(|e| e.into_inner()).take() {
-        let _ = h.join();
+        // Bounded: the window thread may sit in a call another program answers.
+        let _ = crate::bg_ops::join_bounded(h, std::time::Duration::from_secs(2));
     }
     // Dropped after the window is gone: what is still queued runs to its end, then the thread ends.
     *WORKER.lock().unwrap_or_else(|e| e.into_inner()) = None;

@@ -54,6 +54,7 @@ function makeSandbox(extra) {
       extractLine("totalOutMs", "const totalOutMs = () => timelinePlan().reduce((sum, e) => sum + planEntryOutMs(e), 0);"),
       extractBlock("videoOverlayWindowOutMs", "function videoOverlayWindowOutMs(op) {"),
       extractBlock("exportOperations", "function exportOperations() {"),
+      extractLine("EXPORT_KBPS", "const EXPORT_KBPS = { high: 12000, small: 4000, lossless: null };"),
       extractBlock("copyAudioMode", "function copyAudioMode() {"),
       extractBlock("isLosslessCopy", "function isLosslessCopy() {"),
       extractBlock("pushOp", "function pushOp(op, opts) {"),
@@ -87,6 +88,7 @@ function makeSandbox(extra) {
       extractBlock("setScaleOp", "function setScaleOp(w, h) {"),
       extractBlock("restoreRemoved", "function restoreRemoved(marker) {"),
       extractLine("rectsEqual", "const rectsEqual = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;"),
+      extractLine("draggedOp", "const draggedOp = (op) => (op.tool === \"overlay\" ? liveOverlay(op) : op);"),
       extractBlock("endRectDrag", "function endRectDrag() {"),
       extractBlock("bringForward", "async function bringForward() {"),
       extractLine("closeAsking", "let closeAsking = false;"),
@@ -559,9 +561,20 @@ async function exportIdleCheck() {
     .replace(/\r\n/g, "\n")
     .replace(/^import .*$/gm, "")
     .replace(/^export /gm, "");
-  const sb = vm.createContext({});
+  const sb = vm.createContext({ VE: { keyChars: {} } });
   vm.runInContext(keysSrc, sb, { filename: "videoKeys.js (extracted)" });
   const run = (code) => vm.runInContext(code, sb);
+  // The preview and the export name a key alike: the Rust table is read and compared cap by cap.
+  const rust = fs.readFileSync(path.join(__dirname, "..", "src-tauri", "src", "video_graph_keys.rs"), "utf8")
+    .split("match vk {")[1].split("_ => return")[0];
+  const caps = [...rust.matchAll(/^\s*((?:0x[0-9a-f]{2})(?: \| 0x[0-9a-f]{2})*) => ("(?:\\.|[^"\\])*"),/gm)]
+    .flatMap(([, codes, cap]) => codes.split(" | ").map((code) => [Number(code), JSON.parse(cap.replace(/\\u\{([0-9a-f]+)\}/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))))]));
+  const differing = caps.filter(([vk, cap]) => run(`keyLabel(${vk})`) !== cap);
+  expect("every named key reads the same in preview and export", caps.length > 50 && differing.length === 0, `${caps.length} ${JSON.stringify(differing)}`);
+  expect("no recorded key of a common keyboard shows as a number", [0x5b, 0x61, 0x21, 0x24, 0x23, 0x2d, 0xe2, 0x87].every((vk) => !run(`keyLabel(${vk})`).startsWith("#")));
+  sb.VE.keyChars = { Backquote: "ö", BracketLeft: "ß" };
+  expect("character keys show what the keyboard layout prints", run("keyLabel(0xc0)") === "Ö" && run("keyLabel(0xdb)") === "ß" && run("keyLabel(0xba)") === ";");
+  sb.VE.keyChars = {};
   sb.__op = { kind: "keys", preset: "game", rect: { x: 0, y: 0, w: 400, h: 250 }, color: "#ffffff", activeColor: "#0000ff", opacity: 100, startMs: 0, endMs: 5000, keys: [] };
   // A key box narrower than its grid never rounds to zero: ffmpeg's drawbox reads a width of 0 as
   // the whole frame width.
@@ -1738,7 +1751,11 @@ async function reprobeCheck() {
   sb.VE = { src: "C:/a.mp4", overlayPath: "C:/cam.webm", loadGen: 3, playhead: 4000, ops, dirty: true, probe: null, hasMic: false, editStateSize: 10, editStateMtime: 1 };
   sb.addAlignedCameraOverlay = async (path, gen) => { log.push(`camera ${path} ${gen}`); };
   sb.refreshExtraSourceAvailability = async (gen) => { log.push(`extras ${gen}`); };
-  vm.runInContext(extractBlock("reprobeSource", "async function reprobeSource() {"), sb);
+  vm.runInContext([
+    "async " + extractBlock("statSource", "function statSource(path) {"),
+    "async " + extractBlock("muxMicTrack", "function muxMicTrack(path, sidecarPath) {"),
+    extractBlock("reprobeSource", "async function reprobeSource() {"),
+  ].join("\n"), sb);
   await vm.runInContext("reprobeSource()", sb);
   expect("reprobe: the mic track is found", sb.VE.hasMic === true, JSON.stringify(log));
   expect("reprobe: camera take and extra clips are read again", log.includes("camera C:/cam.webm 3") && log.includes("extras 3"), JSON.stringify(log));
@@ -1795,7 +1812,7 @@ async function originalViewCheck() {
     even: (v) => v, clamp: (v) => v, snapRect: (r) => r, rectFor: (op) => op.rect,
     $: () => ({ classList: { contains: (c) => classes.has(c) } }),
     overlayAt: () => ({ id: "a" }), toSource: () => ({}), videoBox: () => ({ scale: 1 }), selectOverlay() {},
-    beginRectDrag: () => calls.push("drag"), pushReplacing: () => calls.push("nudge"),
+    beginRectDrag: () => calls.push("drag"), pushReplacing: () => calls.push("nudge"), commitPendingField() {},
   });
   vm.runInContext("const rectsEqual = " + src.split("const rectsEqual = ")[1].split("\n")[0], sb);
   vm.runInContext(extractBlock("grabOverlayAt", "function grabOverlayAt(e) {"), sb);
@@ -1817,7 +1834,7 @@ async function rectButtonCheck() {
   const el = (id) => ({ addEventListener: (n, fn) => { handlers[id] = fn; }, setPointerCapture() {}, classList: { add() {} } });
   const sb = vm.createContext({
     VE: { w: 1920, previewZoom: 2, panPx: { x: 0, y: 0 }, drag: null, ops: [{ id: "a", tool: "frame" }] },
-    emptyPress: null, $: el, opOf: () => null, grabOverlayAt: () => false, beginRectDrag: () => calls.push("rect"),
+    emptyPress: null, $: el, opOf: () => null, grabOverlayAt: () => false, beginRectDrag: () => calls.push("rect"), commitPendingField() {},
   });
   vm.runInContext(extractBlock("stage press", '$("ve-stage").addEventListener("pointerdown", (e) => {') + ")", sb);
   vm.runInContext(extractBlock("rect press", '$("ve-rects").addEventListener("pointerdown", (e) => {') + ")", sb);
@@ -1881,7 +1898,7 @@ async function waveResetCheck() {
   const sb = vm.createContext({
     VE: { dur: 60000, peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
     veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {}, syncAudioButtons() {}, showPanel() {},
-    applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
+    stopDragAutoscroll() {}, renderSnapGuides() {}, applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
   });
   vm.runInContext(extractBlock("resetForNewSource", "function resetForNewSource() {"), sb);
   sb.resetForNewSource();
@@ -1904,8 +1921,144 @@ async function waveResetCheck() {
   expect("a tick of the running export moves the bar", bar.join() === "25", JSON.stringify(bar));
 }
 
+// An overlay that opens in front of a kept part opens with that part, behind the clips inserted
+// there, as it is only shown on the recording itself.
+{
+  const sb = makeSandbox();
+  const clip = { tool: "clip", position: "start", missing: false, path: "C:/x/clip.mp4", durationMs: 3000 };
+  sb.VE = baseState([clip, { tool: "trim", startMs: 5000, endMs: 20000 }]);
+  const at = (ms, atEnd) => vm.runInContext(`outMs(${ms}, ${!!atEnd})`, sb);
+  expect("a range start in front of the trim lands behind the start clip", at(0) === 3000 && at(5000) === 3000, `${at(0)} ${at(5000)}`);
+  expect("a range end in front of the trim stays in front of the clip", at(5000, true) === 0, at(5000, true));
+  sb.VE = baseState([{ tool: "cut", startMs: 5000, endMs: 8000 }, { ...clip, position: "cut", atMs: 5000 }]);
+  expect("a range start inside a cut lands behind the clip inserted there", at(6000) === 8000 && at(8000) === 8000, `${at(6000)} ${at(8000)}`);
+}
+
+// "Small" never copies a file that is richer than the small bit rate.
+{
+  let quality = "small";
+  const sb = makeSandbox({ exportFormat: () => "mp4", exportQuality: () => quality });
+  const mode = (bytes) => {
+    sb.VE = { ...baseState([]), srcBytes: bytes };
+    return vm.runInContext("copyAudioMode()", sb);
+  };
+  expect("small re-encodes a 12 Mbit source", mode(30_000_000) === null, String(mode(30_000_000)));
+  expect("small copies a source already under its rate", mode(5_000_000) !== null, String(mode(5_000_000)));
+  quality = "high";
+  expect("high still copies a rich source", mode(30_000_000) !== null, String(mode(30_000_000)));
+}
+
+// A store with one draft row, keyed by the file's size and time, around the real load path.
+function draftStore(row, state, answer) {
+  const store = { row, muxed: false, asked: 0, calls: [] };
+  const sb = makeSandbox({
+    TXT_READY: true, t: (k) => k, toast() {}, noteFfmpeg() {}, convertFileSrc: (p) => p,
+    videoEl: { load() {}, removeAttribute() {} }, resetForNewSource() {}, stopEditStateAutosave() {},
+    armEditStateAutosave() {}, setZoom() {}, fitZoom: () => 1, loadStrip() {}, scheduleWaves() {},
+    syncAudioButtons() {}, afterOpsChanged() { sb.VE.dirty = true; store.refreshed = (store.refreshed || 0) + 1; },
+    askRestoreEditState: async () => { store.asked++; return answer; },
+    even: (n) => Math.round(n / 2) * 2, snapRect: (r) => r, newId: () => "cam1", OV_MIN_MS: 100,
+    refreshExtraSourceAvailability: async () => {},
+    $: () => ({ classList: { add() {}, remove() {} }, dataset: {}, min: "0", max: "200" }),
+    applyProbe() {},
+    invoke: async (cmd, args) => {
+      store.calls.push(cmd);
+      const key = store.muxed ? [20, 2] : [10, 1];
+      if (cmd === "stat_file") { if (store.gone === args.path) throw new Error("gone"); return key; }
+      if (cmd === "probe_extra_video_source") return { duration_ms: 5000, has_audio: false };
+      if (cmd === "probe_recording") return { mic_sidecar: state.mic && !store.muxed ? "C:/a.wav" : null };
+      if (cmd === "mux_mic_track") { store.muxed = true; return null; }
+      if (cmd === "load_edit_state") return store.row && args.size === store.row.size && args.mtime === store.row.mtime ? store.row.ops : null;
+      if (cmd === "save_edit_state") store.row = { size: args.size, mtime: args.mtime, ops: args.ops };
+      if (cmd === "discard_edit_state") store.row = null;
+      return null;
+    },
+  });
+  vm.runInContext([
+    DRAFT_TEXT + extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
+    "async " + extractBlock("statSource", "function statSource(path) {"),
+    "async " + extractBlock("muxMicTrack", "function muxMicTrack(path, sidecarPath) {"),
+    extractBlock("storedAudio", "function storedAudio(saved) {"),
+    "async " + extractBlock("checkEditState", "function checkEditState(path, myGen) {"),
+    extractBlock("loadRecording", "async function loadRecording(path, originDir, overlayPath) {"),
+  ].join("\n"), sb);
+  sb.VE = Object.assign(baseState([]), { audio: { sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } }, floor: 0, redo: [], rev: 0, loadGen: 0, dirty: false, editStateKeepOn: true }, state.ve);
+  store.sb = sb;
+  return store;
+}
+const draftRow = (ops) => ({ size: 10, mtime: 1, ops: JSON.stringify({ v: 1, ops }) });
+const draftTrim = { tool: "trim", startMs: 0, endMs: 900 };
+
+async function muxDraftCheck() {
+  const store = draftStore(draftRow([draftTrim]), { mic: true }, false);
+  await store.sb.loadRecording("C:/a.mp4");
+  expect("mux: a draft stored before the mux is still asked about", store.asked === 1, `${store.asked} ${JSON.stringify(store.calls)}`);
+  expect("mux: the draft is keyed by the rewritten file", !!store.row && store.row.size === 20 && store.row.mtime === 2, JSON.stringify(store.row));
+}
+
+async function emptyDraftCheck() {
+  const scale = { tool: "scale", w: 640, h: 360 };
+  const store = draftStore(draftRow([]), { ve: { baseOps: [scale] } }, false);
+  await store.sb.loadRecording("C:/a.mp4");
+  expect("a draft that removed the default scale is asked about", store.asked === 1, String(store.asked));
+  const same = draftStore(draftRow([scale]), { ve: { baseOps: [scale] } }, false);
+  await same.sb.loadRecording("C:/a.mp4");
+  expect("a draft equal to the opening state is not asked about", same.asked === 0, String(same.asked));
+}
+
+async function cancelledDraftCheck() {
+  const row = draftRow([draftTrim]);
+  const store = draftStore(row, {}, false);
+  await store.sb.loadRecording("C:/a.mp4");
+  store.sb.VE.dirty = true;
+  await store.sb.saveEditStateNow();
+  expect("cancelled restore: an undone edit leaves the draft", store.row === row, JSON.stringify(store.row));
+  store.sb.VE.ops = [{ tool: "cut", startMs: 0, endMs: 100 }];
+  await store.sb.saveEditStateNow();
+  expect("cancelled restore: new edits replace the draft", !!store.row && store.row.ops.includes("cut"), JSON.stringify(store.row));
+  store.sb.VE.ops = [];
+  await store.sb.saveEditStateNow();
+  expect("cancelled restore: replaced edits that are undone are dropped", store.row === null, JSON.stringify(store.row));
+}
+
+async function missingSourceCheck() {
+  const store = draftStore(null, { ve: { ops: [{ tool: "clip", path: "C:/gone.mp4", rotQuarters: 0 }], src: "C:/a.mp4" } });
+  const sb = store.sb;
+  store.gone = "C:/gone.mp4";
+  vm.runInContext("async " + extractBlock("refreshExtraSourceAvailability", "function refreshExtraSourceAvailability(myGen) {"), sb);
+  await vm.runInContext("refreshExtraSourceAvailability(0)", sb);
+  expect("a missing source redraws every panel", sb.VE.ops[0].missing === true && store.refreshed === 1, `${store.refreshed}`);
+  expect("that redraw leaves the editor clean", sb.VE.dirty === false, String(sb.VE.dirty));
+}
+
+// A camera take sent for the recording that is still loading is added when the load ends.
+async function earlyCameraCheck() {
+  const store = draftStore(null, {});
+  const sb = store.sb;
+  // Length and size are unknown until the probe lands.
+  Object.assign(sb.VE, { undoMax: 50, dur: 0, w: 0, h: 0 });
+  sb.applyProbe = () => Object.assign(sb.VE, { dur: 20000, w: 1920, h: 1080 });
+  const invoke = sb.invoke;
+  let release;
+  sb.invoke = (cmd, args) => (cmd === "probe_recording" ? new Promise((r) => { release = () => r(null); }) : invoke(cmd, args));
+  let send;
+  sb.listen = (name, fn) => { send = fn; };
+  vm.runInContext(extractBlock("video-editor-load", 'listen("video-editor-load", async (e) => {') + ");", sb);
+  const loading = sb.loadRecording("C:/a.mp4");
+  await send({ payload: { path: "C:/a.mp4", overlay_path: "C:/cam.webm" } });
+  release();
+  await loading;
+  const added = sb.VE.ops.filter((o) => o.kind === "video" && o.path === "C:/cam.webm");
+  expect("a camera take sent during the load is added after it", added.length === 1, JSON.stringify(sb.VE.ops));
+  // Sent again once the load is over, the same take is not added twice.
+  await send({ payload: { path: "C:/a.mp4", overlay_path: "C:/cam.webm" } });
+  await new Promise((r) => setImmediate(r));
+  const again = sb.VE.ops.filter((o) => o.kind === "video" && o.path === "C:/cam.webm");
+  expect("the same take sent after the load stays single", again.length === 1, JSON.stringify(sb.VE.ops));
+}
+
 const finished = require("./finish_guard.js")();
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(() => {
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(muxDraftCheck).then(emptyDraftCheck).then(cancelledDraftCheck).then(missingSourceCheck).then(earlyCameraCheck).then(() => {
 finished();
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);

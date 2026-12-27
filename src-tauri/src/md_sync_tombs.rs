@@ -134,7 +134,22 @@ const SYNC_OFF_DELETES_MAX: usize = 2000;
 // While the feature is off only the id is kept; switching it on turns it into that debt when the
 // folder still holds the file.
 pub(crate) fn sync_owe_marker(settings: &mut Settings, p: &Prompt) {
-    if p.secret || !sync_safe_id(&p.id) {
+    // Deleted again: the marker of this delete is wanted.
+    settings.sync_unmarks.remove(&p.id);
+    for folder in &mut settings.sync_folder.others {
+        folder.unmarks.remove(&p.id);
+    }
+    if !sync_safe_id(&p.id) {
+        return;
+    }
+    if p.secret {
+        // No marker: only the plain file it may have left behind is owed.
+        if !settings.sync_secret_files.contains(&p.id) {
+            settings.sync_secret_files.push(p.id.clone());
+            if settings.sync_secret_files.len() > SYNC_OFF_DELETES_MAX {
+                settings.sync_secret_files.remove(0);
+            }
+        }
         return;
     }
     if sync_enabled(settings) {
@@ -143,6 +158,23 @@ pub(crate) fn sync_owe_marker(settings: &mut Settings, p: &Prompt) {
         settings.sync_off_deletes.push(p.id.clone());
         if settings.sync_off_deletes.len() > SYNC_OFF_DELETES_MAX {
             settings.sync_off_deletes.remove(0);
+        }
+    }
+}
+
+// A restore drops what is owed for the delete. The marker that may already lie in the folder has
+// to go as well, even when the folder is away now or the app restarts first.
+pub(crate) fn sync_owe_unmark(settings: &mut Settings, id: &str) {
+    let marked = settings.sync_trash_marks.remove(id).is_some();
+    let seen = settings.sync_tomb_seen.get(id).map(|(content, _)| content.clone());
+    if marked || seen.is_some() {
+        settings.sync_unmarks.insert(id.to_string(), (seen.unwrap_or_default(), sync_now_secs()));
+    }
+    for folder in &mut settings.sync_folder.others {
+        let marked = folder.trash_marks.remove(id).is_some();
+        let seen = folder.tomb_seen.get(id).map(|(content, _)| content.clone());
+        if marked || seen.is_some() {
+            folder.unmarks.insert(id.to_string(), (seen.unwrap_or_default(), sync_now_secs()));
         }
     }
 }

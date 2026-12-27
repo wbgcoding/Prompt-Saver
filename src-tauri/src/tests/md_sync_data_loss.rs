@@ -184,6 +184,59 @@ fn an_edit_saved_while_the_files_were_read_is_not_replaced_unseen() {
     assert!(copy_texts(&rig).contains("typed meanwhile"));
 }
 
+// The folder write queued by that save runs before the read files are applied.
+struct WriteMidRound<'a> {
+    edit: EditMidRound<'a>,
+    dir: &'a Path,
+}
+
+impl SyncRoundHost for WriteMidRound<'_> {
+    fn before_apply(&self) {
+        self.edit.before_apply();
+        self.edit.inst.flush(self.dir);
+    }
+    fn on_replace(&self, _settings: &Settings, _old: &Prompt, _updated: &Prompt) {}
+    fn save(&self, _store: &Store, _prompts_changed: bool, _settings_changed: bool, _trash_changed: bool) {}
+    fn rows_owed(&self) -> bool {
+        false
+    }
+    fn on_trashed(&self, _ids: &[String]) {}
+    fn write_due(&self, _store: &Store) {}
+    fn notify(&self, _refresh: StoreSyncRefresh<'_>) {}
+}
+
+#[test]
+fn a_write_between_the_read_and_the_apply_keeps_the_other_text() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    let host = WriteMidRound { edit: EditMidRound { inst: &rig.a, id: &id }, dir: &rig.dir };
+    rig.a.run(|| sync_poll_core(&rig.a.db, &rig.dir, &host));
+    assert_eq!(rig.a.get(&id).unwrap().text, "typed meanwhile");
+    assert!(copy_texts(&rig).contains("from B"), "the other machine's text was written over unseen");
+}
+
+#[test]
+fn an_applied_file_is_not_read_again() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    for _ in 0..2 {
+        rig.tick(30);
+        rig.a.poll(&rig.dir);
+    }
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    let key = sync_seen_key(&leftover_of(&rig, &id));
+    assert!(rig.a.run(|| sync_seen_lock().get(&key).is_some_and(|s| s.handled && s.hash != 0)));
+}
+
 #[test]
 fn a_newly_imported_file_counts_as_agreed() {
     let rig = Rig::new();
@@ -338,4 +391,130 @@ fn confidential_agreed_entries_are_cleaned_by_load_export_and_the_switch() {
     assert!(include_str!("../vault_export.rs").contains("sync_forget_confidential(&mut store)"));
     let unlock = include_str!("../vault_unlock.rs");
     assert!(unlock.contains("sync_remove_forgotten(") && unlock.contains("save_settings(&app, &st.settings)"));
+}
+
+// Only the exact bytes the library agreed on are removed.
+#[test]
+fn a_forgotten_file_edited_outside_since_is_not_removed() {
+    use super::md_sync_common::{sync_tmp_dir, write_ours};
+    let dir = sync_tmp_dir("forgotten-edit");
+    let path = dir.join("p1.md");
+    write_ours(&dir, "p1.md", "as agreed");
+    let agreed = sync_hash(&std::fs::read(&path).unwrap());
+    write_ours(&dir, "p1.md", "edited outside");
+    sync_remove_forgotten(&dir, &[("p1".to_string(), (agreed, 0))]);
+    assert!(std::fs::read_to_string(&path).is_ok_and(|t| t.contains("edited outside")), "the outside edit was deleted");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// A write over an older file, with another program saving `late` right before the replace.
+fn write_with_late_save(dir: &Path, p: &Prompt, late: &[u8]) -> usize {
+    super::md_sync_common::write_ours(dir, "p1.md", "older");
+    sync_write_dir_hooked(
+        dir,
+        std::slice::from_ref(p),
+        &Settings::default(),
+        &|_| false,
+        None,
+        true,
+        &|_, _, _| {},
+        &|file| std::fs::write(file, late).unwrap(),
+    )
+}
+
+#[test]
+fn a_save_that_lands_right_before_the_replace_is_kept_as_a_copy() {
+    let dir = super::md_sync_common::sync_tmp_dir("late-save");
+    let p = super::md_sync_common::sync_test_prompt();
+    assert_eq!(write_with_late_save(&dir, &p, b"late save"), 0);
+    let late: Vec<Vec<u8>> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains("-late"))
+        .map(|e| std::fs::read(e.path()).unwrap())
+        .collect();
+    assert_eq!(late, vec![b"late save".to_vec()], "the save made meanwhile is gone");
+    let written = prompt_to_md(&p, &sync_placement_for(&p, &Settings::default()));
+    assert_eq!(std::fs::read_to_string(dir.join("p1.md")).unwrap(), written);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_file_that_grew_past_the_cap_before_the_replace_is_left_alone() {
+    let dir = super::md_sync_common::sync_tmp_dir("late-large");
+    let p = super::md_sync_common::sync_test_prompt();
+    let large = vec![b'x'; MAX_SYNC_MD_BYTES as usize + 1];
+    assert_eq!(write_with_late_save(&dir, &p, &large), 1, "the write is tried again");
+    assert_eq!(std::fs::metadata(dir.join("p1.md")).unwrap().len(), large.len() as u64);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// What the app's own round host keeps of a text a file replaces.
+#[test]
+fn a_replaced_name_text_or_variant_stays_as_a_restore_point() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE prompt_versions(id INTEGER PRIMARY KEY AUTOINCREMENT, prompt_id TEXT NOT NULL, ts INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, variants TEXT NOT NULL DEFAULT '');")
+        .unwrap();
+    let kept = |id: &str, history_off: bool, change: &dyn Fn(&mut Prompt)| -> i64 {
+        let mut settings = Settings::default();
+        if history_off {
+            settings.ui_flags.insert("promptHistory".to_string(), false);
+        }
+        let mut old = sync_blank_prompt(id.to_string());
+        old.text = "typed in the app".into();
+        let mut updated = old.clone();
+        change(&mut updated);
+        sync_keep_replaced(|| Some(&conn), &settings, &old, &updated);
+        conn.query_row("SELECT COUNT(*) FROM prompt_versions WHERE prompt_id = ?1", [id], |r| r.get(0)).unwrap()
+    };
+    assert_eq!(kept("text", false, &|p| p.text = "from the file".into()), 1);
+    assert_eq!(kept("variant", false, &|p| p.variants = vec!["from the file".into()]), 1);
+    assert_eq!(kept("tag", false, &|p| p.tags = vec!["from the file".into()]), 0);
+    assert_eq!(kept("off", true, &|p| p.text = "from the file".into()), 0);
+}
+
+// The library turns out to be only partly readable after the files were read.
+struct LockedMidRound<'a> {
+    inst: &'a SyncInst,
+}
+
+impl SyncRoundHost for LockedMidRound<'_> {
+    fn before_apply(&self) {
+        self.inst.lock().prompts_locked = true;
+    }
+    fn on_replace(&self, _settings: &Settings, _old: &Prompt, _updated: &Prompt) {}
+    fn save(&self, _store: &Store, _prompts_changed: bool, _settings_changed: bool, _trash_changed: bool) {}
+    fn rows_owed(&self) -> bool {
+        false
+    }
+    fn on_trashed(&self, _ids: &[String]) {}
+    fn write_due(&self, _store: &Store) {}
+    fn notify(&self, _refresh: StoreSyncRefresh<'_>) {}
+}
+
+#[test]
+fn a_library_that_could_not_be_read_takes_no_file_and_reads_it_again_later() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    let file = rig.dir.join(format!("{id}.md"));
+    let written = fs::read_to_string(&file).unwrap();
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    let host = LockedMidRound { inst: &rig.a };
+    rig.a.run(|| sync_poll_core(&rig.a.db, &rig.dir, &host));
+    assert!(rig.a.lock().prompts_locked, "the round reached the apply step");
+    assert_eq!(rig.a.get(&id).unwrap().text, "start");
+    // A round that starts with the library locked changes nothing either.
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "start");
+    assert_eq!(fs::read_to_string(&file).unwrap(), written);
+    rig.a.lock().prompts_locked = false;
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
 }

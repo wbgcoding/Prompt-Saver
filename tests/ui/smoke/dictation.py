@@ -43,7 +43,8 @@ def run(browser, tmp):
       if (!mic || !mic.classList.contains('hidden')) errs.push('bvq01: the microphone row should be hidden for the Windows engine');
       if (!models || !models.classList.contains('hidden')) errs.push('bvq01: the models button should be hidden for the Windows engine');
       const eng = rowOf('voiceEngine') && rowOf('voiceEngine').querySelector('select');
-      if (eng) {
+      if (!eng) errs.push('bvq01: the engine row has no list');
+      else {
         eng.value = 'whisper';
         eng.dispatchEvent(new Event('change', { bubbles: true }));
         await sleep(300);
@@ -55,7 +56,8 @@ def run(browser, tmp):
         if (mic && !mic.classList.contains('hidden')) errs.push('bvq01: the microphone row stays visible after picking Windows again');
       }
       const sw = rowOf('voiceAutoStop') && rowOf('voiceAutoStop').querySelector('input');
-      if (sw) {
+      if (!sw) errs.push('bvq01: the auto-stop row has no switch');
+      else {
         sw.click(); await sleep(300);
         if (sec && sec.classList.contains('hidden')) errs.push('bvq01: the silence seconds row stays hidden after auto-stop is switched on');
         if (core.settings.ui_flags.voiceAutoStop !== true) errs.push('bvq01: the auto-stop switch did not reach the settings');

@@ -250,7 +250,7 @@ SECTION = """\
       for (const tb of [...document.querySelectorAll('#expert-tabs-bar .expert-tab')]) {
         tb.click();
         cropRow = [...document.querySelectorAll('#expert-flags .switch-field')]
-          .find(r => (r.querySelector('span') || {}).textContent === 'Notice when a recording gets cut off');
+          .find(r => (r.querySelector('span') || {}).textContent === 'Notice when a recording picture is scaled down');
         if (cropRow) break;
       }
       if (!cropRow) {

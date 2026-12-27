@@ -61,6 +61,7 @@ async function journal() {
       journalLog: null,
       journalInbox: null,
       clipStored: -1,
+      cancelUsageReload() {},
       renderJournal() { ctx.rendered = (ctx.rendered || 0) + 1; },
     };
     vm.createContext(ctx);

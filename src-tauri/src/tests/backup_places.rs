@@ -1,0 +1,210 @@
+// Several libraries on one backup folder, and snapshots that lie elsewhere than the chosen folder.
+use super::*;
+use super::diff_writes_common::fake_snapshot;
+
+const OLD: &str = "2026-01-01_10-00-00";
+const NEWER: &str = "2026-01-02_10-00-00";
+
+fn library(tag: &str) -> PathBuf {
+    let data = scratch_dir("bplaces", tag);
+    db_conn_at(&data).unwrap();
+    data
+}
+
+fn marked(root: &Path, name: &str, owner: &str) {
+    fake_snapshot(root, name);
+    mark_snapshot(&root.join(name), Some(owner));
+}
+
+fn names(root: &Path) -> Vec<String> {
+    let mut out: Vec<String> = fs::read_dir(root).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn the_library_id_is_made_once_and_written_into_each_snapshot() {
+    let data = library("owner");
+    assert_eq!(backup_owner_id(&data), None);
+    let id = ensure_backup_owner_id(&data).unwrap();
+    assert_eq!(id.len(), 32);
+    assert_eq!(ensure_backup_owner_id(&data).as_deref(), Some(id.as_str()));
+    let root = data.join("backups");
+    let made = backup_pack(backup_snapshot(&data, &root).unwrap(), &root, 5, None, true).unwrap();
+    assert_eq!(fs::read_to_string(root.join(made).join(BACKUP_OWNER_FILE)).unwrap(), id);
+}
+
+#[test]
+fn another_librarys_fresh_snapshot_does_not_make_the_own_backup_fresh() {
+    let root = scratch_dir("bplaces", "due");
+    marked(&root, NEWER, "theirs");
+    assert!(own_snapshot_stamps(&root, Some("ours")).is_empty());
+    assert_eq!(newest_stamp_age(stamp_secs(NEWER).unwrap(), &own_snapshot_stamps(&root, Some("ours"))), None);
+    // One from before the marks counts as own, and so does the own one.
+    fake_snapshot(&root, OLD);
+    marked(&root, "2026-01-03_10-00-00", "ours");
+    assert_eq!(own_snapshot_stamps(&root, Some("ours")).len(), 2);
+}
+
+#[test]
+fn thinning_leaves_the_snapshots_of_another_library() {
+    let root = scratch_dir("bplaces", "rotate");
+    for day in 10..20 {
+        marked(&root, &format!("2026-01-{day}_10-00-00"), "theirs");
+    }
+    marked(&root, OLD, "ours");
+    marked(&root, NEWER, "ours");
+    rotate_backups_at(&root, 1, None, &[NEWER]);
+    assert_eq!(names(&root).len(), 11, "ten of theirs, one of ours");
+    assert!(root.join(NEWER).exists() && !root.join(OLD).exists());
+}
+
+#[test]
+fn the_start_up_clean_up_leaves_what_another_library_is_writing() {
+    let root = scratch_dir("bplaces", "incomplete");
+    for (name, owner) in [(OLD, "theirs"), (NEWER, "ours")] {
+        touch(&root.join(name).join("data.db.tmp"));
+        mark_snapshot(&root.join(name), Some(owner));
+    }
+    cleanup_incomplete_backups(&root, Duration::ZERO, Some("ours"));
+    assert_eq!(names(&root), [OLD]);
+}
+
+#[test]
+fn a_folder_change_moves_own_snapshots_and_counts_the_one_being_written() {
+    let data = library("change");
+    let id = ensure_backup_owner_id(&data).unwrap();
+    let (old, new) = (scratch_dir("bplaces", "change-old"), scratch_dir("bplaces", "change-new"));
+    marked(&old, OLD, &id);
+    marked(&old, "2026-01-05_10-00-00", "theirs");
+    touch(&old.join(NEWER).join("data.db.tmp"));
+    mark_snapshot(&old.join(NEWER), Some(&id));
+    assert!(set_earlier_backup_dir(&data, &old, true));
+    assert_eq!(move_snapshots_listed(&data, &old, &new), SnapshotMove { moved: 1, left: 1 });
+    assert_eq!(earlier_backup_dirs(&data), std::slice::from_ref(&old), "one is still over there");
+    // It was packed in the old folder: the next round fetches it and drops the folder.
+    fs::remove_file(old.join(NEWER).join("data.db.tmp")).unwrap();
+    fake_snapshot(&old, NEWER);
+    gather_snapshots(&data, &new);
+    assert_eq!(names(&new), [OLD, NEWER]);
+    assert_eq!(names(&old), ["2026-01-05_10-00-00"], "theirs stays");
+    assert!(earlier_backup_dirs(&data).is_empty());
+}
+
+#[test]
+fn snapshots_made_while_the_folder_was_away_follow_once_it_is_back() {
+    let data = library("away");
+    let chosen = data.join("usb");
+    let text = chosen.to_string_lossy().into_owned();
+    assert_eq!(unreachable_backup_dir(&data, &text), Some(text.clone()));
+    let stand_in = resolve_backups_dir(&data, &text);
+    fake_snapshot(&stand_in, OLD);
+    fs::create_dir_all(&chosen).unwrap();
+    assert_eq!(unreachable_backup_dir(&data, &text), None);
+    assert_eq!(unreachable_backup_dir(&data, ""), None);
+    gather_snapshots(&data, &resolve_backups_dir(&data, &text));
+    assert_eq!(names(&chosen), [OLD]);
+}
+
+// The clean-up of attachments asks every folder that still holds snapshots.
+#[test]
+fn an_attachment_named_only_in_an_earlier_backup_folder_stays() {
+    let data = library("earlier");
+    let file = data.join("files").join("p1760000000000000000_0_x.png");
+    touch(&file);
+    let p = Prompt { id: "p".into(), file_path: file.to_string_lossy().into_owned(), ..Default::default() };
+    let conn = db_conn_at(&data).unwrap();
+    conn.execute("INSERT INTO prompts(id, ord, data) VALUES (?1, 0, ?2)", params![p.id, enc_str(&serde_json::to_string(&p).unwrap())]).unwrap();
+    let old = scratch_dir("bplaces", "earlier-old");
+    backup_pack(backup_snapshot(&data, &old).unwrap(), &old, 5, None, true).unwrap();
+    conn.execute("DELETE FROM prompts", []).unwrap();
+    drop(conn);
+    let none = std::collections::HashSet::new();
+    let sweep = || sweep_orphan_files_in(&data.join("files"), &none, || Some(Default::default()), || retained_snapshot_refs(&data, Some("")));
+    assert!(set_earlier_backup_dir(&data, &old, true));
+    sweep();
+    assert!(file.exists(), "a snapshot over there names it");
+    // Out of reach, the folder may still name anything.
+    assert!(set_earlier_backup_dir(&data, &old, false));
+    assert!(set_earlier_backup_dir(&data, &data.join("gone"), true));
+    sweep();
+    assert!(file.exists(), "unknown is not unused");
+    assert!(set_earlier_backup_dir(&data, &data.join("gone"), false));
+    sweep();
+    assert!(!file.exists(), "nothing names it any more");
+}
+
+#[test]
+fn an_unreadable_or_unfinished_snapshot_is_unknown_not_empty() {
+    let root = scratch_dir("bplaces", "probe");
+    let real = |p: &Path| p.try_exists();
+    let down = |_: &Path| Err(std::io::Error::from(std::io::ErrorKind::NetworkUnreachable));
+    fake_snapshot(&root, OLD);
+    assert!(matches!(probe_snapshot(&root.join(OLD), &real), SnapshotProbe::Packed(_)));
+    assert_eq!(probe_snapshot(&root.join(OLD), &down), SnapshotProbe::Unknown);
+    touch(&root.join(NEWER).join("data.db.tmp"));
+    assert_eq!(probe_snapshot(&root.join(NEWER), &real), SnapshotProbe::Unknown);
+    touch(&root.join("holiday").join("photo.jpg"));
+    assert_eq!(probe_snapshot(&root.join("holiday"), &real), SnapshotProbe::None);
+    assert_eq!(probe_snapshot(&root.join("holiday"), &down), SnapshotProbe::None, "a folder of the user never blocks the clean-up");
+    assert!(snapshot_file_refs(&root, &root).all_unknown);
+}
+
+#[test]
+fn an_adopted_library_gets_an_id_of_its_own_and_a_restore_keeps_the_local_one() {
+    let data = library("adopt");
+    let id = ensure_backup_owner_id(&data).unwrap();
+    let root = data.join("backups");
+    marked(&root, OLD, &id);
+    let staged = library("adopt-staged");
+    let other = ensure_backup_owner_id(&staged).unwrap();
+    keep_machine_in_staged(&data.join("data.db"), &staged.join("data.db")).unwrap();
+    assert_eq!(backup_owner_id(&staged).as_deref(), Some(id.as_str()));
+    assert_ne!(id, other);
+    forget_backup_owner(&data);
+    claim_copied_snapshots(&root);
+    assert_eq!(backup_owner_id(&data), None);
+    assert_ne!(ensure_backup_owner_id(&data).unwrap(), id);
+    assert!(is_own_snapshot(&root.join(OLD), backup_owner_id(&data).as_deref()));
+}
+
+// The relaunch after a restore would end these without a word.
+#[test]
+fn a_restore_waits_for_jobs_and_camera_takes() {
+    let src = include_str!("../backups.rs");
+    let body = &src[src.find("pub(crate) fn restore_backup_core").unwrap()..];
+    let write = body.find("data_dir_write_blocked(&app)").unwrap();
+    for guard in ["crate::camera::take_running(&app)", "bg_ops_running_count()"] {
+        assert!(body.find(guard).is_some_and(|at| at < write), "{guard} is not asked");
+    }
+}
+
+// Everything the clean-up cannot read counts as "may still be named".
+#[test]
+fn an_attachment_stays_while_the_backups_naming_it_cannot_be_read() {
+    let data = library("refs");
+    let file = data.join("files").join("p1760000000000000000_0_y.png");
+    touch(&file);
+    let none = std::collections::HashSet::new();
+    let sweep = |chosen: Option<&str>| {
+        sweep_orphan_files_in(&data.join("files"), &none, || Some(Default::default()), || retained_snapshot_refs(&data, chosen))
+    };
+    let away = data.join("usb").to_string_lossy().into_owned();
+    sweep(Some(away.as_str()));
+    assert!(file.exists(), "the chosen folder is away");
+    sweep(None);
+    assert!(file.exists(), "the choice cannot be read");
+
+    let p = Prompt { id: "p".into(), file_path: file.to_string_lossy().into_owned(), ..Default::default() };
+    let conn = db_conn_at(&data).unwrap();
+    conn.execute("INSERT INTO prompts(id, ord, data) VALUES (?1, 0, ?2)", params![p.id, enc_str(&serde_json::to_string(&p).unwrap())]).unwrap();
+    let elsewhere = scratch_dir("bplaces", "refs-elsewhere");
+    backup_pack(backup_snapshot(&data, &elsewhere).unwrap(), &elsewhere, 5, None, true).unwrap();
+    conn.execute("DELETE FROM prompts", []).unwrap();
+    drop(conn);
+    let chosen = elsewhere.to_string_lossy().into_owned();
+    sweep(Some(chosen.as_str()));
+    assert!(file.exists(), "a snapshot in the chosen folder names it");
+    sweep(Some(""));
+    assert!(!file.exists(), "nothing names it once that folder is not the choice");
+}

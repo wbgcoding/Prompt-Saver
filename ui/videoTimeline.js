@@ -3,7 +3,9 @@ import { noteFfmpeg } from "./videoExport.js";
 import { markedRange } from "./videoOverlays.js";
 import { $, MAX_TRACK_PX, THUMB_PX, VE, WAVE_BUCKET_MAX, ZOOM_MAX_PX_PER_S, ZOOM_MIN_PX_PER_S, clamp, convertFileSrc, fmtTime, frameOf, invoke, t, withShortcut } from "./videoCore.js";
 import { opOf, opsOf, overlayName } from "./videoOps.js";
-import { tick } from "./videoPlayback.js";
+// Nothing is taken from it here; it keeps the order in which these modules, which import each
+// other in a circle, are run.
+import "./videoPlayback.js";
 
 // ---------------------------------------------------------------- timeline maths
 
@@ -114,14 +116,18 @@ function planEntryOutMs(entry) {
 // on its way into the filter graph. The walk follows timelinePlan(), so the length of every
 // section clip before the point counts (overlays are applied after the clips are concatenated).
 // A point exactly on the start of a kept stretch lands after the clips in front of it when it
-// opens a range and before them when it closes one (atEnd).
+// opens a range and before them when it closes one (atEnd). A range that opens in front of a kept
+// stretch (trimmed or cut away) opens with that stretch, so behind those clips as well.
 export function outMs(srcMs, atEnd) {
   const rate = speedRate();
   let acc = 0;
   let pending = 0;
   for (const entry of timelinePlan()) {
     if (entry.type === "clip") { pending += planEntryOutMs(entry); continue; }
-    if (srcMs < entry.a || (atEnd && srcMs === entry.a)) break;
+    if (srcMs < entry.a || (atEnd && srcMs === entry.a)) {
+      if (!atEnd) acc += pending;
+      break;
+    }
     acc += pending;
     pending = 0;
     acc += (Math.min(srcMs, entry.b) - entry.a) / rate;
@@ -371,6 +377,8 @@ export async function loadStrip() {
 }
 
 let waveTimer = 0;
+// The bucket count last wanted per track: an answer for any other count is out of date.
+const waveAsked = [0, 0];
 export function scheduleWaves() {
   clearTimeout(waveTimer);
   waveTimer = setTimeout(() => { loadWave(0); if (VE.hasMic) loadWave(1); }, 300);
@@ -379,13 +387,14 @@ export function scheduleWaves() {
 async function loadWave(track) {
   if (!VE.ffmpeg || !VE.src) return;
   const buckets = clamp(Math.round(trackWidth()), 100, WAVE_BUCKET_MAX);
+  waveAsked[track] = buckets;
   const cached = VE.peaks[track];
   if (cached && cached.buckets === buckets) { drawWave(track); return; }
   // Same stale-response race as loadStrip() above, for the waveform.
   const myGen = VE.loadGen;
   try {
     const peaks = await invoke("generate_waveform_peaks", { path: VE.src, track, buckets });
-    if (VE.loadGen !== myGen || !Array.isArray(peaks)) return;
+    if (VE.loadGen !== myGen || waveAsked[track] !== buckets || !Array.isArray(peaks)) return;
     VE.peaks[track] = { buckets, values: peaks };
     drawWave(track);
   } catch (err) {

@@ -364,6 +364,9 @@ async function main() {
   check("one row per name, with the first default", shown.rows.map((r) => [r.name, r.value]), [["x", "foo"]]);
   check("the remembered value of the one row survives", sb.settings.state.varDefaults, '{"x":"Ann"}');
   sb.settings = { state: {} };
+  check("a placeholder named like the prototype", await api.resolveVars("a {?__proto__} b"), "a Ann b");
+  check("its value is remembered", sb.settings.state.varDefaults, '{"__proto__":"Ann"}');
+  sb.settings = { state: {} };
   await api.resolveVars("{?y} {?y=b|a,b}");
   check("a name with options anywhere is one choice row", shown.rows.map((r) => [r.name, r.options, r.value]), [["y", ["a", "b"], "b"]]);
   sb.invoke = realInvoke;

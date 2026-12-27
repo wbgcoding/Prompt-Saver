@@ -150,7 +150,7 @@ fn a_failed_job_past_its_keep_time_leaves_the_taskbar() {
     let src = include_str!("../bg_ops.rs").replace("\r\n", "\n");
     let body = |name: &str| src.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
     let reapply = body("pub(crate) fn reapply_taskbar_state(");
-    assert!(reapply.find("prune_finished_ops(").expect("prunes") < reapply.find("aggregate_taskbar_state(").unwrap());
+    assert!(reapply.find("prune_finished_ops(").expect("prunes") < reapply.find("apply_taskbar_state(").unwrap());
     let push = body("pub(crate) fn push_bg_op(");
     assert!(push.contains("reapply_taskbar_state("), "a failure is looked at again after its keep time");
 }
@@ -859,7 +859,7 @@ fn only_a_stale_journal_lock_is_taken_over() {
 #[test]
 fn a_cancelled_background_job_ends_as_done_not_as_an_error() {
     assert_eq!(bg_op_end_state(&Ok::<(), String>(())), "done");
-    assert_eq!(bg_op_end_state::<()>(&Err("cancelled".to_string())), "done");
+    assert_eq!(bg_op_end_state::<()>(&Err("cancelled".to_string())), "cancelled");
     assert_eq!(bg_op_end_state::<()>(&Err("disk full".to_string())), "error");
 }
 
@@ -884,7 +884,7 @@ fn crop_part(path: &str, rect: Option<(u32, u32, u32, u32)>) -> RecordingPartInf
 fn a_failed_crop_keeps_its_rect_and_a_finished_one_clears_it() {
     let src = Path::new("C:\\Clips\\take.mp4");
     let rect = (4, 6, 640, 360);
-    let mut pending: PendingRecCrop = Some((src.to_path_buf(), rect));
+    let mut pending: PendingRecCrop = vec![(src.to_path_buf(), rect)];
     let mut parts = vec![crop_part("C:\\Clips\\part1.mp4", Some((2, 2, 320, 200))), crop_part("C:\\Clips\\part2.mp4", None)];
     assert_eq!(pending_crop_rect(&pending, &parts, src), Some(rect));
     // Reading never removes it.
@@ -900,4 +900,70 @@ fn a_failed_crop_keeps_its_rect_and_a_finished_one_clears_it() {
     finish_crop_slot(&mut pending, &mut parts, part1, &Ok("done".to_string()));
     assert_eq!(pending_crop_rect(&pending, &parts, part1), None);
     assert_eq!(pending_crop_rect(&pending, &parts, Path::new("C:\\Clips\\other.mp4")), None);
+}
+
+// Results wait behind an open dialog: the crop of a queued take survives the next stop.
+#[test]
+fn two_takes_can_owe_a_crop_at_once() {
+    let (a, b) = (Path::new("C:\\Clips\\a.mp4"), Path::new("C:\\Clips\\b.mp4"));
+    let mut pending: PendingRecCrop = Vec::new();
+    owe_crop(&mut pending, a, Some((2, 2, 320, 200)));
+    owe_crop(&mut pending, b, Some((4, 4, 640, 360)));
+    assert_eq!(pending_crop_rect(&pending, &[], a), Some((2, 2, 320, 200)));
+    assert_eq!(pending_crop_rect(&pending, &[], b), Some((4, 4, 640, 360)));
+    owe_crop(&mut pending, a, None);
+    assert_eq!(pending_crop_rect(&pending, &[], a), None);
+    for i in 0..100 {
+        owe_crop(&mut pending, Path::new(&format!("C:\\Clips\\{i}.mp4")), Some((0, 0, 2, 2)));
+    }
+    assert_eq!(pending.len(), 32, "the list stays short");
+}
+
+// A part whose background crop failed keeps its rect, so the result dialog and a quit retry it.
+#[test]
+fn a_part_whose_crop_failed_still_owes_it() {
+    let path = format!("C:\\Clips\\owed-{}.mp4", std::process::id());
+    REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).push(crop_part(&path, None));
+    owe_part_crop(Path::new(&path), (2, 4, 320, 200));
+    let mut parts = REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner());
+    assert_eq!(pending_crop_rect(&[], &parts, Path::new(&path)), Some((2, 4, 320, 200)));
+    parts.retain(|p| p.path != path);
+    drop(parts);
+    let source = include_str!("../rec_cmds.rs");
+    assert!(!source.contains("let _ = crop_recording_blocking("), "a failed crop of a part is not dropped");
+}
+
+#[test]
+fn a_cancelled_job_is_marked_in_the_list_and_stays_off_the_error_icon() {
+    let id = format!("cancel-mark-{}", now_ms());
+    record_bg_op(&id, "export", "running", Some(40), None, 10.0);
+    record_bg_op(&id, "export", "cancelled", None, None, 10.0);
+    let row = list_bg_ops_impl(10.0).into_iter().find(|o| o.id == id).expect("the job stays listed");
+    assert_eq!(row.state, "done");
+    assert!(row.cancelled);
+    assert!(row.finished_at_ms.is_some());
+    let ops = std::collections::HashMap::from([(id.clone(), bg_op(OpPhase::Cancelled))]);
+    assert_eq!(aggregate_taskbar_state(&ops), ("off", None));
+}
+
+// Two jobs end at once: whichever thread applies last still sends the registry as it is then.
+#[test]
+fn a_late_taskbar_apply_never_brings_back_an_ended_job() {
+    let ops = std::sync::Mutex::new(HashMap::from([("a".to_string(), bg_op(OpPhase::Running(50)))]));
+    let retry = AtomicBool::new(false);
+    let mut t = bg_ops::TaskbarThrottle::default();
+    assert_eq!(bg_ops::taskbar_decision(&ops, &mut t, &retry, 1, true), Some(("normal", Some(50))));
+    // A records its end, B records its end, then B applies before A does.
+    ops.lock().unwrap().insert("a".to_string(), bg_op(OpPhase::Done));
+    ops.lock().unwrap().insert("b".to_string(), bg_op(OpPhase::Done));
+    assert_eq!(bg_ops::taskbar_decision(&ops, &mut t, &retry, 1, true), Some(("off", None)));
+    assert_eq!(bg_ops::taskbar_decision(&ops, &mut t, &retry, 1, true), None, "nothing older follows");
+}
+
+#[test]
+fn a_folder_with_a_comma_reaches_explorer_quoted() {
+    assert_eq!(bg_ops::explorer_folder_arg(std::path::Path::new(r"D:\clips,2026")), r#""D:\clips,2026""#);
+    for src in [include_str!("../bg_ops.rs"), include_str!("../backups.rs"), include_str!("../whisper_cmds.rs")] {
+        assert!(!src.contains(r#"windows_dir_exe("explorer.exe")).arg("#), "folders go through explorer_folder_command");
+    }
 }

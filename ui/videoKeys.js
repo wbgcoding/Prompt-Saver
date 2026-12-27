@@ -1,6 +1,6 @@
 // Video editor: the keystroke overlay, key presses recorded with a take and drawn over the
 // export.
-import { t } from "./videoCore.js";
+import { t, VE } from "./videoCore.js";
 import { commitOverlay, liveOverlay } from "./videoOverlays.js";
 
 // ---------------------------------------------------------------- keys overlay
@@ -9,16 +9,32 @@ import { commitOverlay, liveOverlay } from "./videoOverlays.js";
 // semi-static keyboard picture. Every key gets equal width (no real keycap proportions),
 // enough for "which key".
 
+// Keys whose character depends on the keyboard layout, by the name `key_labels` answers with.
+const LAYOUT_KEYS = {
+  0xba: "Semicolon", 0xbb: "Equal", 0xbc: "Comma", 0xbd: "Minus", 0xbe: "Period", 0xbf: "Slash",
+  0xc0: "Backquote", 0xdb: "BracketLeft", 0xdc: "Backslash", 0xdd: "BracketRight", 0xde: "Quote", 0xe2: "Oem102",
+};
+
+// The cap of a key: the character the layout prints on it, otherwise the English name.
+// video_graph_keys.rs keeps the same table.
 function keyLabel(vk) {
+  const own = VE.keyChars?.[LAYOUT_KEYS[vk]];
+  if (own) {
+    const upper = own.toUpperCase();
+    return upper.length === own.length ? upper : own; // "ß" has no single capital
+  }
   if (vk >= 0x41 && vk <= 0x5a) return String.fromCharCode(vk);
   if (vk >= 0x30 && vk <= 0x39) return String.fromCharCode(vk);
-  if (vk >= 0x70 && vk <= 0x7b) return `F${vk - 0x6f}`;
+  if (vk >= 0x60 && vk <= 0x69) return `Num ${vk - 0x60}`;
+  if (vk >= 0x70 && vk <= 0x87) return `F${vk - 0x6f}`;
   const named = {
     0x08: "Back", 0x09: "Tab", 0x0d: "Enter", 0x10: "Shift", 0x11: "Ctrl", 0x12: "Alt",
-    0x14: "Caps", 0x1b: "ESC", 0x20: "Space", 0x25: "←", 0x26: "↑", 0x27: "→", 0x28: "↓",
-    0x2e: "Del", 0xa0: "Shift", 0xa1: "Shift", 0xa2: "Ctrl", 0xa3: "Ctrl", 0xa4: "Alt", 0xa5: "Alt",
+    0x13: "Pause", 0x14: "Caps", 0x1b: "ESC", 0x20: "Space", 0x21: "PgUp", 0x22: "PgDn", 0x23: "End", 0x24: "Home", 0x25: "←", 0x26: "↑", 0x27: "→", 0x28: "↓",
+    0x2c: "PrtSc", 0x2d: "Ins", 0x2e: "Del", 0x5b: "Win", 0x5c: "Win", 0x5d: "Menu",
+    0x6a: "Num *", 0x6b: "Num +", 0x6c: "Num ,", 0x6d: "Num -", 0x6e: "Num .", 0x6f: "Num /", 0x90: "NumLk", 0x91: "ScrLk",
+    0xad: "Mute", 0xae: "Vol -", 0xaf: "Vol +", 0xb0: "Next", 0xb1: "Prev", 0xb2: "Stop", 0xb3: "Play", 0xa0: "Shift", 0xa1: "Shift", 0xa2: "Ctrl", 0xa3: "Ctrl", 0xa4: "Alt", 0xa5: "Alt",
     0xba: ";", 0xbb: "=", 0xbc: ",", 0xbd: "-", 0xbe: ".", 0xbf: "/", 0xc0: "`",
-    0xdb: "[", 0xdc: "\\", 0xdd: "]", 0xde: "'",
+    0xdb: "[", 0xdc: "\\", 0xdd: "]", 0xde: "'", 0xe2: "\\",
   };
   return named[vk] || `#${vk}`;
 }

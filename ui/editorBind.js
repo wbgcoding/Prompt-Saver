@@ -451,9 +451,15 @@ export function bindEditor() {
     if (!id) return;
     // Invalidates any in-flight primeRotateState peek for this id, so its reply
     // can no longer overwrite the fresher position this push just delivered.
-    rotateReqs.set(id, (rotateReqs.get(id) || 0) + 1);
-    rotateState.set(id, { index, pos, total, text });
-    document.querySelectorAll(`.tile[data-id="${CSS.escape(id)}"]`).forEach((tile) => applyRotateState(tile, id));
+    const req = (rotateReqs.get(id) || 0) + 1;
+    rotateReqs.set(id, req);
+    const show = (state) => {
+      rotateState.set(id, state);
+      document.querySelectorAll(`.tile[data-id="${CSS.escape(id)}"]`).forEach((tile) => applyRotateState(tile, id));
+    };
+    show({ index, pos, total, text });
+    // The event goes to every window, so it carries no confidential text.
+    if (!text) invoke("rotation_peek", { id }).then((r) => { if (r && rotateReqs.get(id) === req) show(r); }).catch(() => {});
   });
   // Auto-advance session start/end: drives the badge's is-auto accent and,
   // on start only, a toast (no toast on end: that would just be noise).
@@ -467,6 +473,8 @@ export function bindEditor() {
   listen("rotation-auto-blocked", () => {
     toast(t("rotateAutoBlocked"));
   });
+  // A rotating copy is written after the copy was reported: a refused write is told here.
+  listen("clipboard-write-failed", () => failToast(t("errClipboardFailed")));
 
   attachSelectPicker(modal.sizeSel);
   attachSelectPicker(modal.captionSize);

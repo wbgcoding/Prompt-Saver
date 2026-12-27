@@ -1,14 +1,14 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, failToast, t, toast, undoToast, val } from "./core.js";
+import { $, adoptRestored, COLORS, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, failToast, t, toast, undoToast, val } from "./core.js";
 import { drawChart, holdPlace, unroll } from "./motion.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { jumpToExpertSetting } from "./expertMenuControls.js";
+import { jumpToExpertSetting, remapPaletteColors } from "./expertMenuControls.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
 import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, refreshLastEdited, renderLibrary, restoreBatchDelete } from "./library.js";
-import { renderGrid, renderViews, armVaultRelock } from "./views.js";
+import { renderGrid, renderViews, armVaultRelock, writeState } from "./views.js";
 import { confirmDialog, withdrawDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
 import { saveBackupSetting, saveUiState, statCard } from "./backups.js";
@@ -362,6 +362,7 @@ export function jumpToPrompt(name) {
 export async function openDupes() {
   rememberOpener($("dupes-modal"));
   $("dupes-modal").classList.remove("hidden");
+  recordToolUsage("duplicate_finder"); // once per opening, not per rescan
   await scanDupes();
 }
 // A found group is a summary card (name list plus score) with a "Compare" button that
@@ -404,7 +405,6 @@ export async function scanDupes(opts = {}) {
   btn.removeAttribute("aria-busy");
   if (dupScanPending) { dupScanPending = false; scanDupes(); return; }
   if (failure) { errToast(failure); body.innerHTML = ""; return; }
-  recordToolUsage("duplicate_finder");
   body.innerHTML = "";
   if (!groups.length) {
     const e = document.createElement("div");
@@ -467,7 +467,7 @@ async function keepOneDupRun(remove) {
   const placements = await invoke("placement_snapshot", { ids: remove }).catch(() => null);
   try {
     const gone = new Set(remove);
-    assignSettings(await invoke("batch_prompts", { ids: remove, action: "delete", color: null, favorite: null, viewId: null }));
+    assignSettings(await writeState(() => invoke("batch_prompts", { ids: remove, action: "delete", color: null, favorite: null, viewId: null })));
     assignPrompts(prompts.filter((p) => !gone.has(p.id)));
   } catch (e) { errToast(e); return; }
   dropFromLibSelection(remove);
@@ -509,6 +509,11 @@ export async function openCompareView(ids, dupGroup = null) {
   }
   if (fetched.some((p) => !p)) { failToast(t("compareMissing")); return; }
   await refreshLastEdited(); // the library may not have loaded the dates yet
+  // The vault may have locked meanwhile; its lock event found no open view to close.
+  if (fetched.some((p) => p.secret) && !(await invoke("secret_vault_status").catch(() => null))?.unlocked) {
+    errToast("secret-locked");
+    return;
+  }
   compareState = { ids, prompts: fetched, dupGroup };
   renderCompareView();
   rememberOpener($("compare-modal"));
@@ -531,7 +536,7 @@ export function renderCompareView() {
   const body = $("compare-body");
   body.innerHTML = "";
   // Word-diff only makes sense between exactly two entries; a group of three or more
-  // (rare, but pairwise matching can produce one) shows plain text per column instead of
+  // (rare, but pairwise matching can produce one) shows every entry as plain text instead of
   // guessing which column to diff against.
   const entries = ps.map(compareEntryList);
   ps.forEach((p, idx) => {
@@ -592,7 +597,13 @@ export function renderCompareView() {
         textBox.appendChild(block);
       }
     } else {
-      textBox.textContent = p.text;
+      // Every entry: "keep" deletes the other columns, so none of their texts stays unseen.
+      for (const entry of entries[idx]) {
+        const block = document.createElement("div");
+        block.className = "compare-entry";
+        block.textContent = entry;
+        textBox.appendChild(block);
+      }
     }
     col.appendChild(textBox);
     if (dupGroup) {
@@ -669,7 +680,7 @@ export async function takeCompareSide(target, source) {
 async function takeCompareSideRun(target, source) {
   let updated;
   try {
-    updated = await invoke("update_prompt", {
+    updated = await writeState(() => invoke("update_prompt", {
       id: target.id,
       name: source.name,
       text: source.text,
@@ -689,7 +700,7 @@ async function takeCompareSideRun(target, source) {
       // What the view loaded: a target changed since then is refused, not written over.
       baseText: target.text || "",
       baseVariants: target.variants || [],
-    });
+    }));
   } catch (err) {
     if (String(err) !== "edit-conflict") { errToast(err); return; }
     const stored = await invoke("get_prompt", { id: target.id }).catch(errToast);
@@ -792,7 +803,7 @@ export async function restoreTrashItem(id) {
   trashRestoring.add(id);
   try {
     let st;
-    try { st = await invoke("restore_prompt", { id }); } catch (e) { errToast(e); return; }
+    try { st = await writeState(() => invoke("restore_prompt", { id })); } catch (e) { errToast(e); return; }
     adoptRestored(st);
     trashList = trashList.filter((p) => p.id !== id);
     renderTrashList();
@@ -948,13 +959,14 @@ export function wireManagement() {
     });
     if (!ok) return;
     try {
-      await invoke("apply_settings_import", { path });
-      const s = await invoke("get_state");
-      assignPrompts(s.prompts);
-      assignSettings(s.settings);
+      await writeState(() => invoke("apply_settings_import", { path }));
+      await renderGrid(); // the guarded fetch: it never lays an older answer over a tile moved meanwhile
       // The file carried flags, values and texts (palette included): every place
       // that reads them is brought in line, not only the expert menu.
+      const oldHues = COLORS.slice(1);
       loadPalette();
+      // Saved colours follow an imported palette, as after every other palette change.
+      await remapPaletteColors(oldHues);
       applyFlags();
       applyValues();
       refreshColorUI();

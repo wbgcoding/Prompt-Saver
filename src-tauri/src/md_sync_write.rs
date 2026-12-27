@@ -162,13 +162,15 @@ pub(crate) fn sync_write_all_now_core(
     if !current() {
         return 0; // the folder was switched or the feature turned off while this waited
     }
-    sync_write_dir_noting(dir, prompts, settings, is_live, agreed)
+    let failed = sync_write_dir_noting(dir, prompts, settings, is_live, agreed);
+    sync_state().write_failed.store(failed > 0, Ordering::SeqCst);
+    failed
 }
 
 // A library entry that still owns its file. A confidential one does not: its
 // plaintext file must be swept once the entry turned confidential.
 pub(crate) fn sync_id_is_live(prompts: &[Prompt], id: &str) -> bool {
-    prompts.iter().any(|p| p.id == id && sync_eligible(p))
+    prompts.iter().any(|p| p.id.eq_ignore_ascii_case(id) && sync_eligible(p))
 }
 
 // The file half of sync_write_all_impl: one call writes every eligible prompt into
@@ -243,6 +245,22 @@ pub(crate) fn sync_write_dir_listed(
     listing: Option<&SyncListing>,
     full: bool,
     agreed: &SyncAgreedNote,
+) -> usize {
+    sync_write_dir_hooked(dir, prompts, settings, is_live, listing, full, agreed, &|_| {})
+}
+
+// `before_reread` runs between the first read of a file and the last look before its replace, so a
+// test can save into it there the way another program would.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sync_write_dir_hooked(
+    dir: &Path,
+    prompts: &[Prompt],
+    settings: &Settings,
+    is_live: &dyn Fn(&str) -> bool,
+    listing: Option<&SyncListing>,
+    full: bool,
+    agreed: &SyncAgreedNote,
+    before_reread: &dyn Fn(&Path),
 ) -> usize {
     let dir = dir.to_path_buf();
     let mut failed = 0usize;
@@ -330,6 +348,7 @@ pub(crate) fn sync_write_dir_listed(
             // One more look right before the replace: the lock file is only ours, an
             // external editor never honors it, so a save that landed after the first
             // read has to end up in the conflict copy as well, not be overwritten.
+            before_reread(&path);
             let latest = match read_sync_file_capped(&path) {
                 Ok(bytes) => bytes,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
@@ -655,6 +674,8 @@ pub(crate) fn sync_sweep_orphans(dir: &Path, wanted: &std::collections::HashSet<
 
 pub(crate) fn sync_sweep_orphans_checked(dir: &Path, wanted: &std::collections::HashSet<String>, is_live: &dyn Fn(&str) -> bool) {
     let Ok(entries) = fs::read_dir(dir) else { return };
+    // Compared as the file system does: a file renamed only in case is still wanted.
+    let wanted: std::collections::HashSet<String> = wanted.iter().map(|n| n.to_ascii_lowercase()).collect();
     for e in entries.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
         if name.strip_suffix(".deleted").is_some_and(sync_safe_id) {
@@ -666,7 +687,7 @@ pub(crate) fn sync_sweep_orphans_checked(dir: &Path, wanted: &std::collections::
             }
             continue;
         }
-        if !name.ends_with(".md") || name == "AGENTS.md" || wanted.contains(&name) {
+        if !name.ends_with(".md") || name == "AGENTS.md" || wanted.contains(&name.to_ascii_lowercase()) {
             continue;
         }
         // Only a name this feature could have written, i.e. a valid prompt id. A user's copy of one

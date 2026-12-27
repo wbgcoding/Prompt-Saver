@@ -41,11 +41,22 @@ fn a_conversion_target_never_replaces_another_file_with_that_name() {
 // ---- Recording conversion: real ffmpeg, no capture hardware needed ----
 //
 // These exercise the actual subprocess, against the local build's own
-// ffmpeg.exe fixture (gitignored). These tests skip in a clean checkout.
+// ffmpeg.exe fixture (gitignored). These tests skip in a clean checkout, unless
+// PS_REQUIRE_FFMPEG is set (CI does): then a missing fixture fails them.
 
 pub(super) fn test_ffmpeg() -> Option<PathBuf> {
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("ffmpeg.exe");
-    p.metadata().is_ok_and(|m| m.is_file() && m.len() > 0).then_some(p)
+    if p.metadata().is_ok_and(|m| m.is_file() && m.len() > 0) {
+        return Some(p);
+    }
+    assert!(std::env::var_os("PS_REQUIRE_FFMPEG").is_none(), "PS_REQUIRE_FFMPEG is set but {} is missing", p.display());
+    // Written past the harness capture, which would hide the line of a passing test.
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| {
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "skipped: the tests that run ffmpeg need {}", p.display());
+    });
+    None
 }
 
 // A tiny synthetic clip, generated entirely by ffmpeg's own test-pattern
@@ -768,6 +779,17 @@ fn begin_capture_hides_the_app_only_while_screenshots_are_not_allowed() {
 }
 
 #[test]
+fn a_snip_session_is_released_only_after_its_state_is_cleared() {
+    let src = include_str!("../snip.rs");
+    let body = &src[src.find("fn reset_snip_session_state").unwrap()..];
+    let body = &body[..body.find("\n}").unwrap()];
+    let release = body.find("SNIP_ACTIVE.store(false").unwrap();
+    for cleared in ["PICK_ACTIVE.store(false", "SnipState>", "SnipMode::Capture"] {
+        assert!(body.find(cleared).unwrap() < release, "{cleared} after the release");
+    }
+}
+
+#[test]
 fn snip_restore_set_skips_windows_that_were_hidden_before() {
     let before = vec![
         ("main".to_string(), false),
@@ -780,6 +802,8 @@ fn snip_restore_set_skips_windows_that_were_hidden_before() {
     assert_eq!(windows_to_restore(&[("main".to_string(), true)]), vec!["main".to_string()]);
     assert!(is_snip_hidden_label("main") && is_snip_hidden_label("float-x") && is_snip_hidden_label("folder-y"));
     assert!(!is_snip_hidden_label("snip-0") && !is_snip_hidden_label("rec-bar"));
+    assert!(snip_puts_away("main", false) && snip_puts_away("float-1", false));
+    assert!(!snip_puts_away("main", true), "a minimised window is left alone");
 }
 
 #[test]
@@ -1063,7 +1087,7 @@ fn two_track_clip(ffmpeg: &Path, dir: &Path, name: &str) -> PathBuf {
     let src = make_test_mp4_with_audio(ffmpeg, dir, name, 1, "64x48");
     let wav = make_test_wav(dir, &format!("{name}.wav"), 1);
     mux_mic_track_blocking(ffmpeg, &src, &wav, 192).expect("mux should succeed");
-    assert_eq!(count_audio_streams(ffmpeg, &src), 2);
+    assert_eq!(count_audio_streams(ffmpeg, &src).unwrap(), 2);
     src
 }
 
@@ -1075,7 +1099,7 @@ fn convert_recording_real_ffmpeg_keeps_both_audio_tracks() {
     for (format, lossless, name) in [("webm", false, "w.mp4"), ("avi", false, "a.mp4"), ("mp4", true, "l.mp4")] {
         let src = two_track_clip(&ffmpeg, &dir, name);
         let out = convert_recording_blocking(&ffmpeg, &src, format, lossless, &dir, || false, |_| {}).expect("conversion should succeed");
-        assert_eq!(count_audio_streams(&ffmpeg, Path::new(&out)), 2, "{format}");
+        assert_eq!(count_audio_streams(&ffmpeg, Path::new(&out)).unwrap(), 2, "{format}");
     }
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1088,6 +1112,6 @@ fn crop_recording_real_ffmpeg_keeps_both_audio_tracks() {
     fs::create_dir_all(&dir).unwrap();
     let src = two_track_clip(&ffmpeg, &dir, "src.mp4");
     crop_recording_blocking(&ffmpeg, &src, (8, 8, 32, 24), || false, |_| {}).expect("crop should succeed");
-    assert_eq!(count_audio_streams(&ffmpeg, &src), 2);
+    assert_eq!(count_audio_streams(&ffmpeg, &src).unwrap(), 2);
     let _ = fs::remove_dir_all(&dir);
 }

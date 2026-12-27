@@ -198,6 +198,20 @@ fn process_is_running_tells_this_process_from_a_missing_one() {
     assert!(!process_is_running(4294967000));
 }
 
+// Windows keeps the id of an exited process openable while anyone holds a handle to it.
+#[cfg(windows)]
+#[test]
+fn an_exited_process_with_an_open_handle_is_not_running() {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut child = std::process::Command::new("cmd").args(["/C", "exit 0"]).creation_flags(CREATE_NO_WINDOW).spawn().unwrap();
+    let pid = child.id();
+    child.wait().unwrap();
+    assert!(!pid_is_alive(pid));
+    assert!(!process_is_running(pid));
+    drop(child); // keeps the handle open up to here
+}
+
 // ---------- paths ----------
 
 #[test]

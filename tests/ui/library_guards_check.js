@@ -66,7 +66,7 @@ function pagedRender() {
     makeVideoObserver: () => ({ disconnect() {} }), holdRowFocus: () => () => {},
     flag: () => false, val: () => 100, renderTagFilter() {}, libMatches: () => true,
     updateLibraryCount() {}, sortLibraryItems() {}, layoutOf: () => ({}), activeView: () => ({ id: "v" }),
-    foldersOfView: () => [], libQuery: "", tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),
+    foldersOfView: () => [], libQuery: "", libSelected: new Set(), updateBatchBar() {}, tagsOn: () => false, buildLibRow: (p) => ({ id: p.id }),
     prepareIndexedSearch: () => false,
     optFlag: () => false, libFav: false, libTypes: new Set(), libTags: new Set(), LIB_HIT_PAGE: 300,
     libraryHitsPartial: () => false, libraryMatchCount: () => 0, libSortMode: () => "default",
@@ -228,7 +228,7 @@ async function checkTrashOnce() {
         await sleep(30);
         return deleteResult;
       },
-      undoToast() { sb.toasts++; }, errToast() {}, t: (k) => k, restoreBatchDelete() {}, dropFromLibSelection() {},
+      writeState: (write) => write(), undoToast() { sb.toasts++; }, errToast() {}, t: (k) => k, restoreBatchDelete() {}, dropFromLibSelection() {},
     };
     vm.createContext(sb);
     vm.runInContext(code, sb);
@@ -259,7 +259,7 @@ async function checkAlreadyGoneIsDone() {
     const sb = {
       undo: 0, errors: 0, closed: 0, grids: 0, renders: 0, prompts: [{ id: "p1", name: "N", text: "x" }],
       invoke: async (cmd) => (cmd === "placement_snapshot" ? [] : false),
-      undoToast() { sb.undo++; }, errToast() { sb.errors++; }, t: (k) => k, restoreBatchDelete() {}, dropFromLibSelection() {},
+      writeState: (write) => write(), undoToast() { sb.undo++; }, errToast() { sb.errors++; }, t: (k) => k, restoreBatchDelete() {}, dropFromLibSelection() {},
       closeModal() { sb.closed++; }, renderGrid: async () => { sb.grids++; }, renderLibrary() { sb.renders++; }, glideLibrary() { sb.renders++; }, flipRows: (box, change) => change(),
       libraryEl: { classList: { contains: () => false } },
       assignPrompts(list) { sb.prompts = list; }, ...extra,

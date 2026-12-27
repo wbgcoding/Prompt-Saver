@@ -478,12 +478,31 @@ fn apply_ui_zoom(app: &AppHandle, factor: f64) -> Result<(), String> {
 
 // ---------- Window geometry ----------
 
-pub(crate) fn point_on_monitor(monitors: &[tauri::Monitor], x: i32, y: i32) -> bool {
-    monitors.iter().any(|m| {
-        let p = m.position();
-        let s = m.size();
-        x >= p.x && x < p.x + s.width as i32 && y >= p.y && y < p.y + s.height as i32
+// The screen a window with its corner at (x, y) can be reached on: the one under its title bar
+// point, else one that still shows a grabbable piece of the title bar. `width` is logical,
+// `screens` carry their scale factor.
+pub(crate) fn home_screen(x: i32, y: i32, width: u32, screens: &[(Rect, f64)]) -> Option<usize> {
+    let (px, py) = (f64::from(x + 40), f64::from(y + 20));
+    let in_row = |m: &Rect| py >= m.y && py < m.bottom();
+    screens.iter().position(|(m, _)| in_row(m) && px >= m.x && px < m.right()).or_else(|| {
+        screens.iter().position(|(m, s)| {
+            let right = f64::from(x) + f64::from(width) * s;
+            in_row(m) && right.min(m.right()) - f64::from(x).max(m.x) >= TITLE_GRAB_W
+        })
     })
+}
+
+const TITLE_GRAB_W: f64 = 40.0;
+
+fn monitor_boxes(monitors: &[tauri::Monitor]) -> Vec<(Rect, f64)> {
+    monitors
+        .iter()
+        .map(|m| {
+            let (p, s) = (m.position(), m.size());
+            let rect = Rect { x: f64::from(p.x), y: f64::from(p.y), w: f64::from(s.width), h: f64::from(s.height) };
+            (rect, m.scale_factor())
+        })
+        .collect()
 }
 
 // Keep in sync with tauri.conf.json's main-window minWidth/minHeight. The OS/WebView2
@@ -529,7 +548,7 @@ pub(crate) fn resolve_geometry(main: &tauri::WebviewWindow, saved: Option<Window
     if let Some(mut g) = saved {
         if g.width > 0 && g.height > 0 {
             let monitors = main.available_monitors().unwrap_or_default();
-            if let Some(home) = monitors.iter().find(|m| point_on_monitor(std::slice::from_ref(*m), g.x + 40, g.y + 20)) {
+            if let Some(home) = home_screen(g.x, g.y, g.width, &monitor_boxes(&monitors)).map(|i| &monitors[i]) {
                 let home_cap = monitor_cap(Some(home.clone()));
                 g.width = g.width.min(home_cap.0);
                 g.height = g.height.min(home_cap.1);
@@ -563,11 +582,7 @@ pub(crate) fn park_hidden_main(app: &AppHandle, win: &tauri::WebviewWindow, geom
 // The parking spot for park_hidden_main. `geom` holds a physical position and a logical size,
 // scaled here by the monitor the saved position is on; `monitors` as for tray_wake_rect.
 pub(crate) fn parked_main_rect(geom: &WindowGeom, monitors: &[(Rect, f64)]) -> Rect {
-    let (px, py) = (f64::from(geom.x + 40), f64::from(geom.y + 20));
-    let scale = monitors
-        .iter()
-        .find(|(m, _)| px >= m.x && px < m.right() && py >= m.y && py < m.bottom())
-        .map_or(1.0, |(_, s)| *s);
+    let scale = home_screen(geom.x, geom.y, geom.width, monitors).map_or(1.0, |i| monitors[i].1);
     let r = Rect {
         x: f64::from(geom.x),
         y: f64::from(geom.y),
@@ -582,7 +597,8 @@ pub(crate) fn parked_main_rect(geom: &WindowGeom, monitors: &[(Rect, f64)]) -> R
 pub(crate) fn unpark_main(app: &AppHandle, win: &tauri::WebviewWindow) {
     let Ok(pos) = win.outer_position() else { return };
     let monitors = win.available_monitors().unwrap_or_default();
-    if point_on_monitor(&monitors, pos.x + 40, pos.y + 20) {
+    let width = win.outer_size().map_or(0.0, |s| f64::from(s.width) / win.scale_factor().unwrap_or(1.0));
+    if home_screen(pos.x, pos.y, width.round() as u32, &monitor_boxes(&monitors)).is_some() {
         return;
     }
     let saved = app
@@ -662,6 +678,7 @@ pub(crate) fn update_geom(handle: &AppHandle, ev: GeomEvent) {
             Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
             Err(std::sync::TryLockError::WouldBlock) => {
                 hold_geom_event(ev);
+                settle_held_geom(handle);
                 return;
             }
         };
@@ -669,7 +686,30 @@ pub(crate) fn update_geom(handle: &AppHandle, ev: GeomEvent) {
         let mut g = store.settings.window.unwrap_or(WindowGeom { x: 0, y: 0, width: 0, height: 0, maximized: false });
         apply_geom_event(&mut g, ev);
         store.settings.window = Some(g);
+        // Only marks the debounce: a sign-out, shutdown or crash finds the geometry owed to disk.
+        crate::store::save_settings_soon();
     }
+}
+
+// A held event is owed to disk as well; a worker applies it once the store is free, so it does not
+// wait for a next move that may never come.
+static GEOM_WORKER: AtomicBool = AtomicBool::new(false);
+
+fn settle_held_geom(app: &AppHandle) {
+    crate::store::save_settings_soon();
+    if GEOM_WORKER.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Some(state) = app.try_state::<Db>() {
+            let mut store = lock(&state);
+            // Cleared before the merge: an event held from here on starts its own worker.
+            GEOM_WORKER.store(false, Ordering::SeqCst);
+            merge_pending_geom(&mut store.settings);
+            crate::store::save_settings_soon();
+        }
+    });
 }
 
 pub(crate) fn hold_geom_event(ev: GeomEvent) {

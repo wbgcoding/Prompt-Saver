@@ -16,7 +16,7 @@ import { fillLibraryType } from "./libraryFilters.js";
 import { libLabel, makeVideoObserver, maybeBackfillMediaMeta, mediaThumb, mediaTipLine, thumbEl } from "./libraryThumbs.js";
 import { libraryCopy, showRowCheck } from "./libraryCopy.js";
 import { syncLibraryCols } from "./libraryBind.js";
-import { toggleFavoritePrompt, toggleLibSelect, trashPromptWithUndo } from "./libraryBatch.js";
+import { toggleFavoritePrompt, toggleLibSelect, trashPromptWithUndo, updateBatchBar } from "./libraryBatch.js";
 import { flipRows } from "./motion.js";
 
 export let lastEdited = {};
@@ -191,13 +191,14 @@ export function renderLibrary({ keepPlace = false } = {}) {
   assignActiveVidObs(_libObs);
   renderTagFilter();
   $("library-search").classList.toggle("hidden", !prompts.length);
-  $("library-filter-rows").classList.toggle("hidden", !(flag("libraryTypeFilter") || tagsOn()));
+  $("library-filter-rows").classList.toggle("hidden", !(flag("libraryTypeFilter") || tagsOn() || libTags.size));
   if (!prompts.length) {
     const empty = document.createElement("div");
     empty.className = "hint";
     empty.textContent = t("libraryEmpty");
     list.appendChild(empty);
     assignLibDisplayOrder([]); // nothing on screen: select-all and range select must not reuse the last render
+    if (libSelected.size) updateBatchBar();
     updateLibraryCount(0);
     return;
   }
@@ -210,6 +211,7 @@ export function renderLibrary({ keepPlace = false } = {}) {
     empty.textContent = t("libraryNoResults");
     list.appendChild(empty);
     assignLibDisplayOrder([]);
+    if (libSelected.size) updateBatchBar();
     return;
   }
   const placed = new Set(Object.keys(layoutOf(activeView())));
@@ -217,6 +219,7 @@ export function renderLibrary({ keepPlace = false } = {}) {
   // would show as addable although renderGrid skips ids listed in a folder's members.
   for (const f of foldersOfView(activeView().id)) for (const id of f.members || []) placed.add(id);
   assignLibDisplayOrder(items.map((p) => p.id)); // Range-select uses display order
+  if (libSelected.size) updateBatchBar();
   libById = new Map(); // filled as rows are built; only a built row can be clicked
   assignLibItems(items);
   assignLibShown(0);

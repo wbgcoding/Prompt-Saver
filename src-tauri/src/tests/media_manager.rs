@@ -150,7 +150,7 @@ fn discarding_skips_a_take_that_is_still_recording() {
     fs::write(dir.join("rec-done.mp4"), b"done").unwrap();
     let protected = vec![dir.join("rec-cam-live.webm"), dir.join("rec-cam-live.mic.wav")];
     let names = vec!["rec-cam-live.webm".to_string(), "rec-done.mp4".to_string()];
-    assert_eq!(media_discard_in(MediaKind::Recordings, &dir, &names, &protected), 1, "only the finished take moves");
+    assert_eq!(media_discard_in(MediaKind::Recordings, &dir, &names, &protected).len(), 1, "only the finished take moves");
     assert!(dir.join("rec-cam-live.webm").is_file(), "the live take stays where the next chunk is appended");
     assert!(dir.join("rec-cam-live.mic.wav").is_file());
     assert!(!dir.join("rec-done.mp4").exists());
@@ -166,7 +166,7 @@ fn discarding_recordings_goes_through_the_holding_folder_and_can_be_undone() {
     fs::write(dir.join("rec-a.mic.wav"), b"mic").unwrap();
     fs::write(dir.join("holiday.mp4"), b"keep").unwrap();
     let names = vec!["rec-a.mp4".to_string(), "holiday.mp4".to_string(), "../rec-a.mp4".to_string(), "rec-missing.mp4".to_string()];
-    assert_eq!(media_discard_in(MediaKind::Recordings, &dir, &names, &[]), 1, "only the own, existing recording moves");
+    assert_eq!(media_discard_in(MediaKind::Recordings, &dir, &names, &[]).len(), 1, "only the own, existing recording moves");
     assert!(!dir.join("rec-a.mp4").exists());
     assert!(dir.join("holiday.mp4").exists(), "a foreign video is never touched");
     assert!(dir.join("verworfen").join("rec-a.mp4").is_file());
@@ -174,11 +174,11 @@ fn discarding_recordings_goes_through_the_holding_folder_and_can_be_undone() {
     let listed = list_discarded_in(MediaKind::Recordings, &dir).unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!((listed[0].name.as_str(), listed[0].size), ("rec-a.mp4", 4));
-    assert!(!media_restore_in(MediaKind::Recordings, &dir, "../rec-a.mp4"));
-    assert!(media_restore_in(MediaKind::Recordings, &dir, "rec-a.mp4"));
+    assert!(!media_restore_in(MediaKind::Recordings, &dir, "../rec-a.mp4", "../rec-a.mp4"));
+    assert!(media_restore_in(MediaKind::Recordings, &dir, "rec-a.mp4", "rec-a.mp4"));
     assert!(dir.join("rec-a.mp4").is_file());
     assert!(dir.join("rec-a.mic.wav").is_file());
-    assert_eq!(media_discard_in(MediaKind::Recordings, &dir, &["rec-a.mp4".to_string()], &[]), 1);
+    assert_eq!(media_discard_in(MediaKind::Recordings, &dir, &["rec-a.mp4".to_string()], &[]).len(), 1);
     assert!(media_delete_now_in(MediaKind::Recordings, &dir, "rec-a.mp4"));
     assert!(!dir.join("verworfen").join("rec-a.mp4").exists());
     assert!(!media_delete_now_in(MediaKind::Recordings, &dir, "rec-a.mp4"), "already gone");
@@ -192,7 +192,7 @@ fn discarding_screenshots_goes_through_their_own_holding_folder() {
     fs::write(dir.join("Screenshot 2026-01-01 at 10.00.png"), b"win").unwrap();
     fs::write(dir.join("rec-a.mp4"), b"vid").unwrap();
     let names: Vec<String> = ["Screenshot-a.png", "Screenshot 2026-01-01 at 10.00.png", "rec-a.mp4", "..\\Screenshot-a.png"].map(String::from).to_vec();
-    assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &names, &[]), 1, "a Windows-style name and a recording stay put");
+    assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &names, &[]).len(), 1, "a Windows-style name and a recording stay put");
     assert!(dir.join("Screenshot 2026-01-01 at 10.00.png").is_file());
     assert!(dir.join("rec-a.mp4").is_file());
     let held = dir.join("verworfen").join("Screenshot-a.png");
@@ -204,12 +204,12 @@ fn discarding_screenshots_goes_through_their_own_holding_folder() {
     assert!(list_media_in(MediaKind::Screenshots, &dir).unwrap().iter().all(|f| f.name != "Screenshot-a.png"));
     // A same-named file at the old spot blocks the restore: nothing is overwritten.
     fs::write(dir.join("Screenshot-a.png"), b"new").unwrap();
-    assert!(!media_restore_in(MediaKind::Screenshots, &dir, "Screenshot-a.png"));
+    assert!(!media_restore_in(MediaKind::Screenshots, &dir, "Screenshot-a.png", "Screenshot-a.png"));
     assert_eq!(fs::read(dir.join("Screenshot-a.png")).unwrap(), b"new");
     fs::remove_file(dir.join("Screenshot-a.png")).unwrap();
-    assert!(media_restore_in(MediaKind::Screenshots, &dir, "Screenshot-a.png"));
+    assert!(media_restore_in(MediaKind::Screenshots, &dir, "Screenshot-a.png", "Screenshot-a.png"));
     assert_eq!(fs::read(dir.join("Screenshot-a.png")).unwrap(), b"1234");
-    assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &["Screenshot-a.png".to_string()], &[]), 1);
+    assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &["Screenshot-a.png".to_string()], &[]).len(), 1);
     assert!(!media_delete_now_in(MediaKind::Screenshots, &dir, "../Screenshot-a.png"));
     assert!(media_delete_now_in(MediaKind::Screenshots, &dir, "Screenshot-a.png"));
     assert!(list_discarded_in(MediaKind::Screenshots, &dir).unwrap().is_empty());
@@ -224,7 +224,7 @@ fn a_discarded_screenshot_starts_its_keep_window_at_the_discard() {
     let f = fs::OpenOptions::new().write(true).open(&src).unwrap();
     f.set_modified(SystemTime::now() - Duration::from_secs(30 * 24 * 3600)).unwrap();
     drop(f);
-    assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &["Screenshot-old.png".to_string()], &[]), 1);
+    assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &["Screenshot-old.png".to_string()], &[]).len(), 1);
     let trash = discard_trash_dir(&dir);
     assert_eq!(discarded_screenshots_stale_in(&trash, Duration::from_secs(24 * 3600)), (0, 0), "just discarded: not stale");
     let held = trash.join("Screenshot-old.png");
@@ -296,7 +296,7 @@ fn only_screenshot_rows_carry_a_source_app() {
 fn the_discarded_screenshots_row_counts_only_the_holding_folder() {
     let dir = scratch_dir("mm", "shot-row");
     fs::write(dir.join("Screenshot-live.png"), b"123").unwrap();
-    assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &["Screenshot-live.png".to_string()], &[]), 1);
+    assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &["Screenshot-live.png".to_string()], &[]).len(), 1);
     fs::write(dir.join("Screenshot-kept.png"), b"12345").unwrap();
     let row = discarded_screenshots_row(&dir);
     assert_eq!(row.key, "discarded_screenshots");
@@ -479,4 +479,37 @@ fn a_poster_asked_for_twice_is_made_once() {
     });
     assert_eq!(runs.load(Ordering::SeqCst), 1);
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_undo_restores_the_file_just_discarded_not_an_older_one_of_the_same_name() {
+    let dir = scratch_dir("mm", "same-name");
+    let names = ["Screenshot-a.png".to_string()];
+    for content in ["older", "newer"] {
+        fs::write(dir.join(&names[0]), content).unwrap();
+        let moved = media_discard_in(MediaKind::Screenshots, &dir, &names, &[]);
+        if content == "newer" {
+            assert_ne!(moved[0].held, names[0], "the holding folder already has the name");
+            assert!(media_restore_in(MediaKind::Screenshots, &dir, &moved[0].held, &moved[0].name));
+        }
+    }
+    assert_eq!(fs::read(dir.join(&names[0])).unwrap(), b"newer");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_restored_file_has_the_write_time_it_had_before_the_discard() {
+    for (kind, name) in [(MediaKind::Screenshots, "Screenshot-a.png"), (MediaKind::Recordings, "rec-a.mp4")] {
+        let dir = scratch_dir("mm", "old-time");
+        let src = dir.join(name);
+        fs::write(&src, b"x").unwrap();
+        // Whole seconds: the marker holds milliseconds.
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        fs::OpenOptions::new().write(true).open(&src).unwrap().set_modified(then).unwrap();
+        let moved = media_discard_in(kind, &dir, &[name.to_string()], &[]);
+        assert!(media_restore_in(kind, &dir, &moved[0].held, name));
+        assert_eq!(fs::metadata(&src).unwrap().modified().unwrap(), then);
+        assert!(!time_marker_path(&discard_trash_dir(&dir).join(&moved[0].held)).exists(), "the marker leaves with its file");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

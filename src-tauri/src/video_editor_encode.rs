@@ -229,18 +229,17 @@ pub(crate) fn place_staged_export(staged: &Path, dst: &Path) -> Result<String, S
     let dir = dst.parent().unwrap_or_else(|| Path::new("."));
     let ext = dst.extension().and_then(|e| e.to_str()).unwrap_or("mp4");
     let stem = dst.file_stem().and_then(|e| e.to_str()).unwrap_or("export");
-    let final_dst = reserve_unique_dest_path(dir, stem, ext).map_err(|e| {
-        let _ = fs::remove_file(staged);
-        let text = e.to_string();
-        ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text)
-    })?;
-    if let Err(e) = fs::rename(staged, &final_dst) {
+    // A finished export is never deleted here: it may have taken hours. It has left the export
+    // journal, so no sweep takes it either, and the error names where it lies.
+    let kept = |e: std::io::Error| {
+        ffmpeg_error_json(classify_io_error(&e), None, &format!("{e}: {}", staged.display()))
+    };
+    let final_dst = reserve_unique_dest_path(dir, stem, ext).map_err(kept)?;
+    if let Err(e) = rename_past_short_locks(staged, &final_dst) {
         // Remove our own empty placeholder; reserve_unique_dest_path guarantees final_dst is still
         // ours, never a file another writer claimed.
         let _ = fs::remove_file(&final_dst);
-        let _ = fs::remove_file(staged);
-        let text = e.to_string();
-        return Err(ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text));
+        return Err(kept(e));
     }
     Ok(final_dst.to_string_lossy().to_string())
 }

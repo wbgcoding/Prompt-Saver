@@ -188,7 +188,8 @@ fn ffmpeg_probe_allows_missing_duration_and_rejects_unreadable_inputs() {
     let stderr = include_str!("fixtures/ffmpeg-no-duration.txt");
     let probe = parse_ffmpeg_probe(stderr).unwrap();
     assert_eq!((probe.duration_ms, probe.width, probe.height), (0, 64, 48));
-    assert!((probe.fps - 25.0).abs() < f64::EPSILON);
+    // "25 fps, 47.95 tbr": the higher rate keeps every frame.
+    assert!((probe.fps - 47.95).abs() < f64::EPSILON);
     assert!(parse_ffmpeg_probe("Error opening input: Invalid data found when processing input").is_none());
     assert!(parse_ffmpeg_probe(stderr.lines().next().unwrap()).is_none());
 }
@@ -259,4 +260,18 @@ fn ffmpeg_probe_reports_a_pixel_aspect_other_than_square() {
     assert_eq!(sar(&both("4:3")), serde_json::json!([4, 3]));
     assert!(sar(&both("1:1")).is_null());
     assert!(sar(include_str!("fixtures/ffmpeg-silent.txt")).is_null());
+}
+
+// A screen recording with long still parts averages a few frames a second while its moving parts
+// run at the full rate.
+#[test]
+fn ffmpeg_probe_takes_the_frame_spacing_over_a_low_average_rate() {
+    let sample = include_str!("fixtures/ffmpeg-silent.txt");
+    assert!(sample.contains("23.98 fps, 23.98 tbr"));
+    let fps = |rates: &str| parse_ffmpeg_probe(&sample.replace("23.98 fps, 23.98 tbr", rates)).unwrap().fps;
+    assert_eq!(fps("3.27 fps, 30 tbr"), 30.0);
+    assert_eq!(fps("3.27 fps, 1000 tbr"), 60.0);
+    assert_eq!(fps("120 fps, 120 tbr"), 120.0);
+    assert_eq!(fps("12 fps, 1k tbr"), 12.0);
+    assert_eq!(fps("30 tbr"), 30.0);
 }

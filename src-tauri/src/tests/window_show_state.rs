@@ -86,3 +86,13 @@ fn showing_without_focus_goes_through_the_library_and_pins_nothing() {
     assert!(body.contains("show_inactive(") && body.contains("window.show()"));
     assert!(!body.contains("set_always_on_top"), "the main window came back pinned above everything");
 }
+
+#[test]
+fn a_second_capture_request_leaves_a_session_still_building_alone() {
+    use crate::snip::{second_snip, SecondSnip};
+    assert_eq!(second_snip(false, false, true), SecondSnip::Ignore, "no overlay yet, still being built");
+    assert_eq!(second_snip(true, false, true), SecondSnip::Ignore, "built, not shown yet");
+    assert_eq!(second_snip(true, true, false), SecondSnip::Show);
+    assert_eq!(second_snip(false, false, false), SecondSnip::Reclaim, "a stale claim starts over");
+    assert!(source!("../snip_window.rs").contains("let _building = Building::new();"));
+}

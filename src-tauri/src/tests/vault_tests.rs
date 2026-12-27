@@ -480,21 +480,24 @@ fn unlock_migration_seals_plain_aux_fields_once_and_leaves_sealed_ones_alone() {
 }
 
 #[test]
-fn an_edit_while_locked_keeps_the_stored_notes_and_a_blank_cache_cannot_wipe_them() {
+fn a_changed_note_that_cannot_be_sealed_is_refused_and_never_dropped_in_silence() {
     let key = [3u8; 32];
     let p = sealed_prompt("a", &key);
     let stored = p.notes.clone();
-    assert_eq!(edited_aux_field(&p, &stored, Some(String::new()), None), stored, "locked: the window's blank copy is ignored");
-    assert_eq!(edited_aux_field(&p, &stored, None, Some(&key)), stored, "absent keeps what is stored");
-    let new = edited_aux_field(&p, &stored, Some("new note".into()), Some(&key));
+    let locked = Err("secret-locked".to_string());
+    assert_eq!(edited_aux_field(&p, &stored, Some("new note".into()), None), locked, "a typed note is not lost");
+    assert_eq!(edited_aux_field(&p, &stored, Some(String::new()), None), locked, "nor is an emptied one");
+    assert_eq!(edited_aux_field(&p, &stored, Some(stored.clone()), None), Ok(stored.clone()), "nothing changed");
+    assert_eq!(edited_aux_field(&p, &stored, None, None), Ok(stored.clone()), "absent keeps what is stored");
+    let new = edited_aux_field(&p, &stored, Some("new note".into()), Some(&key)).unwrap();
     assert!(looks_sealed(&new) && new != stored);
     assert_eq!(open_aux(&new, &key).unwrap(), "new note");
-    assert_eq!(edited_aux_field(&p, &stored, Some(String::new()), Some(&key)), "", "an emptied note stays empty");
-    assert_eq!(edited_aux_field(&p, &stored, Some("x".into()), Some(&[9u8; 32])), stored, "another vault's value is never replaced");
-    assert_eq!(edited_aux_field(&p, &stored, Some(stored.clone()), Some(&key)), stored, "sealed text sent back is not sealed twice");
+    assert_eq!(edited_aux_field(&p, &stored, Some(String::new()), Some(&key)), Ok(String::new()), "an emptied note stays empty");
+    assert_eq!(edited_aux_field(&p, &stored, Some("x".into()), Some(&[9u8; 32])), Err("secret-wrong-key".to_string()), "another vault's value is never replaced");
+    assert_eq!(edited_aux_field(&p, &stored, Some(stored.clone()), Some(&key)), Ok(stored.clone()), "sealed text sent back is not sealed twice");
     let mut plain = test_prompt("p");
     plain.notes = "n".into();
-    assert_eq!(edited_aux_field(&plain, "n", Some("m".into()), None), "m", "a plain entry is stored as typed");
+    assert_eq!(edited_aux_field(&plain, "n", Some("m".into()), None), Ok("m".to_string()), "a plain entry is stored as typed");
 }
 
 #[test]
@@ -561,4 +564,31 @@ fn derived_and_session_keys_are_held_in_wiping_buffers() {
     assert_ne!(*derived, *backup, "the two features derive under their own pepper");
     let _: fn(u32) -> Option<SecretKey> = secret_session_key;
     let _: fn(&str, &str, &str, u32) -> Result<SecretKey, String> = secret_vault_verify;
+}
+
+#[test]
+fn an_export_never_holds_a_confidential_picture() {
+    let key = [7u8; 32];
+    let mut p = Prompt { name: "n".into(), image: "data:image/png;base64,AAAA".into(), ..Prompt::default() };
+    p.text = secret_encrypt_if_plain("hidden", &key);
+    p.secret = true;
+    assert!(!to_json(std::slice::from_ref(&p)).contains("base64,AAAA"));
+    p.secret = false;
+    assert!(to_json(&[p]).contains("base64,AAAA"), "a plain entry keeps its picture");
+}
+
+#[test]
+fn the_rotation_event_carries_no_confidential_text() {
+    let mut p = Prompt { id: "r".into(), text: "one".into(), variants: vec!["two".into()], ..Prompt::default() };
+    let settings = Settings::default();
+    assert!(!rotation_payload(&p, &settings).text.is_empty());
+    p.secret = true;
+    assert_eq!(rotation_payload(&p, &settings).text, "");
+}
+
+#[test]
+fn a_busy_database_costs_no_version_of_a_prompt_that_turns_confidential() {
+    let source = include_str!("../vault_unlock.rs");
+    assert!(!source.contains("db_delete_versions("), "a failed seal keeps the history");
+    assert!(source.contains("if versions_owed {"), "the seal is tried again before the repack");
 }

@@ -12,6 +12,7 @@
 // the category with real contention relevance; the worst offenders are sampled by the
 // blocking-call audit rather than a lint sweep.
 
+mod awake_clock;
 pub mod brand;
 mod camera;
 mod demo_text;
@@ -101,6 +102,8 @@ use stats::*;
 
 mod backups;
 use backups::*;
+mod backups_places;
+use backups_places::*;
 
 mod copy;
 use copy::*;
@@ -591,6 +594,8 @@ pub fn run() {
             shortcuts::set_hotkey,
             shortcuts::check_hotkey,
             shortcuts::key_labels,
+            shortcuts::altgr_char,
+            shortcuts::held_hotkeys,
             shortcuts::set_hotkey_capture,
             shortcuts::focus_main_window,
             var_prompt::open_var_window,
@@ -608,6 +613,7 @@ pub fn run() {
             settings_cmds::reset_expert,
             update::skip_version,
             update::whats_new_check,
+            update::take_failed_update,
             update::whats_new_current,
             snip::open_snip,
             snip::open_picker,
@@ -767,7 +773,6 @@ pub fn run() {
             video_editor::export_recordings_batch,
             video_editor::estimate_export_size,
             video_editor::cancel_export,
-            video_editor::clear_export_cancel,
             video_editor::cancel_export_job,
             media_files::save_recording_as,
             media_files::pick_export_folder,

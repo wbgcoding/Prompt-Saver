@@ -75,7 +75,7 @@ fn automation_manifest_json_matches_the_generated_source() {
 }
 
 // Not run by the ordinary suite (`cargo test --lib` skips `#[ignore]`d
-// tests): this is the "kleines Werkzeug" half that writes the fixture;
+// tests): this is the half that writes the fixture;
 // `tests/gen_automation_doc.py` is the half that turns it into markdown.
 #[test]
 #[ignore]
@@ -129,7 +129,7 @@ fn docs_example_3_fill_a_placeholder_leaves_the_stored_prompt_alone() {
 // The copy half of the manual's third example: it writes the real clipboard.
 #[test]
 #[ignore = "writes the real clipboard; run on the VM with --ignored"]
-fn docs_example_3_copy_leaves_the_stored_prompt_alone() {
+fn real_clipboard_docs_example_3_copy_leaves_the_stored_prompt_alone() {
     let dir = TempDir::new("docs-ex3-copy");
     let mut store = fixture_store();
     let added = run_cmd(&mut store, dir.path(), &["add", "--name", "Release checklist", "--text", "Version: {?version}", "--tags", "work", "--yes", "--json"]);

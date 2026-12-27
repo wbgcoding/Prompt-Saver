@@ -323,6 +323,12 @@ fn a_failed_load_of_a_custom_file_never_deletes_it() {
     let key = crate::whisper_engine::real::load_failure_key("load: broken", &path, &found.asset);
     assert_eq!(key, VOICE_ERR_LOAD);
     assert!(path.is_file());
+    // A file that vanished between the start and the load keeps the message that says so.
+    fs::remove_file(&path).unwrap();
+    let models = scratch_dir("custom", "failed-models");
+    let err = verify_engine_files(&models, found).unwrap_err();
+    assert_eq!(crate::whisper_engine::real::load_failure_key(&err, &path, &found.asset), VOICE_ERR_CUSTOM_MISSING);
+    let _ = fs::remove_dir_all(&models);
     register(&[]);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -439,5 +445,20 @@ fn the_worker_only_takes_the_file_its_id_names() {
     let bad = make_file(&dir, "bad.bin", b"nope", 2 * MB);
     assert!(register_for_worker(&id_for_path(&bad), &bad).is_none());
     register(&[]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_replaced_file_added_again_takes_its_new_size() {
+    let dir = scratch_dir("custom", "replaced");
+    let path = make_file(&dir, "swap.bin", &MAGIC, 3 * MB);
+    let mut list = Vec::new();
+    add_models(&mut list, std::slice::from_ref(&path), &validate_file);
+    make_file(&dir, "swap.bin", &MAGIC, 6 * MB);
+    let again = add_models(&mut list, std::slice::from_ref(&path), &validate_file);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].bytes, 6 * MB);
+    assert_eq!(again.added, list);
+    assert!(again.rejected.is_empty());
     let _ = fs::remove_dir_all(&dir);
 }

@@ -4,21 +4,21 @@ import EN from "./i18n/en.js";
 import { FOLDER_SVG, trapTabWithin, blockNativeContextMenu } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, markWindowUp, modal, prompts, setStatusText, settings, settingsEl, stateFlag, failToast, t, toast, wireColorPop, whenWindowUp } from "./core.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, drag, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, markWindowUp, modal, prompts, setStatusText, settings, settingsEl, stateFlag, failToast, t, toast, wireColorPop, whenWindowUp } from "./core.js";
 import { glide } from "./motion.js";
 import { prepareRise } from "./scenes.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, updateExamplesBanner, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
 import { bindCopyFlow, onPromptHotkey, redrawKbFocus, wireCopyFlow } from "./copyFlow.js";
-import { applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
+import { cancelTileDrag, applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
 import { bindWindowChrome, closeLightbox, closeShortcutsModal, hideTileTip, wireClearButtons, wireLightbox, wireTooltips, wireWindowControls } from "./windowChrome.js";
 import { bindHelpView } from "./helpView.js";
 import { bindLibrary, dropFromLibSelection, hideLibrary, isArchived, libSelected, markLibrarySearchStale, renderLibrary } from "./library.js";
 import { closeTagManager, wireTags } from "./tags.js";
 import { bindJournal } from "./journal.js";
-import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, holdThemeForEditor, wireTheme } from "./theme.js";
+import { applyTheme, applyTileStyle, bindTheme, dismissThemeEditor, holdThemeForEditor, wireTheme } from "./theme.js";
 import { openBackups } from "./backups.js";
 import { applySettingsCore, applySettingsUi, bindSettingsPanel, closeImportMenu, hideSettings, offerTakeover, runExportAll } from "./settingsPanel.js";
-import { bindHotkeys } from "./hotkeys.js";
+import { bindHotkeys, heldHotkeysChanged } from "./hotkeys.js";
 import { bindAbout, whatsNewNotice } from "./about.js";
 import { currentSettingsPage, showSettingsPage, bindExpertMenu, renderExpert } from "./expertMenu.js";
 import { applyFlags } from "./expertMenuRegistry.js";
@@ -224,6 +224,7 @@ function bind() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (drag?.moved) { cancelTileDrag(); return; }
     if (editorOwnsKeys()) return; // the editor owns Escape while open
     // tourKeydown owns Escape while the tour is the topmost thing, same bow-out as the Tab trap above.
     if (!$("tour-modal").classList.contains("hidden") && $("confirm-modal").classList.contains("hidden")) return;
@@ -246,7 +247,7 @@ function bind() {
     else if (dismissConfirm()) { /* the dialog closed itself */ }
     else if (!colorPop.classList.contains("hidden")) closeColorPop();
     else if (!$("compare-modal").classList.contains("hidden")) closeCompareView();
-    else if (!$("theme-modal").classList.contains("hidden")) closeThemeEditor();
+    else if (!$("theme-modal").classList.contains("hidden")) dismissThemeEditor();
     else if (!$("tag-modal").classList.contains("hidden")) closeTagManager();
     else if (!ctxEl.classList.contains("hidden")) closeCtx();
     else if (closeStackedDialog()) { /* the dialog closed itself */ }
@@ -284,6 +285,7 @@ function bind() {
   });
   // A quick-copy entry in the tray menu: same activation, never auto-paste.
   listen("prompt-tray-copy", (e) => onPromptHotkey(String(e.payload), false));
+  listen("hotkeys-held", heldHotkeysChanged);
   // The automatic backup has no frontend call site of its own to toast
   // from: the backend says so once the snapshot is really on disk.
   listen("backup-done", () => toast(t("backupDone")));
@@ -311,6 +313,8 @@ function bind() {
   // because the loss would otherwise only show at the next start. A failed SETTINGS write adds
   // the told-once dialog and the privacy-group row (a state: every setting changed for the rest
   // of this session fails the same way). Prompts and trash add a toast per failed write.
+  // The prompt was saved, but with the path of the original instead of a copy of it.
+  listen("attach-copy-failed", () => failToast(t("attachCopyFailed")));
   listen("persist-failed", (e) => {
     persistFailureAdd(e.payload);
     if (e.payload === "settings") {
@@ -638,6 +642,7 @@ async function init() {
     wireLightbox();
     setupDragDrop();
     await applySettingsUi();
+    heldHotkeysChanged(); // the start may have found some taken before this window listened
     invoke("app_version").then((v) => {
       assignAppVersion(v);
       setStatusText($("update-version"), "versionInstalled", "v", v);

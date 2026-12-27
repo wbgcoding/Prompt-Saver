@@ -4,8 +4,8 @@ import { pinSearchOrWarn } from "./recentSearches.js";
 import { extractVars, parseVar } from "./promptVars.js";
 import { notesOn } from "./tiles.js";
 import { parseSearchQuery } from "./search.js";
-import { renderTagFilter, tagKey, tagsOn } from "./tags.js";
-import { assignImageHitIds, assignImageHitQuery, assignLibIndexRequest, assignLibQuery, imageHitIds, imageHitQuery, libFav, libIndexRequest, libIndexedScores, libQuery, libShowArchive, libTags, libTypes } from "./libraryKernel.js";
+import { allTags, renderTagFilter, tagKey, tagsOn } from "./tags.js";
+import { assignImageHitIds, assignImageHitQuery, assignLibIndexRequest, assignLibQuery, imageHitIds, imageHitQuery, libDeadTags, libFav, libIndexRequest, libIndexedScores, libQuery, libShowArchive, libTags, libTypes } from "./libraryKernel.js";
 import { renderLibrary } from "./libraryList.js";
 import { typeAllowed } from "./libraryFilters.js";
 
@@ -391,7 +391,12 @@ export function applyPinnedSearch(entry) {
   assignLibQuery(entry.query || "");
   $("library-q").value = libQuery;
   libTags.clear();
-  for (const k of entry.tags || []) libTags.add(k);
+  libDeadTags.clear();
+  const known = new Set(tagsOn() ? allTags().map(tagKey) : []);
+  for (const k of entry.tags || []) {
+    libTags.add(k);
+    if (!known.has(k)) libDeadTags.add(k);
+  }
   if (entry.sort && $("library-sort")) {
     $("library-sort").value = entry.sort;
     settings.ui_texts = { ...(settings.ui_texts || {}), librarySort: entry.sort };
@@ -410,7 +415,8 @@ export function pinCurrentSearch() {
 // Selected tag chips narrow the list, combined with search and the other filters: a prompt
 // needs every selected chip.
 export function tagMatches(p) {
-  if (!tagsOn() || !libTags.size) return true;
+  if (!libTags.size) return true;
+  if (!tagsOn()) return ![...libTags].some((k) => libDeadTags.has(k));
   const own = new Set((p.tags || []).map(tagKey));
   return [...libTags].every((k) => own.has(k));
 }

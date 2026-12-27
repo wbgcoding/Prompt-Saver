@@ -1,5 +1,13 @@
 use super::*;
 
+pub(crate) fn versions_of(conn: &Connection, prompt_id: &str) -> Result<Vec<PromptVersion>, String> {
+    // The list reader drops a failed query, which would read as "no versions": asked first, so the
+    // history panel can say why instead.
+    conn.query_row("SELECT COUNT(*) FROM prompt_versions WHERE prompt_id = ?1", [prompt_id], |r| r.get::<_, i64>(0))
+        .map_err(|e| e.to_string())?;
+    Ok(db_list_versions(conn, prompt_id))
+}
+
 // List a prompt's version snapshots (newest first).
 #[tauri::command]
 pub(crate) async fn list_versions(app: AppHandle, state: State<'_, Db>, prompt_id: String) -> Result<Vec<PromptVersion>, String> {
@@ -14,7 +22,7 @@ pub(crate) async fn list_versions(app: AppHandle, state: State<'_, Db>, prompt_i
     if secret && key.is_none() {
         return Err("secret-locked".to_string());
     }
-    let list = db_conn(&app).map(|c| db_list_versions(&c, &prompt_id)).unwrap_or_default();
+    let list = versions_of(&db_conn(&app).ok_or("db unavailable")?, &prompt_id)?;
     let mut opened = Vec::with_capacity(list.len());
     for mut v in list {
         match open_snapshot(&v.text, &v.variants, key.as_deref()) {

@@ -82,7 +82,7 @@ pub(crate) fn vet_editor_open(
         return Err("source-not-allowed");
     }
     if !export_source_is_allowed(allowed_dirs, own_dirs, temp_root, editor_sources, src) {
-        return Err(if src.exists() { "source-not-allowed" } else { "recording file not found" });
+        return Err(if src.exists() { "source-not-picked" } else { "recording file not found" });
     }
     if !src.is_file() {
         return Err("recording file not found");
@@ -152,7 +152,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
         .await
         .map_err(|e| e.to_string())?;
         if !trusted {
-            return Err("source-not-allowed".to_string());
+            return Err("source-not-picked".to_string());
         }
     }
     let src = PathBuf::from(&req.src_path);
@@ -162,7 +162,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     let editor_sources = open_editor_source_paths(&app);
     let own_temp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
     if !export_source_is_allowed(&recording_source_dirs(&app, &state), &own_dirs, &own_temp_dir, &editor_sources, &src) {
-        return Err("source-not-allowed".to_string());
+        return Err("source-not-picked".to_string());
     }
     let dst = PathBuf::from(&req.dest_path);
     // The file name is checked again here rather than trusted from the frontend's matching
@@ -187,7 +187,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     .map_err(|e| e.to_string())?;
     let graphs = req.validated_graphs(&src, &media_paths)?;
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    register_editor_export_in(&EDITOR_EXPORT_GEN, &EDITOR_CANCEL_PENDING, my_gen);
+    EDITOR_EXPORTS.lock().unwrap_or_else(|e| e.into_inner()).register(&req.run, my_gen);
     // Own registry key per job so a batch shows one row per export; "export" stays the kind the
     // frontend groups and labels by.
     let id = format!("export-{my_gen}");
@@ -209,7 +209,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
         })
     })
     .await;
-    let _ = EDITOR_EXPORT_GEN.compare_exchange(my_gen, 0, Ordering::SeqCst, Ordering::SeqCst);
+    EDITOR_EXPORTS.lock().unwrap_or_else(|e| e.into_inner()).finish(my_gen);
     // A panicked export task is an error result like any other, so the row below still leaves
     // "running" and the generation still leaves the cancel set.
     let result = result.unwrap_or_else(|e| Err(e.to_string()));
@@ -245,7 +245,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
                 remember_export_output(&actual);
             }
         }
-        Err(e) if e == "cancelled" => push_bg_op(&app, &id, "export", "done", None, None),
+        Err(e) if e == "cancelled" => push_bg_op(&app, &id, "export", "cancelled", None, None),
         Err(_) => push_bg_op(&app, &id, "export", "error", None, None),
     }
     video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&my_gen);

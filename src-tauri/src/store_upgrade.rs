@@ -120,7 +120,11 @@ pub(crate) fn dedupe_prompt_ids(prompts: &mut [Prompt]) {
 pub(crate) fn migrate_prompts(prompts: &mut [Prompt]) {
     dedupe_prompt_ids(prompts);
     for p in prompts {
-        if !p.image.is_empty() && !p.copy_image && (p.text.is_empty() || p.text == p.name) {
+        // An entry with a file copies that file; its picture is only the preview. A picture alone,
+        // with no text to copy, copies the picture.
+        if !p.file_path.is_empty() {
+            p.copy_image = false;
+        } else if !p.image.is_empty() && p.text.is_empty() {
             p.copy_image = true;
         }
         p.font = canonical_font(&p.font);

@@ -632,3 +632,57 @@ fn unreadable_rows_are_reported_and_named_as_the_refusal() {
     assert_eq!(export_guard(&store), Ok(()));
     UNREADABLE_ROWS.store(0, Ordering::Relaxed);
 }
+
+#[test]
+fn a_connection_a_background_job_holds_is_waited_for() {
+    let held = ConnectionHold::new();
+    assert!(!wait_for_closes(Duration::from_millis(30)), "the job still holds the file");
+    let job = std::thread::spawn(move || {
+        while !closes_awaited() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop(held);
+    });
+    assert!(wait_for_closes(Duration::from_secs(10)), "the job stops because something waits");
+    job.join().unwrap();
+}
+
+// A file whose startup write failed is owed a removal; once the database has moved past it, it is
+// set aside instead.
+#[test]
+fn a_leftover_owed_a_removal_is_kept_once_it_is_superseded() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let hold = |path: PathBuf, share: u32| fs::OpenOptions::new().read(true).share_mode(share).open(path).unwrap();
+    let _turn = persist_guard();
+    let dir = scratch_dir("persist", "fallback-owed-superseded");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    conn.busy_timeout(Duration::ZERO).unwrap();
+    let blocker = lock_writes(&dir);
+    assert_eq!(apply_startup_writes(&dir, &mut conn, &written, startup, true).len(), 2);
+    drop(blocker);
+
+    // Prompts: a restore cannot rename the held file.
+    let pinned = hold(dir.join("prompts.json"), 1);
+    set_aside_restored_leftovers(&dir, "data");
+    drop(pinned);
+    drop_saved_leftovers(&dir, &["prompts", "trash"]);
+    assert!(dir.join("prompts.json").is_file(), "kept after the restore");
+
+    // Settings: a load could not read the held file, then the session saves.
+    let held = hold(dir.join("settings.json"), 0);
+    let _ = plan_for(&dir, numbered_prompts(3));
+    drop(held);
+    drop_saved_leftovers(&dir, &["settings"]);
+    drop_saved_leftovers(&dir, &["settings"]);
+    assert!(dir.join("settings.json").is_file(), "kept after the save");
+
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert_eq!(leftover_names(&dir, "prompts.json.superseded-").len(), 1);
+    assert_eq!(leftover_names(&dir, "settings.json.superseded-").len(), 1);
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}

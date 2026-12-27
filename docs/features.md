@@ -6,7 +6,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 
 | | |
 |---|---|
-| **Grid & views** | Free placement on a per-view grid (1×1 up to 20×20), drag tiles anywhere, drop on an occupied cell to swap. Up to 20 named views, each with its own size and layout. Drop a tile on a view tab to move it into that view, Ctrl to copy it there instead |
+| **Grid & views** | Free placement on a per-view grid (1×1 up to 20×20 by default, more in the expert menu), drag tiles anywhere, drop on an occupied cell to swap. Up to 20 named views by default (more in the expert menu), each with its own size and layout. Drop a tile on a view tab to move it into that view, Ctrl to copy it there instead |
 | **Library** | Every saved prompt in one searchable list: copy, edit, drag onto the grid, filter by type or tag |
 | **Search & sort** | Typo-tolerant search ("promt" still finds "prompt"), sorted by most used or recently used |
 | **Pinned searches** | Pin a query with its tag filters and sort; it stays at the top of the recent searches and comes back with one click |
@@ -69,7 +69,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 | **Colors & fonts** | Tint tiles and floating buttons from a palette or a color picker; six fonts, per prompt if you like |
 | **Readable text on color** | Tile, folder, view-tab and message text picks black or white automatically from the color underneath; switch it off or move the brightness cutoff in the expert menu |
 | **Auto-fit text** | Tile text fills the tile, or pick a fixed size |
-| **Scaling** | Separate size control for UI, popups, icons and buttons, from 50 % up |
+| **Scaling** | Separate size control for UI, popups, icons and buttons; the UI size starts at 75 % |
 | **Distraction-free** | Hide the top and bottom bars; the grid takes over the freed space |
 | **12 languages** | Auto-detected from the system: EN, DE, ES, FR, IT, PT, PL, ZH, JA, NL, TR, RO |
 
@@ -85,7 +85,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 | **Import / export** | One backup file with prompts, views, layouts, colors, styles and language. Plain CSV, TXT or JSON export for the texts alone, picked from one Export button and a format dropdown; JSON also carries the full rotation texts of a prompt with rotation, tags, notes, hotkey and color, which CSV and TXT cannot. Import decides CSV or JSON from the file's own content, never its extension |
 | **Import from a folder** | Turns a folder of .md/.txt files into tiles, one per file, read only; subfolders become tags and a short first line becomes the note |
 | **Markdown folder sync** | Optional, off by default: mirrors every prompt as its own readable `.md` file in a folder you pick and keeps both sides in sync. The files are plain text, unlike the sealed database |
-| **Careful resets** | "Delete all data" and "Reset settings" are separate, both guarded, both with an optional safety backup |
+| **Careful resets** | "Delete all data" and "Reset settings" are separate, both guarded, a safety backup is always made first, and the library stays in the backup folder until you delete it there |
 | **Data folder lock** | Pointing the data folder at a synced folder (OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud) shows a one-time warning about the risk of two computers writing to the same database at once. A small lock file then guards it: a second computer that finds another machine's fresh lock opens read-only instead and says so, until that lock frees up or goes stale and is taken over automatically |
 
 ## ⚙️ Under the hood

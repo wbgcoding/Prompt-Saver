@@ -97,7 +97,7 @@ later(async () => {
     VE: { loadGen: 1, ops: [] },
     invoke: async (cmd) => (cmd === "probe_extra_video_source" ? { rotation_quarters: 1 } : null),
     pictureInfo: async () => ({ rotQuarters: 3, animated: true }),
-    renderClipList: () => {}, renderOverlayList: () => {},
+    renderClipList: () => {}, renderOverlayList: () => {}, afterOpsChanged: () => {},
   });
   const picture = { tool: "overlay", kind: "image", path: "p.jpg" };
   const video = { tool: "overlay", kind: "video", path: "v.mp4" };

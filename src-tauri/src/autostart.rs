@@ -91,15 +91,23 @@ pub(crate) fn apply_autostart(enabled: bool, minimized: bool, approve: bool) -> 
 
 
 #[tauri::command(async)]
-pub(crate) fn set_always_on_top(app: AppHandle, state: State<Db>, enabled: bool) {
-    {
-        let mut store = lock(&state);
-        store.settings.always_on_top = enabled;
-        save_settings(&app, &store.settings);
-    }
+pub(crate) fn set_always_on_top(app: AppHandle, state: State<Db>, enabled: bool) -> Result<(), String> {
+    keep_on_top_setting(&mut lock(&state).settings, enabled, |settings| save_settings(&app, settings))?;
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.set_always_on_top(enabled);
     }
+    Ok(())
+}
+
+// A refused write puts the old value back, so the command and the switch report it.
+pub(crate) fn keep_on_top_setting(settings: &mut crate::Settings, enabled: bool, save: impl FnOnce(&crate::Settings) -> bool) -> Result<(), String> {
+    let prior = settings.always_on_top;
+    settings.always_on_top = enabled;
+    if save(settings) {
+        return Ok(());
+    }
+    settings.always_on_top = prior;
+    Err("save-failed".into())
 }
 
 // The run entry as it stands right now (None = no entry), so a failed change can

@@ -871,3 +871,23 @@ fn a_failed_load_never_removes_a_model_it_cannot_read() {
     drop(held);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_failed_load_does_not_hash_an_unchanged_verified_model_again() {
+    let dir = scratch_dir("whisper", "load-failure-hash");
+    let path = dir.join(ABC_PIN.file);
+    fs::write(&path, b"abc").unwrap();
+    let hashes = Cell::new(0);
+    let mut read = || {
+        hashes.set(hashes.get() + 1);
+        read_against_pin(&path, &ABC_PIN, &mut |_| {})
+    };
+    assert!(verified_against_pin(&path, &ABC_PIN));
+    assert!(!damaged_since_verified(&path, &ABC_PIN, &mut read));
+    assert_eq!(hashes.get(), 0, "the file was read a second time");
+    // Changed since: read again, and found damaged.
+    fs::write(&path, b"other").unwrap();
+    assert!(damaged_since_verified(&path, &ABC_PIN, &mut read));
+    assert_eq!(hashes.get(), 1);
+    let _ = fs::remove_dir_all(&dir);
+}

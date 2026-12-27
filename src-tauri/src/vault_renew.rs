@@ -137,38 +137,65 @@ pub(crate) fn reseal_version_rows(conn: &Connection, from: &[u8; 32], to: &[u8; 
     Ok(n)
 }
 
-// Persists a key change: the prompts, the trash, the settings (with the vault rows) and the
-// version rows, in one transaction. secure_delete zeroes what the rewritten rows free, so the
-// pages that held text under the old key do not stay behind; the log is folded into the database
-// afterwards for the same reason.
-fn save_key_change(app: &AppHandle, store: &Store, change: &KeyChange) -> bool {
+// What a key change writes: the prompts and the trash, and the settings with the vault rows.
+pub(crate) const KEY_CHANGE_WRITES: (bool, bool, bool) = (true, true, false);
+
+// The step that joins that write's transaction.
+pub(crate) type KeyChangeStep = Box<dyn FnOnce(&rusqlite::Transaction<'_>) -> rusqlite::Result<()>>;
+
+// Switches the store from one key to the other and persists it with `save`: the prompts, the
+// trash, the settings and the version rows, in one transaction. secure_delete zeroes what the
+// rewritten rows free, so the pages that held text under the old key do not stay behind. A failed
+// write puts the in-memory side back exactly as it was. After a successful one the session ends,
+// still under the caller's store lock: a command that sealed with the replaced key after this
+// point would write what no key opens.
+pub(crate) fn switch_keys_with(
+    store: &mut Store,
+    change: &KeyChange,
+    save: impl FnOnce(&Store, (bool, bool, bool), KeyChangeStep) -> bool,
+) -> Result<(), String> {
+    let backup = apply_key_change(store, change)?;
     let (from, to) = (change.from.clone(), change.to.clone());
-    let saved = save_import_with(app, store, (true, true, false), move |tx| {
+    let step: KeyChangeStep = Box::new(move |tx: &rusqlite::Transaction<'_>| {
         tx.pragma_update(None, "secure_delete", "ON")?;
         reseal_version_rows(tx, &from, &to).map(|_| ())
     });
-    if saved {
-        // A busy checkpoint (a reader holds the log) leaves frames with the old key's ciphertext
-        // behind: one more try, then the log says so.
-        let folded = db_conn(app).is_some_and(|conn| {
-            (0..2).any(|_| conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get::<_, i64>(0)).is_ok_and(|busy| busy == 0))
-        });
-        if !folded {
-            append_crash_log("could not fold the database log after a vault key change");
-        }
+    if !save(store, KEY_CHANGE_WRITES, step) {
+        backup.restore(store);
+        return Err("save-failed".to_string());
     }
-    saved
+    *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    Ok(())
 }
 
-// Switches the live store from one key to the other and persists it. A failed write puts the
-// in-memory side back exactly as it was.
+// Switches the live store from one key to the other. The log is folded into the database
+// afterwards, so no frame with the old key's ciphertext stays behind.
 fn switch_keys(app: &AppHandle, store: &mut Store, change: &KeyChange) -> Result<(), String> {
-    let backup = apply_key_change(store, change)?;
-    if save_key_change(app, store, change) {
-        return Ok(());
+    switch_keys_with(store, change, |store, what, step| save_import_with(app, store, what, step))?;
+    // A busy checkpoint (a reader holds the log) leaves frames with the old key's ciphertext
+    // behind: one more try, then the log says so.
+    let folded = db_conn(app).is_some_and(|conn| {
+        (0..2).any(|_| conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get::<_, i64>(0)).is_ok_and(|busy| busy == 0))
+    });
+    if !folded {
+        append_crash_log("could not fold the database log after a vault key change");
     }
-    backup.restore(store);
-    Err("save-failed".to_string())
+    Ok(())
+}
+
+// The file dialog may have stayed open while the vault was swapped or the session ended: the
+// renewal goes on only for the vault it was prepared for, with that vault's key still unlocked.
+pub(crate) fn ensure_renewal_still_valid(
+    settings: &Settings,
+    expected: &VaultFingerprint,
+    live: Option<&[u8; 32]>,
+    old: &[u8; 32],
+) -> Result<(), String> {
+    ensure_vault_unchanged(settings, expected)?;
+    if !live.is_some_and(|k| same_key(k, old)) {
+        return Err("vault-changed".to_string());
+    }
+    Ok(())
 }
 
 // Renews the vault key. The vault password is asked again (and must open the key this session
@@ -234,18 +261,10 @@ pub(crate) async fn secret_vault_renew(app: AppHandle, state: State<'_, Db>, pas
         &path,
         &bytes,
         || {
-            // The dialog may have stayed open while the vault was swapped or the session ended.
             let mut store = lock(&state);
-            ensure_vault_unchanged(&store.settings, &expected)?;
             let live = secret_session_key(secret_timeout_min(&store.settings));
-            if !live.as_deref().is_some_and(|k| same_key(k, &old_key)) {
-                return Err("vault-changed".to_string());
-            }
-            switch_keys(&app, &mut store, &forward)?;
-            // The old key is gone from the vault. The session ends here, still under the lock: a
-            // command that sealed with it after this point would write what no key opens.
-            *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
-            Ok(())
+            ensure_renewal_still_valid(&store.settings, &expected, live.as_deref(), &old_key)?;
+            switch_keys(&app, &mut store, &forward)
         },
         || {
             // The file could not be put in place after the vault was renewed: go back to the

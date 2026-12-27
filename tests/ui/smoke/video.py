@@ -438,7 +438,7 @@ def run(browser, tmp):
         # 16 and 95 px are what headless Chrome keeps for its own frame, so the page sees
         # exactly w x h. A larger offset makes the min-size runs test a bigger window than
         # the one this feature ships with.
-        proc = run_chrome(browser, tmp / ('profile-video-%dx%d' % (w, h)), f"{w + 16},{h + 95}", 30000, video_side.as_uri() + f"#{w}x{h}", 180)
+        proc = run_chrome(browser, tmp / ('profile-video-%dx%d' % (w, h)), f"{w + 16},{h + 95}", 30000, video_side.as_uri() + f"#{w}x{h}", 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- video.html {w}x{h}")
@@ -459,7 +459,7 @@ def run(browser, tmp):
         encoding="utf-8")
     for w, h in ((920, 600),):
         # 16 and 95 px are what headless Chrome keeps for its own frame, so the page sees exactly w x h.
-        proc = run_chrome(browser, tmp / ('profile-video-de-%dx%d' % (w, h)), f"{w + 16},{h + 95}", 30000, video_de.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-video-de-%dx%d' % (w, h)), f"{w + 16},{h + 95}", 30000, video_de.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- video.html German {w}x{h}")
@@ -489,7 +489,7 @@ def run(browser, tmp):
                      '<script src="tauri_stub.js"></script>\n<script', 1)
             .replace("</body>", EDIT_STATE_PROBE + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-video-restore-%s' % action), "1130,860", 30000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-video-restore-%s' % action), "1130,860", 30000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- video.html restore dialog ({action})")
@@ -510,7 +510,7 @@ def run(browser, tmp):
                      '<script src="tauri_stub.js"></script>\n<script', 1)
             .replace("</body>", CLOSE_STATE_PROBE + "</body>"),
             encoding="utf-8")
-        proc = run_chrome(browser, tmp / ('profile-video-close-%s' % mode), "1130,860", 30000, side.as_uri(), 180)
+        proc = run_chrome(browser, tmp / ('profile-video-close-%s' % mode), "1130,860", 30000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
         m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
         errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
         print(f"-- video.html close ({mode})")
@@ -529,7 +529,7 @@ def run(browser, tmp):
                  '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", MIC_MUX_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-video-mic-mux', "1130,860", 30000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-video-mic-mux', "1130,860", 30000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- video.html mic sidecar mux order")
@@ -548,7 +548,7 @@ def run(browser, tmp):
                  '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", SCALE_UP_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-video-scale-up', "1130,860", 30000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-video-scale-up', "1130,860", 30000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- video.html scale presets on a 720p source")
@@ -567,7 +567,7 @@ def run(browser, tmp):
                  '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", EDIT_STATE_SUPERSEDE_PROBE + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-video-restore-superseded', "1130,860", 30000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-video-restore-superseded', "1130,860", 30000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- video.html restore dialog (superseded by a second recording)")
@@ -655,7 +655,7 @@ def run_expert(browser, tmp):
       errs.push('537: the high-tier bitrate was ' + (req && req.video_kbps) + ', expected 12000 scaled to 8000');
     }
 
-    // 742: "Add to a tile after saving" opens on its remembered choice, files the finished export
+    // 742: "Save as a new tile too" opens on its remembered choice, files the finished export
     // as a tile, tells a full grid, and stays quiet once switched off.
     const tileBox = document.getElementById('ve-export-tile');
     const tileAsked = () => exportCalls().pop()[1].req.after.tile;
@@ -670,7 +670,7 @@ def run_expert(browser, tmp):
     if (!tileBox || !tileBox.checked) errs.push('742: the remembered tile checkbox was not on');
     await exportOnce();
     if (tileAsked() !== true) errs.push('742: the export did not ask for a tile');
-    if (toastText() !== 'Added to a tile.') errs.push('742: the tile toast was ' + toastText());
+    if (toastText() !== 'Saved as a new tile.') errs.push('742: the tile toast was ' + toastText());
     window.__TILE_FULL__ = true;
     await exportOnce();
     if (toastText() !== 'The grid is full. Drag onto a tile to swap.') errs.push('742: a full grid was not told, toast: ' + toastText());
@@ -785,7 +785,7 @@ def run_expert(browser, tmp):
         .replace("<script", seed + '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", video_expert_probe + "</body>"),
         encoding="utf-8")
-    proc = run_chrome(browser, tmp / 'profile-video-expert-seeded', "1130,860", 30000, side.as_uri(), 180)
+    proc = run_chrome(browser, tmp / 'profile-video-expert-seeded', "1130,860", 30000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
     m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
     errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
     print("-- video.html remembered values and fixed defaults")

@@ -11,15 +11,15 @@ later(async () => {
   const code = [block("export function isRowChanged("), block("export function changedKeysInGroup("),
     block("export async function resetExpertGroup(")].join("\n") + ";globalThis.api = { changedKeysInGroup, resetExpertGroup };";
   const make = (refuse) => {
-    const toasts = [];
+    const toasts = [], labels = [];
     const settings = { ui_texts: { outline: "#ff0000" }, ui_flags: {}, ui_values: {} };
     const sb = run(code, {
       settings, toasts, HEX_RE: /^#[0-9a-fA-F]{6}$/, EXPERT_COLORS: { outline: { def: "#2563eb" }, pen: { def: () => "#00ff00" } },
-      groupFlags: () => [], confirmDialog: async () => true, t: (k) => k, toast: (m) => toasts.push(m),
+      groupFlags: () => [], confirmDialog: async (o) => { labels.push(o.confirmLabel); return true; }, t: (k) => k, toast: (m) => toasts.push(m),
       persistUiText: async (key, value) => { if (refuse) { toasts.push("error"); return false; } settings.ui_texts[key] = value; return true; },
       applyFlags: () => {}, applyValues: () => {}, renderViews: () => {}, renderGrid: async () => {}, fitAllTiles: () => {}, renderExpert: () => {},
     });
-    return { api: sb.api, settings, toasts };
+    return { api: sb.api, settings, toasts, labels };
   };
   const group = { title: "g", colors: ["outline", "pen"] };
   let r = make(false);
@@ -28,6 +28,7 @@ later(async () => {
   await r.api.resetExpertGroup(group, changed, 1);
   check(r.settings.ui_texts.outline === "", "the category reset clears the stored colour, so the default applies");
   check(String(r.toasts) === "expertResetGroupDone", "a clean reset says done");
+  check(String(r.labels) === "expertResetGroupBtn", "the confirm button names the category reset, not the whole menu");
   r = make(true);
   await r.api.resetExpertGroup(group, r.api.changedKeysInGroup(group), 1);
   check(String(r.toasts) === "error", "a refused write keeps its error on screen");
@@ -86,7 +87,7 @@ later(async () => {
       loadPalette: () => { if (reset) sb.COLORS = ["", "#222222"]; }, reloadEverything: async () => { sb.loadPalette(); },
       invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd.startsWith("reset_")) reset = true; return { ui_values: {}, ui_texts: {}, prompts: [] }; },
       assignPrompts() {}, assignSettings() {}, errToast() {}, refreshColorUI() {}, applyFlags() {}, renderExpert() {}, syncSettingsControls() {},
-      renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k, $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {},
+      renderViews() {}, renderGrid: async () => {}, writeState: (write) => write(), toast() {}, t: (k) => k, $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {},
       maybeBackupBeforeWipe: async () => true, resetSettingsTimer: null,
     });
     await sb.go();
@@ -183,6 +184,20 @@ later(async () => {
   sb.go("voiceEngine", "dropdowns");
   check(drawnWith === '["otherGroup"]', "the page is drawn with the target category open, got " + drawnWith);
   check(String(writes) === 'expertCollapsed=["otherGroup"]', "the opened category is stored, got " + writes);
+});
+
+// The reset keeps some switches (a clean-up turned off): the page takes over what is stored.
+later(async () => {
+  const code = block("export async function onResetExpert(") + ";globalThis.go = onResetExpert;";
+  const settings = { ui_flags: { cleanupFiles: false, other: true }, ui_values: {}, ui_texts: {} };
+  const none = () => {};
+  const sb = run(code, {
+    settings, demoActive: () => false, COLORS: [""], errToast: none, loadPalette: none, remapPaletteColors: async () => false,
+    refreshColorUI: none, applyFlags: none, renderExpert: none, syncSettingsControls: none, renderViews: none, renderGrid: async () => {},
+    toast: none, t: (k) => k, invoke: async (cmd) => (cmd === "get_settings" ? { ui_flags: { cleanupFiles: false } } : undefined),
+  });
+  await sb.go();
+  check(JSON.stringify(settings.ui_flags) === '{"cleanupFiles":false}', "the kept switches are shown after a reset, got " + JSON.stringify(settings.ui_flags));
 });
 
 // A switch that gates a colour row rebuilds the menu like any other gating switch.

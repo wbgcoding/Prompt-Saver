@@ -244,6 +244,15 @@ pub(crate) fn rec_bar_heal_tick(app: &AppHandle) {
             // The page outlives every take: without the reset it may still hold the
             // last take's stopped state, with Stop disabled.
             let _ = app.emit_to("rec-bar", "rec-bar-reset", ());
+            // The loop that follows a recorded window ended when it found the bar hidden, and it is
+            // also what notices that the window was closed.
+            #[cfg(windows)]
+            {
+                let (kind, id) = REC_BAR_TARGET.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                if kind == "window" {
+                    spawn_rec_bar_follow(app.clone(), id);
+                }
+            }
         }
     }
 }

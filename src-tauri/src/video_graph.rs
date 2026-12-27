@@ -17,6 +17,9 @@ pub(crate) struct GraphSource {
     mic: Option<AudioTrack>,
     keys_font: Option<String>,
     key_sidecar: Option<KeySidecar>,
+    // What the keyboard layout prints on its character keys, for the key overlay's caps.
+    #[serde(default)]
+    key_chars: std::collections::HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -436,7 +439,11 @@ impl<'a> Timeline<'a> {
                 Entry::Clip(clip) => pending += clip.duration_ms / self.rate,
                 Entry::Main(range) => {
                     // A clip at the start of a range precedes it. A clip at its end follows it.
+                    // A range that opens in front of it (trimmed or cut away) opens with it.
                     if src_ms < range.start_ms || (at_end && src_ms == range.start_ms) {
+                        if !at_end {
+                            elapsed += pending;
+                        }
                         break;
                     }
                     elapsed += pending;
@@ -449,6 +456,26 @@ impl<'a> Timeline<'a> {
             }
         }
         elapsed
+    }
+
+    // The output time at which the frame holding `src_ms` starts. It counts whole frames, because
+    // every piece is cut on the frame grid and so does not start exactly where out_ms puts it.
+    fn frame_start_ms(&self, src_ms: f64, fps: f64) -> f64 {
+        let per_ms = fps / 1000.0;
+        // The first frame a trim keeps; the graph writes its times in whole milliseconds.
+        let first = |ms: f64| (ms.round() * per_ms - 1e-6).ceil();
+        let mut frames = 0.0;
+        for entry in &self.entries {
+            match entry {
+                Entry::Clip(clip) => frames += first(clip.duration_ms),
+                Entry::Main(range) if src_ms < range.end_ms => {
+                    frames += ((src_ms * per_ms + 1e-6).floor() - first(range.start_ms)).max(0.0);
+                    break;
+                }
+                Entry::Main(range) => frames += first(range.end_ms) - first(range.start_ms),
+            }
+        }
+        frames / per_ms / self.rate
     }
 
     fn window(&self, range: Range) -> (f64, f64) {
@@ -688,14 +715,9 @@ pub(crate) fn build_graphs(
             cur = graph.chain(&cur, &format!("scale={w}:{h}{flags}"));
         }
         if silent {
-            cur = graph.chain(&cur, &format!("scale='min(iw,{MAX_GIF_DIM})':'min(ih,{MAX_GIF_DIM})':force_original_aspect_ratio=decrease"));
-            cur = graph.chain(&cur, "fps=15");
-            let (first, second) = (graph.label(), graph.label());
-            let picture = graph.finish();
-            // The palette exists only after the last frame, so one graph that makes and applies it
-            // holds every frame in memory. The second output of this pass only reports progress.
-            palette = Some(format!("{picture};[{cur}]split[{first}][{second}];[{first}]palettegen=stats_mode=diff[vout];[{second}]null[vtick]"));
-            Some(format!("{picture};[{cur}][1:v]paletteuse=dither=bayer[vout]"))
+            let (first_pass, second_pass) = gif_graphs(graph, cur);
+            palette = Some(first_pass);
+            Some(second_pass)
         } else {
             graph.push(format!("[{cur}]null[vout]"));
             Some(graph.finish())
@@ -705,6 +727,31 @@ pub(crate) fn build_graphs(
     };
     let audio = if silent { None } else { audio_graph(source, ops, &timeline, &mains, speed, fade)? };
     Ok(ExportGraphs { video, audio, palette })
+}
+
+// The two passes of a GIF, limited in size and frame rate: the first writes the palette, the
+// second applies it. The palette exists only after the last frame, so one graph that makes and
+// applies it holds every frame in memory. The second output of the first pass only reports progress.
+fn gif_graphs(mut graph: Graph, cur: String) -> (String, String) {
+    let cur = graph.chain(&cur, &format!("scale='min(iw,{MAX_GIF_DIM})':'min(ih,{MAX_GIF_DIM})':force_original_aspect_ratio=decrease"));
+    let cur = graph.chain(&cur, "fps=15");
+    let (first, second) = (graph.label(), graph.label());
+    let picture = graph.finish();
+    (
+        format!("{picture};[{cur}]split[{first}][{second}];[{first}]palettegen=stats_mode=diff[vout];[{second}]null[vtick]"),
+        format!("{picture};[{cur}][1:v]paletteuse=dither=bayer[vout]"),
+    )
+}
+
+// A whole recording as a GIF, with no edits.
+pub(crate) fn plain_gif_graphs() -> ExportGraphs {
+    let (palette, video) = gif_graphs(Graph::new('v'), "0:v".to_owned());
+    ExportGraphs { video: Some(video), audio: None, palette: Some(palette) }
+}
+
+// The frame rate the picture is forced to.
+fn output_fps(source: &GraphSource) -> f64 {
+    if source.fps > 0.0 { (source.fps * 1000.0).round() / 1000.0 } else { 30.0 }
 }
 
 // Picture and sound are joined separately, so every piece must have its planned length: a
@@ -873,6 +920,13 @@ fn video_overlay(
             cur = graph.chain(&cur, &format!("drawtext=fontfile='{font}':x={x}:y={y}:y_align=font:fontsize={font_px}:fontcolor={ink}:expansion=none{background}:{enable}:text='{}'", text_arg(text)));
         }
         EditOp::Pixelate { rect, block_px, shape, .. } => {
+            // It hides something, so it starts with the frame the mark was set in, as the preview
+            // does, and a little below it: the window is written in whole milliseconds.
+            let fps = output_fps(source);
+            let step = 1000.0 / fps / timeline.rate;
+            let marked = timing.range.start_ms.clamp(0.0, timeline.source_ms);
+            let from = timeline.frame_start_ms(marked, fps) - (step / 2.0).min(1.0);
+            let enable = format!("enable='{}'", between(from.min(start).max(0.0), end));
             cur = pixelate(graph, &cur, *rect, *block_px, shape, &enable);
         }
         EditOp::Spotlight { rect, dim, shape, .. } => {

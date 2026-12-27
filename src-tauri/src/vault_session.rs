@@ -338,6 +338,13 @@ pub(crate) fn db_seal_versions(conn: &mut Connection, prompt_id: &str, key: &[u8
     Ok(n)
 }
 
+// Seals one prompt's versions; None when the write failed, which leaves every row in place.
+pub(crate) fn seal_versions_logged(conn: &mut Connection, prompt_id: &str, key: &[u8; 32]) -> Option<usize> {
+    db_seal_versions(conn, prompt_id, key)
+        .map_err(|e| append_crash_log(&format!("could not seal version history of a confidential prompt: {e}")))
+        .ok()
+}
+
 // A prompt can turn confidential while no session is open (an import, a sync folder, an older
 // build), leaving plain version rows behind. Every unlock re-checks all of them; sealing a row
 // that is already sealed is a no-op, so this is safe to repeat. Returns the number of prompts
@@ -345,12 +352,10 @@ pub(crate) fn db_seal_versions(conn: &mut Connection, prompt_id: &str, key: &[u8
 pub(crate) fn seal_confidential_versions(conn: &mut Connection, prompts: &[Prompt], key: &[u8; 32]) -> usize {
     let mut n = 0;
     for p in prompts.iter().filter(|p| p.secret) {
-        match db_seal_versions(conn, &p.id, key) {
-            Ok(rows) if rows > 0 => n += 1,
-            Ok(_) => {}
-            // Busy or a failed write says nothing about the rows: keep them and retry at the
-            // next unlock. Rows that cannot be decoded are dropped one by one inside the seal.
-            Err(e) => append_crash_log(&format!("could not seal version history of a confidential prompt: {e}")),
+        // Busy or a failed write says nothing about the rows: they stay for the next unlock.
+        // Rows that cannot be decoded are dropped one by one inside the seal.
+        if seal_versions_logged(conn, &p.id, key).is_some_and(|rows| rows > 0) {
+            n += 1;
         }
     }
     n

@@ -44,7 +44,9 @@ pub(crate) fn load_store_headless(dir: &Path) -> Store {
 }
 
 pub(super) fn load_store_headless_checked(dir: &Path) -> (Store, StoreHealth) {
-    if let Some(conn) = db_conn_at(dir) {
+    // A folder another machine holds is only read: opening it for writing would migrate its file.
+    let foreign = crate::read_data_dir_lock(&crate::data_dir_lock_path(dir)).is_some_and(|l| l.host != crate::local_host_name());
+    if let Some(conn) = crate::open_db_in(dir, foreign) {
         let mut written = WrittenRows::new();
         let (mut prompts, settings_opt, _needs_mig, prompt_fails, settings_unreadable) = db_load(&conn, &mut written);
         let (trash, trash_fails, _) = db_load_trash(&conn, &mut written);
@@ -142,14 +144,24 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         return 0;
     }
     let dir = resolve_dir();
+    // Declared first, so it is given back last: after the write and the folder claim.
+    let _turn = if writes_data_folder(&cmd) {
+        let Some(turn) = crate::cli::take_write_turn(&dir, crate::cli::WRITE_TURN_WAIT) else {
+            errln(format_args!("another command is still changing the data, try again"));
+            return 3;
+        };
+        Some(turn)
+    } else {
+        None
+    };
     if writes_data_folder(&cmd) && crate::db_schema_is_newer(&dir.join("data.db")) {
         errln(format_args!("{}", crate::newer_db_message()));
         return 3;
     }
-    let (store, health) = load_store_headless_checked(&dir);
-    // Only a command that writes claims the folder. A read claimed it too and left a lock naming a
-    // process that was gone a moment later, which held the app's next start read-only on this
-    // machine until the stale limit ran out. A claim this run made is given back when it ends.
+    // Only a command that writes claims the folder, and before it opens the database. A read claimed
+    // it too and left a lock naming a process that was gone a moment later, which held the app's
+    // next start read-only on this machine until the stale limit ran out. A claim this run made is
+    // given back when it ends.
     let _lock_release = writes_data_folder(&cmd).then(|| {
         acquire_data_dir_lock(&dir);
         OwnedLockRelease(dir.clone())
@@ -158,9 +170,10 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
     // Before the restore arm: a restore replaces the whole database, so a store another machine
     // holds locked must be refused for it like for every other change.
     if writes_data_folder(&cmd) && crate::DATA_DIR_READONLY.load(Ordering::Relaxed) {
-        errln(format_args!("the data folder is locked by another machine right now\n"));
+        err(format_args!("the data folder is locked by another machine right now\n"));
         return 3;
     }
+    let (store, health) = load_store_headless_checked(&dir);
 
     if let Cmd::BackupRestore { name, keep, scope, confirmed, json } = &cmd {
         if !confirmed {
@@ -181,13 +194,13 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
     }
 
     if is_mutating(&cmd) && store.prompts_locked {
-        errln(format_args!("{}", locked_write_message(health.rows_unreadable)));
+        err(format_args!("{}", locked_write_message(health.rows_unreadable)));
         return 3;
     }
     // The rows loaded here are the database's: a prompts.json / settings.json beside it is taken in
     // only by the app at its next start, and would then be reconciled over this change.
     if is_mutating(&cmd) && leftover_files_beside(&dir) {
-        errln(format_args!("{LEFTOVER_FILES_MESSAGE}"));
+        err(format_args!("{LEFTOVER_FILES_MESSAGE}"));
         return 3;
     }
     if let Some(msg) = unreadable_store_message(&cmd, health.rows_unreadable, health.settings_ok) {
@@ -202,7 +215,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         Some(("autostart", Ok(_))) => match crate::autostart_command() {
             Ok(entry) => Some(entry),
             Err(e) => {
-                errln(format_args!("the Windows entry could not be read: {e}\n"));
+                err(format_args!("the Windows entry could not be read: {e}\n"));
                 return 3;
             }
         },
@@ -211,7 +224,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
     let outcome = exec(&mut store, &dir, &cmd, cwd);
     if outcome.mutated_prompts || outcome.mutated_trash || outcome.mutated_settings {
         let Some(mut conn) = db_conn_at(&dir) else {
-            errln(format_args!("could not open the store to save the change\n"));
+            err(format_args!("could not open the store to save the change\n"));
             return 3;
         };
         // Reuses the map load_store_headless() populated from the table, not an empty one:
@@ -228,7 +241,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         // Not written after a failed row write: the pair lands together or not at all.
         let settings_ok = if write_ok && outcome.mutated_settings { db_write_settings(&conn, &store.settings).is_ok() } else { true };
         if !write_ok || !settings_ok {
-            errln(format_args!("the write did not reach the database\n"));
+            err(format_args!("the write did not reach the database\n"));
             return 3;
         }
         keep_restore_point(&conn, &outcome, &store.settings);
@@ -248,7 +261,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
                     }
                     store.settings.autostart = prior_autostart;
                     let restored = db_write_settings(&conn, &store.settings).is_ok();
-                    errln(format_args!(
+                    err(format_args!(
                         "the Windows entry could not be changed{}: {e}\n",
                         if restored { "" } else { " and the setting could not be put back" }
                     ));
@@ -419,8 +432,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             if key == "autostart" {
                 crate::set_autostart(worker.clone(), state, on).map(|_| ())
             } else {
-                crate::set_always_on_top(worker.clone(), state, on);
-                Ok(())
+                crate::set_always_on_top(worker.clone(), state, on)
             }
         })
         .await
@@ -445,6 +457,11 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
         let app = &worker;
         let state: tauri::State<Db> = app.state();
         let dir = data_dir(app);
+        // Read before the store is locked: the file may lie on a share that does not answer.
+        let incoming = match &cmd {
+            Cmd::Import { path, confirmed: true, .. } => Some(super::commands::read_import(&cwd, path)),
+            _ => None,
+        };
         let mut store = lock(&state);
         if let Cmd::BackupCreate { keep, json } = &cmd {
             if crate::DATA_DIR_READONLY.load(Ordering::Relaxed) {
@@ -487,7 +504,27 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             };
             return (outcome, None);
         }
-        let outcome = exec_persisted(&mut store, &dir, &cmd, &cwd, |st, o| {
+        // The same for the folder a listing opens and the file an export writes.
+        if let Cmd::BackupList { json } = &cmd {
+            let root = crate::backups_dir_for(&dir, &store.settings);
+            drop(store);
+            return (super::commands::cmd_backup_list_at(&root, *json), None);
+        }
+        if let Cmd::Export { path, format, ids, confirmed } = &cmd {
+            let picked = super::commands::export_selection(&store, ids.as_deref());
+            drop(store);
+            let outcome = match picked {
+                Ok(resolved) => super::commands::cmd_export_file(&resolved, &cwd, path, format, *confirmed),
+                Err(refusal) => *refusal,
+            };
+            return (outcome, None);
+        }
+        let run = |st: &mut Store| match incoming {
+            Some(Ok(prompts)) => super::commands::apply_import(st, &dir, prompts),
+            Some(Err(refusal)) => *refusal,
+            None => exec(st, &dir, &cmd, &cwd),
+        };
+        let outcome = exec_persisted_with(&mut store, &cmd, run, |st, o| {
             let persisted = if o.mutated_trash {
                 crate::save_prompts_and_trash(app, st)
             } else if o.mutated_prompts {
@@ -603,10 +640,15 @@ async fn housekeeping_in_process(app: &AppHandle, cmd: &Cmd) -> (i32, String, St
 // refused write puts prompts, trash and settings back as they were, so the caller's
 // "refused" answer is true of the running app too.
 pub(crate) fn exec_persisted(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path, persist: impl FnOnce(&Store, &Outcome) -> bool) -> Outcome {
+    exec_persisted_with(store, cmd, |st| exec(st, dir, cmd, cwd), persist)
+}
+
+// exec_persisted for a command whose input was already read: `run` changes the store.
+fn exec_persisted_with(store: &mut Store, cmd: &Cmd, run: impl FnOnce(&mut Store) -> Outcome, persist: impl FnOnce(&Store, &Outcome) -> bool) -> Outcome {
     // Only a command that can change something needs the copy; a read over a
     // large library stays free of it.
     let before = is_mutating(cmd).then(|| (store.prompts.clone(), store.trash.clone(), store.settings.clone()));
-    let outcome = exec(store, dir, cmd, cwd);
+    let outcome = run(store);
     if !(outcome.mutated_prompts || outcome.mutated_trash || outcome.mutated_settings) {
         return outcome;
     }

@@ -30,8 +30,12 @@ pub(crate) fn run_batch_job_blocking(
     let dst = PathBuf::from(dest_path);
     // A whole-recording export still carries the microphone, mixed into one stream as the
     // editor's own copy does, because most players only play the first audio track.
-    let audio = if format == "gif" { None } else { batch_mic_graph(count_audio_streams(ffmpeg, &src), &src) };
-    let graphs = ExportGraphs { audio, ..Default::default() };
+    // A GIF has no sound; its picture takes the editor's size and rate limits and its own palette.
+    let graphs = if format == "gif" {
+        crate::video_graph::plain_gif_graphs()
+    } else {
+        ExportGraphs { audio: batch_mic_graph(count_audio_streams(ffmpeg, &src)?, &src), ..Default::default() }
+    };
     let req = ExportRequest {
         draft: None,
         src_path: src_path.to_string(),
@@ -55,8 +59,9 @@ pub(crate) fn run_batch_job_blocking(
 }
 
 // Counts the audio streams of a file from ffmpeg's own stream listing, so the batch needs no
-// ffmpeg. 0 when the file cannot be read.
-pub(crate) fn count_audio_streams(ffmpeg: &Path, src: &Path) -> usize {
+// ffprobe. A listing that cannot be run or read in time is an error, never "no audio track".
+// The exit code says nothing: ffmpeg without an output always fails.
+pub(crate) fn count_audio_streams(ffmpeg: &Path, src: &Path) -> Result<usize, String> {
     use std::os::windows::process::CommandExt;
     let mut cmd = std::process::Command::new(ffmpeg);
     cmd.args(["-hide_banner", "-i"]).arg(src);
@@ -64,8 +69,8 @@ pub(crate) fn count_audio_streams(ffmpeg: &Path, src: &Path) -> usize {
     cmd.stdin(std::process::Stdio::null());
     cmd.stdout(std::process::Stdio::null());
     cmd.stderr(std::process::Stdio::piped());
-    let Ok(output) = output_in_job(&mut cmd, Duration::from_secs(30)) else { return 0 };
-    count_audio_lines(&String::from_utf8_lossy(&output.stderr))
+    let output = output_in_job(&mut cmd, Duration::from_secs(30)).map_err(|e| tool_run_error("ffmpeg", &e))?;
+    Ok(count_audio_lines(&String::from_utf8_lossy(&output.stderr)))
 }
 
 pub(crate) fn count_audio_lines(listing: &str) -> usize {
@@ -106,7 +111,7 @@ pub(crate) async fn await_batch_export(handle: ExportJoinHandle, id: String, gen
             Some(true)
         }
         Err(e) if e == "cancelled" => {
-            push_bg_op(&app, &id, "export", "done", None, None);
+            push_bg_op(&app, &id, "export", "cancelled", None, None);
             None
         }
         Err(_) => {
@@ -150,6 +155,8 @@ pub(crate) async fn export_recordings_batch(
     let allowed_sources = recording_source_dirs(&app, &state);
     let own_dirs = own_storage_dirs(&app, &state);
     let cancel_epoch = EXPORTS_CANCEL_EPOCH.load(Ordering::SeqCst);
+    // Taken once: a folder picked elsewhere while the batch runs must not refuse the later items.
+    let dest_rules = export_dest_rules(&app, &state);
 
     for item in items {
         if in_flight.len() >= parallel {
@@ -174,7 +181,7 @@ pub(crate) async fn export_recordings_batch(
             failed += 1;
             continue;
         }
-        if !export_dest_dir_is_authorized(&app, &state, &PathBuf::from(&item.dest_path), &item_src) {
+        if !dest_rules.allows(&PathBuf::from(&item.dest_path), &item_src) {
             failed += 1;
             continue;
         }

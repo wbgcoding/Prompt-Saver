@@ -117,12 +117,17 @@ export function buildMediaBar(video, { onChange, labels } = {}) {
     // assigning a non-finite currentTime throws.
     if (Number.isFinite(video.duration)) video.currentTime = (seek.value / 1000) * video.duration;
   });
+  const paintTime = () => { time.textContent = `${fmtTime(video.currentTime)} / ${fmtTime(video.duration)}`; };
   video.addEventListener("timeupdate", () => {
     if (!scrubbing && Number.isFinite(video.duration) && video.duration > 0) {
       seek.value = Math.round((video.currentTime / video.duration) * 1000);
     }
-    time.textContent = `${fmtTime(video.currentTime)} / ${fmtTime(video.duration)}`;
+    paintTime();
   });
+  // A video that is not playing sends no timeupdate, so the length is filled as soon as it is known.
+  video.addEventListener("loadedmetadata", paintTime);
+  video.addEventListener("durationchange", paintTime);
+  if (Number.isFinite(video.duration)) paintTime();
 
   let saveTimer = 0;
   const persist = () => {

@@ -58,6 +58,20 @@ fn an_auto_picked_fallback_engine_is_not_cached_under_the_requested_tag() {
 }
 
 #[test]
+fn a_fallback_engine_is_not_cached_under_auto() {
+    ocr::ensure_winrt();
+    let Ok((engine, _)) = ocr::create_auto_engine() else {
+        println!("skipped: no recognition language is installed");
+        return;
+    };
+    let mut cache = std::collections::HashMap::new();
+    assert!(ocr::resolve_in(&mut cache, "auto", true, || Ok((engine.clone(), true))).is_ok());
+    assert!(!cache.contains_key("auto"), "a pack installed later would never be picked up");
+    assert!(ocr::resolve_in(&mut cache, "auto", true, || Ok((engine.clone(), false))).is_ok());
+    assert!(cache.contains_key("auto"));
+}
+
+#[test]
 fn the_ocr_file_picker_offers_only_the_types_the_check_accepts() {
     let src = include_str!("../images.rs");
     let cmd = src.split("pub(crate) async fn pick_file_path").nth(1).unwrap().split("pub(crate) async fn pick_media_file_path").next().unwrap();

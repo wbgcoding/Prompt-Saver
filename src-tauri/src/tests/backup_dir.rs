@@ -30,7 +30,7 @@ fn moving_snapshots_carries_only_snapshot_folders() {
     fs::create_dir_all(old.join("2024")).unwrap();
     fs::write(old.join("2024").join("photo.txt"), b"mine").unwrap();
 
-    let outcome = move_snapshots(&old, &new);
+    let outcome = move_snapshots(&old, &new, None);
 
     assert_eq!((outcome.moved, outcome.left), (2, 0));
     assert!(old.join("2024").join("photo.txt").exists(), "an all-digit folder of the user stays where it is");
@@ -52,7 +52,7 @@ fn moving_snapshots_never_overwrites_a_snapshot_of_the_same_name() {
     diff_writes_common::fake_snapshot(&new, "2026-01-01_10-00-00");
     fs::write(new.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ), b"theirs").unwrap();
 
-    let outcome = move_snapshots(&old, &new);
+    let outcome = move_snapshots(&old, &new, None);
 
     assert_eq!((outcome.moved, outcome.left), (1, 1));
     assert_eq!(fs::read(new.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ)).unwrap(), b"theirs");
@@ -74,7 +74,7 @@ fn a_snapshot_whose_old_folder_cannot_be_removed_still_counts_as_moved() {
         .open(old.join("2026-01-01_10-00-00").join(BACKUP_DB_GZ))
         .unwrap();
 
-    let outcome = move_snapshots(&old, &new);
+    let outcome = move_snapshots(&old, &new, None);
     drop(held);
 
     assert_eq!((outcome.moved, outcome.left), (1, 0));
@@ -86,7 +86,7 @@ fn a_snapshot_whose_old_folder_cannot_be_removed_still_counts_as_moved() {
 fn moving_snapshots_from_a_missing_folder_moves_nothing() {
     let new = scratch_dir("bdir", "move-missing-new");
     let old = new.join("never-made");
-    let outcome = move_snapshots(&old, &new);
+    let outcome = move_snapshots(&old, &new, None);
     assert_eq!((outcome.moved, outcome.left), (0, 0));
 }
 

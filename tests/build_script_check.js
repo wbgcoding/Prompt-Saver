@@ -180,6 +180,7 @@ try {
   for (const breakCopy of ["installer", "portable"]) {
     const r = runTail(folder("plain"), { breakCopy });
     expect(!r.stamped, `the build counts as fresh although the ${breakCopy} did not reach dist`, r);
+    expect(r.code === 1 && !r.out.includes("DONE"), `the build reports success although the ${breakCopy} did not reach dist`, r);
   }
 
   const edited = runTail(folder("plain"), { editDuringBuild: true });

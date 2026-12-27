@@ -587,7 +587,7 @@ section(() => {
     document: { createElement: mkEl, documentElement: {} }, fitWindow() {},
   };
   vm.createContext(sb);
-  vm.runInContext([extractBlock(src, "function buildChoice("), extractBlock(src, "function buildText("), extractBlock(src, "function render("), "this.render = render;"].join(String.fromCharCode(10)), sb);
+  vm.runInContext([extractBlock(src, "function toggleList("), extractBlock(src, "function buildChoice("), extractBlock(src, "function buildText("), extractBlock(src, "function render("), "this.render = render;"].join(String.fromCharCode(10)), sb);
   sb.render({ lang: "en", askRemember: true, rows: [{ name: "Who", value: "" }, { name: "Pick", options: ["a", "b"], value: "a" }] });
   const [textRow, choiceRow] = fieldsEl.children;
   const walk = (n, out = []) => { out.push(n); (n.children || []).forEach((c) => walk(c, out)); return out; };
@@ -616,7 +616,7 @@ section(() => {
   };
   const sb = { document: { createElement: mkEl }, fitOpenList() {} };
   vm.createContext(sb);
-  vm.runInContext(extractBlock(src, "function buildChoice(") + "; this.buildChoice = buildChoice;", sb);
+  vm.runInContext(extractBlock(src, "function toggleList(") + extractBlock(src, "function buildChoice(") + "; this.buildChoice = buildChoice;", sb);
   sb.buildChoice(mkEl("div"), ["a", "b"], "a");
   const item = handlers.find((h) => h.el.className === "vars-choice-item" && h.el.textContent === "b");
   item.fn();
@@ -778,7 +778,7 @@ section(() => {
 section(() => {
   const src = read("manager.js");
   const discard = extractBlock(src, "async function discardNames(names) {");
-  const restore = extractBlock(src, "async function restoreNames(names, announce) {");
+  const restore = extractBlock(src, "async function restoreNames(entries, announce) {");
   const del = extractBlock(src, "async function deleteNow(name) {");
   const calls = [];
   const errs = [];
@@ -796,7 +796,7 @@ section(() => {
     invoke: async (cmd, args) => {
       if (cmd === "media_discard" && failMove) throw new Error("move failed");
       calls.push([cmd, args]);
-      return cmd === "media_discard" ? [1, 24] : true;
+      return cmd === "media_discard" ? [args.names.map((n) => ({ name: n, held: n })), 24] : true;
     },
     errToast: (e) => errs.push(String(e.message || e)),
     toast: (m) => toasts.push(m),

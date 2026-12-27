@@ -6,11 +6,13 @@
      button): the same nudged hue the main window calls --accent-strong, so small text
      clears 4.5:1. A custom theme replaces it with its own accent (floattheme.js). */
   --pill-strong: var(--pill-bg);
-  --pill-ok: rgba(22, 163, 74, 0.97);
+  --pill-ok: rgba(21, 128, 61, 0.97);
   --danger: #dc2626;
   --menu-bg: rgba(255, 255, 255, 0.98);
   --menu-fg: #1f2430;
   --menu-line: rgba(0, 0, 0, 0.08);
+  /* Outlines of fields and neutral buttons, 3:1 like in the main window. */
+  --control-border: #838386;
   /* Motion: small controls move fast, panels and dialogs a little longer; ease-out enters,
      ease-in leaves, ease-move travels. */
   --motion-fast: 150ms;
@@ -25,6 +27,7 @@
   --danger-text: #ba2020;
 }
 :root[data-theme="dark"] {
+  --control-border: #7d7d80;
   --pill-strong: #3472d9;
   --pill-bg: rgba(59, 130, 246, 0.96);
   --menu-bg: rgba(32, 36, 44, 0.98);
@@ -33,14 +36,17 @@
   --danger-text: #f47e7e;
 }
 :root[data-theme="programmer"] {
+  --control-border: #6f767d;
   --pill-bg: rgba(63, 185, 80, 0.96);
   --pill-fg: #06150b;
+  --pill-ok: rgba(74, 222, 128, 0.97);
   --menu-bg: rgba(22, 27, 34, 0.98);
   --menu-fg: #c9d1d9;
   --menu-line: rgba(255, 255, 255, 0.1);
   --danger-text: #f9746d;
 }
 :root[data-theme="neon"] {
+  --control-border: #746895;
   --pill-strong: #9a4ee2;
   --pill-bg: rgba(168, 85, 247, 0.96);
   --menu-bg: rgba(23, 16, 40, 0.98);
@@ -49,10 +55,12 @@
   --danger-text: #fb7185;
 }
 :root[data-theme="ocean"] {
+  --control-border: #5389a8;
   --pill-strong: #027bba;
   --pill-bg: rgba(2, 132, 199, 0.96);
 }
 :root[data-theme="cyberpunk"] {
+  --control-border: #6b6e88;
   --pill-strong: #dd2768;
   --pill-bg: rgba(255, 45, 120, 0.95);
   --menu-bg: rgba(20, 20, 31, 0.98);
@@ -685,7 +693,7 @@ body.vars-body {
 .vars-fields::-webkit-scrollbar { width: 8px; }
 .vars-fields::-webkit-scrollbar-track { background: transparent; }
 .vars-fields::-webkit-scrollbar-thumb {
-  background: var(--menu-line);
+  background: var(--control-border);
   border: 2px solid transparent;
   border-radius: 4px;
   background-clip: padding-box;
@@ -711,7 +719,7 @@ body.vars-body {
 .vars-input {
   width: 100%;
   padding: 6px 8px;
-  border: 1px solid var(--menu-line);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: transparent;
   color: inherit;
@@ -787,7 +795,7 @@ body.vars-body {
   gap: 6px;
 }
 .vars-btn {
-  border: 1px solid var(--menu-line);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   padding: 6px 14px;
   background: transparent;
@@ -796,7 +804,8 @@ body.vars-body {
   font-size: 1rem;
   cursor: pointer;
 }
-.vars-btn:hover { background: var(--menu-line); }
+.vars-btn:not(.vars-btn-primary):hover { background: var(--menu-line); }
+.vars-btn-primary:hover { background: color-mix(in srgb, var(--pill-strong) 85%, #000); }
 /* Measuring pass (vars.js fitWindow): the card at the width its content asks for, every
    text field at one fixed width and a choice as wide as its longest option. */
 body.vars-measure .vars-card { flex: none; width: max-content; }
@@ -842,7 +851,7 @@ body.launcher-body {
 .launcher-search {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--menu-line);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   background: transparent;
   color: inherit;
@@ -898,14 +907,14 @@ body.launcher-body {
   padding: 6px 0 0;
   border-top: 1px solid var(--menu-line);
   font-size: 0.85714286rem;
-  opacity: 0.6;
+  opacity: 0.65;
 }
 .launcher-keys kbd {
   font: inherit;
   font-weight: 600;
   padding: 0 4px;
   margin-right: 3px;
-  border: 1px solid var(--menu-line);
+  border: 1px solid var(--control-border);
   border-radius: 4px;
 }
 
@@ -962,7 +971,7 @@ body.tray-menu-body {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  opacity: 0.55;
+  opacity: 0.65;
 }
 .tray-menu-row {
   display: flex;
@@ -1036,6 +1045,8 @@ body.tray-menu-body {
 @media (forced-colors: active) {
   .pill { outline: 1px solid CanvasText; outline-offset: -1px; }
   .pill:hover, .pill:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; filter: none; }
+  .menu, .vars-card, .launcher-card, .tray-menu-card { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .vars-choice-btn::after { forced-color-adjust: none; background: ButtonText; }
   .launcher-row.active, .tray-menu-row.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
   .size-row button.sel { forced-color-adjust: none; background: Highlight; color: HighlightText; text-shadow: none; }

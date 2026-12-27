@@ -2,6 +2,7 @@
 import { $, errToast, EXPERT_ACTIONS, flag, flagState, invoke, modal, modalState, prompts, settings, failToast, t, toast } from "./core.js";
 import { hotkeyClearX, openAllShortcuts } from "./windowChrome.js";
 import { showSettingsPage } from "./expertMenu.js";
+import { writeState } from "./views.js";
 
 // The backend parser knows unshifted key names only, while e.key is the character the layout
 // produced (Shift+1 gives "!", AltGr+Q gives "@"). Punctuation keys are named by the Windows
@@ -170,6 +171,43 @@ export const hotkeyTakenMsg = (owner) =>
     : owner.recPause ? t("promptHotkeyTakenRecPause")
     : t("promptHotkeyTakenBy").replace("{name}", () => owner.name);
 
+// The character a Ctrl+Alt combination takes away from AltGr typing, or "".
+const altGrChar = (accel) => invoke("altgr_char", { hotkey: accel }).then((c) => c || "").catch(() => "");
+
+// Switching a feature on hands its combination to it: whoever loses one is named.
+export function tellShadowedHotkeys(key) {
+  const lost = [];
+  if (key === "voice" || key === "voiceHotkey") {
+    const owner = hotkeySlotOn("voice") && hotkeyOwner(settings.voice_hotkey, null, "voice");
+    if (owner?.app) lost.push(`${t("voiceHotkeyLabel")}: ${hotkeyTakenMsg(owner)}`);
+  }
+  if (["voice", "voiceHotkey", "promptHotkeys", "captureTools", "screenRecord", "recStopHotkey", "recPauseHotkey"].includes(key) && promptHotkeysOn()) {
+    for (const p of prompts) {
+      const owner = p.hotkey ? hotkeyOwner(p.hotkey, p.id) : null;
+      if (owner && !("name" in owner)) lost.push(`${p.name}: ${hotkeyTakenMsg(owner)}`);
+    }
+  }
+  if (lost.length) failToast(lost.slice(0, 3).join("\n"));
+}
+
+// Combinations another program holds: named once the window is on screen, not again until they change.
+let heldTold = "";
+let heldTimer = 0;
+export async function tellHeldHotkeys() {
+  const held = await invoke("held_hotkeys").catch(() => null);
+  if (!held) return;
+  if (held.length && document.hidden) { document.addEventListener("visibilitychange", tellHeldHotkeys, { once: true }); return; }
+  const now = held.join("\n");
+  if (now === heldTold) return;
+  heldTold = now;
+  if (held.length) failToast(t("hotkeysHeld").replace("{keys}", () => held.map(prettyAccel).join(", ")));
+}
+// Storing a refused combination puts the previous one back a moment later: only what stays is named.
+export function heldHotkeysChanged() {
+  clearTimeout(heldTimer);
+  heldTimer = setTimeout(tellHeldHotkeys, 1500);
+}
+
 // Global hotkeys have to be off while a field is capturing: Windows hands a
 // registered combination to the owning process, not to the focused window, so the
 // key press would never reach the field: the prompt behind it would simply be
@@ -236,6 +274,8 @@ export function bindHotkeyField(input, { id = null, slot = null, errEl = null, s
       const stored = await onCommit(accel);
       if (stored === null) return; // aborted silently
       input.value = prettyAccel(stored);
+      const taken = stored && await altGrChar(stored);
+      if (taken) showErr(t("hotkeyAltGr").replace("{char}", () => taken));
     } catch (err) {
       input.value = prettyAccel(current());
       showErr(hotkeyMessage(String(err)));
@@ -296,13 +336,16 @@ export async function commitRecPauseHotkey(accel) {
 // runs first so a live OS conflict shows immediately instead of only at update_prompt's late
 // rearm.
 export async function commitPromptHotkeyDirect(id, accel) {
-  const p = prompts.find((x) => x.id === id);
-  if (!p) throw "save-failed";
+  if (!prompts.some((x) => x.id === id)) throw "save-failed";
   if (accel) await invoke("check_hotkey", { hotkey: accel, id });
-  const saved = await invoke("update_prompt", { id: p.id, hotkey: accel });
+  const saved = await writeState(() => invoke("update_prompt", { id, hotkey: accel }));
   if (!saved) throw "save-failed";
-  p.hotkey = saved.hotkey;
-  p.hotkey_paste = saved.hotkey_paste;
+  // Looked up after the write: a refresh meanwhile replaces the prompt objects.
+  const p = prompts.find((x) => x.id === id);
+  if (p) {
+    p.hotkey = saved.hotkey;
+    p.hotkey_paste = saved.hotkey_paste;
+  }
   // The editor open on this prompt stages its own copy; without this its Save would write the
   // old shortcut back over the one just set here.
   if (modalState?.id === id) {
@@ -323,10 +366,11 @@ export async function toggleRotateAutoDirect(id) {
   if (!p) return;
   const nextAuto = !p.rotate_auto;
   try {
-    const saved = await invoke("update_prompt", { id: p.id, rotateAuto: nextAuto });
+    const saved = await writeState(() => invoke("update_prompt", { id, rotateAuto: nextAuto }));
     if (!saved) throw "save-failed";
-    p.rotate_auto = saved.rotate_auto;
-    if (!p.rotate_auto) await invoke("rotation_end_auto", { id }).catch(() => {});
+    const now = prompts.find((x) => x.id === id);
+    if (now) now.rotate_auto = saved.rotate_auto;
+    if (!saved.rotate_auto) await invoke("rotation_end_auto", { id }).catch(() => {});
   } catch (err) {
     errToast(err);
   }

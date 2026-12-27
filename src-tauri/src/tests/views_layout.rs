@@ -692,3 +692,43 @@ fn a_failed_save_brings_the_folder_back_with_the_views() {
         assert!(settings.views[0].layouts.is_empty(), "{action}: no seated member may linger");
     }
 }
+
+#[test]
+fn a_shrink_seats_every_remembered_member_before_the_ones_that_no_longer_fit() {
+    let mut view = test_view("v1");
+    view.cols = 3;
+    view.rows = 2;
+    view.members = vec!["d".into(), "a".into(), "b".into(), "c".into()];
+    view.layouts.insert(
+        grid_key(4, 2),
+        HashMap::from([
+            ("d".to_string(), [3, 0]),
+            ("a".to_string(), [0, 0]),
+            ("b".to_string(), [1, 0]),
+            ("c".to_string(), [2, 0]),
+        ]),
+    );
+    rebuild_view_layout_from(&mut view, Some(&grid_key(4, 2)), &std::collections::HashSet::new(), &std::collections::HashSet::new());
+    let layout = &view.layouts[&grid_key(3, 2)];
+    assert_eq!(layout.get("a"), Some(&[0, 0]));
+    assert_eq!(layout.get("b"), Some(&[1, 0]));
+    assert_eq!(layout.get("c"), Some(&[2, 0]));
+    assert_eq!(layout.get("d"), Some(&[0, 1]));
+}
+
+#[test]
+fn a_resize_to_a_new_size_follows_the_size_being_left() {
+    for (left, cell) in [(grid_key(4, 4), [1u32, 1u32]), (grid_key(5, 5), [2, 2])] {
+        // Fresh maps each round: their iteration order is random.
+        for _ in 0..20 {
+            let mut view = test_view("v1");
+            view.cols = 3;
+            view.rows = 3;
+            view.members = vec!["a".into()];
+            view.layouts.insert(grid_key(4, 4), HashMap::from([("a".to_string(), [1, 1])]));
+            view.layouts.insert(grid_key(5, 5), HashMap::from([("a".to_string(), [2, 2])]));
+            rebuild_view_layout_from(&mut view, Some(&left), &std::collections::HashSet::new(), &std::collections::HashSet::new());
+            assert_eq!(view.layouts[&grid_key(3, 3)].get("a"), Some(&cell));
+        }
+    }
+}

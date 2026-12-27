@@ -391,3 +391,47 @@ fn shortcuts_only_does_not_treat_ctrl_alt_numpad_as_numpad_entry() {
     // combinations are ordinary shortcuts.
     assert!(is_kept_by_shortcuts_only(0x66, 0x4D, false, true, true, true), "Ctrl+Alt+Win+Numpad6 is an ordinary shortcut combo, not character entry");
 }
+
+#[test]
+fn a_key_released_inside_a_gap_does_not_stay_held() {
+    let mut rec = Recorder::default();
+    rec.record(0x11, 29, true, 100, false); // Ctrl down, accepted
+    rec.record(0x42, 48, true, 300, true); // a blocked key opens the gap
+    rec.record(0x11, 29, false, 500, true); // Ctrl up, blocked
+    assert_eq!(rec.sidecar.events, vec![KeyEvent { vk: 0x11, down: true, t_ms: 100 }, KeyEvent { vk: 0x11, down: false, t_ms: 300 }]);
+    assert_eq!(rec.sidecar.gaps, vec![Gap { start_ms: 300, end_ms: 500 }]);
+    assert!(rec.open_downs.is_empty());
+}
+
+#[test]
+fn a_repeat_blocked_while_the_key_is_held_releases_it() {
+    let mut rec = Recorder::default();
+    rec.record(0x41, 30, true, 100, false);
+    rec.record(0x41, 30, true, 200, true);
+    rec.record(0x41, 30, false, 250, true);
+    assert_eq!(rec.sidecar.events, vec![KeyEvent { vk: 0x41, down: true, t_ms: 100 }, KeyEvent { vk: 0x41, down: false, t_ms: 200 }]);
+}
+
+#[test]
+fn a_key_held_into_a_pause_is_released_where_the_pause_began() {
+    let mut rec = Recorder::default();
+    let mut clock = ActiveClock::new(0);
+    rec.record(0x41, 30, true, 100, false);
+    clock.pause(400);
+    clock.resume(900);
+    rec.release_at_pauses(&clock, 1000);
+    rec.release_at_pauses(&clock, 1100);
+    assert_eq!(rec.sidecar.events, vec![KeyEvent { vk: 0x41, down: true, t_ms: 100 }, KeyEvent { vk: 0x41, down: false, t_ms: 400 }]);
+}
+
+#[test]
+fn a_capture_cut_short_keeps_its_keys_and_marks_the_rest_as_a_gap() {
+    let mut rec = Recorder::default();
+    rec.record(0x41, 30, true, 100, false);
+    rec.record(0x41, 30, false, 160, false);
+    rec.record(0x10, 42, true, 200, false);
+    let sidecar = rec.cut_short(5_000);
+    assert_eq!(sidecar.events.len(), 4, "the held key is released too");
+    assert_eq!(sidecar.events[3], KeyEvent { vk: 0x10, down: false, t_ms: 200 });
+    assert_eq!(sidecar.gaps, vec![Gap { start_ms: 200, end_ms: 5_000 }]);
+}

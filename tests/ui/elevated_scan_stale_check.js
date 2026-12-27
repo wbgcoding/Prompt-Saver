@@ -33,6 +33,7 @@ async function main() {
     LANG_CMDS: { ocr: { elevatedResult: "ocr_elevated_result" } },
     langDialogKind: "ocr",
     $: () => ({ classList: { add() {}, remove() {} } }),
+    hideRestoringFocus() {}, rememberOpener() {},
     t: (k) => k, errText: (e) => String(e),
     renderLangsBody: (k) => rendered.push(k),
     renderLangsRetry: (k, m) => retries.push(m),

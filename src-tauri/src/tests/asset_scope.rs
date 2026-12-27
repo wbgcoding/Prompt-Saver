@@ -35,6 +35,11 @@ fn the_static_asset_scope_allows_nothing_and_denies_the_sidecars() {
         "D:/Videos/Prompt Saver/rec.cam.json",
         "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/keys.json",
         "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/cam.json",
+        // copies a restore, a superseding load and a folder move leave beside the store
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/prompts.json.pre-restore-1760000000000",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/settings.json.pre-restore-1760000000000",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/prompts.json.superseded-1760000000000",
+        "C:/Users/Public/example/AppData/Roaming/Prompt-Saver/settings.json.copying",
     ] {
         assert!(deny.iter().any(|p| covers(p, path)), "asset scope must deny {path}");
     }
@@ -94,7 +99,7 @@ fn the_previews_refuse_what_the_asset_deny_list_forbids() {
     assert!(scope[start..start + 400].contains("asset_protocol_scope().is_forbidden("), "the guard asks the live scope's deny list");
     let conf: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).expect("tauri.conf.json parses");
     let deny: Vec<&str> = conf["app"]["security"]["assetProtocol"]["scope"]["deny"].as_array().expect("deny list").iter().filter_map(|v| v.as_str()).collect();
-    for needed in ["**/settings.json", "**/prompts.json", "**/data.db*", "**/backups/**", "**/*.keys.json", "**/*.cam.json"] {
+    for needed in ["**/settings.json*", "**/prompts.json*", "**/data.db*", "**/backups/**", "**/*.keys.json", "**/*.cam.json"] {
         assert!(deny.contains(&needed), "the deny list still names {needed}");
     }
 }

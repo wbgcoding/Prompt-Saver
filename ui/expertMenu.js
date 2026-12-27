@@ -13,8 +13,8 @@ import { clearBackupPwDraft } from "./backups.js";
 import { i18nHit, settingHit, SETTINGS_DIRECTORY, settingsDirectoryHit } from "./settingsSearch.js";
 import { EXPERT_NOTICES, noticeRow, noticeActionRow, actionRow } from "./expertNotices.js";
 import { EXPERT_DEFS, EXPERT_DROPDOWNS, EXPERT_LABEL_KEYS, EXPERT_PATHS, applyFlags, applyValues, persistUiText } from "./expertMenuRegistry.js";
-import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpegBtn, ffmpegBtnProxy, flagRow, selectRow, valueRow } from "./expertMenuRows.js";
-import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, pathRow, refreshMics, syncBannerStack, voiceInfoReady } from "./expertMenuLive.js";
+import { adoptFfmpegButton, afterFlagWrite, afterValueWrite, dropdownRow, ffmpegBtn, ffmpegBtnProxy, flagRow, rowBlocked, rowIdle, selectRow, valueRow } from "./expertMenuRows.js";
+import { EXPERT_COLORS, ensureVoiceInfo, assignBannerFront, assignFfmpegAvailable, assignSyncStatusAsked, bannerFront, forgetVideoFolderInfo, pathRow, refreshMics, syncBannerStack, voiceInfoReady } from "./expertMenuLive.js";
 import { assignExpertOnlyChanged, assignExpertQuery, assignExpertTab, colorRow, expertCollapsedSet, expertOnlyChanged, expertQuery, expertShownChanged, expertTab, foreignHitRow, isRowChanged, keepChangedRow, paletteRow, queuePaletteSave, remapPaletteColors, syncOnlyChangedChip, toggleExpertGroup } from "./expertMenuControls.js";
 import { dropPlace } from "./motion.js";
 import { pushContent, pushPages, redrawPage } from "./scenes.js";
@@ -130,12 +130,14 @@ function fillExpertCards(stack, tabs, q) {
       // a setting the user cannot act on has no business being on screen. "Only
       // changed" stacks on top: a row also needs to differ from its default.
       const keep = (kind) => (group[kind] || []).filter((k) => {
-        if (!gateOpen(EXPERT_DEFS[kind]?.[k]?.gate)) return false;
+        if (!gateOpen(EXPERT_DEFS[kind]?.[k]?.gate) || rowBlocked(k)) return false;
+        // A row built hidden is no hit: it would leave an empty card in a narrowed view.
+        if (globalView && rowIdle(k)) return false;
         if (expertOnlyChanged && !keepChangedRow(kind, k, isRowChanged(kind, k), expertShownChanged)) return false;
         return !searching || groupHit || settingHit(k, EXPERT_LABEL_KEYS[kind](k), q);
       });
       const flags = groupFlags(group)
-        .filter((f) => gateOpen(f.gate) && (!expertOnlyChanged || keepChangedRow("flags", f.key, isRowChanged("flags", f.key), expertShownChanged)))
+        .filter((f) => gateOpen(f.gate) && !rowBlocked(f.key) && (!expertOnlyChanged || keepChangedRow("flags", f.key, isRowChanged("flags", f.key), expertShownChanged)))
         .filter((f) => !searching || groupHit || settingHit(f.key, flagLabelKey(f.key), q))
         .map((f) => f.key);
       const values = keep("values");
@@ -150,7 +152,9 @@ function fillExpertCards(stack, tabs, q) {
         .filter((k) => gateOpen(EXPERT_COLORS[k]?.gate) && (!expertOnlyChanged || keepChangedRow("colors", k, isRowChanged("colors", k), expertShownChanged)))
         .filter((k) => (!searching || groupHit || settingHit(k, EXPERT_COLORS[k]?.label, q)));
       const actions = expertOnlyChanged ? [] : (group.actions || []).filter((a) => gateOpen(a.gate) && (!searching || groupHit || i18nHit(a.label, q)));
-      if (globalView && !flags.length && !values.length && !selects.length && !dropdowns.length && !paths.length && !palette && !colors.length && !actions.length) continue;
+      // A card with a heading and nothing under it is never drawn; browsing, a notice counts.
+      if (!flags.length && !values.length && !selects.length && !dropdowns.length && !paths.length && !palette && !colors.length && !actions.length
+        && (globalView || !(group.notices || []).some((id) => EXPERT_NOTICES[id]?.when()))) continue;
       shown++;
       // Categories collapse on click (persisted); scanning every tab always shows them.
       const isCollapsed = !globalView && collapsed.has(group.title);
@@ -496,7 +500,7 @@ export async function resetExpertGroup(group, changed, count) {
   const ok = await confirmDialog({
     title: t(group.title),
     message: t("expertResetGroupConfirm").replace("{n}", String(count)),
-    confirmLabel: t("expertReset"),
+    confirmLabel: t("expertResetGroupBtn"),
   });
   if (!ok) return;
   const flagWrites = [];
@@ -557,8 +561,8 @@ export async function resetExpertGroup(group, changed, count) {
 
 export async function onResetExpert() {
   // The backend keeps the demo marker in the same write that clears the other flags
-  // (RESET_KEEPS_FLAGS in update.rs): a running demo session stays one, and the local copy
-  // below mirrors that.
+  // (RESET_KEEPS_FLAGS in settings_cmds.rs): a running demo session stays one, and the local
+  // copy below mirrors that until the answer brings everything the reset kept.
   const keep = demoActive() ? ["demoMode"] : [];
   const snapshot = { ui_flags: settings.ui_flags, ui_values: settings.ui_values, ui_texts: settings.ui_texts };
   const oldHues = COLORS.slice(1);
@@ -577,8 +581,9 @@ export async function onResetExpert() {
   }
   if (!refused) {
     try {
-      // The reset keeps some values and texts (retention windows, keys): read what it left.
+      // The reset keeps some switches, values and texts (retention windows, keys): read what it left.
       const left = await invoke("get_settings");
+      settings.ui_flags = left.ui_flags || {};
       settings.ui_values = left.ui_values || {};
       settings.ui_texts = left.ui_texts || {};
     } catch (err) {
@@ -640,6 +645,7 @@ function drawSettingsPage(name, was, scroller) {
   }
   if (name === "expert") {
     assignSyncStatusAsked(false); // the sync readout is live: ask again on every open
+    forgetVideoFolderInfo(); // so are the size and count of the recording folder
     drawExpert();
     // A microphone plugged in since the last time: the page follows once the list is read again.
     if (voiceInfoReady) refreshMics().then((changed) => {

@@ -74,6 +74,23 @@ def px_declarations(text):
     return found
 
 
+def small_boxes(text):
+    """(selector, declaration) for a px height that rem text cannot grow out of."""
+    found = []
+    for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", blank_comments(text)):
+        selector, body = m.group(1).strip(), m.group(2)
+        size = re.search(r"(?<![\w-])font-size:\s*(\d*\.?\d+)rem", body)
+        if not size:
+            continue
+        for decl in re.finditer(r"(?<![\w-])(line-height|height|min-height):\s*(\d*\.?\d+)px", body):
+            fixed = float(decl.group(2))
+            if decl.group(1) == "min-height" and "line-height" not in body:
+                continue
+            if fixed < 2 * float(size.group(1)) * 14:
+                found.append((selector, decl.group(0)))
+    return found
+
+
 def main():
     bad = []
     for name in REM_SHEETS:
@@ -82,6 +99,17 @@ def main():
             if PX_OK.search(selector):
                 continue
             bad.append(f"ui/styles/{name}:{line} [{selector}] {decl} (use rem: px / 14)")
+    px_tokens = set()
+    for name in REM_SHEETS:
+        px_tokens |= set(re.findall(r"(--[\w-]+)\s*:\s*\d*\.?\d+px", blank_comments((STYLES / name).read_text(encoding="utf-8"))))
+    for name in REM_SHEETS:
+        text = (STYLES / name).read_text(encoding="utf-8")
+        for token in re.findall(r"font-size\s*:\s*var\((--[\w-]+)", blank_comments(text)):
+            if token in px_tokens:
+                bad.append(f"ui/styles/{name}: font-size var({token}) is set in px")
+        for selector, decl in small_boxes(text):
+            if not PX_OK.search(selector):
+                bad.append(f"ui/styles/{name} [{selector}] {decl} (rem text in a px box: use rem or em)")
     for name in ROOT_SHEETS:
         text = blank_comments((STYLES / name).read_text(encoding="utf-8"))
         if not re.search(r"html(?:,\s*body)?\s*\{[^}]*font-size:\s*calc\(14px\s*\*\s*var\(--text-scale,\s*1\)\)", text):

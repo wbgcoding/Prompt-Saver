@@ -165,9 +165,50 @@ pub(crate) fn close_with(close: impl FnOnce() + Send + 'static) {
     }
 }
 
-// Waits, at most `limit`, until every close handed to close_in_background is done. True when none
-// is left.
+// Counts a connection a background job keeps open among those closes, from before it is opened
+// until the job is done with it. Declared before the connection, so it is dropped after it.
+pub(crate) struct ConnectionHold;
+
+impl ConnectionHold {
+    pub(crate) fn new() -> Self {
+        *closes_open() += 1;
+        ConnectionHold
+    }
+}
+
+impl Drop for ConnectionHold {
+    fn drop(&mut self) {
+        *closes_open() -= 1;
+        CLOSES_DONE.notify_all();
+    }
+}
+
+static CLOSE_WAITERS: AtomicUsize = AtomicUsize::new(0);
+
+// True while something waits for the file to be free: a long background job stops at its next step.
+pub(crate) fn closes_awaited() -> bool {
+    CLOSE_WAITERS.load(Ordering::SeqCst) > 0
+}
+
+struct CloseWaiter;
+
+impl CloseWaiter {
+    fn new() -> Self {
+        CLOSE_WAITERS.fetch_add(1, Ordering::SeqCst);
+        CloseWaiter
+    }
+}
+
+impl Drop for CloseWaiter {
+    fn drop(&mut self) {
+        CLOSE_WAITERS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+// Waits, at most `limit`, until every close handed to close_in_background is done and no
+// background job holds a connection. True when none is left.
 pub(crate) fn wait_for_closes(limit: Duration) -> bool {
+    let _waiting = CloseWaiter::new();
     let deadline = std::time::Instant::now() + limit;
     let mut open = closes_open();
     while *open > 0 {

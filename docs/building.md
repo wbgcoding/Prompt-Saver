@@ -33,10 +33,9 @@ npm run build              # portable exe + NSIS installer
 
 ## Updating the screenshot
 
-`screenshot.png` (shown at the top of the README) and the in-app help's
-own picture both come from the bundled sample library, never a real one. To
-refresh either: start the app with `--demo`, resize the
-window to a fixed size, then take the screenshot the normal way.
+`screenshot.png` (shown at the top of the README) comes from the bundled
+sample library, never a real one. To refresh it: start the app with `--demo`,
+resize the window to a fixed size, then take the screenshot the normal way.
 
 ## Running the tests
 

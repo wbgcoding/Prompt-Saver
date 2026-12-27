@@ -172,7 +172,8 @@ fn export_item(p: &Prompt) -> ExportPrompt {
         name: p.name.clone(),
         text: p.text.clone(),
         color: p.color.clone(),
-        image: p.image.clone(),
+        // The tile picture has no sealed form, and a picture is as private as the text.
+        image: if p.secret { String::new() } else { p.image.clone() },
         show_image: p.show_image,
         copy_image: p.copy_image,
         file_path: p.file_path.clone(),
@@ -203,9 +204,7 @@ pub(crate) fn parse_json_data(content: &str) -> Result<ImportData, String> {
         .map_err(|_| "the file is not valid JSON".to_string())?;
     let mut data = ImportData::default();
     for item in items {
-        // Mirrors parse_csv_data's `row[0].trim().is_empty()` skip: an
-        // entry with neither a name nor any text is not a real prompt.
-        if item.name.trim().is_empty() && item.text.trim().is_empty() {
+        if !holds_a_prompt([&item.name, &item.text, &item.file_path, &item.image]) {
             continue;
         }
         data.prompts.push(ImportedPrompt {
@@ -286,18 +285,31 @@ pub(crate) async fn pick_export_file(app: AppHandle) -> Result<String, String> {
     })
     .await
     .map_err(|e| e.to_string())?;
-    let mut path = file.ok_or_else(|| "canceled".to_string())?;
-    let format = match export_format_for_path(&path) {
-        Some(f) => f,
-        None => {
-            let mut name = path.into_os_string();
-            name.push(".json");
-            path = PathBuf::from(name);
-            "json"
-        }
-    };
+    let path = file.ok_or_else(|| "canceled".to_string())?;
+    let (path, format) = named_export_target(path);
     *PICKED_EXPORT.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
     Ok(format.to_string())
+}
+
+// The file an export writes for the picked name, and its format.
+pub(crate) fn named_export_target(path: PathBuf) -> (PathBuf, &'static str) {
+    if let Some(format) = export_format_for_path(&path) {
+        return (path, format);
+    }
+    let typed = path.into_os_string();
+    let with_tail = |tail: String| {
+        let mut name = typed.clone();
+        name.push(tail);
+        PathBuf::from(name)
+    };
+    // The dialog asked only about the typed name: a file already under the longer one is kept.
+    let mut target = with_tail(".json".to_string());
+    let mut n = 2;
+    while target.exists() {
+        target = with_tail(format!(" ({n}).json"));
+        n += 1;
+    }
+    (target, "json")
 }
 
 // The three one-shot export formats a file name or the dialog can ask for.

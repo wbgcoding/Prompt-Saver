@@ -7,6 +7,7 @@ import { exportFormat, exportQuality, effectiveSize, scaleTarget, exportOperatio
 import { $, clamp, ETA_MIN_PCT, ETA_MIN_SECS, EXPORT_KBPS, fmtTime, formatExt, invoke, LANG, showExportErrorDetails, SILENT_FORMAT_LENGTH_WARN_MS, SILENT_FORMATS, t, toast, VE } from "./videoCore.js";
 import { keptSegments, totalOutMs } from "./videoTimeline.js";
 import { editStateText } from "./videoLoad.js";
+import { hasEdits } from "./videoOps.js";
 import { updateAudioLabels } from "./videoPanels.js";
 
 // ---------------------------------------------------------------- export
@@ -188,7 +189,8 @@ let exportCancelRequested = false;
 export function requestExportCancel() {
   if (!VE.exporting) return;
   exportCancelRequested = true;
-  invoke("cancel_export").catch(() => {});
+  // Named after the run it was pressed for. Without one the export was not sent yet.
+  if (exportRun) invoke("cancel_export", { run: exportRun.run }).catch(() => {});
 }
 
 // toClipboard runs the same export into a throwaway temp file instead of the normal
@@ -218,7 +220,7 @@ export async function startExport(toClipboard) {
   // The backend drops a stored draft that holds just these edits, also when the editor is gone.
   const draft = toClipboard ? null : editStateText();
   const stillHere = () => VE.loadGen === gen;
-  // Sent with the request and handed back with every progress tick of this export.
+  // Sent with the request, handed back with every progress tick and named by a Stop.
   const run = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   exportRun = { gen, total, run };
   syncExportButton();
@@ -287,11 +289,6 @@ export async function startExport(toClipboard) {
           if (!proceed) { clearExportStatus(); return; }
         }
       }
-      // A Stop that found no export in the backend is kept there for the export that follows.
-      // One left over from an earlier run is dropped first, in its own call that is finished
-      // before the export is sent, so it can never wipe a Stop that is already on its way with
-      // this run. A Stop that came in during this call is caught by the check right after.
-      await invoke("clear_export_cancel").catch(() => {});
       if (stoppedBeforeStart()) return;
       try {
         // The backend lands the file on a free name when the requested one is
@@ -309,7 +306,8 @@ export async function startExport(toClipboard) {
         // A finished export leaves nothing "unfinished": clear the remembered row so reopening this
         // recording never offers to restore work that already made it out. Later edits get a fresh row
         // from the next autosave tick.
-        if (covered && VE.editStateKeepOn && src) {
+        // A draft left in place at the restore question is not part of an export without edits.
+        if (covered && VE.editStateKeepOn && src && !(VE.draftKept && !hasEdits())) {
           invoke("discard_edit_state", { kind: "video", target: src }).catch(() => {});
         }
         if (stillHere()) setProgress(100);

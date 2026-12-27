@@ -178,8 +178,8 @@ fn adopting_checks_and_swaps_under_one_store_lock() {
     let adopt = &adopt[..adopt.find("drop(store);").unwrap()];
     assert_eq!(adopt.matches("lock(&state)").count(), 1, "one acquisition for check and swap");
     assert!(adopt.find("lock(&state)").unwrap() < adopt.find("takeover_store_empty").unwrap());
-    assert!(adopt.find("takeover_store_empty").unwrap() < adopt.find("copy_live_store_files").unwrap());
-    assert!(adopt.find("copy_live_store_files").unwrap() < adopt.find("*store = fresh").unwrap());
+    assert!(adopt.find("takeover_store_empty").unwrap() < adopt.find("copy_then_swap(").unwrap());
+    assert!(adopt.find("copy_then_swap(").unwrap() < adopt.find("*store = fresh").unwrap());
 }
 
 // ---- Orphan sweep and retained backup snapshots ----
@@ -401,4 +401,52 @@ fn every_automatic_age_purge_stands_still_after_a_clock_jump() {
     let checked = load.find("pause_age_purges_after_clock_jump(&conn").expect("the load compares the clock");
     let trimmed = load.find("cutoff.filter(|_| !age_purges_paused())").expect("the start-up trim asks");
     assert!(checked < trimmed && checked < load.find("sweep_trash(app, &mut store)").unwrap());
+}
+
+// ---- deleting for good and the version history ----
+
+fn history_db() -> Connection {
+    let conn = Connection::open_in_memory().unwrap();
+    assert!(db_conn_init_schema(&conn));
+    db_add_version(&conn, "a", 1, "A", "plain a", &["entry a".to_string()], 5).unwrap();
+    db_add_version(&conn, "b", 1, "B", "plain b", &[], 5).unwrap();
+    conn
+}
+
+#[test]
+fn a_purge_takes_only_that_prompts_history_and_a_failed_save_takes_nothing() {
+    let conn = history_db();
+    let mut store = super::data_lock_common::blank_store();
+    for id in ["a", "b"] {
+        store.trash.push(Prompt { id: id.into(), ..Default::default() });
+    }
+    store.settings.rotate_pos.insert("a".into(), 1);
+    let ids = vec!["a".to_string()];
+    assert!(purge_core(&mut store, &ids, |_, _| false, || Some(&conn)).is_err());
+    assert_eq!(store.trash.len(), 2, "a failed save keeps the entry");
+    assert!(store.settings.rotate_pos.contains_key("a"), "and its rotation position");
+    assert_eq!(db_list_versions(&conn, "a").len(), 1, "and its history");
+
+    purge_core(&mut store, &ids, |_, _| true, || Some(&conn)).unwrap();
+    assert_eq!(store.trash.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["b"]);
+    assert!(!store.settings.rotate_pos.contains_key("a"));
+    assert!(db_list_versions(&conn, "a").is_empty(), "the text of a purged prompt stayed in the history");
+    assert_eq!(db_list_versions(&conn, "b").len(), 1);
+}
+
+#[test]
+fn a_history_that_cannot_be_sealed_stays_and_is_sealed_at_the_next_unlock() {
+    let mut conn = history_db();
+    let key = [7u8; 32];
+    conn.execute_batch("CREATE TRIGGER no_seal BEFORE UPDATE ON prompt_versions BEGIN SELECT RAISE(ABORT, 'no'); END;")
+        .unwrap();
+    assert!(seal_versions_logged(&mut conn, "a", &key).is_none(), "the caller has to hear about it");
+    assert_eq!(db_list_versions(&conn, "a")[0].text, "plain a", "a failed seal deletes nothing");
+    assert_eq!(db_list_versions(&conn, "b")[0].text, "plain b");
+
+    conn.execute_batch("DROP TRIGGER no_seal;").unwrap();
+    let secret = Prompt { id: "a".into(), secret: true, ..Default::default() };
+    assert_eq!(seal_confidential_versions(&mut conn, std::slice::from_ref(&secret), &key), 1);
+    assert_ne!(db_list_versions(&conn, "a")[0].text, "plain a", "no plain text is left behind");
+    assert_eq!(db_list_versions(&conn, "b")[0].text, "plain b", "other prompts keep their history");
 }

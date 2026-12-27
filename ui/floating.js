@@ -236,8 +236,7 @@ function applyTexts(s) {
   document.documentElement.lang = lang;
   const t = compactTexts(lang);
   pillTexts = t;
-  copiedText = t.copied;
-  document.getElementById("feedback").textContent = copiedText;
+  copiedText = t.copied; // the live region itself is only written by a real copy (showCopied)
   document.getElementById("size-label").textContent = t.size;
   // Localized tooltip for the S/M/L size buttons (visible letters stay universal).
   for (const b of document.querySelectorAll(".size-row [data-scale]")) {
@@ -728,8 +727,11 @@ async function pillSpot(st) {
   } catch { return null; }
 }
 
+// True while closeMenu is still shrinking the window back to the pill.
+let menuClosing = false;
+
 async function openMenu() {
-  if (menuOpen) return;
+  if (menuOpen || menuClosing) return;
   menuOpen = true;
   mediaBar.classList.add("hidden");
   // Lock the pill to its current on-screen size (not a fresh measurement) so opening the menu
@@ -765,6 +767,11 @@ async function openMenu() {
 async function closeMenu() {
   if (!menuOpen) return;
   menuOpen = false;
+  menuClosing = true;
+  try { await shrinkToPill(); } finally { menuClosing = false; }
+}
+
+async function shrinkToPill() {
   const st = menuState;
   menuState = null;
   menu.classList.add("hidden");
@@ -1207,6 +1214,10 @@ listen("settings-changed", () => {
   armRelock(); // the lock timeout may just have been shortened
   refreshParkedBadge(invoke, promptId, parkedBadge);
 });
+
+// The library was replaced or changed outside this app (sync, command line, import): the
+// entry behind this button may carry a new name, text or picture.
+listen("prompts-reloaded", () => loadName().catch(() => {}));
 
 // Dragging a parked pill ends the parking; the backend says so.
 listen("parked-changed", () => refreshParkedBadge(invoke, promptId, parkedBadge));

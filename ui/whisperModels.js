@@ -4,7 +4,7 @@
 // keeps; the window shows it (a running card with a progress bar, waiting cards with their place) and
 // can queue every missing model at once. The user's own model files sit in the same list. The first
 // model also turns the local engine on (the backend does that and reports it).
-import { $, assignSettings, errText, errToast, flagState, invoke, LANG, listen, settings, failToast, t, toast } from "./core.js";
+import { $, assignSettings, errText, errToast, flagState, hideRestoringFocus, invoke, LANG, listen, rememberOpener, settings, failToast, t, toast } from "./core.js";
 import { APP_NAME } from "./brand.js";
 import { confirmDialog } from "./dialog.js";
 import { sizeUnit } from "./floatShared.js";
@@ -667,6 +667,7 @@ async function deleteModel(m) {
 }
 
 export async function openWhisperModels() {
+  rememberOpener($("whisper-models-modal"));
   $("whisper-models-modal").classList.remove("hidden");
   render();
   startPoll();
@@ -677,11 +678,11 @@ export async function openWhisperModels() {
   } catch {
     // Events keep the picture current from here.
   }
-  $("whisper-models-close-x").focus();
+  if (!$("whisper-models-modal").classList.contains("hidden")) $("whisper-models-close-x").focus();
 }
 
 export function closeWhisperModels() {
-  $("whisper-models-modal").classList.add("hidden");
+  hideRestoringFocus($("whisper-models-modal"));
   stopPoll();
 }
 

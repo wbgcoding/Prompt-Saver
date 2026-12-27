@@ -244,3 +244,16 @@ fn a_read_only_connection_to_a_current_database_counts_as_unavailable() {
     assert!(!connection_is_newer(&current), "a current database opened read-only is not newer");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_database_on_a_network_folder_uses_the_rollback_journal() {
+    assert_eq!(journal_mode_for(false), "wal");
+    assert_eq!(journal_mode_for(true), "delete");
+    for share in [r"\\nas\data\Prompt-Saver", r"\\?\UNC\nas\data", "//nas/data"] {
+        assert!(is_network_folder(Path::new(share)), "{share}");
+    }
+    let here = std::env::temp_dir();
+    assert!(!is_network_folder(&here));
+    assert!(!is_network_folder(Path::new(&format!(r"\\?\{}", here.display()))));
+    assert!(!is_network_folder(Path::new("relative")));
+}

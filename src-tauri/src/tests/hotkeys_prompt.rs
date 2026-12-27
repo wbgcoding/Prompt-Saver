@@ -397,7 +397,8 @@ fn the_layout_names_only_parseable_keys() {
     let labels = key_labels();
     assert!(!labels.is_empty());
     for (name, label) in labels {
-        assert!(accel_error(&format!("Ctrl+Alt+{name}")).is_ok(), "{name} is a key the parser knows");
+        // "Oem102" only names a cap in the video editor's key overlay.
+        assert!(name == "Oem102" || accel_error(&format!("Ctrl+Alt+{name}")).is_ok(), "{name} is a key the parser knows");
         assert_eq!(label.chars().count(), 1);
     }
 }
@@ -443,4 +444,32 @@ fn only_the_newest_launcher_request_builds_the_window() {
     assert!(requests.is_latest(first));
     let second = requests.next();
     assert!(!requests.is_latest(first) && requests.is_latest(second));
+}
+
+// A combination another program holds stays stored; only one that can never be registered is cleared.
+#[test]
+fn a_held_combination_is_noted_not_cleared() {
+    let mut known = Vec::new();
+    assert!(note_held(&mut known, vec!["Ctrl+Alt+P".into()]), "named once");
+    assert!(!note_held(&mut known, vec!["Ctrl+Alt+P".into()]), "not at every retry");
+    assert!(note_held(&mut known, vec!["Ctrl+Alt+P".into(), "Ctrl+Alt+K".into()]));
+    assert!(!note_held(&mut known, Vec::new()) && known.is_empty());
+    assert!(note_held(&mut known, vec!["Ctrl+Alt+P".into()]), "taken again after it was free");
+
+    let src = include_str!("../shortcuts.rs").replace("\r\n", "\n");
+    let at = src.find("fn rearm_hotkeys_once(").unwrap();
+    let body = &src[at..src[at..].find("\n}\n").map(|e| at + e).unwrap()];
+    let refused = &body[body.find("if gs.register(sc).is_ok()").unwrap()..body.find("app.try_state::<HotkeyTargets>()").unwrap()];
+    assert!(!refused.contains("refused.prompts.push") && !refused.contains("app_refused"), "a held key reaches the clearing");
+}
+
+#[test]
+fn only_printing_keys_are_asked_for_their_altgr_character() {
+    assert_eq!(printing_vk(Code::KeyQ), Some(0x51));
+    assert_eq!(printing_vk(Code::Digit7), Some(0x37));
+    assert_eq!(printing_vk(Code::Minus), Some(0xBD));
+    assert_eq!(printing_vk(Code::F5), None);
+    assert_eq!(altgr_char("Ctrl+Shift+Q".into()), None, "no Alt, no AltGr");
+    assert_eq!(altgr_char("Alt+Q".into()), None);
+    assert_eq!(altgr_char("Ctrl+Alt+F5".into()), None);
 }

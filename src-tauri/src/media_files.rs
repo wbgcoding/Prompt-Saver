@@ -284,7 +284,7 @@ pub(crate) fn next_openedit_seq() -> u64 {
     SEQ.fetch_add(1, Ordering::Relaxed)
 }
 
-// Target folder for a plain "Save": a custom expert path, else Videos\<app>. Mirrors
+// Target folder for a plain "Save": a custom expert path, else <app> under Videos. Mirrors
 // screenshot_dir. The raw capture stays in <data>/recordings until explicitly saved or
 // copied, and the sweep stays in charge of whatever is undecided there.
 pub(crate) fn recording_dir(custom: &str) -> PathBuf {
@@ -292,10 +292,7 @@ pub(crate) fn recording_dir(custom: &str) -> PathBuf {
     if !c.is_empty() {
         return PathBuf::from(c);
     }
-    let base = std::env::var("USERPROFILE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir());
-    base.join("Videos").join(brand::DISPLAY_NAME)
+    default_media_dir(MediaHome::Videos)
 }
 
 // Default recording folder path (shown greyed in the expert menu and the result window's
@@ -492,13 +489,18 @@ pub(crate) fn copy_then_remove(src: &std::path::Path, dst: &std::path::Path) -> 
     Ok(())
 }
 
-fn copy_keeping_marker(src: &Path, dst: &Path) -> std::io::Result<()> {
-    // Copied to a hidden sibling first and renamed onto dst, so a copy cut short (disk full, a
-    // dropped drive) never leaves a truncated file at the final name for a scan to pick up.
+// The hidden file a copy onto `dst` is written to until it is complete.
+fn moving_sibling(dst: &Path) -> PathBuf {
     let mut temp_name = std::ffi::OsString::from(".");
     temp_name.push(dst.file_name().unwrap_or_default());
     temp_name.push(".moving");
-    let temp = dst.with_file_name(temp_name);
+    dst.with_file_name(temp_name)
+}
+
+fn copy_keeping_marker(src: &Path, dst: &Path) -> std::io::Result<()> {
+    // Copied to a hidden sibling first and renamed onto dst, so a copy cut short (disk full, a
+    // dropped drive) never leaves a truncated file at the final name for a scan to pick up.
+    let temp = moving_sibling(dst);
     // A take leaving the capture folder keeps a marker until it has arrived: after a kill or a
     // power loss the next start finishes the move instead of sweeping the original.
     // The marker names the destination, so sidecars still to be moved can follow.
@@ -594,7 +596,7 @@ pub(crate) fn remove_cut_off_copies(dir: &Path) -> u32 {
 }
 
 // Whether nobody else has the file open.
-fn is_unused_file(path: &Path) -> bool {
+pub(crate) fn is_unused_file(path: &Path) -> bool {
     let mut options = fs::OpenOptions::new();
     options.read(true);
     #[cfg(windows)]
@@ -721,6 +723,39 @@ fn place_in_dir_with(
 // Beside a take that the session end could not move into the recordings folder at once, this
 // empty file says "keep it": the stale sweep leaves the take (and its sidecars) alone, and the
 // next start moves it into the recordings folder (rescue_marked_takes).
+const TIME_MARKER_SUFFIX: &str = ".mtime";
+
+pub(crate) fn time_marker_path(file: &Path) -> PathBuf {
+    let mut name = file.as_os_str().to_os_string();
+    name.push(TIME_MARKER_SUFFIX);
+    PathBuf::from(name)
+}
+
+fn set_write_time(file: &Path, time: SystemTime) {
+    if let Ok(f) = fs::OpenOptions::new().write(true).open(file) {
+        let _ = f.set_modified(time);
+    }
+}
+
+// The holding-area sweep ages a file by its write time, so a discard stamps the current moment,
+// or time spent open before it would count against the keep window. The time the file had stays
+// in a marker beside it for the restore.
+pub(crate) fn stamp_discarded(held: &Path) {
+    let before = fs::metadata(held).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+    if let Some(before) = before {
+        log_err("media_files write time marker", fs::write(time_marker_path(held), before.as_millis().to_string()));
+    }
+    set_write_time(held, SystemTime::now());
+}
+
+pub(crate) fn restore_write_time(held: &Path, restored: &Path) {
+    let marker = time_marker_path(held);
+    if let Some(ms) = fs::read_to_string(&marker).ok().and_then(|s| s.trim().parse::<u64>().ok()) {
+        set_write_time(restored, std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms));
+    }
+    let _ = fs::remove_file(marker);
+}
+
 const KEEP_MARKER_SUFFIX: &str = ".keep";
 
 pub(crate) fn keep_marker_path(file: &Path) -> PathBuf {
@@ -771,7 +806,7 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
     // export_dest_dir_is_authorized cleared it, so the folder rule alone would refuse "Save as"
     // right after a legitimate export.
     if !again && !is_own_recording_source(&take_source_dirs(&app, &state), &src) && !is_known_export_output(&src) {
-        return Err("source-not-allowed".to_string());
+        return Err("source-not-picked".to_string());
     }
     let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("mp4").to_string();
     let name = src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| format!("Recording.{ext}"));
@@ -926,7 +961,7 @@ type CropJob = (PathBuf, (u32, u32, u32, u32));
 
 // The crops a quit still owes: the take's own (when it needs one and its rect is still pending)
 // and, apart, every earlier part of that take that kept a pending crop.
-pub(crate) fn quit_crop_jobs(take: &RecordingStoppedPayload, pending: &PendingRecCrop, parts: &[RecordingPartInfo]) -> (Option<CropJob>, Vec<CropJob>) {
+pub(crate) fn quit_crop_jobs(take: &RecordingStoppedPayload, pending: &[CropJob], parts: &[RecordingPartInfo]) -> (Option<CropJob>, Vec<CropJob>) {
     let take_path = Path::new(&take.path);
     let own = take.needs_crop.then(|| pending_crop_rect(pending, &[], take_path)).flatten().map(|rect| (take_path.to_path_buf(), rect));
     let earlier = parts.iter().filter(|p| p.take == take.path).filter_map(|p| p.pending_crop.map(|rect| (PathBuf::from(&p.path), rect))).collect();
@@ -1122,6 +1157,11 @@ pub(crate) fn rescue_marked_takes_following(staging: &Path, dest: &Path, follow:
             if target.parent().and_then(Path::file_name) == Some(std::ffi::OsStr::new(crate::stats::DISCARD_SUBDIR)) {
                 let _ = fs::remove_file(&marker);
                 continue;
+            }
+            // A copy to the noted place that was cut short, under any name the user gave it.
+            let partial = moving_sibling(target);
+            if partial.is_file() && is_unused_file(&partial) {
+                log_err("media_files remove partial copy", fs::remove_file(&partial));
             }
             // The empty file that had claimed the name for a move that never happened.
             let claim = target.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("rec-"));
@@ -1328,7 +1368,7 @@ pub(crate) async fn save_recording_now(app: AppHandle, state: State<'_, Db>, src
     // place_in_dir moves the file, so refuse anything not proven to be this app's own recording
     // where its capture or an earlier Save/Copy left it.
     if !is_own_recording_source(&take_source_dirs(&app, &state), &src) {
-        return Err("source-not-allowed".to_string());
+        return Err("source-not-picked".to_string());
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
@@ -1377,7 +1417,7 @@ pub(crate) async fn copy_recording_to_clipboard(app: AppHandle, state: State<'_,
     // Same as save_recording_now: the source must be proven this app's own recording before
     // place_in_dir relocates it.
     if !is_own_recording_source(&take_source_dirs(&app, &state), &src) {
-        return Err("source-not-allowed".to_string());
+        return Err("source-not-picked".to_string());
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
@@ -1519,11 +1559,7 @@ pub(crate) fn discard_recording_file_in(allowed: &[PathBuf], recording_root: &Pa
         let _ = fs::remove_file(keep_marker_path(path));
         return None;
     }
-    // A move keeps the last-write time, and the holding-area sweep ages a file by it: stamp the
-    // moment of the discard so time spent open before it does not count against the keep window.
-    if let Ok(f) = fs::OpenOptions::new().write(true).open(&dest) {
-        let _ = f.set_modified(SystemTime::now());
-    }
+    stamp_discarded(&dest);
     // A discarded recording takes its mic and key-overlay sidecars (if any) with it, best-effort
     // since most recordings have neither. Both are written next to an mp4 and stay beside the
     // take when it is converted to webm or avi, so every video container takes them along.
@@ -1609,20 +1645,26 @@ pub(crate) struct DiscardedRecording {
 }
 
 pub(crate) fn restore_discarded_recording_impl(dir: &str, name: &str, configured: &Path) -> bool {
-    if !is_bare_filename(name) {
+    restore_discarded_recording_as(dir, name, name, configured)
+}
+
+// `held` is the name in the holding folder, which can carry a number the file did not have.
+pub(crate) fn restore_discarded_recording_as(dir: &str, held: &str, name: &str, configured: &Path) -> bool {
+    if !is_bare_filename(held) || !is_bare_filename(name) {
         return false;
     }
     if !path_matches_configured_dir(std::path::Path::new(dir), configured) {
         return false;
     }
     let trash = discard_trash_dir(std::path::Path::new(dir));
-    let src = trash.join(name);
+    let src = trash.join(held);
     let dst = std::path::Path::new(dir).join(name);
     // Never overwrites a same-named file that appeared at the old spot since the discard:
     // restoring on top of someone else's recording would be worse than the restore failing.
     if !src.is_file() || dst.exists() || move_file(&src, &dst).is_err() {
         return false;
     }
+    restore_write_time(&src, &dst);
     let sidecar_src = src.with_extension("mic.wav");
     if sidecar_src.is_file() {
         let _ = move_file(&sidecar_src, &dst.with_extension("mic.wav"));
@@ -1654,6 +1696,7 @@ pub(crate) fn delete_discarded_recording_now_impl(dir: &str, name: &str, configu
     if fs::remove_file(&path).is_err() {
         return false;
     }
+    let _ = fs::remove_file(time_marker_path(&path));
     let _ = fs::remove_file(path.with_extension("mic.wav"));
     // "Delete for good" removes the key-overlay sidecar with its video.
     let _ = fs::remove_file(sidecar_path(&path, KEYS_SIDECAR_EXT));
@@ -1691,6 +1734,10 @@ pub(crate) fn migrate_staging_discards(staging: &Path, recording_root: &Path) ->
             }
         }
         move_mic_sidecar_alongside(&path, &dest);
+        let marker = time_marker_path(&path);
+        if marker.is_file() {
+            log_err("media_files move time marker", move_file(&marker, &time_marker_path(&dest)));
+        }
         moved += 1;
     }
     let _ = fs::remove_dir(&old);

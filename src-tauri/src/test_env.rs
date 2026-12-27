@@ -18,7 +18,7 @@ pub(crate) fn real_appdata() -> Option<OsString> {
 
 // Name of the variable holding the sandbox folder once it exists (the temp
 // folder itself moves into it, so it cannot be derived from `temp_dir()` again).
-const SANDBOX_ENV: &str = "PROMPT_SAVER_TEST_SANDBOX";
+pub(crate) const SANDBOX_ENV: &str = "PROMPT_SAVER_TEST_SANDBOX";
 
 // The per-process sandbox folder, named after the pid so two test runs at the
 // same time never share one.
@@ -46,8 +46,12 @@ extern "C" fn enter_sandbox() {
     let roaming = root.join("Roaming");
     let local = root.join("Local");
     let temp = root.join("Temp");
-    if [&roaming, &local, &temp].iter().any(|d| std::fs::create_dir_all(d).is_err()) {
-        return;
+    let failed = [&roaming, &local, &temp].into_iter().find_map(|d| std::fs::create_dir_all(d).err().map(|e| (d, e)));
+    if let Some((dir, e)) = failed {
+        // No sandbox means no run: the tests would work on the owner's real folders.
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "test sandbox {} cannot be created: {e}", dir.display());
+        std::process::exit(101);
     }
     // Sandboxes of runs that were killed outright are not removed by their own
     // exit hook: drop the ones a day old, never a young one another run may use.

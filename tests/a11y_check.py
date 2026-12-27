@@ -15,7 +15,8 @@ video, launcher, tray, camera, manager):
      handles, the two volume sliders, the background-jobs percent row) is
      wired to aria-valuenow somewhere in its window's own JS.
   3. Each window has role="status" or aria-live on exactly one element,
-     static or set from JS -- never zero, never several talking at once.
+     static or set from JS -- never several talking at once. A role="alert" line
+     or a window that reports nothing (NO_STATUS) needs none.
   4. Every dialog or menu of the main and video windows (static role="dialog"/
      "menu" markup in index.html and video.html, and popovers the JS builds
      with such a role) is reached by a trapTabWithin(...) call, directly, through
@@ -59,6 +60,10 @@ VALUE_TARGETS = {
 # double-counting one element that carries both attributes.
 LIVE_RE = re.compile(r'aria-live="(?!off")')
 LIVE_TAG_RE = re.compile(r'<[^<>]*aria-live="(?!off")[^<>]*>')
+# A refusal line is announced through its role alone.
+ALERT_RE = re.compile(r'role="alert"')
+# The tray menu reports nothing: its rows speak through the listbox focus.
+NO_STATUS = {"tray"}
 SR_ONLY_RE = re.compile(r'class="[^"]*\bsr-only\b')
 
 
@@ -93,6 +98,8 @@ def live_region_findings():
         hidden = sum(1 for tag in LIVE_TAG_RE.findall(html) if SR_ONLY_RE.search(tag))
         visible = static_count - hidden
         if static_count == 0:
+            if w in NO_STATUS or ALERT_RE.search(html):
+                continue
             bad.append(f"{w}.html: no live region (role=\"status\" or aria-live) found")
         elif visible > 1 or hidden > 1:
             bad.append(f"{w}.html: {visible} visible and {hidden} sr-only live regions found, at most one of each is allowed")

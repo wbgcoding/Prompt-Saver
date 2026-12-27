@@ -149,6 +149,43 @@ pub(crate) async fn open_recorder_switch(
 const CAPTURE_GRAB_EVENT: &str = "capture-grab";
 const CAPTURE_GRAB_SETTLE_MS: u64 = 80;
 
+// What a second capture request does to a claimed session.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum SecondSnip {
+    Ignore,
+    Show,
+    Reclaim,
+}
+
+// A session still being set up has nothing to show and must not be replaced: a second build of the
+// same overlay would fail and take both down. A claim without overlay and builder is stale.
+pub(crate) fn second_snip(overlay: bool, presented: bool, building: bool) -> SecondSnip {
+    match (overlay, presented) {
+        (true, true) => SecondSnip::Show,
+        (true, false) => SecondSnip::Ignore,
+        (false, _) if building => SecondSnip::Ignore,
+        (false, _) => SecondSnip::Reclaim,
+    }
+}
+
+// Sessions still on their way to an overlay; counted down on every exit of begin_capture.
+static SNIP_BUILDING: AtomicUsize = AtomicUsize::new(0);
+
+struct Building;
+
+impl Building {
+    fn new() -> Self {
+        SNIP_BUILDING.fetch_add(1, Ordering::SeqCst);
+        Building
+    }
+}
+
+impl Drop for Building {
+    fn drop(&mut self) {
+        SNIP_BUILDING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 pub(crate) async fn begin_capture(
     app: AppHandle,
     state: State<'_, SnipState>,
@@ -165,25 +202,28 @@ pub(crate) async fn begin_capture(
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        if app.get_webview_window("snip-0").is_some() {
+        let overlay = app.get_webview_window("snip-0").is_some();
+        match second_snip(overlay, SNIP_PRESENTED.load(Ordering::SeqCst), SNIP_BUILDING.load(Ordering::SeqCst) > 0) {
             // A session that is still preparing has nothing on screen to bring
             // forward: revealing now would show the previous session's frozen
             // image and geometry over the desktop.
-            if !SNIP_PRESENTED.load(Ordering::SeqCst) {
+            SecondSnip::Ignore => return Ok(()),
+            SecondSnip::Show => {
+                // Same bounds assert as the normal reveal; a bare show() would leave a
+                // parked overlay at its parking spot.
+                if !reveal_snip(&app).await {
+                    if let Some(win) = app.get_webview_window("snip-0") {
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                    }
+                }
                 return Ok(());
             }
-            // Same bounds assert as the normal reveal; a bare show() would leave a
-            // parked overlay at its parking spot.
-            if !reveal_snip(&app).await {
-                if let Some(win) = app.get_webview_window("snip-0") {
-                    let _ = win.show();
-                    let _ = win.set_focus();
-                }
-            }
-            return Ok(());
+            SecondSnip::Reclaim => {}
         }
         SNIP_ACTIVE.store(true, Ordering::SeqCst);
     }
+    let _building = Building::new();
     SNIP_PRESENTED.store(false, Ordering::SeqCst);
     PICK_ACTIVE.store(pick, Ordering::SeqCst);
     // Only a claimed session writes it: a second request returns above and leaves the running

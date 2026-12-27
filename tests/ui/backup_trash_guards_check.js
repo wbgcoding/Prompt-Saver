@@ -63,6 +63,44 @@ async function checkRestoreOnce() {
   check(calls === 2, `a restore after a failed one goes through again (got ${calls})`);
 }
 
+// ---- restoreBackup: the pressed button is busy while the snapshot's content is checked
+async function checkRestoreButtonBusy() {
+  let answer;
+  const asked = [];
+  const state = { busy: false };
+  const button = {
+    disabled: false,
+    classList: { toggle: (_, on) => { state.busy = on; } },
+    setAttribute() {}, focus() {},
+  };
+  const sandbox = {
+    t: (k) => k, val: () => 5, errToast() {},
+    confirmDialog: async () => { asked.push([button.disabled, state.busy]); return false; },
+    invoke: () => new Promise((r) => { answer = r; }),
+  };
+  const restoreBackup = load(backupsSrc, "export async function restoreBackup(", "restoreBackup", sandbox, "let restoreBusy = false;");
+  const run = restoreBackup("snap", undefined, 0, button);
+  check(button.disabled && state.busy, "the pressed Restore button is disabled and busy while the content is checked");
+  answer({ vault_other: false });
+  await run;
+  check(asked.length === 1 && !asked[0][0] && !asked[0][1], "the button is free again when the question opens");
+}
+
+// ---- backup overview: the first automatic backup is due at once
+function checkNextWithoutBackup() {
+  const body = extractBlock(backupsSrc, "async function drawBackupPanel(");
+  const at = body.indexOf('dtCard(t("backupNext"),');
+  const expr = body.slice(body.indexOf(",", at) + 1, body.indexOf("statCard(nf(", at)).trim().replace(/\),$/, "");
+  const next = (on, backups) => {
+    const sb = { flag: () => on, newest: null, backups, val: () => 24 };
+    vm.createContext(sb);
+    return vm.runInContext(expr, sb);
+  };
+  check(!!next(true, []), "automatic backup on and no backup yet: the next one has a date");
+  check(next(false, []) === null, "automatic backup off: no next date");
+  check(next(true, [{ name: "renamed" }]) === null, "only undated copies: no next date");
+}
+
 // ---- renderBackupContent: a failed load reports false so the next open retries
 async function checkContentRetry() {
   let calls = 0;
@@ -139,7 +177,7 @@ async function checkStatsStale() {
 async function checkTrashOnce() {
   let restores = 0;
   const sandbox = {
-    t: (k) => k, errToast() {}, adoptRestored() {}, renderTrashList() {}, renderViews() {},
+    t: (k) => k, errToast() {}, writeState: (write) => write(), adoptRestored() {}, renderTrashList() {}, renderViews() {},
     renderGrid: async () => {}, renderLibrary() {}, libraryEl: { classList: { contains: () => true } },
     invoke: async () => { restores++; await sleep(30); return { prompt: { id: "p1" }, settings: {} }; },
   };
@@ -195,6 +233,8 @@ async function main() {
   checkRestoreAnswer();
   checkRenderOrder();
   await checkRestoreOnce();
+  await checkRestoreButtonBusy();
+  checkNextWithoutBackup();
   await checkContentRetry();
   await checkStorageWalkOnce();
   await checkStatsStale();

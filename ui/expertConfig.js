@@ -101,8 +101,8 @@ export const FLAG_LABELS = {
   ocrJoinLines: "flagOcrJoinLines",
   // Opens an image file picked for text recognition in a crop view first.
   ocrCropFirst: "flagOcrCropFirst",
-  // Auto-opens the five-step first-run tour once, right after the example
-  // prompts are seeded. Off only stops the AUTOMATIC open: the Help-menu entry
+  // Auto-opens the first-run tour once, right after the example
+  // prompts are seeded. Off only stops the AUTOMATIC open: the expert menu entry
   // that reopens the tour manually stays available either way.
   firstRunTour: "flagFirstRunTour",
   // Voice dictation (Windows.Media.SpeechRecognition). Ships ON, like ocr; the

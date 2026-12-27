@@ -1,4 +1,5 @@
 use super::*;
+use super::backup_import_common::SETTINGS_LOCK_TEST;
 
 const SALT: &[u8] = b"0123456789abcdef";
 const SALT_NEW: &[u8] = b"fedcba9876543210";
@@ -179,4 +180,125 @@ fn the_database_side_commits_with_the_prompts_or_not_at_all() {
     assert_eq!(secret_decrypt(&by_ts(1).variants[0], &new).unwrap(), "v");
     assert_eq!(by_ts(2).text, "plain version");
     assert_eq!(by_ts(3).text, foreign, "a value the old key never opened stays as it was");
+}
+
+// A library on disk the way a renewal finds it: a confidential prompt with a history row, one in
+// the trash, and a vault with a recovery file.
+fn renewal_fixture(conn: &mut Connection, old: &SecretKey) -> Store {
+    let store = Store {
+        prompts: vec![sealed_prompt("a", old)],
+        trash: vec![sealed_prompt("t", old)],
+        settings: vault_with_recovery(old, &key(11)),
+        prompts_locked: false,
+        search_index: Default::default(),
+        written: Default::default(),
+    };
+    db_write_import_with(conn, &store, &store.prompts, &store.trash, (true, true, false), |_| Ok(())).unwrap();
+    db_add_version(conn, "a", 1, "N", &secret_encrypt("old version", old), &[], 20).unwrap();
+    store
+}
+
+fn renewal(old: &SecretKey, new: &SecretKey, recovery: &SecretKey, new_pw: &str) -> KeyChange {
+    let kek = secret_derive_key(new_pw, SALT_NEW, KDF_CURRENT).unwrap();
+    let fresh = NewVault { data_key: new, kek: &kek, salt: SALT_NEW, recovery, kdf: KDF_CURRENT, id: "feedfacefeedface" };
+    KeyChange { from: old.clone(), to: new.clone(), rows: renewed_vault_rows(&fresh).unwrap() }
+}
+
+// Everything as a restart would read it: the confidential prompt, the trash entry and the history row.
+fn disk_texts(conn: &Connection, data_key: &SecretKey) -> (Settings, Vec<String>) {
+    let (prompts, settings, ..) = db_load(conn, &mut WrittenRows::new());
+    let (trash, ..) = db_load_trash(conn, &mut WrittenRows::new());
+    let version = db_list_versions(conn, "a").remove(0);
+    let texts = [&prompts[0].text, &trash[0].text, &version.text]
+        .into_iter()
+        .map(|t| secret_decrypt(t, data_key).unwrap_or_else(|_| "unreadable".to_string()))
+        .collect();
+    (settings.unwrap(), texts)
+}
+
+const RENEWED_TEXTS: [&str; 3] = ["the secret text", "the secret text", "old version"];
+
+fn start_session(key: &SecretKey) {
+    *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(SecretSession { key: key.clone(), unlocked_at: std::time::Instant::now() });
+}
+
+#[test]
+fn a_renewal_on_disk_opens_with_the_new_password_and_ends_the_session() {
+    let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let (old, new, recovery) = (key(1), key(2), key(12));
+    let new_pw = "another-long-password";
+    let mut conn = Connection::open_in_memory().unwrap();
+    assert!(db_conn_init_schema(&conn));
+    let mut store = renewal_fixture(&mut conn, &old);
+    start_session(&old);
+    let change = renewal(&old, &new, &recovery, new_pw);
+
+    switch_keys_with(&mut store, &change, |store, what, step| {
+        db_write_import_with(&mut conn, store, &store.prompts, &store.trash, what, step).is_ok()
+    })
+    .unwrap();
+
+    assert!(secret_session_key(0).is_none(), "the replaced key must not stay unlocked");
+    let (settings, texts) = disk_texts(&conn, &new);
+    assert_eq!(texts, RENEWED_TEXTS);
+    assert_eq!(*open(&settings, new_pw).unwrap(), *new);
+    assert!(open(&settings, PW).is_err());
+    assert_eq!(*secret_recovery_data_key(&settings, &recovery).unwrap(), *new);
+
+    // Going back after a failed recovery file ends a session opened in between, too.
+    start_session(&new);
+    let rows = vault_row_snapshot(&vault_with_recovery(&old, &key(11)));
+    let back = KeyChange { from: new.clone(), to: old.clone(), rows };
+    switch_keys_with(&mut store, &back, |store, what, step| {
+        db_write_import_with(&mut conn, store, &store.prompts, &store.trash, what, step).is_ok()
+    })
+    .unwrap();
+    assert!(secret_session_key(0).is_none(), "the key of the undone renewal must not stay unlocked");
+    assert_eq!(disk_texts(&conn, &old).1, RENEWED_TEXTS);
+}
+
+#[test]
+fn a_renewal_that_cannot_be_written_leaves_disk_memory_and_session_as_they_were() {
+    let _serial = SETTINGS_LOCK_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let (old, new) = (key(1), key(2));
+    let mut conn = Connection::open_in_memory().unwrap();
+    assert!(db_conn_init_schema(&conn));
+    let mut store = renewal_fixture(&mut conn, &old);
+    start_session(&old);
+    let change = renewal(&old, &new, &key(12), "another-long-password");
+    conn.execute_batch("CREATE TRIGGER fail_settings BEFORE INSERT ON meta BEGIN SELECT RAISE(ABORT, 'injected'); END;").unwrap();
+
+    let r = switch_keys_with(&mut store, &change, |store, what, step| {
+        db_write_import_with(&mut conn, store, &store.prompts, &store.trash, what, step).is_ok()
+    });
+
+    assert_eq!(r, Err("save-failed".to_string()));
+    assert_eq!(read_all(&store.prompts[0], &old)[0], "the secret text");
+    assert_eq!(read_all(&store.trash[0], &old)[0], "the secret text");
+    assert_eq!(*open(&store.settings, PW).unwrap(), *old);
+    let (settings, texts) = disk_texts(&conn, &old);
+    assert_eq!(texts, RENEWED_TEXTS);
+    assert_eq!(*open(&settings, PW).unwrap(), *old);
+    assert!(secret_session_key(0).is_some(), "the old key is still the valid one");
+    *SECRET_SESSION.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+#[test]
+fn a_renewal_goes_on_only_for_the_vault_and_key_it_started_with() {
+    let (old, other) = (key(1), key(2));
+    let settings = vault_with_recovery(&old, &key(11));
+    let expected = vault_fingerprint(&settings);
+    let changed = vault_with_recovery(&old, &key(11));
+    let gone = Err("vault-changed".to_string());
+    assert_eq!(ensure_renewal_still_valid(&settings, &expected, Some(&*old), &old), Ok(()));
+    assert_eq!(ensure_renewal_still_valid(&changed, &expected, Some(&*old), &old), gone);
+    assert_eq!(ensure_renewal_still_valid(&settings, &expected, Some(&*other), &old), gone);
+    assert_eq!(ensure_renewal_still_valid(&settings, &expected, None, &old), gone);
+
+    // The command asks before it switches anything.
+    let source = include_str!("../vault_renew.rs").replace("\r\n", "\n");
+    let command = source.split("fn secret_vault_renew(").nth(1).unwrap();
+    let check = command.find("ensure_renewal_still_valid(").unwrap();
+    assert!(check < command.find("switch_keys(&app, &mut store, &forward)").unwrap());
 }

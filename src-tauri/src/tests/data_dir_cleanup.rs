@@ -333,20 +333,26 @@ fn moving_the_data_folder_is_refused_while_a_video_is_processed() {
     assert!(claimed.find("start()").unwrap() < claimed.find("DATA_MOVE_BUSY.load(").expect("looks for the move"));
 }
 
-// A prompt being saved has its attachment in the folder being left but is not in the store yet:
-// the rebase would miss it. The move asks before it starts and again under the store lock, before
-// the write gate closes.
+// A prompt being saved may name a file in the folder being left and is not in the store yet: the
+// rebase would miss it. Each side announces itself first and looks for the other second.
 #[test]
 fn moving_the_data_folder_is_refused_while_a_prompt_is_saved() {
     let src = source!("../snip_data_move.rs");
     let body = &src[src.find("pub(crate) async fn set_data_dir").unwrap()..];
-    let check = body.find("attachment_save_in_flight()").expect("check at the start");
+    let check = body.find("prompt_save_running()").expect("check at the start");
     assert!(check < body.find("consume_granted_dir").unwrap(), "the pick survives a refusal");
     let flush = &body[body.find("let mut flush").unwrap()..];
     let locked = flush.find("let store = lock(&state);").expect("store lock");
-    let again = flush.find("attachment_save_in_flight()").expect("check under the store lock");
-    let gate = flush.find("DATA_MOVE_IN_PROGRESS.store(true").expect("write gate");
-    assert!(locked < again && again < gate);
+    assert!(locked < flush.find("close_gate_unless_saving(&DATA_MOVE_IN_PROGRESS)").expect("write gate"));
+    let gate = &src[src.find("pub(crate) fn close_gate_unless_saving").unwrap()..];
+    assert!(gate.find("gate.store(true").unwrap() < gate.find("prompt_save_running()").unwrap());
+    let crud = source!("../prompts_crud.rs");
+    for command in ["pub(crate) async fn add_prompt(", "pub(crate) async fn update_prompt("] {
+        let body = &crud[crud.find(command).expect(command)..];
+        let counted = body.find("SaveRunning::begin()").expect(command);
+        assert!(counted < body.find("data_dir(&app)").unwrap(), "{command} reads the folder uncounted");
+        assert!(counted < body.find("data_dir_write_blocked(&app)").unwrap(), "{command}");
+    }
 }
 
 // The move and a starting capture each announce themselves first and look for the other second,
@@ -371,8 +377,12 @@ fn a_data_folder_move_and_a_new_take_exclude_each_other() {
     let camera = source!("../camera.rs");
     let body = &camera[camera.find("pub async fn camera_begin_recording").unwrap()..];
     let body = &body[..body.find("create_unique(").unwrap()];
-    let slot = body.find("cam.0.lock()").expect("slot lock");
-    assert!(body.find("DATA_MOVE_BUSY.load(").is_some_and(|n| n > slot));
+    assert!(body.contains("take_refusal(&cam.0.lock()"), "asked under the slot lock");
+    let refusal = &camera[camera.find("fn take_refusal").unwrap()..];
+    let refusal = &refusal[..refusal.find("fn store_take").unwrap()];
+    assert!(refusal.contains("DATA_MOVE_BUSY"));
+    let store = &camera[camera.find("fn store_take").unwrap()..];
+    assert!(store.find("take_refusal(slot)").unwrap() < store.find("*slot = Some(session)").unwrap());
 }
 
 #[test]

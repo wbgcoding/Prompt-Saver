@@ -718,7 +718,7 @@ export function bindCapture() {
       recHandoff = mine;
       await mine.catch(() => {});
     }
-    // The "window size" canvas default cut off part of the picture because the window grew
+    // The "window size" canvas default scaled the picture down because the window grew
     // mid-recording: offer, once per occurrence and only while the notice is on, to switch the
     // canvas to every display. Shown one frame after the result menu is visible (it opens at
     // once and converts afterwards), so the notice lands on top of it, never instead of it.

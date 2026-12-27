@@ -420,7 +420,7 @@ export async function offerTakeover() {
     await reloadEverything();
     // A dialog, not a toast: deleting the old folder would lose these files.
     if (kept) {
-      await infoDialog(t("takeoverTitle"), t("takeoverFilesKept").replace("{path}", () => kept));
+      await infoDialog(t("takeoverTitle"), t(kept.backupsOnly ? "takeoverBackupsKept" : "takeoverFilesKept").replace("{path}", () => kept.path));
       return true;
     }
     const newDir = await invoke("current_data_dir").catch(() => null);

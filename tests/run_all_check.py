@@ -7,6 +7,7 @@ line. The parallel job count must stay at half the cores or below.
 Run:  python tests/run_all_check.py
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -72,13 +73,31 @@ piped = subprocess.run([sys.executable, "-c", PRINT_JA], cwd=run_all.ROOT, captu
 if "\u30bf\u30d6".encode("utf-8") not in piped.stdout:
     problems.append("the runner cannot print translated text into a cp1252 pipe")
 
+# Every tracked check or test file has its row, or nobody ever starts it.
+tracked = subprocess.run(["git", "ls-files", "tests"], cwd=run_all.ROOT, capture_output=True, text=True,
+                         creationflags=run_all.NO_WINDOW).stdout.split()
+listed = " ".join(c for c, _ in run_all.table_commands())
+for name in tracked:
+    if re.search(r"(_check\.(js|py)|_test\.py)$", name) and name not in listed:
+        problems.append(f"{name} has no row in the table of tests/README.md")
+
+# A suite that left out its work is no pass, a silent node check is a failure, a typo no success.
+if run_all.verdict(("x", 0, 0.0, "SKIP: no browser")) != "skip" or run_all.verdict(("x", 0, 0.0, "all fine")) != "ok":
+    problems.append("a skipped suite is not told apart from a passed one")
+typo = subprocess.run([sys.executable, "tests/run_all.py", "--filter", "no_such_suite"], cwd=run_all.ROOT,
+                      capture_output=True, creationflags=run_all.NO_WINDOW)
+if typo.returncode == 0:
+    problems.append("a filter that matches no suite counts as success")
+
 seen = {}
 real_run = subprocess.run
 subprocess.run = lambda argv, **kw: seen.update(kw) or subprocess.CompletedProcess(argv, 0, "", "")
 try:
-    run_all.run("node x.js")
+    silent = run_all.run("node x.js")
 finally:
     subprocess.run = real_run
+if run_all.verdict(silent) != "FAIL":
+    problems.append("a node check that ends without a word counts as passed")
 if not seen.get("env", {}).get("PYTHONIOENCODING", "").startswith("utf-8"):
     problems.append("a child suite is not told to write UTF-8")
 

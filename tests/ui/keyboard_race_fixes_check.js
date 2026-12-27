@@ -63,16 +63,19 @@ later(async () => {
     const log = { toasts: [], errs: [], unlocks: 0, calls: 0, rendered: 0 };
     const sandbox = run(code + "\n;globalThis.open = openCompareView;", {
       compareState: null,
-      invoke: async (cmd, { id }) => { log.calls++; const r = fail(id, log.calls); if (r instanceof Error) throw r.message; return r; },
+      invoke: async (cmd, { id } = {}) => { log.calls++; const r = fail(id, log.calls); if (r instanceof Error) throw r.message; return r; },
       ensureSecretVaultUnlocked: async () => { log.unlocks++; return unlock; },
       toast: (m) => log.toasts.push(m), failToast: (m) => log.toasts.push(m), t: (k) => k, errToast: (e) => log.errs.push(String(e)),
       renderCompareView: () => { log.rendered++; },
       $: () => ({ classList: { remove() {} } }), rememberOpener: () => {},
-      refreshLastEdited: async () => {},
+      refreshLastEdited: async () => {}, armVaultRelock() {},
     });
     await sandbox.open(["a", "b"]);
     return log;
   };
+  // A vault that locks while the dates load leaves the view closed.
+  let locked = await run1((id) => (id === undefined ? { unlocked: false } : { id, secret: true }), true);
+  check(locked.rendered === 0 && locked.errs.join() === "secret-locked", `a locked vault opens no comparison, got ${JSON.stringify(locked)}`);
   let l = await run1((id, n) => (n === 1 ? new Error("secret-locked") : { id }), true);
   check(l.unlocks === 1 && l.rendered === 1 && !l.toasts.length, `locked vault: unlock once, then compare, got ${JSON.stringify(l)}`);
   l = await run1(() => new Error("secret-locked"), false);

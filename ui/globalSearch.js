@@ -226,11 +226,11 @@ export function gsHistoryHits(q) {
 // A prompt's attached file (p.file_path) is the only per-prompt attachment in the data
 // model; matched on the full path so a hit works for the file name or a folder it lives
 // under. "Open" uses the edit dialog a tile double-click opens (it renders the attachment
-// preview); there is no separate viewer.
+// preview); there is no separate viewer. A locked prompt keeps its path to itself, as its tile does.
 export function gsAttachmentHits(q) {
   const ql = q.toLowerCase();
   return prompts
-    .filter((p) => p.file_path && p.file_path.toLowerCase().includes(ql))
+    .filter((p) => !p.locked && p.file_path && p.file_path.toLowerCase().includes(ql))
     .map((p) => ({
       id: p.id,
       label: p.name || p.file_path.split(/[\\/]/).pop(),

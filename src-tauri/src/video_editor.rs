@@ -34,7 +34,6 @@ pub(crate) use export_guard::*;
 pub(crate) use export_guard::{reveal_export_output, __cmd__reveal_export_output, __tauri_command_name_reveal_export_output};
 pub(crate) use export_guard::{open_export_output, __cmd__open_export_output, __tauri_command_name_open_export_output};
 pub(crate) use export_guard::{cancel_export, __cmd__cancel_export, __tauri_command_name_cancel_export};
-pub(crate) use export_guard::{clear_export_cancel, __cmd__clear_export_cancel, __tauri_command_name_clear_export_cancel};
 pub(crate) use export_guard::{cancel_export_job, __cmd__cancel_export_job, __tauri_command_name_cancel_export_job};
 
 #[path = "video_editor_export.rs"]

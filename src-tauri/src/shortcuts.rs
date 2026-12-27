@@ -331,13 +331,61 @@ pub(crate) fn recording_phase(app: &AppHandle) -> Option<RecPhase> {
 // blank it permanently.
 pub(crate) static REC_STOP_HOTKEY_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 pub(crate) static REC_PAUSE_HOTKEY_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-// Whether the last rearm_hotkeys() could claim the voice hotkey. The refused key is only cleared
-// from the store when that write lands, so the store alone cannot answer "did it register".
+// Whether the last rearm_hotkeys() could claim the voice hotkey: a key another program holds stays
+// stored, so the store alone cannot answer "did it register".
 pub(crate) static VOICE_HOTKEY_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+// Stored combinations another program held when the last pass tried to register them. They stay
+// stored, are tried again every HELD_RETRY, and the main window names them.
+static HOTKEYS_HELD: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static HELD_RETRY_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+const HELD_RETRY: std::time::Duration = std::time::Duration::from_secs(60);
+
+fn held() -> std::sync::MutexGuard<'static, Vec<String>> {
+    HOTKEYS_HELD.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[tauri::command]
+pub(crate) fn held_hotkeys() -> Vec<String> {
+    held().clone()
+}
+
+// Takes over what a pass found held; true when a combination is held that was not before.
+pub(crate) fn note_held(known: &mut Vec<String>, now: Vec<String>) -> bool {
+    let fresh = now.iter().any(|combo| !known.contains(combo));
+    *known = now;
+    fresh
+}
+
+fn retry_held_hotkeys(app: &AppHandle) {
+    use std::sync::atomic::Ordering::SeqCst;
+    if HELD_RETRY_RUNNING.swap(true, SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    let started = std::thread::Builder::new().name("hotkey-retry".into()).spawn(move || loop {
+        std::thread::sleep(HELD_RETRY);
+        let waiting = held().clone();
+        if waiting.is_empty() {
+            HELD_RETRY_RUNNING.store(false, SeqCst);
+            // One that came in between the look and the release finds this run still claimed.
+            if held().is_empty() || HELD_RETRY_RUNNING.swap(true, SeqCst) {
+                return;
+            }
+            continue;
+        }
+        if !hotkey_capture_active() && waiting.iter().filter_map(|combo| parse_accel(combo)).any(|sc| accel_is_free(&app, sc)) {
+            rearm_hotkeys(&app);
+        }
+    });
+    if started.is_err() {
+        HELD_RETRY_RUNNING.store(false, SeqCst);
+    }
+}
 
 // Runs of rearm_hotkeys never overlap: a second run interleaving with the first would
 // register accelerators the first just registered, read that as another app holding them,
-// and clear the user's hotkeys from the store. A caller arriving during a run does not wait
+// and report the user's hotkeys as taken. A caller arriving during a run does not wait
 // (registering hops to the main thread, so a waiting main-thread caller would block the
 // run); it asks the running one to go around once more, which re-reads the settings and so
 // includes the caller's change.
@@ -356,7 +404,7 @@ impl Drop for RearmRunning {
 
 // The single owner of the registered shortcut set: drop everything, then register the app
 // hotkey plus one accelerator per prompt. A combination the OS refuses is owned by another
-// app: it is cleared from the store instead of leaving a binding the user believes in.
+// app: it stays stored, is named to the user and tried again (HOTKEYS_HELD).
 // Returns false when the APP hotkey was the refused one. Must never run while the store
 // mutex is held: registering hops to the main thread, and the shortcut handler reads the
 // store.
@@ -461,7 +509,9 @@ fn rearm_hotkeys_once(app: &AppHandle) -> bool {
                 || store.settings.rec_pause_hotkey.trim().is_empty()
                 || parse_accel(&store.settings.rec_pause_hotkey).is_some();
             refused.app = Some(store.settings.hotkey.clone());
+            refused.app_refused = !app_ok;
             refused.voice = Some(store.settings.voice_hotkey.clone());
+            refused.voice_refused = !voice_ok;
             (
                 hotkey_plan(&store.settings.hotkey, voice_hotkey, rec_stop_hotkey, rec_pause_hotkey, &store.prompts, per_prompt),
                 refused,
@@ -484,17 +534,21 @@ fn rearm_hotkeys_once(app: &AppHandle) -> bool {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
     let mut live = Vec::with_capacity(plan.len());
+    let mut held_now = Vec::new();
     for (sc, owner) in plan {
         if gs.register(sc).is_ok() {
             live.push((sc, owner));
         } else {
             match owner {
-                HotkeyOwner::Prompt(id) => {
-                    let key = seen_prompt_keys.get(&id).cloned().unwrap_or_default();
-                    refused.prompts.push((id, key));
+                HotkeyOwner::Prompt(id) => held_now.extend(seen_prompt_keys.get(&id).cloned()),
+                HotkeyOwner::App => {
+                    app_ok = false;
+                    held_now.extend(refused.app.clone());
                 }
-                HotkeyOwner::App => app_ok = false,
-                HotkeyOwner::Voice => voice_ok = false,
+                HotkeyOwner::Voice => {
+                    voice_ok = false;
+                    held_now.extend(refused.voice.clone());
+                }
                 HotkeyOwner::RecStop => rec_stop_ok = false,
                 HotkeyOwner::RecPause => rec_pause_ok = false,
             }
@@ -510,13 +564,14 @@ fn rearm_hotkeys_once(app: &AppHandle) -> bool {
     VOICE_HOTKEY_OK.store(voice_ok, std::sync::atomic::Ordering::Relaxed);
     REC_STOP_HOTKEY_OK.store(rec_stop_ok, std::sync::atomic::Ordering::Relaxed);
     REC_PAUSE_HOTKEY_OK.store(rec_pause_ok, std::sync::atomic::Ordering::Relaxed);
-    if !app_ok || !voice_ok || !refused.prompts.is_empty() {
-        if !app_ok {
-            refused.app_refused = true;
-        }
-        if !voice_ok {
-            refused.voice_refused = true;
-        }
+    if !held_now.is_empty() {
+        retry_held_hotkeys(app);
+    }
+    let fresh = note_held(&mut held(), held_now);
+    if fresh {
+        let _ = app.emit_to("main", "hotkeys-held", ());
+    }
+    if refused.app_refused || refused.voice_refused || !refused.prompts.is_empty() {
         if let Some(state) = app.try_state::<Db>() {
             let mut store = lock(&state);
             clear_refused_hotkeys(&mut store, &refused, &mut |st| save_prompts(app, st), &mut |st| save_settings_paired(app, &st.settings));
@@ -525,7 +580,8 @@ fn rearm_hotkeys_once(app: &AppHandle) -> bool {
     app_ok
 }
 
-// What one rearm pass refused: the stored strings as they were when the plan was made.
+// The stored combinations no pass will ever register (unreadable or on the blocklist): the
+// strings as they were when the plan was made.
 #[derive(Default)]
 pub(crate) struct RefusedHotkeys {
     pub app: Option<String>,
@@ -773,25 +829,74 @@ const OEM_KEYS: [(&str, u32); 11] = [
     ("Quote", 0xDE),
 ];
 
+// The key between the left Shift and Z on many keyboards. No shortcut can use it, but it has a cap.
+const OEM_102: (&str, u32) = ("Oem102", 0xE2);
+
+// The keys whose character depends on the keyboard layout.
+pub(crate) fn layout_keys() -> impl Iterator<Item = (&'static str, u32)> {
+    OEM_KEYS.into_iter().chain([OEM_102])
+}
+
 // The printable character in a MapVirtualKey answer: the low word; the top bit only marks an accent key.
 pub(crate) fn mapped_char(mapped: u32) -> Option<char> {
     char::from_u32(mapped & 0xFFFF).filter(|c| !c.is_control() && !c.is_whitespace())
 }
 
-// What each punctuation key prints on the keyboard layout in use, for the hotkey labels.
-#[tauri::command]
-pub(crate) fn key_labels() -> std::collections::BTreeMap<&'static str, String> {
-    use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, MapVirtualKeyExW, MAPVK_VK_TO_CHAR};
+fn active_layout() -> ::windows::Win32::UI::Input::KeyboardAndMouse::HKL {
+    use ::windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
     use ::windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
     // SAFETY: plain queries without pointers to our memory; thread 0 means the calling thread.
     unsafe {
-        let layout = match GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), None)) {
+        match GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), None)) {
             none if none.is_invalid() => GetKeyboardLayout(0), // a console window's thread names none
             layout => layout,
-        };
-        OEM_KEYS
-            .iter()
-            .filter_map(|&(name, vk)| mapped_char(MapVirtualKeyExW(vk, MAPVK_VK_TO_CHAR, Some(layout))).map(|c| (name, c.to_string())))
+        }
+    }
+}
+
+// The virtual key of a letter, digit or punctuation key; other keys print nothing with AltGr.
+pub(crate) fn printing_vk(key: Code) -> Option<u32> {
+    let name = key.to_string();
+    if let Some(one) = name.strip_prefix("Key").or_else(|| name.strip_prefix("Digit")) {
+        return one.bytes().next().map(u32::from);
+    }
+    OEM_KEYS.iter().find(|(oem, _)| *oem == name).map(|&(_, vk)| vk)
+}
+
+// Windows treats Ctrl+Alt as AltGr, so a global Ctrl+Alt combination takes away the character
+// that key prints with AltGr. Returns that character on the keyboard layout in use.
+#[tauri::command]
+pub(crate) fn altgr_char(hotkey: String) -> Option<String> {
+    use ::windows::Win32::UI::Input::KeyboardAndMouse::{MapVirtualKeyExW, ToUnicodeEx, MAPVK_VK_TO_VSC, VK_CONTROL, VK_MENU, VK_SHIFT};
+    let sc = parse_accel(&hotkey)?;
+    if !sc.mods.contains(Modifiers::CONTROL | Modifiers::ALT) {
+        return None;
+    }
+    let vk = printing_vk(sc.key)?;
+    let mut keys = [0u8; 256];
+    keys[VK_CONTROL.0 as usize] = 0x80;
+    keys[VK_MENU.0 as usize] = 0x80;
+    if sc.mods.contains(Modifiers::SHIFT) {
+        keys[VK_SHIFT.0 as usize] = 0x80;
+    }
+    let mut out = [0u16; 8];
+    let layout = active_layout();
+    // SAFETY: both buffers live through the call. Flag 4 leaves the keyboard state alone, so an
+    // accent key asked about here does not change what the user types next.
+    let n = unsafe { ToUnicodeEx(vk, MapVirtualKeyExW(vk, MAPVK_VK_TO_VSC, Some(layout)), &keys, &mut out, 4, Some(layout)) };
+    let text = String::from_utf16_lossy(&out[..(n.unsigned_abs() as usize).min(out.len())]);
+    (!text.is_empty() && !text.chars().any(|c| c.is_control() || c.is_whitespace())).then_some(text)
+}
+
+// What each punctuation key prints on the keyboard layout in use, for the hotkey labels.
+#[tauri::command]
+pub(crate) fn key_labels() -> std::collections::BTreeMap<&'static str, String> {
+    use ::windows::Win32::UI::Input::KeyboardAndMouse::{MapVirtualKeyExW, MAPVK_VK_TO_CHAR};
+    let layout = active_layout();
+    // SAFETY: a plain query without pointers to our memory.
+    unsafe {
+        layout_keys()
+            .filter_map(|(name, vk)| mapped_char(MapVirtualKeyExW(vk, MAPVK_VK_TO_CHAR, Some(layout))).map(|c| (name, c.to_string())))
             .collect()
     }
 }
@@ -912,15 +1017,14 @@ pub(crate) async fn set_hotkey(app: AppHandle, state: State<'_, Db>, slot: Hotke
     let refused = match slot {
         // rearm_hotkeys' return value reports the APP hotkey's fate.
         HotkeySlot::App => !armed,
-        // A refused voice hotkey is cleared from the store by rearm_hotkeys itself (unless that
-        // write failed), so re-reading it and the registration flag answers "did this one land".
+        // The stored value and the registration flag together answer "did this one land".
         HotkeySlot::Voice => !hk.is_empty() && (lock(&state).settings.voice_hotkey != hk || !VOICE_HOTKEY_OK.load(std::sync::atomic::Ordering::Relaxed)),
         _ => false,
     };
     if !refused {
         return Ok(());
     }
-    // The pass cleared the refused value; the combination that worked before goes back.
+    // The combination that worked before goes back.
     let restored = {
         let mut store = lock(&state);
         let restored = restore_previous(&mut store.settings, slot, &hk, &prev);

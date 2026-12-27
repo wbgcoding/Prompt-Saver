@@ -65,7 +65,7 @@ export const untouched = () => !VE.ops.length && (!VE.dirty || audioChanged());
 
 // Whether the operations or the audio differ from what the source was loaded with. Undo
 // bookkeeping (removal markers, the `_prev` chain) is not part of that comparison.
-const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== "removal"), (k, v) => (k.startsWith("_") ? undefined : v));
+export const editsKey = (ops) => JSON.stringify(ops.filter((o) => o.tool !== "removal"), (k, v) => (k.startsWith("_") ? undefined : v));
 export const hasEdits = () => editsKey(VE.ops) !== editsKey(VE.baseOps) || audioChanged();
 
 // Overlays bottom to top. Legacy ops without a number sort first, in list order
@@ -200,6 +200,13 @@ document.addEventListener("focusout", (e) => uncommittedFields.delete(e.target),
 export function isUncommitted(el) {
   for (const n of uncommittedFields) if (n === el || (el.contains && el.contains(n))) return true;
   return false;
+}
+
+// A press on the timeline or the picture rebuilds the editor panel before the browser takes the
+// focus off a field, so typed text is confirmed first: losing the focus reports the change.
+export function commitPendingField() {
+  const el = document.activeElement;
+  if (el && uncommittedFields.has(el)) el.blur();
 }
 
 export function syncOverlayFields() {

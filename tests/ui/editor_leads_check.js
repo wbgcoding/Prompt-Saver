@@ -23,7 +23,7 @@ section(() => {
   const body = handlerAfter(read("editorBind.js"), 'modal.pdfPage.addEventListener("change"');
   let deliver, tracked = null;
   const modalState = { filePath: "a.pdf", image: "old", pdfPage: 0 };
-  const sb = run(`let previewReq = 0; const change = async () => ${body};`, {
+  const sb = run(`let previewReq = 0, replacing = null; const change = async () => ${body};`, {
     modalState, modalSession: 1, modal: { pdfPage: { value: "3" }, img: {} }, Math, Number,
     loadFilePreview: () => new Promise((r) => { deliver = r; }),
     trackFilePreview: (work) => { tracked = work; },

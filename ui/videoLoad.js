@@ -3,12 +3,12 @@
 import { confirmDialog } from "./dialog.js";
 import { noteFfmpeg } from "./videoExport.js";
 import { $, convertFileSrc, defaultAudio, fmtTime, invoke, t, textsReady, toast, TXT_READY, VE, videoEl } from "./videoCore.js";
-import { afterOpsChanged, hasEdits, untouched } from "./videoOps.js";
+import { afterOpsChanged, editsKey, hasEdits, untouched } from "./videoOps.js";
 import { fitZoom, layoutTrack, loadStrip, scheduleWaves, setZoom } from "./videoTimeline.js";
 import { applyDefaultScale } from "./videoEditPanel.js";
 import { syncAudioButtons, updateAudioLabels } from "./videoPanels.js";
 import { resetForNewSource } from "./videoEvents.js";
-import { addAlignedCameraOverlay, pictureInfo, renderClipList, renderOverlayList } from "./videoOverlays.js";
+import { addAlignedCameraOverlay, pictureInfo } from "./videoOverlays.js";
 import { renderRects } from "./videoPreview.js";
 
 // ---------------------------------------------------------------- edit state
@@ -32,6 +32,16 @@ export function armEditStateAutosave() {
   editStateTimer = setInterval(saveEditStateNow, EDIT_STATE_SAVE_SECS * 1000);
 }
 
+// Size and time of a file, or null where there is no usable answer.
+async function statSource(path) {
+  try {
+    const stat = await invoke("stat_file", { path });
+    return Array.isArray(stat) && stat.length === 2 ? stat : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 // What a draft of the current edits holds.
 export const editStateText = () => JSON.stringify({ v: 1, ops: VE.ops.filter((o) => o.tool !== "removal"), audio: VE.audio });
 
@@ -46,7 +56,8 @@ export async function saveEditStateNow() {
   if (!VE.editStateSize) return !hasEdits();
   if (!hasEdits()) {
     // Back at the loaded state: an earlier tick's row would offer edits again on the next open.
-    await invoke("discard_edit_state", { kind: "video", target: VE.src }).catch(() => {});
+    // A draft the restore question left in place stays until new edits replace it.
+    if (!VE.draftKept) await invoke("discard_edit_state", { kind: "video", target: VE.src }).catch(() => {});
     return true;
   }
   try {
@@ -57,10 +68,21 @@ export async function saveEditStateNow() {
       mtime: VE.editStateMtime,
       ops: editStateText(),
     });
+    VE.draftKept = false;
     return true;
   } catch (_) {
     return false;
   }
+}
+
+// The mux rewrites the recording, and a stored draft is keyed by its size and time: a draft found
+// before is stored again under the new ones, whatever the window shows by then.
+async function muxMicTrack(path, sidecarPath) {
+  const before = await statSource(path);
+  const draft = before && await invoke("load_edit_state", { kind: "video", target: path, size: before[0], mtime: before[1] }).catch(() => null);
+  await invoke("mux_mic_track", { videoPath: path, sidecarPath });
+  const after = draft && await statSource(path);
+  if (after) await invoke("save_edit_state", { kind: "video", target: path, size: after[0], mtime: after[1], ops: draft }).catch(() => {});
 }
 
 // Re-checks every extra video source (a section clip or a video overlay)
@@ -102,7 +124,11 @@ async function refreshExtraSourceAvailability(myGen) {
     if (VE.loadGen !== myGen) return;
     Object.assign(op, info);
   }
-  if (extras.length) { renderClipList(); renderOverlayList(); }
+  if (!extras.length && !unread.length) return;
+  // Length, export note and picture leave out what is missing: all of it is drawn again.
+  const dirtyBefore = VE.dirty;
+  afterOpsChanged();
+  VE.dirty = dirtyBefore;
 }
 
 // A stored draft is only trusted as far as the controls could have produced it.
@@ -123,6 +149,7 @@ function storedAudio(saved) {
 async function checkEditState(path, myGen) {
   VE.editStateSize = 0;
   VE.editStateMtime = 0;
+  VE.draftKept = false;
   let stat;
   try {
     stat = await invoke("stat_file", { path });
@@ -154,12 +181,13 @@ async function checkEditState(path, myGen) {
   if (!parsed || parsed.v !== 1 || !Array.isArray(parsed.ops)) return;
   const audio = storedAudio(parsed.audio);
   const audioDiffers = JSON.stringify(audio) !== JSON.stringify(defaultAudio());
-  if (!parsed.ops.length && !audioDiffers) return; // nothing to restore: no prompt
+  // An empty list is still an edit where the editor opens with a default operation that was removed.
+  if (editsKey(parsed.ops) === editsKey(VE.baseOps) && !audioDiffers) return; // nothing to restore: no prompt
   // The dialog's title, message and buttons are t() calls made once at open time; opening before
   // loadTexts() has landed would freeze raw i18n keys into a modal that never re-renders.
   if (!TXT_READY) await textsReady;
   if (VE.loadGen !== myGen) return;
-  const ok = await askRestoreEditState(parsed.ops.length + (audioDiffers ? 1 : 0));
+  const ok = await askRestoreEditState(Math.max(1, parsed.ops.length + (audioDiffers ? 1 : 0)));
   if (VE.loadGen !== myGen) return;
   if (ok === true) {
     // The files its overlays and clips name were allowed by a pick in an earlier session; the
@@ -182,6 +210,8 @@ async function checkEditState(path, myGen) {
     // open, and a dialog superseded by another source never gets here (the load generation check
     // above returns first).
     invoke("discard_edit_state", { kind: "video", target: path }).catch(() => {});
+  } else {
+    VE.draftKept = true;
   }
 }
 
@@ -207,6 +237,8 @@ export async function loadRecording(path, originDir, overlayPath) {
   stopEditStateAutosave();
   VE.editStateSize = 0;
   VE.editStateMtime = 0;
+  VE.srcBytes = 0;
+  VE.draftKept = false;
   // When this is set, VE.src is a throwaway copy, never the file the user
   // actually opened: destPath() already prefers this folder for the "Save" default,
   // and this note says why the working file's own name looks unfamiliar.
@@ -240,7 +272,7 @@ export async function loadRecording(path, originDir, overlayPath) {
   // mic controls stay off.
   if (probe && probe.mic_sidecar) {
     try {
-      await invoke("mux_mic_track", { videoPath: path, sidecarPath: probe.mic_sidecar });
+      await muxMicTrack(path, probe.mic_sidecar);
       if (VE.loadGen !== myGen) return;
       probe = await invoke("probe_recording", { path });
     } catch (err) {
@@ -248,6 +280,9 @@ export async function loadRecording(path, originDir, overlayPath) {
     }
   }
   if (VE.loadGen !== myGen) return;
+  const stat = await statSource(path);
+  if (VE.loadGen !== myGen) return;
+  VE.srcBytes = stat ? stat[0] : 0;
   videoEl.src = convertFileSrc(path);
   videoEl.load();
 
@@ -258,6 +293,7 @@ export async function loadRecording(path, originDir, overlayPath) {
   if (probe && probe.has_keys_sidecar) {
     try {
       VE.keySidecar = await invoke("read_key_sidecar", { path });
+      VE.keyChars = await invoke("key_labels");
     } catch {
       VE.keySidecar = null;
     }
@@ -273,7 +309,7 @@ export async function loadRecording(path, originDir, overlayPath) {
   scheduleWaves();
   await checkEditState(path, myGen);
   if (VE.loadGen !== myGen) return;
-  await addAlignedCameraOverlay(overlayPath, myGen);
+  await addAlignedCameraOverlay(VE.overlayPath, myGen);
   if (VE.loadGen === myGen) armEditStateAutosave();
 }
 
@@ -295,7 +331,7 @@ export async function reprobeSource() {
     videoEl.removeAttribute("src");
     videoEl.load();
     try {
-      await invoke("mux_mic_track", { videoPath: path, sidecarPath: probe.mic_sidecar });
+      await muxMicTrack(path, probe.mic_sidecar);
       if (VE.loadGen !== myGen) return;
       probe = await invoke("probe_recording", { path });
     } catch (err) {
@@ -309,7 +345,7 @@ export async function reprobeSource() {
     try {
       const [size, mtime] = await invoke("stat_file", { path });
       if (VE.loadGen !== myGen) return;
-      VE.editStateSize = size;
+      VE.editStateSize = VE.srcBytes = size;
       VE.editStateMtime = mtime;
       await saveEditStateNow();
     } catch (_) { /* the old stamp stays; the next load finds no draft for it */ }
@@ -321,6 +357,7 @@ export async function reprobeSource() {
       let keys = null;
       try {
         keys = await invoke("read_key_sidecar", { path });
+        VE.keyChars = await invoke("key_labels");
       } catch (_) { /* the keys overlay then has nothing to show */ }
       if (VE.loadGen !== myGen) return;
       VE.keySidecar = keys;

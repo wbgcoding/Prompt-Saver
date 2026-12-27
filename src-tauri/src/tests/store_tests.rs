@@ -532,3 +532,9 @@ fn legacy_prompts_are_deduped_before_they_are_cloned_for_the_startup_write() {
     let (legacy, _) = load.split_once("startup.legacy_import = Some").unwrap();
     assert!(legacy.contains("dedupe_prompt_ids(&mut j_prompts)"), "legacy list deduped before the clone");
 }
+
+#[test]
+fn a_history_that_cannot_be_read_is_an_error_and_not_an_empty_list() {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    assert!(versions_of(&conn, "p1").is_err());
+}

@@ -553,6 +553,16 @@ pub(crate) fn read_against_pin(path: &Path, asset: &WhisperAsset, progress: &mut
     .map(|matches| matches.unwrap_or(false))
 }
 
+// Whether a model file that just failed to load is damaged and may be removed. A file this run
+// already verified and that has not changed since is not: `read`, the full hash, is not asked.
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+pub(crate) fn damaged_since_verified(path: &Path, asset: &WhisperAsset, read: &mut dyn FnMut() -> std::io::Result<bool>) -> bool {
+    if pinned_key(path, asset).is_ok_and(|key| is_pinned(&key)) {
+        return false;
+    }
+    matches!(read(), Ok(false))
+}
+
 // Files already hashed in this run: path, size, modified time and the pinned hash they matched.
 // A file that is replaced or edited afterwards changes its size or modified time and is hashed
 // again, so the full read happens once per process and file, not on every dictation start.

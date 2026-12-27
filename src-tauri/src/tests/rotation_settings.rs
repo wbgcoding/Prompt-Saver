@@ -358,7 +358,7 @@ pub(super) static CLIPBOARD_TEST_LOCK: Mutex<()> = Mutex::new(());
 #[cfg(windows)]
 #[test]
 #[ignore = "writes the real clipboard; run on the VM with --ignored"]
-fn put_formatted_leaves_the_text_track_exactly_the_markdown_source() {
+fn real_clipboard_put_formatted_leaves_the_text_track_exactly_the_markdown_source() {
     let _guard = CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let text = "plain **not** rendered";
     let html = "<p>plain <strong>not</strong> rendered</p>";

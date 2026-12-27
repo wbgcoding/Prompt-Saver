@@ -6,6 +6,9 @@ const { pathToFileURL } = require("url");
 const finished = require("./finish_guard.js")();
 async function main() {
   const { applyVoiceCommands, VOICE_PUNCT, VOICE_FUNCS, VOICE_LITERAL_WORD } = await import(pathToFileURL(path.join(__dirname, "..", "ui", "voice.js")).href);
+  const source = require("fs").readFileSync(path.join(__dirname, "..", "ui", "dictation.js"), "utf8").replace(/\r\n/g, "\n");
+  const from = source.indexOf("export function voiceJoiner(");
+  const voiceJoiner = new Function(`${source.slice(from, source.indexOf("\n}\n", from) + 2).replace("export ", "")}; return voiceJoiner;`)();
 
   const problems = [];
   const check = (label, actual, expected) => {
@@ -20,6 +23,33 @@ async function main() {
   const calls = dictation.match(/applyVoiceCommands\([^;]*?\}\)/gs) || [];
   check("dictation calls found", calls.length >= 2, true);
   for (const c of calls) check("dictation call passes the engine", /engine:\s*txt\("voiceEngine"\)/.test(c), true);
+
+  // Phrases said one after another (a pause between them) read like one phrase.
+  for (const lang of Object.keys(VOICE_PUNCT)) {
+    const cjk = lang === "zh" || lang === "ja";
+    const [a, b] = cjk ? ["你好", "世界"] : ["alpha", "beta"];
+    const word = (table, value) => Object.keys(table[lang]).find((k) => table[lang][k] === value);
+    const cases = [
+      [a, word(VOICE_PUNCT, ","), b, word(VOICE_PUNCT, "?")],
+      [a, word(VOICE_FUNCS, "\n"), b],
+      [a, word(VOICE_PUNCT, "-"), b],
+      [a, word(VOICE_PUNCT, "/"), b],
+      [a, word(VOICE_PUNCT, "("), b, word(VOICE_PUNCT, ")")],
+      [a, word(VOICE_PUNCT, '"'), b, word(VOICE_PUNCT, '"')],
+    ];
+    for (const phrases of cases) {
+      const say = (s) => applyVoiceCommands(s, { punct: true, autoCaps: false, lang });
+      let whole = say(phrases.join(cjk ? "" : " "));
+      // The quote command alternates inside one phrase only, so each phrase is judged alone.
+      if (phrases.includes(word(VOICE_PUNCT, '"'))) whole = cjk ? `${a}"${b}"` : `${a} "${b}"`;
+      let text = "";
+      for (const p of phrases) { const chunk = say(p); text += voiceJoiner(text, chunk) + chunk; }
+      check(`${lang} in pieces: ${phrases.join(" | ")}`, text, whole);
+    }
+  }
+  check("zh: two sentences without a blank", "你好。" + voiceJoiner("你好。", "世界") + "世界", "你好。世界");
+  check("a negative number keeps its blank", voiceJoiner("it is", "-5 degrees"), " ");
+  check("a word starting with a dot keeps its blank", voiceJoiner("use", ".NET"), " ");
 
   // Punctuation sticks to the previous word, no space before it.
   check("punct sticks", on("Test Komma und weiter"), "Test, und weiter");
@@ -157,6 +187,19 @@ async function main() {
     const fv = new Set(Object.values(VOICE_FUNCS[lang]));
     for (const v of deFuncValues) if (!fv.has(v)) problems.push(`${lang}: VOICE_FUNCS has no word for the '${JSON.stringify(v)}' function`);
   }
+
+  // The voice tip names words to say: its command words and, last, the escape word must be the
+  // ones the code knows, and it says how a command works with Whisper.
+  const { LANGS: textLangs, I18N } = require("./i18n_load.js");
+  for (const lang of textLangs) {
+    const tip = I18N[lang].tipVoicePunct;
+    const quoted = [...tip.matchAll(/[\u201C\u201E\u00AB\u300C]\s*([^\u201C\u201D\u201E\u00AB\u00BB\u300C\u300D]+?)\s*[\u201C\u201D\u00BB\u300D]/g)].map((m) => m[1].toLocaleLowerCase(lang));
+    check(`${lang}: the tip quotes two command words and the escape word`, quoted.length, 3);
+    for (const word of quoted.slice(0, 2)) check(`${lang}: '${word}' from the tip is a command`, word in VOICE_PUNCT[lang] || word in VOICE_FUNCS[lang], true);
+    check(`${lang}: the tip names the escape word`, quoted[quoted.length - 1], VOICE_LITERAL_WORD[lang].toLocaleLowerCase(lang));
+    check(`${lang}: the tip covers Whisper`, tip.includes("Whisper"), true);
+  }
+  for (const word of ["\u30B3\u30F3\u30DE", "\u30AB\u30F3\u30DE"]) check(`ja: '${word}' is a comma`, on(word, { lang: "ja" }), ",");
 
   finished();
   if (problems.length) {

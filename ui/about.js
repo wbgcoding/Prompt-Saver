@@ -150,6 +150,7 @@ export function bindAbout() {
     updateModal.title.textContent = t("updateAvailable").replace("{v}", () => info.version);
     renderNotes(updateModal.notes, info.notes?.trim() || t("noChangelog"), info.version || "");
     updateModal.warn.classList.toggle("hidden", !info.skipped);
+    rememberOpener(updateModal.root);
     updateModal.root.classList.remove("hidden");
   };
   const openNotesInUpdateModal = (sections, fromAbout) => {
@@ -161,6 +162,7 @@ export function bindAbout() {
     // Every heading kept (no `version` passed to renderNotes): several
     // sections need their own "## x.y.z" to stay tellable apart.
     renderNotes(updateModal.notes, combined || t("noChangelog"), "");
+    rememberOpener(updateModal.root);
     updateModal.root.classList.remove("hidden");
   };
   // Every install has its own number and closing the dialog cancels the one that is running. The
@@ -178,8 +180,8 @@ export function bindAbout() {
       invoke("cancel_update", { run: updateRun++ }).catch((e) => errToast(e));
       setInstalling(false);
     }
-    updateModal.root.classList.add("hidden");
-    if (notesFromAbout) aboutEl.classList.remove("hidden");
+    if (notesFromAbout) aboutEl.classList.remove("hidden"); // first: its button takes the focus back
+    hideRestoringFocus(updateModal.root);
     notesFromAbout = false;
   };
 
@@ -270,8 +272,23 @@ export function bindAbout() {
       errToast(err);
     }
   });
+  // An update that left this version in place (prompt declined, setup aborted) is said once.
+  let failedVersion = "";
+  invoke("take_failed_update")
+    .then((version) => {
+      if (!version) return;
+      failedVersion = version;
+      toast(t("updateNotInstalled").replace("{v}", () => version), {
+        label: t("whatsNewOnGithub"),
+        onClick: () => invoke("open_repo", { page: "releases" }).catch((e) => errToast(e)),
+      }, "", null, 15000, true);
+    })
+    .catch(() => {});
+
   listen("update-available", (e) => {
     offerUpdate(e.payload);
+    // The notice about the failed install stays readable.
+    if (e.payload.version === failedVersion) return;
     const icon =
       '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>';
     toast(t("updateAvailable").replace("{v}", () => e.payload.version), {

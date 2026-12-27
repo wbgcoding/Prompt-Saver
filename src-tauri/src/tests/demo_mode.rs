@@ -261,21 +261,16 @@ fn demo_settings_written_before_the_flip_land_in_the_demo_dir_not_the_real_one()
     let _ = std::fs::remove_dir_all(&canonical);
 }
 
-// The other half of finding 1: DEMO_TRANSITION_LOCKED is the flag
-// data_dir_write_blocked() AND db_conn() both check first (the second
-// review's own point: db_conn() is the actual single choke point, not
-// just the four functions that also call data_dir_write_blocked()) --
-// this reads it back exactly like settings_locked_command_reports_the_flag
-// does for its own flag (db_conn/data_dir_write_blocked themselves need a real AppHandle,
-// which no unit test in this file constructs).
+// The demo switch closes the save gate and db_conn(), the choke point of every other writer: it
+// is what stops an exit flush from writing the old library over a restored backup.
 #[test]
-fn demo_transition_locked_flag_round_trips() {
-    let before = DEMO_TRANSITION_LOCKED.load(Ordering::Relaxed);
-    DEMO_TRANSITION_LOCKED.store(true, Ordering::Relaxed);
-    assert!(DEMO_TRANSITION_LOCKED.load(Ordering::Relaxed));
-    DEMO_TRANSITION_LOCKED.store(false, Ordering::Relaxed);
-    assert!(!DEMO_TRANSITION_LOCKED.load(Ordering::Relaxed));
+fn demo_transition_lock_closes_every_write_gate() {
+    let _guard = DdlockGuard::capture();
+    let before = DEMO_TRANSITION_LOCKED.swap(true, Ordering::Relaxed);
+    let (saves, connections) = (data_dir_write_blocked_quiet(), db_conn_blocked());
     DEMO_TRANSITION_LOCKED.store(before, Ordering::Relaxed);
+    assert!(saves, "saves must be refused during the demo switch");
+    assert!(connections, "no connection may be opened during the demo switch");
 }
 
 // Finding 2 (HIGH, portable mode): build_demo_store must never delete a

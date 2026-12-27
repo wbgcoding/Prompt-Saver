@@ -15,16 +15,18 @@ pub(crate) async fn mux_mic_track(app: AppHandle, state: State<'_, Db>, video_pa
     let own_dirs = own_storage_dirs(&app, &state);
     if is_foreign_network_path(&video_path, &own_dirs)
         || is_foreign_network_path(&sidecar_path, &own_dirs)
-        || !is_own_mic_sidecar(&video, &sidecar)
     {
         return Err("source-not-allowed".to_string());
+    }
+    if !is_own_mic_sidecar(&video, &sidecar) {
+        return Err("source-not-picked".to_string());
     }
     // mux_mic_track_blocking replaces video in place and deletes sidecar on success, so both
     // must be proven to belong to this app first: the video one of our recordings, the sidecar
     // exactly that video's own mic capture. The editor's working copy of an opened file counts
     // too (its mic track is what that copy's sidecar is for).
     if !is_own_recording_source(&recording_source_dirs(&app, &state), &video) && !is_editor_work_copy(&video) {
-        return Err("source-not-allowed".to_string());
+        return Err("source-not-picked".to_string());
     }
     if !video.is_file() || !sidecar.is_file() {
         return Err("recording or mic sidecar not found".to_string());

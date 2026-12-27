@@ -135,6 +135,8 @@ let ctxNames = [];
 let syncWinButtons = null;
 let toastTimer = 0;
 let noPosterNote = false;
+// The listing whose lengths are being measured.
+let measuringFor = 0;
 // Why the folder could not be listed; shown instead of "no files" while there is nothing to keep.
 let listError = "";
 
@@ -359,7 +361,9 @@ function renderEmpty() {
   const failed = files.length === 0 && listError;
   if (failed) $("mm-empty-text").textContent = listError;
   else if (shotsOff) $("mm-empty-text").textContent = t("mmShotsSaveOff");
-  else $("mm-empty-text").textContent = t(files.length === 0 ? "mmEmpty" : "mmEmptyFilter");
+  else if (files.length === 0) $("mm-empty-text").textContent = t("mmEmpty");
+  // A length filter hides every file that is not measured yet: that is not "nothing matches".
+  else $("mm-empty-text").textContent = t(kind === "recordings" && viewPrefs.dur && measuringFor === epoch ? "mmMeasuring" : "mmEmptyFilter");
   $("mm-empty-btn").classList.toggle("hidden", !shotsOff || !!failed);
 }
 
@@ -671,22 +675,35 @@ async function refreshListIfChanged() {
   loadList({ keepSelection: true });
 }
 
+function renderFiles() {
+  computeView();
+  renderGrid();
+  renderFooter();
+}
+
 async function probeMissing(mine) {
   const todo = files.filter((f) => !probes.has(fileKey(f))).map((f) => f.name);
+  if (todo.length) {
+    measuringFor = mine;
+    renderEmpty();
+  }
   for (let i = 0; i < todo.length; i += PROBE_CHUNK) {
     if (mine !== epoch) return;
     const chunk = todo.slice(i, i + PROBE_CHUNK);
-    let out;
+    let out, measured = true;
     try {
       out = await invoke("media_probe", { kind, names: chunk });
     } catch (err) {
       if (mine === epoch && String(err) === "ffmpeg-missing") {
         noPosterNote = true;
+        measuringFor = 0;
+        renderEmpty();
         $("mm-note").classList.remove("hidden");
         $("mm-get-ffmpeg").classList.remove("hidden");
         return;
       }
       out = [];
+      measured = false;
     }
     if (mine !== epoch) return;
     for (const p of out) {
@@ -694,9 +711,21 @@ async function probeMissing(mine) {
       if (f) probes.set(fileKey(f), p);
     }
     applyProbes(chunk);
+    if (i + PROBE_CHUNK >= todo.length) measuringFor = 0;
+    // ffmpeg answers again: the note goes and the pictures it could not make are tried anew.
+    if (measured && noPosterNote && kind === "recordings") {
+      noPosterNote = false;
+      $("mm-note").classList.add("hidden");
+      $("mm-get-ffmpeg").classList.add("hidden");
+      for (const [key, url] of posterUrls) if (url === "") posterUrls.delete(key);
+      renderAll();
+      preview.sync();
+    } else if (viewPrefs.sort === "longest" || viewPrefs.sort === "shortest" || viewPrefs.dur) {
+      // The sort and the length filter may depend on lengths that just arrived: every block
+      // shows, so a long folder does not look empty until the last one.
+      renderFiles();
+    }
   }
-  // The sort and the length filter may depend on lengths that just arrived.
-  if (mine === epoch && (viewPrefs.sort === "longest" || viewPrefs.sort === "shortest" || viewPrefs.dur)) renderAll();
 }
 
 function applyProbes(names) {
@@ -746,12 +775,21 @@ function setKind(next) {
 
 function renderDiscarded() {
   const box = $("mm-disc");
+  const list = $("mm-disc-list");
+  // The rebuild destroys a focused row button: remember its row, so the focus does not fall to
+  // the page body and leave the next key acting on the tile the grid remembers.
+  const held = list.contains(document.activeElement) ? document.activeElement : null;
+  const at = held ? [...list.children].indexOf(held.closest("li")) : -1;
+  const wasDelete = !!held?.classList.contains("mm-disc-del");
   box.classList.toggle("hidden", discarded.length === 0);
-  if (!discarded.length) return;
+  if (!discarded.length) {
+    // The whole section goes: the search field takes no key as a command.
+    if (held) $("mm-search").focus();
+    return;
+  }
   $("mm-disc-label").textContent = `${t("videoDiscardedLabel")} (${discarded.length})`;
   $("mm-disc-head").setAttribute("aria-expanded", String(discOpen));
   box.classList.toggle("open", discOpen);
-  const list = $("mm-disc-list");
   list.classList.toggle("hidden", !discOpen);
   list.textContent = "";
   if (!discOpen) return;
@@ -777,23 +815,31 @@ function renderDiscarded() {
     li.append(name, size, restore, del);
     list.appendChild(li);
   }
+  if (at < 0) return;
+  const row = list.children[Math.min(at, list.children.length - 1)];
+  (row?.querySelectorAll("button")[wasDelete ? 1 : 0] || $("mm-disc-head")).focus();
 }
 
-async function restoreNames(names, announce) {
-  names = names.filter((n) => !restoring.has(n));
+// Each entry is a name in the discarded list, or what a discard answered: the holding name can
+// carry a number, so the undo names both.
+async function restoreNames(entries, announce) {
+  const held = (e) => (typeof e === "string" ? e : e.held);
+  const names = entries.filter((e) => !restoring.has(held(e)));
   if (!names.length) return;
-  for (const n of names) restoring.add(n);
+  for (const n of names) restoring.add(held(n));
   const asked = kind; // the user may switch the section while the files come back
   try {
     let ok = 0;
-    for (const name of names) {
-      try { if (await invoke("media_restore", { kind: asked, name })) ok++; } catch (_) { /* counted below */ }
+    for (const e of names) {
+      const args = { kind: asked, name: held(e) };
+      if (e !== args.name) args.original = e.name;
+      try { if (await invoke("media_restore", args)) ok++; } catch (_) { /* counted below */ }
     }
     if (asked === kind) await loadList({ keepSelection: true });
     if (ok < names.length) failToast(t("mmRestoreFailed"));
     else if (announce) toast(t("mmRestored"));
   } finally {
-    for (const n of names) restoring.delete(n);
+    for (const n of names) restoring.delete(held(n));
   }
 }
 
@@ -829,26 +875,23 @@ async function discardNames(names) {
   names = names.filter((n) => byName(n) && !discarding.has(n));
   if (!names.length) return;
   const asked = kind;
-  let moved;
-  let movedNames = names;
+  let done;
   for (const n of names) discarding.add(n);
   try {
     try {
-      [moved] = await invoke("media_discard", { kind, names });
+      [done] = await invoke("media_discard", { kind, names });
     } catch (err) {
       errToast(err);
       return;
     }
     if (asked !== kind) return;
     for (const n of names) selected.delete(n);
-    const fresh = await loadList({ keepSelection: true });
+    await loadList({ keepSelection: true });
     if (asked !== kind) return;
-    // A name still listed was not moved (locked file): the undo must not ask for it. An
-    // overtaken listing says nothing about that.
-    if (fresh) movedNames = names.filter((n) => !byName(n));
   } finally {
     for (const n of names) discarding.delete(n);
   }
+  const moved = done.length;
   if (moved <= 0) {
     if (moved < names.length) failToast(t("mmDeleteFailed"));
     return;
@@ -856,7 +899,7 @@ async function discardNames(names) {
   // There is one toast: the files that stayed are counted beside the undo for the moved ones.
   const stayed = moved < names.length ? ` ${fill("mmDeleteFailedN", { n: names.length - moved })}` : "";
   const msg = fill("mmDeletedUndo", { n: moved }) + stayed;
-  toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, UNDO_TOAST_MS, !!stayed);
+  toast(msg, { label: t("undo"), onClick: () => restoreNames(done, false) }, UNDO_TOAST_MS, !!stayed);
 }
 
 // The footer counts every selected file, so an action takes them all: the shown ones first,
@@ -1005,6 +1048,9 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   const inField = e.target instanceof HTMLElement && e.target.closest("input[type=search], input[type=text], select, textarea");
+  // One press removes one thing: a held Delete, or Enter held on the large view's button, must
+  // not go on through the neighbours.
+  if (e.repeat && (e.key === "Delete" || (e.key === "Enter" && e.target?.id === "mm-view-del"))) { e.preventDefault(); return; }
   if (e.key === "Escape" && !$("mm-ctx").classList.contains("hidden")) {
     closeCtx();
     if (ctxOpener?.isConnected) ctxOpener.focus();

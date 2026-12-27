@@ -3,7 +3,7 @@ import { $, assignPrompts, assignSettings, COLORS, DEFAULT_COLORS, errToast, fla
 import { unrollBox } from "./motion.js";
 import { holdScroll } from "./expertColumns.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, groupFlags, SETTINGS_AREA_LABEL } from "./expertConfig.js";
-import { renderGrid, renderViews } from "./views.js";
+import { renderGrid, renderViews, writeState } from "./views.js";
 import { hideOpenLibrary } from "./libraryList.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { hotkeyClearX } from "./windowChrome.js";
@@ -161,7 +161,7 @@ export async function remapPaletteColors(oldHues) {
     if (oldHues[i] && newHues[i] && oldHues[i] !== newHues[i]) pairs.push([oldHues[i], newHues[i]]);
   }
   if (!pairs.length) return false;
-  try { await invoke("remap_colors", { pairs }); } catch (e) { errToast(e); }
+  try { await writeState(() => invoke("remap_colors", { pairs })); } catch (e) { errToast(e); }
   // Reload the caches so the grid/views reflect the remap without a restart.
   try {
     const s = await invoke("get_state");
@@ -346,8 +346,8 @@ export async function clearHotkeyField(input, def) {
 export function hotkeyRow(key, labelKey) {
   const def = HOTKEY_ROW_DEFS[key];
   const row = document.createElement("div");
-  // Label above the capture field, stacked like pathRow: the expert menu's column is narrower
-  // than the settings dialog's .field-inline layout, which would overflow.
+  // Label above the capture field, stacked like pathRow: the expert menu's column is too narrow
+  // for label and field side by side.
   row.className = "field value-field hotkey-field";
   const head = document.createElement("div");
   head.className = "value-head";

@@ -66,6 +66,11 @@
 //!     // functions.
 //!     type Error = Box<dyn std::error::Error + Send + Sync>;
 //!
+//!     // The capture failed on its own and ends with the returned error.
+//!     fn on_capture_error(&mut self, why: &str) -> Self::Error {
+//!         why.into()
+//!     }
+//!
 //!     // Function that will be called to create a new instance. The flags can be
 //!     // passed from settings.
 //!     fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {

@@ -136,8 +136,11 @@ export function pickTileFolderColor(f, anchor) {
     // Re-read the folder on write: the settings object was replaced in between.
     folderColorTimer = setTimeout(async () => {
       const now = folderById(f.id);
-      // A refused write already toasted: show the colour the store kept, not the painted one.
-      if (now && !(await saveFolder(now, { color: hex }))) await renderGrid(); // no skipFetch: refetch the stored state
+      if (!now) return;
+      // A redraw since the pick may have rebuilt the tile in the old colour. A refused write
+      // already toasted: refetch, to show the colour the store kept, not the painted one.
+      if (await saveFolder(now, { color: hex })) await renderGrid(true);
+      else await renderGrid();
     }, 300);
   });
 }
@@ -166,10 +169,11 @@ export async function takeOutOfFolder(id, cell) {
     assignSettings(await writeState(() => invoke("take_out_of_tile_folder", { id, cell })));
   } catch (e) {
     errToast(e);
-    return;
+    return false;
   }
   closeTileFolderPop();
   await renderGrid(true);
+  return true;
 }
 
 // One mini card of the folder preview: the member's colour or image, its name as a caption.
@@ -307,6 +311,19 @@ export function closeTileFolderPop() {
 
 const CLOSE_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/></svg>';
+
+// The grid was redrawn: an open folder shows its members as they are now, or closes with its tile.
+export function refreshTileFolderPop() {
+  const id = tileFolderPopId;
+  if (!id || memberDrag) return;
+  const anchor = gridEl.querySelector(`.folder-tile[data-folder-id="${CSS.escape(id)}"]`);
+  const f = folderById(id);
+  if (!anchor || !f) { closeTileFolderPop(); return; }
+  const held = tileFolderPop.contains(document.activeElement) ? document.activeElement.dataset.id : "";
+  tileFolderPopId = null;
+  openTileFolderPop(f, anchor);
+  if (held) tileFolderPop.querySelector(`.folder-member-tile[data-id="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
+}
 
 function folderPopButton(icon, label, run) {
   const b = document.createElement("button");
@@ -500,7 +517,8 @@ export function disarmFolder() {
 export function armFolderDrop(e) {
   if (!tileFoldersOn() || !drag || drag.folderId) return disarmFolder();
   const host = cellAt(e.clientX, e.clientY)?.firstElementChild;
-  if (!host || host === drag.el) return disarmFolder();
+  // By id too: a redraw during the drag gives the dragged prompt a new tile.
+  if (!host || host === drag.el || (host.dataset.id && host.dataset.id === drag.id)) return disarmFolder();
   const r = host.getBoundingClientRect();
   const zone = TILE_FOLDER_ZONE / 100;
   const inside =
@@ -582,6 +600,11 @@ export function wireGridFolders() {
   tileFolderPop.className = "ctx tile-folder-pop hidden";
   tileFolderPop.setAttribute("role", "dialog"); // buttons and a tile grid, not menu items
   document.body.appendChild(tileFolderPop);
+  // A member held over its own open folder is not over the cell underneath.
+  const overPop = (e) => {
+    const r = tileFolderPop.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  };
   window.addEventListener("pointermove", (e) => {
     if (!memberDrag) return;
     if (!memberDrag.moved) {
@@ -607,7 +630,7 @@ export function wireGridFolders() {
     }
     memberDrag.ghost.style.transform =
       `translate(${e.clientX - memberDrag.offX}px, ${e.clientY - memberDrag.offY}px)`;
-    setHoverCell(cellAt(e.clientX, e.clientY));
+    setHoverCell(overPop(e) ? null : cellAt(e.clientX, e.clientY));
   });
   window.addEventListener("pointerup", async (e) => {
     if (!memberDrag) return;
@@ -622,7 +645,7 @@ export function wireGridFolders() {
       return;
     }
     // Looked up while the layers still let the pointer through, released right after.
-    const cell = cellAt(e.clientX, e.clientY);
+    const cell = overPop(e) ? null : cellAt(e.clientX, e.clientY);
     endMemberDragLayers();
     if (!cell) return;
     await takeOutOfFolder(d.id, [Number(cell.dataset.col), Number(cell.dataset.row)]);

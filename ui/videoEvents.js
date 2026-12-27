@@ -4,7 +4,8 @@ import { dismissConfirm } from "./dialog.js";
 import { updateExportNote, exportRun, setProgress } from "./videoExport.js";
 import { stopEditStateAutosave, armEditStateAutosave, saveEditStateNow, loadRecording, fillFromPlayer } from "./videoLoad.js";
 import { addAlignedCameraOverlay } from "./videoOverlays.js";
-import { clampPan, applyPreviewTransform, renderRects, clearLiveOverlays } from "./videoPreview.js";
+import { clampPan, applyPreviewTransform, renderRects, clearLiveOverlays, renderSnapGuides } from "./videoPreview.js";
+import { stopDragAutoscroll } from "./videoPlayback.js";
 import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, defaultAudio, invoke, listen, loadTexts, settings, t, toast, videoEl } from "./videoCore.js";
 import { hasEdits, opOf, updateNudgeHint } from "./videoOps.js";
 import { drawWave, layoutTrack, waveColors } from "./videoTimeline.js";
@@ -19,6 +20,11 @@ export function resetForNewSource() {
   // the new one, and its waiting caller is released (it sees the load generation moved on and
   // does nothing).
   dismissConfirm();
+  // A box or timeline drag still held belongs to the old source: its release must not commit.
+  VE.drag = null;
+  VE.guide = null;
+  stopDragAutoscroll();
+  renderSnapGuides();
   VE.ops = [];
   VE.baseOps = [];
   VE.redo = [];
@@ -103,7 +109,11 @@ listen("video-editor-load", async (e) => {
   if (!path || path === VE.src) {
     // The recording is already open; a camera recording opened for it afterwards only adds its
     // overlay.
-    if (path && overlayPath && VE.dur > 0 && VE.w > 0) addAlignedCameraOverlay(overlayPath, VE.loadGen);
+    if (path && overlayPath) {
+      // A load still running knows no length yet; it reads this and adds the overlay at its end.
+      VE.overlayPath = overlayPath;
+      if (VE.dur > 0 && VE.w > 0) addAlignedCameraOverlay(overlayPath, VE.loadGen);
+    }
     ack(path ? "accepted" : "refused");
     return;
   }

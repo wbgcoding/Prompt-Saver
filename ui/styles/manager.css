@@ -121,7 +121,7 @@ body.mm-body {
   outline: none;
 }
 .mm-tile:hover { background: var(--surface-2); }
-.mm-tile:focus-visible { border-color: var(--accent); }
+.mm-tile:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
 .mm-tile.selected { background: var(--surface-2); border-color: var(--accent); }
 .mm-thumb {
   position: relative;
@@ -309,4 +309,5 @@ body.mm-viewing .mm-footer { display: none !important; }
   .mm-tile { outline: 1px solid CanvasText; outline-offset: -1px; }
   .mm-tile.selected { outline: 3px solid Highlight; outline-offset: -3px; }
   .mm-tile:hover { outline-color: Highlight; }
+  .mm-tile:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
 }

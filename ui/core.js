@@ -739,10 +739,15 @@ export const txt = (key) => settings.ui_texts?.[key] || "";
 // indeterminate taskbar entry; without a percentage that is all that can honestly be shown.
 export async function withTaskbarBusy(op, fn) {
   invoke("set_taskbar_progress", { op, state: "indeterminate" }).catch(() => {});
+  let state = "done";
   try {
     return await fn();
+  } catch (err) {
+    // A wrong or missing import password only asks again: nothing failed.
+    if (!(op === "import" && /password/i.test(String(err)))) state = "error";
+    throw err;
   } finally {
-    invoke("set_taskbar_progress", { op, state: "done" }).catch(() => {});
+    invoke("set_taskbar_progress", { op, state }).catch(() => {});
   }
 }
 

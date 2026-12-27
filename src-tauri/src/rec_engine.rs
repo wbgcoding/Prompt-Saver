@@ -1,4 +1,5 @@
 use super::*;
+use crate::awake_clock::AwakeInstant;
 
 // ---------- Screen recording: recording engine core ----------
 //
@@ -99,19 +100,19 @@ pub(crate) fn free_rec_path(dir: &Path, name: &str) -> PathBuf {
         .unwrap_or(first)
 }
 
-// Instant-based wrapper around rec_clock_ticks: accumulates active time across
-// pauses and converts to 100ns ticks.
+// Wrapper around rec_clock_ticks: accumulates active time across pauses in 100ns ticks. A PC
+// that sleeps during a take adds nothing.
 pub(crate) struct RecordClock {
     pub(crate) paused: std::sync::atomic::AtomicBool,
     pub(crate) accumulated_ticks: std::sync::atomic::AtomicI64,
-    pub(crate) segment_start: Mutex<Option<std::time::Instant>>,
+    pub(crate) segment_start: Mutex<Option<AwakeInstant>>,
 }
 impl RecordClock {
     pub(crate) fn new() -> Self {
         Self {
             paused: std::sync::atomic::AtomicBool::new(false),
             accumulated_ticks: std::sync::atomic::AtomicI64::new(0),
-            segment_start: Mutex::new(Some(std::time::Instant::now())),
+            segment_start: Mutex::new(Some(AwakeInstant::now())),
         }
     }
     pub(crate) fn is_paused(&self) -> bool {
@@ -121,7 +122,7 @@ impl RecordClock {
         // Both values are read under the segment lock: pause() moves the running span into
         // accumulated_ticks under the same lock, so reading outside it could count it twice.
         let seg = self.segment_start.lock().unwrap_or_else(|e| e.into_inner());
-        let elapsed = seg.map(|t0| (t0.elapsed().as_nanos() / 100) as i64);
+        let elapsed = seg.map(|t0| t0.elapsed_ticks());
         rec_clock_ticks(self.accumulated_ticks.load(std::sync::atomic::Ordering::SeqCst), elapsed)
     }
     pub(crate) fn pause(&self) {
@@ -130,15 +131,14 @@ impl RecordClock {
         }
         let mut seg = self.segment_start.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(t0) = seg.take() {
-            let add = (t0.elapsed().as_nanos() / 100) as i64;
-            self.accumulated_ticks.fetch_add(add, std::sync::atomic::Ordering::SeqCst);
+            self.accumulated_ticks.fetch_add(t0.elapsed_ticks(), std::sync::atomic::Ordering::SeqCst);
         }
     }
     pub(crate) fn resume(&self) {
         if !self.paused.swap(false, std::sync::atomic::Ordering::SeqCst) {
             return; // was not paused
         }
-        *self.segment_start.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
+        *self.segment_start.lock().unwrap_or_else(|e| e.into_inner()) = Some(AwakeInstant::now());
     }
 }
 
@@ -701,8 +701,8 @@ struct AudioBacklog {
     owed: usize,
     // The size of the last drain.
     tick: usize,
-    // Samples drained in a row while more than 60 ms stayed queued.
-    behind_for: usize,
+    // Since when more than 60 ms stayed queued after every drain.
+    behind_since: Option<std::time::Instant>,
 }
 
 impl AudioQueueShared {
@@ -745,9 +745,13 @@ impl AudioQueueShared {
     }
     // Drains exactly `n` samples, zero-padding with silence if fewer are available: the tick
     // must never block or shrink, to keep the encoder's monotonic audio clock in step with wall
-    // time. A delay that stays above 60 ms for a second of drains (a fast device clock, a burst
-    // after a full tick) is cut down to one drain.
+    // time. A delay that stays above 60 ms for a second (a fast device clock, a burst after a
+    // full tick) is cut down to one drain. Drains that make up for a held-up feeder take no time,
+    // so the sound they are about to use is not thrown away.
     pub(crate) fn drain(&self, n: usize) -> Vec<i16> {
+        self.drain_at(n, std::time::Instant::now())
+    }
+    pub(crate) fn drain_at(&self, n: usize, now: std::time::Instant) -> Vec<i16> {
         let second = (REC_AUDIO_SAMPLE_RATE * REC_AUDIO_CHANNELS) as usize;
         let mut guard = self.backlog();
         let b = &mut *guard;
@@ -757,11 +761,12 @@ impl AudioQueueShared {
         b.tick = n;
         // Silence asked for with the mute button is owed to nobody.
         b.owed = if got == n || self.is_muted() { 0 } else { (b.owed + n - got).min(second * 2) };
-        b.behind_for = if b.samples.len() > second * 60 / 1000 { b.behind_for + n } else { 0 };
-        if b.behind_for >= second {
+        if b.samples.len() <= second * 60 / 1000 {
+            b.behind_since = None;
+        } else if now.saturating_duration_since(*b.behind_since.get_or_insert(now)) >= std::time::Duration::from_secs(1) {
             let cut = b.samples.len().saturating_sub(n);
             b.samples.drain(..cut);
-            b.behind_for = 0;
+            b.behind_since = None;
         }
         out
     }

@@ -906,3 +906,259 @@ fn multi_a_file_edited_after_the_purge_is_kept_as_a_copy() {
         assert!(!texts.iter().any(|t| t.contains("plain text")), "an untouched file left a copy");
     }
 }
+
+#[test]
+fn multi_a_restored_file_that_arrives_before_its_marker_is_removed_is_read_later() {
+    let rig = Rig::new();
+    let id = rig.a.add("Back", "comes back");
+    rig.settle();
+    let content = file_text(&rig, &id);
+    rig.a.delete(&id);
+    rig.settle();
+    assert!(rig.b.in_trash(&id));
+    fs::write(leftover_of(&rig, &id), content).unwrap();
+    for _ in 0..3 {
+        rig.tick(3);
+        rig.b.poll(&rig.dir);
+    }
+    assert!(rig.b.get(&id).is_none(), "a file beside a live marker was imported");
+    fs::remove_file(sync_tomb_path(&rig.dir, &id)).unwrap();
+    for _ in 0..3 {
+        rig.tick(3);
+        rig.b.poll(&rig.dir);
+    }
+    assert!(rig.b.get(&id).is_some(), "the file skipped beside the marker was never read again");
+}
+
+#[test]
+fn multi_a_write_given_up_while_the_folder_was_away_is_made_when_it_returns() {
+    let rig = Rig::new();
+    rig.a.add("There", "already written");
+    rig.settle();
+    let away = take_folder_away(&rig.dir);
+    let id = rig.a.add("New", "made while away");
+    for _ in 0..SYNC_WRITE_RETRIES + 3 {
+        rig.tick(3);
+        rig.a.step(&rig.dir);
+    }
+    bring_folder_back(&rig.dir, &away);
+    for _ in 0..3 {
+        rig.tick(3);
+        rig.a.step(&rig.dir);
+    }
+    assert!(leftover_of(&rig, &id).exists(), "the write was dropped for good");
+}
+
+#[test]
+fn multi_a_file_deleted_by_hand_is_written_again() {
+    let rig = Rig::new();
+    let id = rig.a.add("Kept", "its tile stays");
+    rig.settle();
+    fs::remove_file(leftover_of(&rig, &id)).unwrap();
+    for _ in 0..4 {
+        rig.tick(3);
+        rig.a.step(&rig.dir);
+    }
+    assert!(leftover_of(&rig, &id).exists());
+    assert!(rig.a.get(&id).is_some());
+}
+
+#[test]
+fn multi_a_restore_made_while_the_folder_was_away_survives_a_restart() {
+    for batch in [false, true] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Back", "restored while away");
+        rig.settle();
+        rig.a.delete(&id);
+        rig.settle();
+        let away = take_folder_away(&rig.dir);
+        if batch {
+            let placed = vec![PromptPlacement { id: id.clone(), ..Default::default() }];
+            crate::trash::restore_placed_core(&mut rig.a.lock(), &placed, |_| true).unwrap();
+        } else {
+            crate::trash::restore_trashed_core(&mut rig.a.lock(), &id, |_| true).unwrap();
+        }
+        rig.a.restart();
+        rig.a.start(&rig.dir);
+        bring_folder_back(&rig.dir, &away);
+        rig.settle();
+        assert!(rig.a.get(&id).is_some(), "the restore was undone (batch: {batch})");
+        assert!(rig.b.get(&id).is_some(), "the other machine never got the restore (batch: {batch})");
+        assert!(rig.a.lock().settings.sync_unmarks.is_empty(), "the marker removal stayed owed");
+    }
+}
+
+#[test]
+fn multi_the_plain_file_of_a_deleted_confidential_prompt_goes_at_the_next_start() {
+    for purged in [false, true] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Secret now", "readable text");
+        rig.settle();
+        // Made confidential and deleted before any write could remove the file.
+        rig.a.edit(&id, |p| p.secret = true);
+        rig.a.delete(&id);
+        if purged {
+            rig.a.lock().trash.retain(|p| p.id != id);
+        }
+        rig.a.restart();
+        rig.a.start(&rig.dir);
+        assert!(!leftover_of(&rig, &id).exists(), "purged {purged}: the readable file stayed in the folder");
+        assert!(rig.a.get(&id).is_none(), "purged {purged}: the file was read back as a new prompt");
+        assert!(rig.a.lock().settings.sync_secret_files.is_empty());
+    }
+}
+
+// Deletes a prompt under the rig's folder while a second folder holds an older copy of its file.
+fn deleted_with_an_old_copy_elsewhere(rig: &mut Rig, other: &Path) -> String {
+    let id = rig.a.add("Doomed", "gone for good");
+    rig.settle();
+    let copy = other.join(format!("{id}.md"));
+    fs::copy(leftover_of(rig, &id), &copy).unwrap();
+    age_file(&copy, 3600);
+    rig.a.delete(&id);
+    rig.settle();
+    id
+}
+
+fn one_machine_rounds(rig: &Rig, dir: &Path) {
+    for _ in 0..4 {
+        rig.tick(3);
+        rig.a.step(dir);
+    }
+}
+
+#[test]
+fn multi_another_folder_with_an_old_copy_does_not_bring_a_deleted_prompt_back() {
+    let mut rig = Rig::new();
+    let other = sync_tmp_dir("other-folder");
+    let id = deleted_with_an_old_copy_elsewhere(&mut rig, &other);
+    rig.a.activate(&other);
+    one_machine_rounds(&rig, &other);
+    assert!(rig.a.in_trash(&id), "the old copy in another folder restored the prompt");
+    assert!(!other.join(format!("{id}.md")).exists(), "the old copy stayed in the folder");
+    assert!(other.join(format!("{id}.deleted")).exists(), "the other folder got no delete marker");
+    assert!(rig.conflict_copies().is_empty());
+    rig.a.activate(&rig.dir);
+    one_machine_rounds(&rig, &rig.dir);
+    assert!(rig.a.in_trash(&id), "going back to the first folder restored the prompt");
+    let _ = fs::remove_dir_all(&other);
+}
+
+#[test]
+fn multi_a_file_edited_after_the_delete_in_another_folder_restores_the_prompt() {
+    let mut rig = Rig::new();
+    let other = sync_tmp_dir("newer-folder");
+    let id = deleted_with_an_old_copy_elsewhere(&mut rig, &other);
+    let copy = other.join(format!("{id}.md"));
+    let text = fs::read_to_string(&copy).unwrap().replace("gone for good", "edited since");
+    fs::write(&copy, text).unwrap();
+    let later = SystemTime::now() + Duration::from_secs(3600);
+    fs::OpenOptions::new().write(true).open(&copy).unwrap().set_modified(later).unwrap();
+    rig.a.activate(&other);
+    one_machine_rounds(&rig, &other);
+    assert_eq!(rig.a.get(&id).map(|p| p.text), Some("edited since".to_string()));
+    let _ = fs::remove_dir_all(&other);
+}
+
+#[test]
+fn multi_a_restore_made_in_another_folder_removes_the_marker_on_return() {
+    let mut rig = Rig::new();
+    let other = sync_tmp_dir("elsewhere");
+    let id = deleted_with_an_old_copy_elsewhere(&mut rig, &other);
+    let marker = rig.dir.join(format!("{id}.deleted"));
+    assert!(marker.exists());
+    rig.a.activate(&other);
+    one_machine_rounds(&rig, &other);
+    crate::trash::restore_trashed_core(&mut rig.a.lock(), &id, |_| true).unwrap();
+    one_machine_rounds(&rig, &other);
+    rig.a.activate(&rig.dir);
+    one_machine_rounds(&rig, &rig.dir);
+    assert!(rig.a.get(&id).is_some(), "the marker of the first folder trashed the restored prompt again");
+    assert!(!marker.exists(), "the marker stayed in the first folder");
+    let _ = fs::remove_dir_all(&other);
+}
+
+#[test]
+fn multi_the_same_folder_at_a_new_path_keeps_its_marks() {
+    let mut rig = Rig::new();
+    let moved = sync_tmp_dir("moved");
+    let id = rig.a.add("Doomed", "gone for good");
+    rig.settle();
+    rig.a.delete(&id);
+    rig.settle();
+    for e in fs::read_dir(&rig.dir).unwrap().flatten() {
+        fs::copy(e.path(), moved.join(e.file_name())).unwrap();
+    }
+    let marks = rig.a.lock().settings.sync_trash_marks.clone();
+    rig.a.activate(&moved);
+    one_machine_rounds(&rig, &moved);
+    assert!(rig.a.in_trash(&id));
+    assert_eq!(rig.a.lock().settings.sync_trash_marks, marks);
+    let _ = fs::remove_dir_all(&moved);
+}
+
+#[test]
+fn multi_a_file_renamed_only_in_case_stays_one_prompt() {
+    let rig = Rig::new();
+    let id = rig.a.add("Renamed", "one text");
+    rig.settle();
+    let upper = id.to_ascii_uppercase();
+    assert_ne!(upper, id);
+    fs::rename(rig.dir.join(format!("{id}.md")), rig.dir.join(format!("{upper}.md"))).unwrap();
+    rig.settle();
+    assert_eq!((rig.a.count(), rig.b.count()), (1, 1), "the renamed file became a second prompt");
+    rig.a.flush(&rig.dir);
+    assert_eq!(rig.files().len(), 1, "the sweep removed the renamed file of a live prompt");
+    rig.a.edit(&id, |p| p.text = "two".to_string());
+    rig.settle();
+    assert_eq!(rig.b.get(&id).map(|p| p.text), Some("two".to_string()));
+    assert_eq!((rig.a.count(), rig.b.count()), (1, 1));
+    assert!(!rig.dir.join(format!("{id}.deleted")).exists());
+}
+
+#[test]
+fn multi_an_old_copy_that_arrives_after_the_folder_switch_stays_deleted() {
+    let mut rig = Rig::new();
+    let other = sync_tmp_dir("late-copy");
+    let id = deleted_with_an_old_copy_elsewhere(&mut rig, &other);
+    let copy = other.join(format!("{id}.md"));
+    let held = other.join("held-back");
+    fs::rename(&copy, &held).unwrap();
+    rig.a.activate(&other);
+    one_machine_rounds(&rig, &other);
+    // The cloud client delivers it only now, with a text the trashed prompt does not have.
+    let text = fs::read_to_string(&held).unwrap().replace("gone for good", "an older text");
+    fs::write(&held, text).unwrap();
+    age_file(&held, 3600);
+    fs::rename(&held, &copy).unwrap();
+    one_machine_rounds(&rig, &other);
+    assert!(rig.a.in_trash(&id), "the late old copy restored the prompt");
+    assert!(!copy.exists(), "the old copy stayed in the folder");
+    assert!(other.join(format!("{id}.deleted")).exists(), "the folder got no delete marker");
+    let kept = fs::read_dir(&other)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains(".conflict-"))
+        .any(|e| fs::read_to_string(e.path()).is_ok_and(|c| c.contains("an older text")));
+    assert!(kept, "the differing text was not kept beside it");
+    let _ = fs::remove_dir_all(&other);
+}
+
+#[test]
+fn multi_a_restore_survives_a_restart_before_the_next_write() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Back again", "text");
+    rig.settle();
+    rig.b.delete(&id);
+    rig.settle();
+    let marker = rig.dir.join(format!("{id}.deleted"));
+    assert!(marker.exists() && rig.a.in_trash(&id));
+    rig.a.restore(&id);
+    // Closed before the queued write ran: the delete marker is still in the folder.
+    rig.a.restart();
+    rig.tick(3);
+    rig.a.start(&rig.dir);
+    rig.settle();
+    assert!(rig.a.get(&id).is_some(), "the restored prompt went back to the trash");
+    assert!(!marker.exists(), "the old delete marker stayed in the folder");
+}

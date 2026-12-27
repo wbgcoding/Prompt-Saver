@@ -50,9 +50,11 @@ export function closeBgOpsPop() {
 // Rows of the open popover by job: a progress tick only rewrites the figure, so the focus and a
 // click under way on a row's button survive it. A job in another state gets a new row.
 const bgOpsRows = new Map(); // id -> { shape, row }
-const bgOpShape = (op) => [op.kind, op.state, op.target || "", op.pct != null, op.started_at_ms].join("|");
+const bgOpShape = (op) => [op.kind, op.state, !!op.cancelled, op.target || "", op.pct != null, op.started_at_ms].join("|");
 
 function paintBgOpPct(pct, op) {
+  // A stopped job reached no figure.
+  if (op.cancelled) { pct.textContent = EMPTY_VALUE; return; }
   const pctNum = op.state === "done" ? 100 : op.pct != null ? op.pct : null;
   pct.textContent = op.state === "error" ? EMPTY_VALUE : op.state === "done" ? "100%" : (op.pct != null ? `${op.pct}%` : "…");
   if (pctNum == null) return;
@@ -165,7 +167,8 @@ export async function refreshBgOps() {
     bgOpsToasted.add(key);
     // First call after load just learns the current state: a job finished
     // before this window ever asked about it does not need a toast for it.
-    if (bgOpsFirstRun || TOASTED_BY_CALLER.has(op.kind)) continue;
+    // Nor does a job the user stopped.
+    if (bgOpsFirstRun || op.cancelled || TOASTED_BY_CALLER.has(op.kind)) continue;
     if (op.state === "error") {
       // A conversion shows its failure in the recording's result dialog while that is open.
       if (op.kind !== "convert" || $("rec-modal").classList.contains("hidden")) {

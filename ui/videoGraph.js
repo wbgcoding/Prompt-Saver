@@ -1,5 +1,5 @@
 // Video editor: export options, operation payload and shared preview measurements.
-import { $, clamp, VE } from "./videoCore.js";
+import { $, clamp, EXPORT_KBPS, VE } from "./videoCore.js";
 import { opOf, opsOf } from "./videoOps.js";
 import { clipAtOutMs, outMs } from "./videoTimeline.js";
 
@@ -118,6 +118,7 @@ export function exportGraphSource(ops) {
   // Key events are only needed when the export burns a keyboard overlay into the picture.
   if (ops.some((op) => op.type === "keys")) {
     source.keysFont = VE.ovFontDefault;
+    source.keyChars = VE.keyChars || {};
     if (VE.keySidecar) {
       const { hold_ms, events } = VE.keySidecar;
       source.keySidecar = { hold_ms, events };
@@ -136,6 +137,9 @@ export function copyAudioMode() {
   // formats always need a real re-encode to become themselves at all.
   if (exportFormat() !== "mp4") return null;
   if (exportQuality() === "lossless") return null; // an explicit re-encode was asked for
+  // "Small" promises a lower bit rate, which a copy of a richer file cannot keep
+  // (bytes over milliseconds is kB/s, times 8 is kbit/s).
+  if (exportQuality() === "small" && (VE.srcBytes * 8) / VE.dur > EXPORT_KBPS.small) return null;
   // A source whose own streams are not already safe to copy (h264/hevc video,
   // aac-or-silent audio: e.g. a webm/VP9 file dragged in from elsewhere)
   // fails ffmpeg's "-c copy" outright instead of producing a trimmed export.

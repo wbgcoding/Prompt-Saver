@@ -197,7 +197,47 @@ section(() => {
 section(() => {
   const gf = read("gridFolders.js");
   const src = extractBlock(gf, "export function pickTileFolderColor(");
-  check(/await saveFolder\(now, \{ color: hex \}\)\)\) await renderGrid\(\)/.test(src), "a failed colour save refetches and redraws the grid");
+  check(/if \(await saveFolder\(now, \{ color: hex \}\)\) await renderGrid\(true\);\s*else await renderGrid\(\);/.test(src),
+    "a colour save redraws the grid, a failed one refetches first");
+});
+
+// Archiving a tile: the write runs inside writeState, and the tag lands on the prompt of the list
+// as it is after the write, not on an object a refetch has replaced.
+later(async () => {
+  const gm = read("gridMenus.js");
+  const from = gm.indexOf("if (!prompts.some((x) => x.id === id)) return;\n      const tag = await ensureArchiveTagName();");
+  const body = gm.slice(from, gm.indexOf("invalidateLibrarySearch();", from));
+  const prompts = [{ id: "a", tags: ["x"] }];
+  let guarded = false;
+  const sb = run("globalThis.go = async (id) => {" + body + "};", {
+    prompts, tagKey: (s) => s.toLowerCase(), ensureArchiveTagName: async () => "Archive", assignSettings() {}, errToast() {},
+    writeState: async (write) => { guarded = true; return write(); },
+    invoke: async () => { prompts[0] = { id: "a", tags: ["x", "new"] }; return {}; },
+  });
+  await sb.go("a");
+  check(guarded, "archiving drops state answers asked before the write");
+  check(String(prompts[0].tags) === "x,new,Archive", "the archive tag lands on the current prompt, got " + prompts[0].tags);
+});
+
+// A palette change drops state answers asked before the stored colours were rewritten.
+later(async () => {
+  const code = extractBlock(read("expertMenuControls.js"), "export async function remapPaletteColors(").replace("export ", "") + "\nglobalThis.go = remapPaletteColors;";
+  const order = [];
+  const sb = run(code, {
+    COLORS: ["", "#222222"], PALETTE_LEN: 1, assignPrompts() {}, assignSettings() {}, loadPalette() {}, errToast() {},
+    writeState: async (write) => { order.push("cut"); const r = await write(); order.push("done"); return r; },
+    invoke: async (cmd) => { order.push(cmd); return { prompts: [], settings: {} }; },
+  });
+  await sb.go(["#111111"]);
+  check(String(order) === "cut,remap_colors,done,get_state", "the colour rewrite is a guarded write, got " + order);
+});
+
+// The global search never shows the attached file of a locked prompt.
+section(() => {
+  const code = extractBlock(read("globalSearch.js"), "export function gsAttachmentHits(").replace("export ", "") + "\nglobalThis.go = gsAttachmentHits;";
+  const file = { id: "a", name: "", file_path: "C:/x/salary.pdf" };
+  const hits = (locked) => run(code, { prompts: [{ ...file, locked }], editPrompt() {} }).go("salary").length;
+  check(hits(true) === 0 && hits(false) === 1, "only an unlocked prompt is found by its file path");
 });
 
 // 78. The plus key becomes a name the backend parser accepts (never a bare "+" that the
@@ -290,7 +330,7 @@ section(() => {
 // 83. A restore with neither box checked restores nothing.
 section(() => {
   const src = read("backups.js");
-  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther, unreadable = 0) {").replace("export ", "");
+  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther, unreadable = 0, button = null) {").replace("export ", "");
   later(async () => {
     const run1 = async (data, settings) => {
       const calls = [];
@@ -455,6 +495,58 @@ section(() => {
   });
 });
 
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+// 88b. A theme pushed while the tray window reads its theme is the one that stays.
+section(() => {
+  later(async () => {
+    for (const file of ["tray.js", "launcher.js"]) {
+      const painted = [], handlers = {};
+      let answer;
+      const held = new Promise((resolve) => { answer = resolve; });
+      const el = { addEventListener() {}, focus() {}, setAttribute() {}, setSelectionRange() {}, value: "" };
+      const sb = run("let bootDone = false, lateFill = null, maxResults = 0, TXT = {}, prompts = [], usage = {}, lastUsed = {}; let OPENED_AT = 0;\n"
+        + extractBlock(read(file), "async function boot() {") + "\nglobalThis.boot = boot;", {
+        listen: async (name, fn) => { handlers[name] = fn; }, applyFloatTheme: (theme) => painted.push(theme),
+        invoke: (cmd) => (cmd === "current_theme" ? held : cmd === "launcher_items" ? Promise.resolve({ prompts: [] }) : Promise.resolve(null)),
+        searchEl: el, onSearchInput() {}, openMenu() {}, applyPrefill() {}, seedField() {}, render() {}, buildKeysHint() {},
+        resolveLang: () => "en", LANGS: [], compactTexts: () => ({}), MAX_RESULTS_DEFAULT: 8, document: { documentElement: {} }, window: {},
+        requestAnimationFrame: (f) => f(), setTimeout,
+      });
+      const booted = sb.boot();
+      await tick();
+      check(!!handlers["theme-changed"], `${file} listens before it reads`);
+      handlers["theme-changed"]?.({ payload: { theme: "dark", vars: {} } });
+      answer("light");
+      await booted;
+      check(painted.join() === "dark", `${file} keeps the pushed theme, got ${painted}`);
+    }
+  });
+});
+
+// 88c. A cancel while the editor saves or deletes neither closes it nor sends the old colours.
+section(() => {
+  const log = [];
+  const sb = run("let writingTheme = true, themeRestore = { theme: 'old', vars: {} }, themeDraft = {}, themeDraftStart = {};\n"
+    + extractBlock(read("theme.js"), "export function closeThemeEditor(").replace("export ", "")
+    + "\nglobalThis.close = closeThemeEditor; globalThis.done = () => { writingTheme = false; };", {
+    hideRestoringFocus: () => log.push("hide"), $: () => ({}), closeColorPop() {}, cancelThemeBroadcast() {},
+    applyTheme: () => log.push("apply"), broadcastTheme: () => log.push("send"),
+  });
+  sb.close();
+  check(log.length === 0, `nothing happens during the write, got ${log}`);
+  sb.close(false);
+  check(log.join() === "hide", `the write itself closes without a revert, got ${log}`);
+});
+
+// 88d. The settings import writes through the guard and takes the state from the guarded fetch.
+section(() => {
+  const src = read("management.js");
+  const body = src.slice(src.indexOf('EXPERT_ACTIONS["settings-import"]'), src.indexOf('EXPERT_ACTIONS["ocr-index-backfill"]'));
+  check(/await writeState\(\(\) => invoke\("apply_settings_import", \{ path \}\)\);\s*await renderGrid\(\);/.test(body), "import through writeState, then the guarded fetch");
+  check(!/get_state/.test(body), "no fetch of its own");
+});
+
 // 89. The tour help names only the route that exists: the settings dialog has no tour entry.
 section(() => {
   const src = read("helpContentEn.js") + read("helpContentDe.js");
@@ -495,6 +587,7 @@ section(() => {
       errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), failToast: (m) => log.push("toast:" + m), t: (k) => k,
       offerClipInboxCleanup: async () => { log.push("inbox"); },
       applyFlags() {}, applyValues() {}, renderViews: () => log.push("views"), renderGrid: async () => {}, fitAllTiles() {}, renderExpert() {}, savePalette: async () => {},
+      syncFlagSwitches() {}, syncRowReset() {},
       confirmDialog: async () => true, changedKeysInGroup: () => ({}),
     });
     return { api: sb.api, log };
@@ -644,7 +737,7 @@ section(() => {
 // with the old target under the open picker.
 section(() => {
   const src = read("capture.js");
-  const code = "let recCountdownTimer = setTimeout(() => {}, 0);\n" + extractBlock(src, "function cancelRecCountdown(") + "\n"
+  const code = "let recCountdownTimer = setTimeout(() => {}, 0), recStopping = false;\n" + extractBlock(src, "function cancelRecCountdown(") + "\n"
     + extractBlock(src, "const startOrStopRecording = async () => {")
     + ";globalThis.api = { startOrStopRecording, timer: () => recCountdownTimer };";
   const log = [];
@@ -723,7 +816,8 @@ section(() => {
   const el = (rects) => ({ getClientRects: () => Array(rects).fill({}) });
   const page = { "#input": el(1), "#grid .tile:not(.folder-tile)": el(1), "#library-btn": el(0) };
   const sb = run(extractBlock(tour, "export async function openTour(").replace("export ", ""), {
-    TOUR_STEPS: steps, tourSteps: [], tourStep: 0, tourKeydown: () => {}, renderTourStep: () => {},
+    TOUR_STEPS: steps, tourSteps: [], tourStep: 0, tourWatch: null, tourKeydown: () => {},
+    MutationObserver: class { observe() {} }, placeTourHint() {}, renderTourStep: () => {},
     $: () => ({ classList: { remove: () => {} } }),
     document: { querySelector: (s) => page[s] || null, addEventListener: () => {} },
   });

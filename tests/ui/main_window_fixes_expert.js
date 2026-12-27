@@ -327,7 +327,7 @@ section(() => {
       gridEl: { querySelector: () => null }, activeView: () => ({ id: "v1", members: [], layouts: {} }), optFlag: () => true, viewsContaining: () => [],
       layoutOf: (v) => v.layouts.k || (v.layouts.k = {}), gridKeyOf: () => "k", moveTileDom: () => true, flipRows: (box, change) => change(),
       invoke: async () => ({}), writeState: (write) => write(), errToast: () => okLog.push("toast"), assignSettings: () => okLog.push("assign"), renderGrid: async () => okLog.push("grid"),
-      folderById: () => null, saveFolder: async () => true,
+      folderById: () => null, saveFolder: async () => true, foldersOfView: () => [],
     });
     check((await sb2.placeTile("p1", 0, 0)) === true && !okLog.length, "an accepted placement stays quiet and returns true");
   });

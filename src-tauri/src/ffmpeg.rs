@@ -138,7 +138,7 @@ pub(crate) fn grant_ffmpeg_download_consent() {
 pub(crate) fn bg_op_end_state<T>(result: &Result<T, String>) -> &'static str {
     match result {
         Ok(_) => "done",
-        Err(e) if e == "cancelled" => "done",
+        Err(e) if e == "cancelled" => "cancelled",
         Err(_) => "error",
     }
 }
@@ -304,6 +304,40 @@ fn extract_entry_to(bytes: &[u8], entry_name: &str, staged: &Path) -> Result<(),
         let _ = fs::remove_file(staged);
         format!("extract: {}", e)
     })
+}
+
+// A kill or a power loss while the downloaded ffmpeg is unpacked, or while an old copy is moved
+// in, leaves up to about 100 MB under a name no later run uses again. Only those two names go,
+// never a file someone has open or one this process is writing.
+pub(crate) fn remove_cut_off_tool_files(dir: &Path) -> u32 {
+    let Ok(entries) = fs::read_dir(dir) else { return 0 };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // file_type() does not follow a link, so a link named like a copy is never followed.
+        if !is_cut_off_tool_file(&name) || !entry.file_type().is_ok_and(|t| t.is_file()) {
+            continue;
+        }
+        let path = entry.path();
+        if crate::media_files::is_unused_file(&path) && fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+// ".ffmpeg-<pid>-<stamp>.tmp" and ".migrate-<pid>-ffmpeg.exe.tmp".
+fn is_cut_off_tool_file(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".tmp") else { return false };
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let other_process = |pid: &str| number(pid) && pid.parse::<u32>().ok() != Some(std::process::id());
+    if let Some((pid, stamp)) = stem.strip_prefix(".ffmpeg-").and_then(|r| r.split_once('-')) {
+        other_process(pid) && number(stamp)
+    } else if let Some((pid, tool)) = stem.strip_prefix(".migrate-").and_then(|r| r.split_once('-')) {
+        other_process(pid) && tool == "ffmpeg.exe"
+    } else {
+        false
+    }
 }
 
 // Stage beside the destination so an interrupted write cannot leave an executable at the
@@ -475,8 +509,21 @@ pub(crate) fn cancel_recording_convert() {
 // time (as REC_CONVERT_CANCEL assumes). Keyed by path so a crop request for a superseded
 // recording (the result modal was discarded and a new recording started) is refused.
 // (recording path, crop rect as x, y, w, h)
-pub(crate) type PendingRecCrop = Option<(PathBuf, (u32, u32, u32, u32))>;
-pub(crate) static PENDING_REC_CROP: Mutex<PendingRecCrop> = Mutex::new(None);
+pub(crate) type PendingRecCrop = Vec<(PathBuf, (u32, u32, u32, u32))>;
+pub(crate) static PENDING_REC_CROP: Mutex<PendingRecCrop> = Mutex::new(Vec::new());
+// Results wait behind an open result dialog, so several takes can owe a crop at once; a take that
+// was saved or discarded without one leaves its entry behind, so only the newest are kept.
+const PENDING_REC_CROPS_KEPT: usize = 32;
+
+// Notes what the take at `path` owes, or that it owes nothing.
+pub(crate) fn owe_crop(pending: &mut PendingRecCrop, path: &Path, rect: Option<(u32, u32, u32, u32)>) {
+    pending.retain(|(p, _)| p != path);
+    if let Some(rect) = rect {
+        pending.push((path.to_path_buf(), rect));
+        let old = pending.len().saturating_sub(PENDING_REC_CROPS_KEPT);
+        pending.drain(..old);
+    }
+}
 pub(crate) static REC_CROP_CANCEL: AtomicBool = AtomicBool::new(false);
 
 // Every part a "finish and continue" chain has closed, oldest first. Read when the recording
@@ -540,10 +587,18 @@ pub(crate) async fn crop_recording_to_used_area(app: AppHandle, path: String) ->
 }
 
 // The crop still owed to `src`: the take's own (keyed by its path) or an earlier part's.
-pub(crate) fn pending_crop_rect(pending: &PendingRecCrop, parts: &[RecordingPartInfo], src: &Path) -> Option<(u32, u32, u32, u32)> {
-    match pending {
-        Some((p, rect)) if p == src => Some(*rect),
-        _ => parts.iter().find(|part| Path::new(&part.path) == src).and_then(|part| part.pending_crop),
+pub(crate) fn pending_crop_rect(pending: &[(PathBuf, (u32, u32, u32, u32))], parts: &[RecordingPartInfo], src: &Path) -> Option<(u32, u32, u32, u32)> {
+    let own = pending.iter().find(|(p, _)| p == src).map(|(_, rect)| *rect);
+    own.or_else(|| parts.iter().find(|part| Path::new(&part.path) == src).and_then(|part| part.pending_crop))
+}
+
+// A part whose crop did not run: the result dialog and a quit try it again. The part stands in the
+// list of the running take, in the one of the results, or for a moment in both.
+pub(crate) fn owe_part_crop(src: &Path, rect: (u32, u32, u32, u32)) {
+    for list in [&REC_SESSION_PARTS, &REC_RESULT_PARTS] {
+        for part in list.lock().unwrap_or_else(|e| e.into_inner()).iter_mut().filter(|part| Path::new(&part.path) == src) {
+            part.pending_crop = Some(rect);
+        }
     }
 }
 
@@ -552,9 +607,7 @@ pub(crate) fn finish_crop_slot(pending: &mut PendingRecCrop, parts: &mut [Record
     if result.is_err() {
         return;
     }
-    if pending.as_ref().is_some_and(|(p, _)| p == src) {
-        *pending = None;
-    }
+    owe_crop(pending, src, None);
     for part in parts.iter_mut().filter(|part| Path::new(&part.path) == src) {
         part.pending_crop = None;
     }
@@ -580,10 +633,9 @@ pub(crate) fn crop_recording_blocking(
         "-c:a".to_string(), "copy".to_string(),
     ];
     let staged = run_ffmpeg_to_staged(ffmpeg, src, src, &[], &args, is_cancelled, &mut on_progress)?;
-    fs::rename(&staged, src).map_err(|e| {
+    rename_past_short_locks(&staged, src).map_err(|e| {
         let _ = fs::remove_file(&staged);
-        let text = e.to_string();
-        ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text)
+        io_error_json(&e)
     })?;
     Ok(src.to_string_lossy().to_string())
 }
@@ -610,7 +662,7 @@ pub(crate) async fn convert_recording(
     // recording UI must not be able to point that at an arbitrary file by naming it in src_path.
     // Confined first: asking whether a UNC path exists would already reach out to that host.
     if !is_recording_source_location(&recording_source_dirs(&app, &state), &src) {
-        return Err("source-not-allowed".to_string());
+        return Err(source_refusal_code(&own_storage_dirs(&app, &state), &src.to_string_lossy()).to_string());
     }
     if !src.is_file() {
         return Err(ffmpeg_error_json(FfmpegErrorKey::Missing, None, ""));
@@ -686,9 +738,8 @@ impl FfmpegErrorKey {
 
 // Ordered by specificity: a truncated file's log also contains generic "Invalid data" noise
 // further down, so the more precise match is tried first. Covers ffmpeg's own AVERROR text
-// (fixed English POSIX-style strings on every platform) and the std::io::Error wording Rust
-// produces for a failed spawn, wait or rename, since both reach this function from the call
-// sites below.
+// (fixed English POSIX-style strings on every platform); a std::io::Error carries the system's
+// language and goes through classify_io_error() instead.
 pub(crate) fn classify_ffmpeg_error(text: &str) -> FfmpegErrorKey {
     if text.contains("moov atom not found") {
         FfmpegErrorKey::Truncated
@@ -711,6 +762,36 @@ pub(crate) fn classify_ffmpeg_error(text: &str) -> FfmpegErrorKey {
         FfmpegErrorKey::Unreadable
     } else {
         FfmpegErrorKey::Other
+    }
+}
+
+// A failed spawn, write or rename: decided by the Windows code, since the message is written in
+// the system's language.
+pub(crate) fn classify_io_error(e: &std::io::Error) -> FfmpegErrorKey {
+    match e.raw_os_error() {
+        Some(5 | 32 | 33) => FfmpegErrorKey::Denied,
+        Some(2 | 3) => FfmpegErrorKey::Missing,
+        Some(39 | 112) => FfmpegErrorKey::NoSpace,
+        _ => classify_ffmpeg_error(&e.to_string()),
+    }
+}
+
+pub(crate) fn io_error_json(e: &std::io::Error) -> String {
+    ffmpeg_error_json(classify_io_error(e), None, &e.to_string())
+}
+
+// A virus scanner, indexer or sync client may hold a just written file for a moment. Access
+// denied, in use and locked are tried again for about five seconds; anything else is final.
+pub(crate) fn rename_past_short_locks(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match fs::rename(from, to) {
+            Err(e) if tries < 20 && matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+            done => return done,
+        }
     }
 }
 
@@ -1116,8 +1197,7 @@ pub(crate) fn write_filter_script(dst: &Path, graph: &str) -> Result<PathBuf, St
     }
     if let Err(e) = fs::write(&path, graph) {
         remove_filter_script(&path);
-        let text = e.to_string();
-        return Err(ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text));
+        return Err(io_error_json(&e));
     }
     Ok(path)
 }
@@ -1171,8 +1251,7 @@ pub(crate) fn run_ffmpeg_to_staged(
         Ok(c) => c,
         Err(e) => {
             forget_staged();
-            let text = e.to_string();
-            return Err(ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text));
+            return Err(io_error_json(&e));
         }
     };
 
@@ -1252,8 +1331,7 @@ pub(crate) fn run_ffmpeg_to_staged(
             // Forgotten from the journal, so the startup sweep would never find it: remove it here.
             forget_staged();
             let _ = fs::remove_file(&staged);
-            let text = e.to_string();
-            return Err(ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text));
+            return Err(io_error_json(&e));
         }
     };
     let stderr_text = stderr_thread.and_then(|t| t.join().ok()).unwrap_or_default();
@@ -1409,10 +1487,9 @@ pub(crate) fn convert_recording_blocking(
     // Only now, with the converted file confirmed on disk, does the real name get touched: rename
     // the staged file into place (which also replaces `src` for the mp4 + lossless case, since
     // `dst == src`), then remove the old source if it is a different file from what sits at `dst`.
-    fs::rename(&staged, &dst).map_err(|e| {
+    rename_past_short_locks(&staged, &dst).map_err(|e| {
         let _ = fs::remove_file(&staged);
-        let text = e.to_string();
-        ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text)
+        io_error_json(&e)
     })?;
     if dst != src {
         // The keep marker follows the result before the source goes.

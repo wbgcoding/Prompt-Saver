@@ -373,8 +373,7 @@ fn pick_start_dir(kind: &str) -> Option<PathBuf> {
     if let Some(dir) = last.filter(|d| d.is_dir()) {
         return Some(dir);
     }
-    let profile = std::env::var_os("USERPROFILE")?;
-    let dir = PathBuf::from(profile).join(if slot == 0 { "Pictures" } else { "Videos" });
+    let dir = media_home(if slot == 0 { MediaHome::Pictures } else { MediaHome::Videos });
     dir.is_dir().then_some(dir)
 }
 

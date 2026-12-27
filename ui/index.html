@@ -23,9 +23,9 @@
     <div class="header-actions">
       <!-- Quick grid-size control for the active view -->
       <div id="quick-grid" class="quick-grid" data-i18n-title="gridSize">
-        <input id="qg-cols" class="grid-mini" type="number" min="1" max="20" data-i18n-aria="gridSize" />
+        <input id="qg-cols" class="grid-mini" type="number" min="1" max="20" data-i18n-aria="viewGridColsAria" />
         <span class="times" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg></span>
-        <input id="qg-rows" class="grid-mini" type="number" min="1" max="20" data-i18n-aria="gridSize" />
+        <input id="qg-rows" class="grid-mini" type="number" min="1" max="20" data-i18n-aria="viewGridRowsAria" />
       </div>
       <span class="header-sep" aria-hidden="true"></span>
       <!-- Content actions: library · history -->
@@ -570,8 +570,8 @@
       <div class="modal-head">
         <h2 id="library-title" class="modal-title" data-i18n="library">Library</h2>
         <div id="library-tabs" class="lib-tabs" role="tablist">
-          <button id="library-tab-prompts" type="button" role="tab" class="lib-tab active" aria-selected="true"><span data-i18n="libraryTabItems">Prompts</span><span id="library-tab-prompts-count" class="lib-tab-count"></span></button>
-          <button id="library-tab-history" type="button" role="tab" class="lib-tab" aria-selected="false"><span data-i18n="journal">Copy history</span><span id="library-tab-history-count" class="lib-tab-count"></span></button>
+          <button id="library-tab-prompts" type="button" role="tab" aria-controls="library-panel-prompts" class="lib-tab active" aria-selected="true"><span data-i18n="libraryTabItems">Prompts</span><span id="library-tab-prompts-count" class="lib-tab-count"></span></button>
+          <button id="library-tab-history" type="button" role="tab" aria-controls="library-panel-history" class="lib-tab" aria-selected="false"><span data-i18n="journal">Copy history</span><span id="library-tab-history-count" class="lib-tab-count"></span></button>
         </div>
         <button id="journal-clear" type="button" class="head-toggle head-clear lib-history-only" data-i18n="clearHistory">Clear copy history</button>
         <span id="library-count" class="modal-count lib-prompts-only hidden"></span>
@@ -587,7 +587,7 @@
           </svg>
         </button>
       </div>
-      <div id="library-panel-prompts" class="lib-panel" role="tabpanel">
+      <div id="library-panel-prompts" class="lib-panel" role="tabpanel" aria-labelledby="library-tab-prompts">
         <div id="library-search" class="library-search">
           <div class="lib-toolbar">
             <div class="lib-q-wrap">
@@ -651,7 +651,7 @@
           <button id="lib-batch-delete" type="button" class="ghost-btn danger-btn" data-i18n="delete">Delete</button>
         </div>
       </div>
-      <div id="library-panel-history" class="lib-panel hidden" role="tabpanel">
+      <div id="library-panel-history" class="lib-panel hidden" role="tabpanel" aria-labelledby="library-tab-history">
         <div id="journal-search" class="library-search">
           <div class="journal-search-row">
             <input id="journal-q" class="modal-input" type="text" data-i18n-ph="searchHistoryPh" data-i18n-aria="searchHistoryPh" />
@@ -814,10 +814,10 @@
         </button>
       </div>
       <div class="theme-edit-body">
-        <label class="field">
-          <span data-i18n="themeEditTarget">Theme</span>
+        <div class="field">
+          <span id="theme-edit-target-label" data-i18n="themeEditTarget">Theme</span>
           <div class="hotkey-row">
-            <select id="theme-edit-target" class="modal-input"></select>
+            <select id="theme-edit-target" class="modal-input" aria-labelledby="theme-edit-target-label"></select>
             <button id="theme-edit-export" class="icon-btn hidden" type="button" data-i18n-title="themeExport" data-i18n-aria="themeExport">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0 4 4m-4-4-4 4M5 21h14"/></svg>
             </button>
@@ -825,7 +825,7 @@
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
             </button>
           </div>
-        </label>
+        </div>
         <div class="theme-edit-top">
           <label class="field">
             <span data-i18n="themeName">Name</span>
@@ -1326,7 +1326,7 @@
           <div id="whisper-path-actions" class="whisper-actions"></div>
         </div>
         <div id="whisper-move-progress" class="whisper-progress hidden">
-          <div class="whisper-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="whisper-progress-fill"></div></div>
+          <div class="whisper-progress-track" role="progressbar" data-i18n-aria="whisperMoving" aria-valuemin="0" aria-valuemax="100"><div class="whisper-progress-fill"></div></div>
           <span class="whisper-progress-text"></span>
         </div>
         <p id="whisper-models-cpu" class="modal-hint whisper-cpu hidden"></p>

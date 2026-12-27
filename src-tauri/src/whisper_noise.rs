@@ -36,8 +36,9 @@ pub(crate) fn voiced_from_probs(probs: &[f32], frame_secs: f32) -> Voiced {
 
 // The text as compared with the known lines: lower case letters and digits only, so case,
 // punctuation and spacing never matter ("Vielen Dank!" and "vielen dank" are the same).
+// Lower-casing the Turkish dotted capital I leaves a combining dot, which goes too.
 fn key(text: &str) -> String {
-    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).filter(|c| *c != '\u{307}').collect()
 }
 
 // Whether `k` is `line` once or several times in a row ("Vielen Dank. Vielen Dank.").

@@ -38,6 +38,7 @@ fn floating_source() -> String {
         include_str!("../floating_sync.rs"),
         include_str!("../floating_resize.rs"),
         include_str!("../floating_capture.rs"),
+        include_str!("../floating_display.rs"),
     ]
     .concat()
     .replace("\r\n", "\n")
@@ -86,6 +87,7 @@ fn vault_source() -> String {
 
 mod common;
 mod shots;
+mod capture_fixes;
 mod asset_scope;
 mod ffmpeg_jobs;
 mod rec_conversion;
@@ -155,6 +157,7 @@ mod backup_pack_rotation;
 mod startup_registry_two_state;
 mod db_load_flags_checks;
 mod backup_dir;
+mod backup_places;
 mod data_lock_common;
 mod data_dir_lock;
 mod row_diff_writes;

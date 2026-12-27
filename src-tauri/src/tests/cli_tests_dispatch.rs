@@ -256,3 +256,55 @@ fn a_standalone_delete_whose_row_write_fails_does_not_write_the_settings_row() {
     assert_eq!(settings_row(&conn), before, "the settings half of the change must not reach the disk alone");
     assert!(load_store_headless(tmp.path()).prompts.iter().any(|p| p.id == id), "the prompt stays");
 }
+
+// Two writing commands must not both load the store before either has written it.
+#[test]
+fn a_writing_command_waits_for_the_turn_of_another_one() {
+    let tmp = TempDir::new("write-turn");
+    ensure_test_schema(tmp.path());
+    let turn = take_write_turn(tmp.path(), std::time::Duration::ZERO).expect("free folder");
+    let dir = tmp.path().to_path_buf();
+    let second = std::thread::spawn(move || {
+        run_standalone_with(move || dir, &args(&["settings", "set", "theme", "dark", "--yes"]), Path::new("."))
+    });
+    std::thread::sleep(std::time::Duration::from_millis(700));
+    assert!(!second.is_finished(), "the command ran beside the one holding the turn");
+    drop(turn);
+    assert_eq!(second.join().unwrap(), 0);
+}
+
+// A message that brings its own line break is written as it is, so stderr is the same as the
+// running app's answer.
+#[test]
+fn a_standalone_refusal_ends_in_exactly_one_line_break() {
+    let src = include_str!("../cli_callers.rs");
+    for line in src.lines().filter(|l| l.contains("errln(")) {
+        assert!(!line.contains("\\n\""), "{line}");
+        assert!(!line.contains("locked_write_message(") && !line.contains("LEFTOVER_FILES_MESSAGE"), "{line}");
+    }
+}
+
+// A file on a share that does not answer must not be waited for with the store locked.
+#[test]
+fn a_forwarded_command_touches_its_file_without_the_store_lock() {
+    let src = include_str!("../cli_callers.rs");
+    let live = &src[src.find("async fn run_in_process_inner").unwrap()..];
+    let tail = &live[live.find("// The store lock, the command and its save").unwrap()..];
+    let lock_at = tail.find("lock(&state)").unwrap();
+    assert!(tail[..lock_at].contains("read_import("), "the import file is read before the lock");
+    for file_work in ["cmd_backup_list_at(", "cmd_export_file("] {
+        let call = tail.find(file_work).expect(file_work);
+        let branch = &tail[tail[..call].rfind("if let Cmd::").unwrap()..call];
+        assert!(branch.contains("drop(store);"), "{file_work} runs after the lock is released");
+    }
+}
+
+#[test]
+fn a_refused_always_on_top_write_is_an_error_and_keeps_the_old_value() {
+    let mut settings = crate::Settings::default();
+    let before = settings.always_on_top;
+    assert!(crate::keep_on_top_setting(&mut settings, !before, |_| false).is_err());
+    assert_eq!(settings.always_on_top, before);
+    assert!(crate::keep_on_top_setting(&mut settings, !before, |_| true).is_ok());
+    assert_eq!(settings.always_on_top, !before);
+}

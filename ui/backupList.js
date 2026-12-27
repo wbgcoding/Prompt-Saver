@@ -38,6 +38,11 @@ function backupNodes(b, when, newest, onDelete) {
     }
     name.append(age);
   } else { name.textContent = prettyStamp(b.name); }
+  if (b.foreign) {
+    const badge = document.createElement("span"); badge.className = "backup-badge"; badge.textContent = t("backupForeign");
+    badge.title = t("backupForeignTip");
+    name.append(badge);
+  }
   // What is actually in that snapshot: read from the snapshot itself, not guessed.
   const count = document.createElement("span"); count.className = "backup-count";
   count.textContent = b.prompts === null || b.prompts === undefined ? EMPTY_VALUE
@@ -93,8 +98,11 @@ function backupNodes(b, when, newest, onDelete) {
       contentLoaded = await renderBackupContent(contentBox, b.name) !== false; // a failed load retries on the next open
     }
   });
-  const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn"; restore.textContent = t("backupRestore");
-  restore.addEventListener("click", () => restoreBackup(b.name));
+  const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn btn-busyable";
+  const restoreText = document.createElement("span"); restoreText.className = "btn-label"; restoreText.textContent = t("backupRestore");
+  const restoreSpin = document.createElement("span"); restoreSpin.className = "btn-spinner"; restoreSpin.setAttribute("aria-hidden", "true");
+  restore.append(restoreText, restoreSpin);
+  restore.addEventListener("click", () => restoreBackup(b.name, undefined, 0, restore));
   const del = document.createElement("button"); del.type = "button"; del.className = "ghost-btn danger-btn"; del.textContent = t("delete");
   del.addEventListener("click", async () => {
     if (!armButton(del, t("deleteConfirmArmed"))) { setTimeout(() => disarmButton(del, t("delete")), DISARM_MS); return; }
@@ -210,7 +218,7 @@ export function fillBackupList(list, backups, reload) {
 
   const entries = backups.map((b) => ({ b, when: parseStamp(b.name), newest: false }));
   // The badge goes to the first name with a readable date.
-  const latest = entries.find((e) => e.when);
+  const latest = entries.find((e) => e.when && !e.b.foreign);
   if (latest) latest.newest = true;
   const reveal = openNewest;
   openNewest = false;

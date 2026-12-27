@@ -345,10 +345,36 @@ pub(crate) fn acquire_data_dir_lock(dir: &Path) {
 // Scheduler tick. An owner reads the lock first and gives up the folder when it names
 // another claim (after a long sleep or clock skew), never erasing the taker's lock. A
 // read-only process never writes while the owner is alive and takes over once the lock has
-// stood still for the stale limit. Returns true on that takeover: the lock is ours, but the
-// store in memory is still the one loaded before the old owner's last changes, so the
-// read-only flag stays up until reload_after_takeover() has replaced the store.
-pub(crate) fn refresh_data_dir_lock(dir: &Path) -> bool {
+// stood still for the stale limit. On that takeover the lock is ours, but the store in memory is
+// still the one loaded before the old owner's last changes, so the read-only flag stays up until
+// reload_after_takeover() has replaced the store; a reload that failed is asked for again.
+pub(crate) fn refresh_data_dir_lock(dir: &Path) -> LockTick {
+    let before = lock_view();
+    if tick_data_dir_lock(dir) {
+        LockTick::Takeover
+    } else if lock_view() != before {
+        LockTick::Changed
+    } else {
+        LockTick::Unchanged
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum LockTick {
+    Unchanged,
+    // Read-only now, or another owner than before: the windows have to say so.
+    Changed,
+    // The folder is ours and its store has to be read again.
+    Takeover,
+}
+
+// What the read-only banner shows.
+fn lock_view() -> (bool, bool, Option<String>) {
+    let host = DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    (DATA_DIR_READONLY.load(Ordering::Relaxed), newer_database(), host)
+}
+
+fn tick_data_dir_lock(dir: &Path) -> bool {
     if newer_database() {
         return false;
     }
@@ -359,8 +385,13 @@ pub(crate) fn refresh_data_dir_lock(dir: &Path) -> bool {
         let beat = DATA_DIR_LOCK_BEAT.fetch_add(1, Ordering::Relaxed) + 1;
         match refresh_owned_lock(&path, &me, beat) {
             RefreshOutcome::Lost(other) => apply_lock_outcome(LockOutcome::ReadOnly(other)),
-            RefreshOutcome::Kept if beat == 2 => remove_takeover_markers(&path),
-            _ => {}
+            RefreshOutcome::Kept => {
+                if beat == 2 {
+                    remove_takeover_markers(&path);
+                }
+                return DATA_DIR_READONLY.load(Ordering::Relaxed);
+            }
+            RefreshOutcome::Skipped => {}
         }
     } else if DATA_DIR_READONLY.load(Ordering::Relaxed) && DATA_DIR_LOCK_WATCH.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
         // The machine that held the folder may have migrated the database meanwhile. A newer
@@ -385,10 +416,12 @@ pub(crate) fn refresh_data_dir_lock(dir: &Path) -> bool {
 // Second half of a takeover: reads the folder again, replaces the stale store and its row
 // bookkeeping, and tells every window to refetch and drop the read-only banner. load_store()
 // re-resolves the lock, which names this process by now, so it is also what clears the
-// read-only flag. Should the claim not hold after all, the flag stays and the next tick tries
-// again.
+// read-only flag. Should the claim not hold after all, or the database not open just now, the
+// flag stays and the next tick tries again.
 pub(crate) fn reload_after_takeover(app: &AppHandle) {
-    swap_in_fresh_store(&app.state::<Db>(), || load_store(app));
+    if !swap_after_takeover(&app.state::<Db>(), || load_store(app)) {
+        return;
+    }
     crate::search_index::warm_up_in_background(app);
     crate::apply_capture_tools_state(app);
     refresh_after_store_swap(app);
@@ -405,6 +438,8 @@ pub(crate) fn refresh_after_store_swap(app: &AppHandle) {
     crate::rebuild_tray(app);
     crate::sync_float_windows(app);
     crate::notify_float_settings(app);
+    // The float buttons read their own prompt again: its name, text and picture may have changed.
+    let _ = app.emit("prompts-reloaded", ());
 }
 
 // Replaces the live store with what `build` reads. The build runs BEFORE the store lock is
@@ -418,6 +453,28 @@ pub(crate) fn refresh_after_store_swap(app: &AppHandle) {
 pub(crate) fn swap_in_fresh_store(db: &Db, build: impl FnOnce() -> Store) {
     let _refuse_saves = ReloadSaveBlock::raise();
     let fresh = build();
+    put_fresh_store(db, fresh);
+}
+
+// The swap of a takeover. A sync client or a virus scanner may hold the database at that moment:
+// the store in memory then stays, readable and read-only as before. False in that case.
+pub(crate) fn swap_after_takeover(db: &Db, build: impl FnOnce() -> Store) -> bool {
+    let _refuse_saves = ReloadSaveBlock::raise();
+    let host = DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let fresh = build();
+    if is_unavailable_store(&fresh) {
+        DATA_DIR_READONLY.store(true, Ordering::Relaxed);
+        let mut shown = DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner());
+        if shown.is_none() {
+            *shown = host;
+        }
+        return false;
+    }
+    put_fresh_store(db, fresh);
+    true
+}
+
+fn put_fresh_store(db: &Db, fresh: Store) {
     let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
     crate::vault::end_session_if_vault_changed(&store.settings, &fresh.settings);
     *store = fresh;

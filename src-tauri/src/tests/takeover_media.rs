@@ -49,7 +49,7 @@ fn a_failed_attachment_copy_leaves_the_current_library_as_it_was() {
 fn every_command_that_replaces_the_store_rearms_what_reads_it() {
     let takeover = source!("../data_cmds.rs");
     let body = takeover.split("pub(crate) fn takeover_apply").nth(1).unwrap().split("\n}\n").next().unwrap();
-    let steps = ["copy_media_subdirs(", "copy_live_store_files(", "*store = fresh", "rebase_live_store_media(", "rebase_edit_state(", "apply_capture_tools_state(&app)", "refresh_after_store_swap(&app)"];
+    let steps = ["copy_media_subdirs(", "copy_then_swap(", "*store = fresh", "rebase_live_store_media(", "rebase_edit_state(", "apply_capture_tools_state(&app)", "refresh_after_store_swap(&app)"];
     let at: Vec<usize> = steps.iter().map(|s| body.find(s).unwrap_or_else(|| panic!("takeover misses {s}"))).collect();
     assert!(at.windows(2).all(|w| w[0] < w[1]), "{at:?}");
     let moved = source!("../snip_data_move.rs");
@@ -155,5 +155,42 @@ fn an_adoption_brings_files_added_during_the_copy_before_it_changes_paths() {
     assert!(failed.is_err() && !changed);
     let takeover = source!("../data_cmds.rs");
     let body = body_of(&takeover, "pub(crate) fn takeover_apply");
-    assert!(body.find("copy_live_store_files(").unwrap() < body.find("late_media_then_paths(&src, &dir,").expect("late pass"));
+    assert!(body.find("copy_then_swap(").unwrap() < body.find("late_media_then_paths(&src, &dir,").expect("late pass"));
+}
+
+// A store file after data.db cannot be copied (a folder sits where its temp file goes): data.db
+// has landed by then, so the store is reloaded from it, without the old write-ahead files.
+#[test]
+fn a_half_failed_takeover_copy_still_reloads_what_landed() {
+    let (src, dst) = installed_and_portable("halfway");
+    let rows = vec![Prompt { text: "kept".to_string(), ..Default::default() }];
+    fs::write(src.join("prompts.json"), serde_json::to_string(&rows).unwrap()).unwrap();
+    fs::create_dir_all(dst.join("prompts.json.copying")).unwrap();
+    // The empty library's own database and write-ahead files.
+    Connection::open(dst.join("data.db")).unwrap().execute_batch("CREATE TABLE own(x)").unwrap();
+    fs::write(dst.join("data.db-wal"), b"").unwrap();
+    fs::write(dst.join("data.db-shm"), b"stale").unwrap();
+    let media = copy_media_subdirs(&src, &dst).unwrap();
+
+    let mut reloaded = false;
+    let (copied, swapped) = copy_then_swap(&src, &dst, &media, || {
+        reloaded = true;
+        assert!(!dst.join("data.db-wal").exists() && !dst.join("data.db-shm").exists());
+    });
+    assert!(copied.is_err(), "the second store file cannot arrive");
+    assert!(swapped && reloaded, "what landed must be reloaded");
+    assert!(media.iter().all(|f| f.exists()), "the adopted rows name these files");
+}
+
+// A copy that brings no database changes nothing and takes the attachments back.
+#[test]
+fn a_takeover_copy_that_brings_nothing_reloads_nothing() {
+    let (src, dst) = installed_and_portable("nothing");
+    fs::write(src.join("data.db"), b"not a database").unwrap();
+    let media = copy_media_subdirs(&src, &dst).unwrap();
+    assert!(!media.is_empty());
+
+    let (copied, swapped) = copy_then_swap(&src, &dst, &media, || panic!("nothing arrived"));
+    assert!(copied.is_err() && !swapped);
+    assert!(media.iter().all(|f| !f.exists()));
 }

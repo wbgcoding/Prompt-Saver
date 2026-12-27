@@ -213,7 +213,6 @@ fn reset_snip_session_state(app: &AppHandle) {
     // register a file nobody removes.
     SNIP_GEN.fetch_add(1, Ordering::SeqCst);
     remove_snip_preview();
-    SNIP_ACTIVE.store(false, Ordering::SeqCst);
     SNIP_PRESENTED.store(false, Ordering::SeqCst);
     PICK_ACTIVE.store(false, Ordering::SeqCst);
     // The frozen geometry belongs to the ended session.
@@ -225,6 +224,8 @@ fn reset_snip_session_state(app: &AppHandle) {
     if let Some(m) = app.try_state::<SnipModeState>() {
         *m.0.lock().unwrap_or_else(|e| e.into_inner()) = SnipMode::Capture;
     }
+    // Last: a new session may start from here on, and nothing above may undo what it sets.
+    SNIP_ACTIVE.store(false, Ordering::SeqCst);
 }
 
 // Hide the app's own windows (main and floating pills) around a snip so a screenshot never
@@ -233,12 +234,18 @@ fn reset_snip_session_state(app: &AppHandle) {
 pub(crate) fn hide_app_windows(app: &AppHandle) -> Vec<String> {
     let mut before: Vec<(String, bool)> = Vec::new();
     for (label, win) in app.webview_windows() {
-        if is_snip_hidden_label(&label) {
+        if snip_puts_away(&label, win.is_minimized().unwrap_or(false)) {
             before.push((label, win.is_visible().unwrap_or(true)));
             let _ = win.hide();
         }
     }
     windows_to_restore(&before)
+}
+
+// A minimised window is not in the picture, and restoring it afterwards would open it over the
+// program in use: it stays as it is.
+pub(crate) fn snip_puts_away(label: &str, minimized: bool) -> bool {
+    !minimized && is_snip_hidden_label(label)
 }
 
 // A folder window is always-on-top like a pill; an open folder would otherwise show up in

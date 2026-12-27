@@ -20,6 +20,8 @@ pub(super) struct SyncInst {
     pub(super) db: Mutex<Store>,
     pub(super) dirty: AtomicBool,
     pub(super) replaced: Mutex<Vec<String>>,
+    /// Retries of the queued write and seconds spent waiting for the first read.
+    retry: Mutex<(u32, u64)>,
     refreshes: Mutex<Vec<(bool, Vec<String>)>>,
 }
 
@@ -66,15 +68,16 @@ impl SyncInst {
             db: Mutex::new(store),
             dirty: AtomicBool::new(false),
             replaced: Mutex::new(Vec::new()),
+            retry: Mutex::new((0, 0)),
             refreshes: Mutex::new(Vec::new()),
         }
     }
 
     // Runs `f` as this instance: every sync call inside sees this instance's memory and clock.
     pub(super) fn run<R>(&self, f: impl FnOnce() -> R) -> R {
-        SYNC_STATE_TEST.with(|c| c.set(Some(self.state)));
+        let outer = SYNC_STATE_TEST.with(|c| c.replace(Some(self.state)));
         let out = f();
-        SYNC_STATE_TEST.with(|c| c.set(None));
+        SYNC_STATE_TEST.with(|c| c.set(outer));
         out
     }
 
@@ -144,9 +147,12 @@ impl SyncInst {
         self.poll(dir);
         if self.dirty.swap(false, Ordering::SeqCst) {
             let failed = self.flush(dir);
-            if failed > 0 {
-                // A failed write is tried again with the next round.
+            // Tried again with the next round, as often as the app tries.
+            let (retries, waited) = &mut *self.retry.lock().unwrap();
+            if sync_write_again(failed, false, retries, waited) {
                 self.dirty.store(true, Ordering::SeqCst);
+            } else {
+                *retries = 0;
             }
         }
     }
@@ -185,12 +191,9 @@ impl SyncInst {
 
     // The user restores a prompt from the trash.
     pub(super) fn restore(&self, id: &str) {
-        let mut s = self.lock();
-        let pos = s.trash.iter().position(|p| p.id == id).unwrap_or_else(|| panic!("{}: no trashed prompt {id}", self.name));
-        let mut p = s.trash.remove(pos);
-        p.trashed_at = 0;
-        s.prompts.push(p);
-        drop(s);
+        // Inside `run`: the note to take the delete marker back carries this instance's clock.
+        self.run(|| restore_trashed_core(&mut self.lock(), id, |_| true))
+            .unwrap_or_else(|e| panic!("{}: no restore of {id}: {e}", self.name));
         self.dirty.store(true, Ordering::SeqCst);
     }
 
@@ -456,10 +459,11 @@ pub(super) fn leftover_of(rig: &Rig, id: &str) -> PathBuf {
 
 // ---- an owed delete marker outlives the prompt's purge ----
 
-// What purging the trashed prompt does to the library (see purge_ids): the row goes, the settings
-// keep what they hold.
+// Purging the trashed prompt as the app does, with a write that goes through and an empty history.
 pub(super) fn purge_from_trash(inst: &SyncInst, id: &str) {
-    inst.lock().trash.retain(|p| p.id != id);
+    let history = Connection::open_in_memory().unwrap();
+    assert!(db_conn_init_schema(&history));
+    purge_core(&mut inst.lock(), &[id.to_string()], |_, _| true, || Some(&history)).unwrap();
 }
 
 // ---- Reads and writes that fail without the file being gone ----

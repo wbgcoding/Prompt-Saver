@@ -79,7 +79,7 @@ fn html_on_clipboard() -> bool {
 #[cfg(windows)]
 #[test]
 #[ignore = "writes the real clipboard; run on the VM with --ignored"]
-fn a_markdown_copy_puts_text_and_html_on_the_clipboard() {
+fn real_clipboard_a_markdown_copy_puts_text_and_html_on_the_clipboard() {
     let _guard = CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let text = "## Plan\n\n- **first** step";
     assert!(write_text(text, single_write(text, false)));
@@ -91,7 +91,7 @@ fn a_markdown_copy_puts_text_and_html_on_the_clipboard() {
 #[cfg(windows)]
 #[test]
 #[ignore = "writes the real clipboard; run on the VM with --ignored"]
-fn a_plain_copy_puts_text_only_on_the_clipboard() {
+fn real_clipboard_a_plain_copy_puts_text_only_on_the_clipboard() {
     let _guard = CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let text = "nothing to render here";
     assert!(write_text(text, single_write(text, false)));
@@ -123,4 +123,25 @@ fn a_chain_keeps_an_empty_paragraph_between_its_prompts() {
 fn a_chain_without_markdown_stays_text_only() {
     let parts = vec!["first".to_string(), "second".to_string()];
     assert_eq!(chain_html(&parts), None);
+}
+
+#[test]
+fn a_blank_line_between_items_keeps_one_numbered_list() {
+    let html = markdown_to_html("1. a\n\n2. b\n\n   more\n3. c").unwrap();
+    assert_eq!(html, "<ol><li>a</li><li>b<br>more</li><li>c</li></ol>");
+    assert_eq!(markdown_to_html("- a\n\ntext").unwrap(), "<ul><li>a</li></ul><p>text</p>");
+    assert_eq!(markdown_to_html("5. x\n6. y").unwrap(), "<ol start=\"5\"><li>x</li><li>y</li></ol>");
+}
+
+#[test]
+fn a_fence_with_a_title_ends_at_its_closing_fence() {
+    let html = markdown_to_html("```js title\n# a\n```\ntext").unwrap();
+    assert_eq!(html, "<pre><code># a</code></pre><p>text</p>");
+}
+
+#[test]
+fn a_marker_beside_a_space_is_plain_text() {
+    assert_eq!(markdown_to_html("2 * 3 * 4"), None);
+    assert_eq!(markdown_to_html("*.js and *.ts"), None);
+    assert_eq!(markdown_to_html("2 * 3 and *four*").unwrap(), "<p>2 * 3 and <em>four</em></p>");
 }

@@ -208,8 +208,15 @@ function sendTail() {
   clearTimeout(tailTimer);
   invoke("tray_launcher_prefill", { query: searchEl.value }).catch(() => {}).then(close);
 }
-function onSearchInput() {
-  if (handover) return;
+// Escape while the launcher is still coming up takes that launcher down again.
+function cancelHandover() {
+  tailSent = true;
+  clearTimeout(tailTimer);
+  handover.then(() => invoke("launcher_close")).catch(() => {});
+}
+function onSearchInput(e) {
+  // A half-composed input method text is not passed on; compositionend hands over the whole word.
+  if (handover || e?.isComposing) return;
   handover = invoke("tray_open_launcher", { query: searchEl.value }).catch(() => {});
   tailTimer = setTimeout(sendTail, HANDOFF_MAX_MS);
 }
@@ -222,6 +229,7 @@ document.addEventListener("keydown", (e) => {
   if (handover && (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp")) return;
   if (e.key === "Escape") {
     e.preventDefault();
+    if (handover) cancelHandover();
     close();
   } else if (e.key === "ArrowDown") {
     e.preventDefault();
@@ -290,13 +298,15 @@ async function openMenu() {
 }
 
 async function boot() {
+  let pushed = false; // a change that arrives while the answers are on their way is newer
+  await listen("theme-changed", (e) => { pushed = true; applyFloatTheme(e.payload?.theme, e.payload?.vars); });
   const [theme, themeVars] = await Promise.all([
     invoke("current_theme").catch(() => null),
     invoke("theme_vars").catch(() => ({})),
   ]);
-  applyFloatTheme(theme, themeVars);
-  listen("theme-changed", (e) => applyFloatTheme(e.payload?.theme, e.payload?.vars));
+  if (!pushed) applyFloatTheme(theme, themeVars);
   searchEl.addEventListener("input", onSearchInput);
+  searchEl.addEventListener("compositionend", onSearchInput);
   await listen("tray-open", openMenu);
   openMenu(); // an open that arrived while this page was still loading
 }

@@ -59,7 +59,7 @@ The settings window holds the everyday choices; everything optional lives in the
 5. System: the About window, the update check and automatic updates.
 6. A portable copy always quits when closed instead of going to the background.
 
-Every change applies at once, with no save button. "Automatic" as the language follows Windows and falls back to English. "Reset settings" puts the settings back to their defaults and keeps the tiles; longer keep times, larger history and backup limits, your own color themes, speech models and the sync folder stay. "Delete all data" removes prompts, history and trash and asks first; settings stay.
+Every change applies at once, with no save button. "Automatic" as the language follows Windows and falls back to English. "Reset settings" puts the settings back to their defaults and keeps the tiles; longer keep times, larger history and backup limits, your own color themes, speech models and the sync folder stay. "Delete all data" removes prompts, history and trash and asks first; settings stay. A safety backup is made before, so the library stays in the backup folder until you delete it there.
 
 ### Introduction tour
 
@@ -153,7 +153,7 @@ This section answers the questions that come up most often.
 1. "My screenshot came out empty": screen-capture exclusion is intended; if unwanted, switch on the screenshots option in the expert menu.
 2. "The app will not start": it needs the Microsoft WebView2 runtime, offered automatically by the installer.
 3. "I cannot find a setting": the expert menu's search box scans every tab at once.
-4. "A hotkey does not do anything": another app may already hold that combination; the editor explains why.
+4. "A hotkey does not do anything": another app may already hold that combination, which Prompt Saver then names, keeps stored and retries every minute.
 
 ## Features
 
@@ -165,7 +165,7 @@ Copying is the sequence between clicking a tile and its text landing on the clip
 2. If auto-paste is switched on (off by default), click again quickly or press Enter to also paste.
 3. If "Drag prompt into another app" is switched on (off by default), Alt-drag a tile onto another window to drop its text directly, with no clipboard round-trip.
 
-Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; "Start chain here" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps; Ctrl+V in the app window ends it.
+Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; "Start chain here" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps. Ctrl+V in the app window ends a chain started from the tile menu; one started with the chain button only while "Chain: stays on after copying" is off.
 
 **Settings**
 
@@ -629,7 +629,7 @@ Copy history logs what was copied and when, in the app and, if switched on, in o
 3. A time range narrows the recently copied list to today or the last 7 or 30 days.
 4. Delete a single row, or clear the whole copy history.
 
-Copy history older than the retention setting is dropped automatically (30 days for a new install, adjustable, 0 keeps everything). The copy history is one list. The sort field switches between Newest first, Oldest first, Most used (top 20) and Grouped by prompt. Grouped shows one row per prompt (its most recent copy) instead of every event.
+Copy history older than the retention setting is dropped automatically (30 days for a new install, adjustable, 0 sets no time limit). Apart from that, only the newest entries are kept: 100 by default, set under "Copy history entries". The copy history is one list. The sort field switches between Newest first, Oldest first, Most used (top 20) and Grouped by prompt. Grouped shows one row per prompt (its most recent copy) instead of every event.
 
 **Settings**
 
@@ -703,7 +703,7 @@ A confidential prompt keeps its text encrypted with a vault password that only y
 4. Later, enter the password to view or copy those prompts.
 5. They lock again after 15 minutes (adjustable, 0 keeps them open until you quit).
 
-The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: "Unlock with recovery file" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. "Renew vault key" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. A JSON export containing confidential prompts asks whether to keep them encrypted or leave them out; CSV and TXT always leave them out. They are never written to the sync folder and never get an editor draft.
+The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: "Unlock with recovery file" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. "Renew vault key" in the backup manager seals everything again with a new key and recovery file, so only your password (a new one if the old one was too short) and the new file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. A JSON export containing confidential prompts asks whether to keep them encrypted or leave them out; CSV and TXT always leave them out. They are never written to the sync folder and never get an editor draft.
 
 **Settings**
 
@@ -792,7 +792,7 @@ A CSV, TXT or JSON export covers the prompts alone; a full backup file also hold
 5. Confirm to actually import, or cancel and nothing changes.
 6. Import → "From folder…" in Settings turns a folder of .md or .txt files into tiles, one per file, after a preview with a checkbox per file.
 
-CSV, TXT and JSON all carry each prompt's name, rotation texts, tags, note, color and picture; an attached file is kept only as its path. Only JSON also keeps favorites and confidential prompts. Hotkeys, layout and settings are in none of the three; use a full backup for those. An import reads the format from the file extension. A folder import only reads: nothing is moved or deleted. The file name becomes the name, each sub-folder becomes a tag, and an unreadable file is grayed out with the reason.
+CSV, TXT and JSON all carry each prompt's name, rotation texts, tags, note, color and picture; an attached file is kept only as its path. Only JSON also keeps favorites and confidential prompts. Hotkeys, layout and settings are in none of the three; use a full backup for those. Fill-in and choice placeholders are written with the value typed last, else their default, else nothing; automatic ones such as {?@date} stay as they are. Only a full backup keeps your placeholders. An import reads the format from the file extension. A folder import only reads: nothing is moved or deleted. The file name becomes the name, each sub-folder becomes a tag, and an unreadable file is grayed out with the reason.
 
 **Settings**
 
@@ -869,7 +869,7 @@ Data maintenance gathers housekeeping tools in the expert menu.
 1. Open Expert menu → System & data → Data & maintenance.
 2. From there, open the trash, export or import the settings alone, or open "Recent messages".
 
-"Recent messages" keeps a short list of error messages that flashed by, with time and place; copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on.
+"Recent messages" keeps a short list of error messages that flashed by, each with its time; the copied list also names the place. Copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on. After deleting everything, the library stays in the backup folder until you delete it there.
 
 **Settings**
 
@@ -930,7 +930,7 @@ Das Einstellungsfenster enthält die alltäglichen Entscheidungen; alles Optiona
 5. System: das Info-Fenster, die Update-Suche und automatische Updates.
 6. Eine portable Kopie beendet sich beim Schließen immer, statt im Hintergrund weiterzulaufen.
 
-Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. „Einstellungen zurücksetzen“ stellt die Einstellungen auf die Vorgabe zurück und behält die Kacheln. Längere Aufbewahrungszeiten, größere Grenzen für Verlauf und Sicherungen, eigene Farbdesigns, Sprachmodelle und der Sync-Ordner bleiben. „Alle Daten löschen“ entfernt Prompts, Verlauf und Papierkorb und fragt vorher nach; die Einstellungen bleiben.
+Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. „Einstellungen zurücksetzen“ stellt die Einstellungen auf die Vorgabe zurück und behält die Kacheln. Längere Aufbewahrungszeiten, größere Grenzen für Verlauf und Sicherungen, eigene Farbdesigns, Sprachmodelle und der Sync-Ordner bleiben. „Alle Daten löschen“ entfernt Prompts, Verlauf und Papierkorb und fragt vorher nach; die Einstellungen bleiben. Vorher wird eine Sicherung angelegt, die Bibliothek bleibt also im Sicherungsordner, bis du sie dort löschst.
 
 #### Einführung
 
@@ -1024,7 +1024,7 @@ Dieser Abschnitt beantwortet die am häufigsten auftauchenden Fragen.
 1. „Mein Screenshot ist leer“: Der Aufnahme-Ausschluss ist gewollt; wenn du ihn nicht willst, schalte im Expertenmenü die Screenshot-Option ein.
 2. „Die App startet nicht“: sie benötigt die Microsoft-WebView2-Laufzeit, vom Installer automatisch angeboten.
 3. „Ich finde eine Einstellung nicht“: das Suchfeld im Expertenmenü durchsucht alle Tabs auf einmal.
-4. „Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; der Editor erklärt, warum.
+4. „Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; Prompt Saver nennt sie dir und versucht es jede Minute wieder.
 
 ### Funktionen
 
@@ -1036,7 +1036,7 @@ Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ih
 2. Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).
 3. Ist „Prompt in eine andere App ziehen“ eingeschaltet (standardmäßig aus), legt Alt-Ziehen einer Kachel auf ein anderes Fenster ihren Text direkt dort ab.
 
-Eine Kette fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet sie, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.
+Eine Kette fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet sie, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App. Strg+V im App-Fenster beendet eine Kette aus dem Kachelmenü; eine mit dem Ketten-Button gestartete nur, wenn „Kette: bleibt nach dem Kopieren aktiv“ ausgeschaltet ist.
 
 **Einstellungen**
 
@@ -1188,12 +1188,12 @@ Eine neue Installation erkennt Sprache mit einem lokalen Whisper-Modell, es verl
 
 Texterkennung und Windows-Spracherkennung verwenden Windows' eigene Sprachpakete und denselben Installationsdialog. Jede braucht ihr eigenes Paket; das lokale Whisper-Modell braucht keines.
 
-1. Die Sprache im Expertenmenü unter „Sprache der Texterkennung“ oder „Sprache der Spracheingabe“ wählen; die Listen zeigen die Pakete.
+1. Die Sprache im Expertenmenü unter „Sprache der Texterkennung“ oder „Sprache der Spracheingabe“ wählen; die Listen zeigen die installierten Pakete.
 2. Ohne installiertes Paket bietet die Texterkennung den Installationsdialog in einer Meldung an, die Windows-Spracherkennung öffnet ihn direkt.
 3. Zum Installieren eines Pakets sind Administratorrechte erforderlich: Windows fragt einmal über den eigenen Bestätigungsdialog danach.
 4. „Sprachen der Texterkennung verwalten…“ oder „Windows-Sprachpakete verwalten…“ unter dem Sprach-Dropdown im Expertenmenü öffnet diesen Dialog erneut.
 
-Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und kennzeichnet es, ohne sofort zur Neuinstallation aufzufordern. Mit „Später“ im Hinweis schiebst du ihn um eine Woche auf.
+Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und meldet es, ohne selbst neu zu installieren. Mit „Später“ im Hinweis schiebst du ihn um eine Woche auf.
 
 ### Aufnehmen
 
@@ -1503,7 +1503,7 @@ Der Kopierverlauf protokolliert, was wann kopiert wurde, in der App und, wenn ei
 3. Ein Zeitraum grenzt die zuletzt kopierten Einträge auf heute oder die letzten 7 oder 30 Tage ein.
 4. Eine einzelne Zeile löschen oder den gesamten Kopierverlauf leeren.
 
-Älterer Kopierverlauf als die Aufbewahrungs-Einstellung wird automatisch gelöscht (bei einer neuen Installation 30 Tage, einstellbar, 0 behält alles). Der Kopierverlauf ist eine Liste. Das Sortierfeld wechselt zwischen Neueste zuerst, Älteste zuerst, Am häufigsten (die 20 häufigsten) und Nach Prompt gruppiert. Gruppiert zeigt eine Zeile pro Prompt (ihre letzte Kopie) statt jedes einzelnen Ereignisses.
+Älterer Kopierverlauf als die Aufbewahrungs-Einstellung wird automatisch gelöscht (bei einer neuen Installation 30 Tage, einstellbar, 0 setzt keine Zeitgrenze). Unabhängig davon bleiben nur die neuesten Einträge: standardmäßig 100, einstellbar unter „Einträge im Kopierverlauf“. Der Kopierverlauf ist eine Liste. Das Sortierfeld wechselt zwischen Neueste zuerst, Älteste zuerst, Am häufigsten (die 20 häufigsten) und Nach Prompt gruppiert. Gruppiert zeigt eine Zeile pro Prompt (ihre letzte Kopie) statt jedes einzelnen Ereignisses.
 
 **Einstellungen**
 
@@ -1577,7 +1577,7 @@ Ein vertraulicher Prompt hält seinen Text verschlüsselt, mit einem Tresor-Pass
 4. Danach das Passwort eingeben, um diese Prompts zu sehen oder zu kopieren.
 5. Nach 15 Minuten werden sie wieder gesperrt (einstellbar, 0 lässt sie bis zum Beenden offen).
 
-Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit auf der Seite „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ auf der Seite „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein JSON-Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden; CSV und TXT lassen sie immer weg. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.
+Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit auf der Seite „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ auf der Seite „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch dein Passwort (ein neues, falls das alte zu kurz war) und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein JSON-Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden; CSV und TXT lassen sie immer weg. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.
 
 **Einstellungen**
 
@@ -1669,7 +1669,7 @@ Ein CSV-, TXT- oder JSON-Export enthält nur die Prompts; eine vollständige Sic
 6. „Importieren“ → „Aus Ordner…“ in den Einstellungen macht aus einem Ordner mit .md- oder .txt-Dateien Kacheln, eine pro Datei.
 7. Vorher zeigt eine Vorschau jede Datei mit einem Häkchen.
 
-CSV, TXT und JSON enthalten je Prompt Name, Rotationstexte, Tags, Notiz, Farbe und Bild; eine angehängte Datei steht nur als Pfad darin. Nur JSON behält auch Favoriten und vertrauliche Prompts. Tastenkürzel, Layout und Einstellungen stecken in keinem der drei; dafür brauchst du eine vollständige Sicherung. Der Import erkennt das Format an der Dateiendung. Ein Ordner-Import liest nur: Nichts wird verschoben oder gelöscht. Der Dateiname wird zum Namen, jeder Unterordner zum Tag, und eine unlesbare Datei erscheint ausgegraut mit dem Grund.
+CSV, TXT und JSON enthalten je Prompt Name, Rotationstexte, Tags, Notiz, Farbe und Bild; eine angehängte Datei steht nur als Pfad darin. Nur JSON behält auch Favoriten und vertrauliche Prompts. Tastenkürzel, Layout und Einstellungen stecken in keinem der drei; dafür brauchst du eine vollständige Sicherung. Ausfüll- und Auswahl-Platzhalter stehen mit dem zuletzt eingegebenen Wert darin, sonst mit ihrem Standardwert, sonst leer; automatische wie {?@date} bleiben stehen. Nur eine vollständige Sicherung behält deine Platzhalter. Der Import erkennt das Format an der Dateiendung. Ein Ordner-Import liest nur: Nichts wird verschoben oder gelöscht. Der Dateiname wird zum Namen, jeder Unterordner zum Tag, und eine unlesbare Datei erscheint ausgegraut mit dem Grund.
 
 **Einstellungen**
 
@@ -1746,7 +1746,7 @@ Die Datenwartung bündelt Wartungswerkzeuge im Expertenmenü.
 1. Im Expertenmenü unter System & Daten die Gruppe Daten & Wartung öffnen.
 2. Von dort den Papierkorb öffnen, nur die Einstellungen exportieren oder importieren, oder „Letzte Meldungen“ öffnen.
 
-„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll.
+„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, jeweils mit Zeit; die kopierte Liste nennt auch den Ort. Die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll. Nach dem Löschen aller Daten bleibt die Bibliothek im Sicherungsordner, bis du sie dort löschst.
 
 **Einstellungen**
 

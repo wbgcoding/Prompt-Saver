@@ -49,10 +49,9 @@ def lower_priority():
 # Commands in the table that are no pass/fail gate.
 SKIP = {
     "python tests/vm/cdp.py list": "VM helper, needs the test VM",
-    "python tests/contrast_check.py": "known findings, not part of the suite",
 }
 SLOW = ("smoke_test.py", "perf_hot_paths.py", "tests/layout/", "expert_rows_test.py",
-        "select_picker_test.py", "minor_layout_test.py")
+        "select_picker_test.py", "minor_layout_test.py", "backup_page_test.py", "contrast_check.py")
 
 
 GROUPS = ("logic", "ui", "integration")
@@ -90,7 +89,21 @@ def run(cmd):
         code, out = p.returncode, (p.stdout + p.stderr)
     except subprocess.TimeoutExpired:
         code, out = 124, "timeout after 1800 s"
+    if code == 0 and cmd.startswith("node ") and not out.strip():
+        # Node exits 0 without a word when a check waits on something that never settles.
+        code, out = 1, "FAIL: ended without a verdict"
     return cmd, code, time.time() - t0, out
+
+
+def verdict(result):
+    """ok, FAIL, or skip for a suite that left out its work (no browser, no release build)."""
+    if result[1] != 0:
+        return "FAIL"
+    return "skip" if re.search(r"^SKIP\b", result[3], re.M) else "ok"
+
+
+def show(result):
+    print(f"{verdict(result):<5}{result[2]:6.1f}s  {result[0]}", flush=True)
 
 
 def failure_summary(out):
@@ -131,6 +144,8 @@ def main():
             and (not want or group_of[c] in want)]
     if args.quick:
         cmds = [c for c in cmds if not any(s in c for s in SLOW)]
+    if not cmds:
+        sys.exit("no suite matches this choice")
     node = [c for c in cmds if c.startswith("node ")]
     py = [c for c in cmds if not c.startswith("node ")]
 
@@ -138,11 +153,11 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=JOBS) as pool:
         for r in pool.map(run, node):
             results.append(r)
-            print(("ok   " if r[1] == 0 else "FAIL ") + f"{r[2]:6.1f}s  {r[0]}", flush=True)
+            show(r)
     for c in py:
         r = run(c)
         results.append(r)
-        print(("ok   " if r[1] == 0 else "FAIL ") + f"{r[2]:6.1f}s  {r[0]}", flush=True)
+        show(r)
 
     failed = [r for r in results if r[1] != 0]
     for cmd, code, _, out in failed:
@@ -152,7 +167,11 @@ def main():
     print("\nslowest: " + ", ".join(f"{r[0].split('/')[-1]} {r[2]:.0f}s" for r in slow))
     per = ", ".join(f"{g} {n}" for g in GROUPS
                     if (n := sum(1 for r in results if group_of[r[0]] == g)))
-    print(f"\n{len(results) - len(failed)}/{len(results)} passed ({per}), {len(SKIP)} skipped")
+    skipped = [r[0] for r in results if verdict(r) == "skip"]
+    if skipped:
+        print("\nskipped, nothing proven: " + ", ".join(skipped))
+    print(f"\n{len(results) - len(failed) - len(skipped)}/{len(results)} passed ({per}), "
+          f"{len(skipped)} skipped, {len(SKIP)} not part of the run")
     return 1 if failed else 0
 
 

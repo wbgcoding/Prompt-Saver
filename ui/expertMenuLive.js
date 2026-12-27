@@ -57,7 +57,9 @@ function takeCameraList(list) {
   const texts = settings.ui_texts || {};
   const wanted = texts.cameraDevice || "";
   const known = texts.cameraDeviceName || storedCameras().find((d) => d.id === wanted)?.name || "";
-  const found = findDevice(cameras, wanted, known);
+  const match = findDevice(cameras, wanted, known);
+  // A match only without the Windows number may be a twin of the chosen one: nothing is stored.
+  const found = match && (match.id === wanted || match.name === known) ? match : null;
   if (found && found.id !== wanted) persistUiText("cameraDevice", found.id);
   const name = found?.name || known;
   if (wanted && name && name !== texts.cameraDeviceName) persistUiText("cameraDeviceName", name);
@@ -240,8 +242,8 @@ export function renderPersistBanner() {
 
 // ---- Data folder lock -----------------------------------------------------
 // Whether another machine's fresh lock on the data folder makes this process read-only, and
-// which machine. Decided once at load (or right after set_data_dir points at a new folder);
-// nothing changes it mid-session, so a poll at those two moments is enough.
+// which machine. Asked at load and after set_data_dir points at a new folder; a change in
+// between (a takeover after a long sleep) arrives as "data-dir-lock-changed".
 const writableDataDirStatus = { readOnly: false, otherHost: null, unreachableDir: null, newerDatabase: false };
 export let dataDirLockStatus = writableDataDirStatus;
 export async function refreshDataDirLock() {
@@ -366,6 +368,7 @@ export const EXPERT_COLORS = {
 export let videoFolderInfo = null;
 export let videoFolderInfoDir = null;
 export let videoFolderGen = 0;
+export function forgetVideoFolderInfo() { videoFolderInfoDir = null; }
 export function refreshVideoFolderInfo(dir) {
   videoFolderInfoDir = dir;
   videoFolderInfo = null; // the numbers on screen belong to the folder just left

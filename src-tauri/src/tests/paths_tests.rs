@@ -667,3 +667,10 @@ fn a_network_spelling_is_compared_to_the_default_folder_by_text() {
     assert_eq!(accept_dir_setting(r"\\nas\share\elsewhere", default, "screenshot"), Err("dir-not-picked".to_string()));
     assert_eq!(accept_dir_setting(r"\\evil\x", Path::new(r"C:\x"), "screenshot"), Err("dir-not-picked".to_string()));
 }
+
+#[test]
+fn a_local_refusal_has_its_own_code() {
+    assert_eq!(source_refusal_code(&[], r"\\host\share\a.png"), "source-not-allowed");
+    assert_eq!(source_refusal_code(&[], r"C:\data\data.db"), "source-not-picked");
+    assert!(source!("../../../ui/errors.js").contains("\"source-not-picked\": \"errSourceNotPicked\""));
+}

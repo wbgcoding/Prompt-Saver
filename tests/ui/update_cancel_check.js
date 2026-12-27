@@ -4,7 +4,7 @@
 // Run:  node tests/ui/update_cancel_check.js      Exit: 0 = clean, 1 = problems.
 const { read, problems, check, pending, later, run } = require("./main_window_fixes_lib.js");
 
-const source = read("about.js").replace(/^import .*$/gm, "").replace("export function bindAbout", "function bindAbout");
+const source = read("about.js").replace(/^import .*$/gm, "").replace(/^export /gm, "");
 
 function element() {
   const on = {}, classes = new Set();
@@ -27,7 +27,7 @@ function dialog() {
   const $ = (id) => (els[id] ??= element());
   const sb = run(source + "\nglobalThis.bound = bindAbout();", {
     $, LANG: "en", appVersion: "1.0.0", settings: {}, document: { createElement: element },
-    rememberOpener() {}, hideRestoringFocus() {}, setStatusText() {}, unroll() {}, t: (k) => k,
+    rememberOpener() {}, hideRestoringFocus: (el) => el.classList.add("hidden"), setStatusText() {}, unroll() {}, t: (k) => k,
     toast: (text) => { toasts.push(text); }, errToast: (e) => { toasts.push(String(e)); },
     listen: (name, fn) => { events[name] = fn; },
     invoke: (cmd, args) => {
