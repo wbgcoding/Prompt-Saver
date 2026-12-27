@@ -10,6 +10,9 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Pinned searches**: renaming or merging a tag carries the pins along, and a pin whose tag is gone finds nothing instead of listing everything.
+- **Batch selection**: the library bar says how many selected prompts are not in the list right now.
+- **Batch colour**: a free colour goes to the prompts that were selected when it was picked, also after leaving the selection right away.
 - **Copy history thumbnails**: every row of a prompt with a picture or video keeps its thumbnail, not only the last one.
 - **Copy history refresh**: an open history shows a copy made by hotkey, floating button, tray or grid right away.
 - **Copy history counts**: "Most used" counts the prompts it lists, and a search or filter without hits says so instead of "Nothing copied yet".

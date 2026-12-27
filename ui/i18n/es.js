@@ -1503,6 +1503,7 @@ export default {
     selectAll: "Todos",
     selectNone: "Ninguno",
     selectedCount: "{n} seleccionados",
+    selectedCountHidden: "{n} seleccionados, {h} fuera de la lista",
     batchColor: "Establecer color",
     colorNone: "Sin color",
     colorMore: "Más colores",

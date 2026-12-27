@@ -1503,6 +1503,7 @@ export default {
     selectAll: "Toate",
     selectNone: "Niciuna",
     selectedCount: "{n} selectate",
+    selectedCountHidden: "{n} selectate, {h} în afara listei",
     batchColor: "Setează culoarea",
     colorNone: "Fără culoare",
     colorMore: "Mai multe culori",

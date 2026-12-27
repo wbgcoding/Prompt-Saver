@@ -1503,6 +1503,7 @@ export default {
     selectAll: "Tümü",
     selectNone: "Hiçbiri",
     selectedCount: "{n} seçildi",
+    selectedCountHidden: "{n} seçili, {h} listede değil",
     batchColor: "Renk ayarla",
     colorNone: "Renk yok",
     colorMore: "Daha fazla renk",

@@ -1503,6 +1503,7 @@ export default {
     selectAll: "Alle",
     selectNone: "Geen",
     selectedCount: "{n} geselecteerd",
+    selectedCountHidden: "{n} geselecteerd, {h} niet in de lijst",
     batchColor: "Kleur instellen",
     colorNone: "Geen kleur",
     colorMore: "Meer kleuren",

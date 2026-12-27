@@ -1503,6 +1503,7 @@ export default {
     selectAll: "すべて",
     selectNone: "なし",
     selectedCount: "{n} 件選択",
+    selectedCountHidden: "{n} 件選択中、{h} 件は一覧にありません",
     batchColor: "色を設定",
     colorNone: "色なし",
     colorMore: "その他の色",

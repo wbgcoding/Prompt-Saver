@@ -142,6 +142,23 @@ export function forgetPinned(entry) {
   pinSave(pinStored().filter((x) => pinKey(x) !== pinKey(e)));
 }
 
+// A renamed or merged tag keeps its pins: the key in them is rewritten. Returns the way back for
+// an undo; pins added or removed since stay as they are.
+export function retagPins(from, into) {
+  const [a, b] = [from, into].map((x) => String(x).trim().toLowerCase());
+  const before = pinStored();
+  if (a === b || !before.some((e) => e.tags.includes(a))) return () => {};
+  const after = before.map((e) => pinNorm({ ...e, tags: e.tags.map((x) => (x === a ? b : x)) }));
+  pinSave(after);
+  const changed = new Set(after.filter((_, i) => before[i].tags.includes(a)).map(pinKey));
+  return () => {
+    const originals = (key) => before.filter((_, i) => pinKey(after[i]) === key);
+    // back in their old places; a pin added since stays in front
+    const place = (e) => before.findIndex((x) => pinKey(x) === pinKey(e));
+    pinSave(pinStored().flatMap((e) => (changed.has(pinKey(e)) ? originals(pinKey(e)) : [e])).sort((x, y) => place(x) - place(y)));
+  };
+}
+
 // The terms to offer; nothing while the recent-searches switch is off. A term a pin already
 // holds is left out; the cap counts the terms shown, not the pins.
 export function recentList() {

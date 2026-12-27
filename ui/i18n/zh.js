@@ -1503,6 +1503,7 @@ export default {
     selectAll: "全部",
     selectNone: "无",
     selectedCount: "已选择 {n} 项",
+    selectedCountHidden: "已选 {n} 项，{h} 项不在列表中",
     batchColor: "设置颜色",
     colorNone: "无颜色",
     colorMore: "更多颜色",
