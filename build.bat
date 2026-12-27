@@ -147,7 +147,7 @@ rem RUSTFLAGS remaps, instead of the remap silently not matching anything while 
 rem long, space-containing path still ends up in the public exe.
 for %%I in ("%USERPROFILE%") do set "USERPROFILE_SHORT=%%~sI"
 set "CARGO_REG=%USERPROFILE_SHORT%\.cargo\registry"
-echo %CARGO_REG%| find " " >nul
+echo %CARGO_REG%| "%SystemRoot%\System32\find.exe" " " >nul
 if not errorlevel 1 (
     echo [ERROR] Build machine user path still contains a space even in short ^(8.3^) form.
     echo [ERROR] Refusing to build a public release that would embed it - move the build
@@ -166,7 +166,7 @@ rem and the remap above never reaches the MSVC compiler. /d1trimfile cuts the fo
 rem the project from those paths. The flags are split on spaces, so it is skipped when
 rem that folder has one.
 for %%I in ("%~dp0..") do set "BUILD_PARENT=%%~fI\"
-echo %BUILD_PARENT%| find " " >nul
+echo %BUILD_PARENT%| "%SystemRoot%\System32\find.exe" " " >nul
 if errorlevel 1 (
     set "CFLAGS=/d1trimfile:%BUILD_PARENT%"
     set "CXXFLAGS=/d1trimfile:%BUILD_PARENT%"

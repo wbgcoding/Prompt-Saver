@@ -96,6 +96,19 @@ function expect(ok, what, r) {
   if (!ok) problems.push(`${what}\n  exit ${r.code}\n  ${r.out.trim().split("\n").slice(-6).join("\n  ")}`);
 }
 
+// Git's own find.exe on PATH must not switch off the check for a space in the profile path.
+function foreignFindCase(dir) {
+  write(path.join(dir, "find.bat"), cmdLines(["@exit /b 1"]));
+  const r = runBat(dir, [
+    ...HEAD,
+    'set "USERPROFILE=C:\\no such\\user profile"',
+    cut("for %%I in (\"%USERPROFILE%\")", "set \"CARGO_HOME="),
+    "echo NOT REFUSED", "exit /b 0",
+    ...FAIL,
+  ], {});
+  expect(r.code === 1 && r.out.includes("still contains a space"), "a foreign find on PATH hides a space in the profile path", r);
+}
+
 // A process running from the repo's own release folder is reported.
 function devInstanceCase(dir) {
   const slug = `bsprobe${process.pid}`;
@@ -136,6 +149,7 @@ try {
     expect(r.stamped, `no freshness stamp in a folder named "${name}"`, r);
     devInstanceCase(folder(name));
   }
+  foreignFindCase(folder("plain"));
 
   for (const breakCopy of ["installer", "portable"]) {
     const r = runTail(folder("plain"), { breakCopy });
