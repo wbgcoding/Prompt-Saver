@@ -81,6 +81,19 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Unfinished edits**: they are offered again after the microphone track is merged into the recording, also when the only change was removing the default size, and "Cancel" at that question keeps them until you edit anew.
 - **Overlay over an inserted video**: an overlay starting in a trimmed or cut part no longer shows on the video inserted there in the export.
 - **"Small" quality**: a short or uncut recording with a high bit rate is now encoded again, instead of being copied at its full size.
+- **Grid size**: after a resize the tiles that still fit stay where they are, following the size you just came from.
+- **Tags**: renaming or deleting a tag no longer fails when the settings cannot be read.
+- **Cancelled jobs**: stopping an export, conversion, download or picture text run no longer says it is finished or shows 100 %.
+- **Theme editor**: a press beside the dialog, Escape, the close button, another theme in the list or an import now asks before edited colours are dropped.
+- **Restoring a backup**: the Restore button shows that it is working while the content of a large copy is checked.
+- **Automatic backup**: with no backup yet, the next one shows the current time instead of an empty value.
+- **Video tiles**: the length shows before the video is played.
+- **Media manager, length filter**: files appear while their lengths are being measured, with a note until then, instead of the window saying nothing matches.
+- **Media manager, keyboard**: after Restore or Delete now in the discarded list the focus stays on the list.
+- **Media manager, Undo**: after deleting a file whose name was already discarded once, Undo brings back the file just deleted.
+- **Media manager, file dates**: a restored picture or recording keeps its original date instead of the time it was deleted.
+- **Media manager, held keys**: holding Delete, or Enter on the large view's Delete button, removes one file instead of one after the other.
+- **Media manager, large view**: a file that changes and no longer matches the filter stays on show instead of being swapped for a neighbour.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Text recognition**: a frame around a single line of text now reads it, instead of answering that no text was found.
 - **Language pack notice**: "Later" now brings the notice back after a week, instead of hiding that update for good.

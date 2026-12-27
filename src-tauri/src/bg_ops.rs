@@ -17,6 +17,8 @@ pub(crate) enum OpPhase {
     // Kept around (not removed) for BG_DONE_KEEP_MIN minutes so a finished job
     // still shows in the header popover after it completes.
     Done,
+    // Stopped by the user: listed like Done for the icon, but never announced as finished.
+    Cancelled,
 }
 
 #[derive(Clone, Debug)]
@@ -40,7 +42,7 @@ impl BgOp {
             OpPhase::Running(_) => "running",
             OpPhase::Indeterminate => "indeterminate",
             OpPhase::Error => "error",
-            OpPhase::Done => "done",
+            OpPhase::Done | OpPhase::Cancelled => "done",
         }
     }
     pub(crate) fn pct(&self) -> Option<u8> {
@@ -63,6 +65,7 @@ pub(crate) struct BgOpInfo {
     pub(crate) pct: Option<u8>,
     pub(crate) started_at_ms: u64,
     pub(crate) finished_at_ms: Option<u64>,
+    pub(crate) cancelled: bool,
 }
 
 pub(crate) fn bg_ops() -> &'static Mutex<HashMap<String, BgOp>> {
@@ -158,9 +161,9 @@ pub(crate) fn entry_for_run<'a>(ops: &'a mut std::collections::HashMap<String, B
 pub(crate) fn record_bg_op(id: &str, kind: &str, state: &str, value: Option<u32>, target: Option<String>, keep_min: f64) -> (&'static str, Option<u8>) {
     let mut ops = bg_ops().lock().unwrap_or_else(|e| e.into_inner());
     match state {
-        "done" => {
+        "done" | "cancelled" => {
             if let Some(existing) = ops.get_mut(id) {
-                existing.phase = OpPhase::Done;
+                existing.phase = if state == "cancelled" { OpPhase::Cancelled } else { OpPhase::Done };
                 existing.finished_at_ms = Some(now_ms());
             }
         }
@@ -206,6 +209,7 @@ pub(crate) fn list_bg_ops_impl(keep_min: f64) -> Vec<BgOpInfo> {
             pct: o.pct(),
             started_at_ms: o.started_at_ms,
             finished_at_ms: o.finished_at_ms,
+            cancelled: o.phase == OpPhase::Cancelled,
         })
         .collect();
     list.sort_by_key(|o| o.started_at_ms);
@@ -326,7 +330,8 @@ fn apply_taskbar_on_main(hwnd: isize, state: &str, value: Option<u8>) -> bool {
 
 
 // `op` names the reporting feature ("export", "convert", "ffmpeg-download", "backup",
-// "restore", "import"); `state` is "running" (with a 0-100 `value`), "indeterminate", "error", or
+// "restore", "import"); `state` is "running" (with a 0-100 `value`), "indeterminate", "error",
+// "cancelled" (stopped by the user) or
 // "done" (marks this operation's entry done, kept for BG_DONE_KEEP_MIN minutes). The command
 // takes no destination: the header popover's "open folder" button only opens a folder a Rust
 // job recorded itself (push_bg_op's `target`), never one a window names. Every caller is

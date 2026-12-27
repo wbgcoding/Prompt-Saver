@@ -583,6 +583,7 @@ export default {
     mmSelected: "{n} seçili, {size}",
     mmEmpty: "Burada henüz dosya yok.",
     mmEmptyFilter: "Bu süzgeçlere uyan bir şey yok.",
+    mmMeasuring: "Süreler ölçülüyor…",
     managerFolderUnreachable: "Bu klasöre şu anda erişilemiyor: {path}",
     mmOpenEditor: "Düzenleyicide aç",
     mmShowInFolder: "Klasörde göster",

@@ -81,6 +81,17 @@ pub(crate) fn rebuild_view_layout(
     folder_cells: &std::collections::HashSet<(u32, u32)>,
     folder_members: &std::collections::HashSet<String>,
 ) {
+    rebuild_view_layout_from(view, None, folder_cells, folder_members);
+}
+
+// The same after a resize: `left` is the size key the view was just shown at, whose arrangement
+// wins over the other saved sizes.
+pub(crate) fn rebuild_view_layout_from(
+    view: &mut View,
+    left: Option<&str>,
+    folder_cells: &std::collections::HashSet<(u32, u32)>,
+    folder_members: &std::collections::HashSet<String>,
+) {
     let (cols, rows) = (view.cols, view.rows);
     let key = grid_key(cols, rows);
     // Keep what the current size has on record, dropping entries for ids that are no longer
@@ -96,33 +107,43 @@ pub(crate) fn rebuild_view_layout(
     });
     let mut occupied: std::collections::HashSet<(u32, u32)> = folder_cells.clone();
     occupied.extend(layout.values().map(|c| (c[0], c[1])));
-    // A member without a cell prefers the spot it is remembered at from any other saved size
-    // (shrinking and growing back restores the old arrangement), then the first free cell.
+    // A member without a cell prefers the spot it is remembered at (shrinking and growing back
+    // restores the old arrangement): first as arranged in the size being left, then in the other
+    // saved sizes in a fixed order. Only when every remembered spot is taken care of do the rest
+    // get the first free cell, so none of them takes a cell another member fits back into.
     // Growing always finds room; shrinking may not, and the leftovers stay members without a
     // cell (overflow).
-    let mut remembered: HashMap<&str, [u32; 2]> = HashMap::new();
-    for (k, other) in &view.layouts {
-        if *k == key {
-            continue;
-        }
-        for (pid, cell) in other {
-            remembered.entry(pid.as_str()).or_insert(*cell);
+    let mut others: Vec<&String> = view.layouts.keys().filter(|k| **k != key && Some(k.as_str()) != left).collect();
+    others.sort();
+    let mut fallback: HashMap<&str, [u32; 2]> = HashMap::new();
+    for k in others {
+        for (pid, cell) in &view.layouts[k] {
+            fallback.entry(pid.as_str()).or_insert(*cell);
         }
     }
-    for pid in view.members.clone() {
-        // Lives inside a grid folder's own cell, not as an individual tile.
-        if folder_members.contains(&pid) {
-            continue;
-        }
-        if layout.contains_key(&pid) {
-            continue;
-        }
-        if let Some(cell) = remembered.get(pid.as_str()) {
-            if cell[0] < cols && cell[1] < rows && !occupied.contains(&(cell[0], cell[1])) {
-                layout.insert(pid.clone(), *cell);
-                occupied.insert((cell[0], cell[1]));
+    let from_left: HashMap<&str, [u32; 2]> = left
+        .filter(|k| *k != key)
+        .and_then(|k| view.layouts.get(k))
+        .map(|l| l.iter().map(|(pid, cell)| (pid.as_str(), *cell)).collect())
+        .unwrap_or_default();
+    // A folder member lives inside its grid folder's own cell, not as an individual tile.
+    let loose: Vec<&String> = view.members.iter().filter(|pid| !folder_members.contains(*pid)).collect();
+    for remembered in [&from_left, &fallback] {
+        for &pid in &loose {
+            if layout.contains_key(pid) {
                 continue;
             }
+            if let Some(cell) = remembered.get(pid.as_str()) {
+                if cell[0] < cols && cell[1] < rows && !occupied.contains(&(cell[0], cell[1])) {
+                    layout.insert(pid.clone(), *cell);
+                    occupied.insert((cell[0], cell[1]));
+                }
+            }
+        }
+    }
+    for &pid in &loose {
+        if layout.contains_key(pid) {
+            continue;
         }
         'find: for row in 0..rows {
             for col in 0..cols {
@@ -180,9 +201,10 @@ pub(crate) fn set_view_grid(app: AppHandle, state: State<Db>, id: String, cols: 
     let Some(view) = store.settings.views.iter_mut().find(|v| v.id == id) else {
         return webview_settings(&store.settings);
     };
+    let left = grid_key(view.cols, view.rows);
     view.cols = cols;
     view.rows = rows;
-    rebuild_view_layout(view, &folder_cells, &folder_members);
+    rebuild_view_layout_from(view, Some(&left), &folder_cells, &folder_members);
     save_placement(&app, &store);
     webview_settings(&store.settings)
 }
@@ -455,9 +477,9 @@ pub(crate) async fn rename_tag(
     Ok(webview_settings(&store.settings))
 }
 
-// The two-step write behind rename_tag with the saves injected, so the rollback is
-// testable. The prompts are saved first; when the settings save then fails, the
-// prompts are put back AND written again, because the rename is already on disk
+// The write behind rename_tag with the saves injected, so the rollback is
+// testable. The prompts are saved first. Only a rename of the archive tag also
+// writes the settings; when that save fails, the prompts are put back AND written again, because the rename is already on disk
 // and the caller is told the whole call failed.
 pub(crate) fn rename_tag_in_store(
     store: &mut Store,
@@ -478,14 +500,12 @@ pub(crate) fn rename_tag_in_store(
     // The archive tag is known by name (ui_texts["archiveTag"]): renaming it has to move that
     // name too, or every archived entry would stop counting as archived.
     let original_archive = store.settings.ui_texts.get("archiveTag").cloned();
-    if original_archive.as_deref().is_some_and(|a| tag_key(a) == old_key) {
+    if let Some(archive) = original_archive.filter(|a| tag_key(a) == old_key) {
         store.settings.ui_texts.insert("archiveTag".to_string(), new.to_string());
-    }
-    if !save_settings_fn(&store.settings) {
-        match original_archive {
-            Some(a) => { store.settings.ui_texts.insert("archiveTag".to_string(), a); }
-            None => { store.settings.ui_texts.remove("archiveTag"); }
+        if save_settings_fn(&store.settings) {
+            return Ok(());
         }
+        store.settings.ui_texts.insert("archiveTag".to_string(), archive);
         if prompts_changed {
             restore_tags(store, original_tags);
             note_failed_undo(save_prompts_fn(store), "tag rename");
@@ -506,8 +526,9 @@ fn snapshot_tags(prompts: &[Prompt], key: &str) -> Vec<(String, Vec<String>)> {
 }
 
 fn restore_tags(store: &mut Store, original_tags: Vec<(String, Vec<String>)>) {
-    for (id, tags) in original_tags {
-        if let Some(p) = store.prompts.iter_mut().find(|p| p.id == id) {
+    let mut original: HashMap<String, Vec<String>> = original_tags.into_iter().collect();
+    for p in &mut store.prompts {
+        if let Some(tags) = original.remove(&p.id) {
             p.tags = tags;
         }
     }
@@ -526,36 +547,22 @@ pub(crate) fn note_failed_undo(written: bool, operation: &str) {
 pub(crate) async fn delete_tag(app: AppHandle, state: State<'_, Db>, name: String) -> Result<Settings, String> {
     let key = tag_key(&valid_tag_name(&name)?);
     let mut store = lock(&state);
-    delete_tag_in_store(
-        &mut store,
-        &key,
-        &mut |st| save_prompts(&app, st),
-        &mut |settings| save_settings(&app, settings),
-    )?;
+    delete_tag_in_store(&mut store, &key, &mut |st| save_prompts(&app, st))?;
     Ok(webview_settings(&store.settings))
 }
 
-// The two-step write behind delete_tag with the saves injected, rolled back the same way as
-// the rename: a failed settings save restores the prompts in memory and on disk.
+// The write behind delete_tag with the save injected. A tag lives on the prompts only, so
+// nothing in the settings is written.
 pub(crate) fn delete_tag_in_store(
     store: &mut Store,
     key: &str,
     save_prompts_fn: &mut dyn FnMut(&Store) -> bool,
-    save_settings_fn: &mut dyn FnMut(&Settings) -> bool,
 ) -> Result<(), String> {
     let original_tags = snapshot_tags(&store.prompts, key);
     let prompts_changed = remove_tag_from(&mut store.prompts, key);
     if prompts_changed && !save_prompts_fn(store) {
         restore_tags(store, original_tags);
         return Err(save_refusal(store));
-    }
-    if !save_settings_fn(&store.settings) {
-        // The prompts without the tag are already on disk: put them back there too.
-        if prompts_changed {
-            restore_tags(store, original_tags);
-            note_failed_undo(save_prompts_fn(store), "tag delete");
-        }
-        return Err("save-failed".into());
     }
     Ok(())
 }
@@ -667,7 +674,7 @@ pub(crate) fn remap_colors(app: AppHandle, state: State<Db>, pairs: Vec<(String,
     let mut store = lock(&state);
     // Snapshot every color this can touch before mutating, so a failed save can restore it
     // instead of reporting success for a remap that never reached disk.
-    let original_prompt_colors: Vec<(String, String)> = store
+    let original_prompt_colors: HashMap<String, String> = store
         .prompts
         .iter()
         .filter(|p| map.contains_key(&p.color))
@@ -681,9 +688,9 @@ pub(crate) fn remap_colors(app: AppHandle, state: State<Db>, pairs: Vec<(String,
         }
     }
     let restore_prompt_colors = |store: &mut Store| {
-        for (id, c) in &original_prompt_colors {
-            if let Some(p) = store.prompts.iter_mut().find(|p| p.id == *id) {
-                p.color = c.clone();
+        for p in &mut store.prompts {
+            if let Some(c) = original_prompt_colors.get(&p.id) {
+                p.color.clone_from(c);
             }
         }
     };
@@ -704,7 +711,7 @@ pub(crate) fn remap_colors(app: AppHandle, state: State<Db>, pairs: Vec<(String,
     let recoloured: Vec<Prompt> = store
         .prompts
         .iter()
-        .filter(|p| original_prompt_colors.iter().any(|(id, _)| *id == p.id))
+        .filter(|p| original_prompt_colors.contains_key(&p.id))
         .cloned()
         .collect();
     drop(store);

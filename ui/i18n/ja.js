@@ -583,6 +583,7 @@ export default {
     mmSelected: "{n} 個選択中、{size}",
     mmEmpty: "まだファイルがありません。",
     mmEmptyFilter: "この条件に一致するものはありません。",
+    mmMeasuring: "長さを測定しています…",
     managerFolderUnreachable: "このフォルダーには現在アクセスできません: {path}",
     mmOpenEditor: "エディターで開く",
     mmShowInFolder: "フォルダーで表示",

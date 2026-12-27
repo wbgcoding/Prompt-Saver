@@ -569,7 +569,10 @@ async function drawBackupPanel(body) {
   cards.append(
     dtCard(t("backupNewest"), newest),
     // An overdue backup runs on the next check (every few minutes), so never show a past date.
-    dtCard(t("backupNext"), newest && flag("autoBackup") ? new Date(Math.max(Date.now(), newest.getTime() + val("backupIntervalH") * 3600000)) : null),
+    // With no backup at all, the next check makes the first one.
+    dtCard(t("backupNext"), !flag("autoBackup") ? null
+      : newest ? new Date(Math.max(Date.now(), newest.getTime() + val("backupIntervalH") * 3600000))
+      : backups.length ? null : new Date()),
     statCard(nf(backups.length), t("backupCount"), true),
     statCard(fmtBytes(total, LANG), t("backupTotalSize"), true),
   );
@@ -865,13 +868,24 @@ function unreadableRowsText(n) {
 
 // `vaultOther` (the content viewer already knows it) says the snapshot holds a different vault
 // than this PC has now; undefined = ask, which also brings the count of unreadable entries.
-export async function restoreBackup(name, vaultOther, unreadable = 0) {
+export async function restoreBackup(name, vaultOther, unreadable = 0, button = null) {
   if (restoreBusy) return;
   restoreBusy = true;
   try {
     let unchecked = false;
     if (vaultOther === undefined) {
+      // The check unpacks the whole copy: the pressed button shows that until the question.
+      const hadFocus = !!button && button.ownerDocument?.activeElement === button;
+      const busy = (on) => {
+        if (!button) return;
+        button.disabled = on;
+        button.classList.toggle("is-busy", on);
+        button.setAttribute("aria-busy", String(on));
+      };
+      busy(true);
       const contents = await invoke("backup_contents", { name }).catch(() => null);
+      busy(false);
+      if (hadFocus) button.focus(); // disabling dropped it; the question returns focus here
       unchecked = !contents;
       vaultOther = !!(contents && contents.vault_other);
       unreadable = (contents && contents.unreadable) || 0;

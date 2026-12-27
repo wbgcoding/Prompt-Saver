@@ -560,6 +560,7 @@ export default {
     mmSelected: "{n} sélectionnés, {size}",
     mmEmpty: "Aucun fichier pour l’instant.",
     mmEmptyFilter: "Rien ne correspond à ces filtres.",
+    mmMeasuring: "Mesure des durées…",
     managerFolderUnreachable: "Ce dossier est inaccessible pour le moment : {path}",
     mmOpenEditor: "Ouvrir dans l’éditeur",
     mmShowInFolder: "Afficher dans le dossier",

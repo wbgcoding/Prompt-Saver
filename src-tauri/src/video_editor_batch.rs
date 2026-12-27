@@ -106,7 +106,7 @@ pub(crate) async fn await_batch_export(handle: ExportJoinHandle, id: String, gen
             Some(true)
         }
         Err(e) if e == "cancelled" => {
-            push_bg_op(&app, &id, "export", "done", None, None);
+            push_bg_op(&app, &id, "export", "cancelled", None, None);
             None
         }
         Err(_) => {

@@ -416,21 +416,22 @@ pub(crate) fn discard_screenshot_in(root: &Path, name: &str) -> Option<PathBuf> 
         let _ = fs::remove_file(&dest);
         return None;
     }
-    // The holding-area sweep ages a file by its write time: stamp the moment of the discard.
-    if let Ok(f) = fs::OpenOptions::new().write(true).open(&dest) {
-        let _ = f.set_modified(SystemTime::now());
-    }
+    stamp_discarded(&dest);
     Some(dest)
 }
 
-pub(crate) fn restore_screenshot_in(root: &Path, name: &str) -> bool {
-    if !is_media_name(MediaKind::Screenshots, name) {
+pub(crate) fn restore_screenshot_in(root: &Path, held: &str, name: &str) -> bool {
+    if !is_media_name(MediaKind::Screenshots, held) || !is_media_name(MediaKind::Screenshots, name) {
         return false;
     }
-    let src = trash_file(root, name);
+    let src = trash_file(root, held);
     let dst = root.join(name);
     // Never over a same-named file that appeared at the old spot since.
-    src.is_file() && !dst.exists() && move_file(&src, &dst).is_ok()
+    if !src.is_file() || dst.exists() || move_file(&src, &dst).is_err() {
+        return false;
+    }
+    restore_write_time(&src, &dst);
+    true
 }
 
 pub(crate) fn delete_discarded_screenshot_in(root: &Path, name: &str) -> bool {
@@ -438,28 +439,48 @@ pub(crate) fn delete_discarded_screenshot_in(root: &Path, name: &str) -> bool {
         return false;
     }
     let path = trash_file(root, name);
-    path.is_file() && fs::remove_file(path).is_ok()
+    if !path.is_file() || fs::remove_file(&path).is_err() {
+        return false;
+    }
+    let _ = fs::remove_file(time_marker_path(&path));
+    true
 }
 
-// Moves each listed name to the holding folder; the number that moved. A name whose file is in
+// A moved file: its name, and the one it has in the holding folder.
+#[derive(Serialize, Debug)]
+pub(crate) struct Discarded {
+    pub(crate) name: String,
+    pub(crate) held: String,
+}
+
+// Moves each listed name to the holding folder; the files that moved. A name whose file is in
 // `protected` (a take that is still being written) is left where it is.
-pub(crate) fn media_discard_in(kind: MediaKind, root: &Path, names: &[String], protected: &[PathBuf]) -> usize {
+pub(crate) fn media_discard_in(kind: MediaKind, root: &Path, names: &[String], protected: &[PathBuf]) -> Vec<Discarded> {
     names
         .iter()
         .filter(|name| !protected.iter().any(|p| p == &root.join(name)))
-        .filter(|name| match kind {
-            MediaKind::Recordings => {
-                is_media_name(kind, name) && discard_recording_file_in(&[root.to_path_buf()], root, &root.join(name)).is_some()
-            }
-            MediaKind::Screenshots => discard_screenshot_in(root, name).is_some(),
+        .filter_map(|name| {
+            let dest = match kind {
+                MediaKind::Recordings if is_media_name(kind, name) => {
+                    discard_recording_file_in(&[root.to_path_buf()], root, &root.join(name))
+                }
+                MediaKind::Recordings => None,
+                MediaKind::Screenshots => discard_screenshot_in(root, name),
+            }?;
+            Some(Discarded { name: name.clone(), held: dest.file_name()?.to_string_lossy().into_owned() })
         })
-        .count()
+        .collect()
 }
 
-pub(crate) fn media_restore_in(kind: MediaKind, root: &Path, name: &str) -> bool {
+// Restores the holding folder's `held` as `name`.
+pub(crate) fn media_restore_in(kind: MediaKind, root: &Path, held: &str, name: &str) -> bool {
     match kind {
-        MediaKind::Recordings => is_media_name(kind, name) && restore_discarded_recording_impl(&root.to_string_lossy(), name, root),
-        MediaKind::Screenshots => restore_screenshot_in(root, name),
+        MediaKind::Recordings => {
+            is_media_name(kind, held)
+                && is_media_name(kind, name)
+                && restore_discarded_recording_as(&root.to_string_lossy(), held, name, root)
+        }
+        MediaKind::Screenshots => restore_screenshot_in(root, held, name),
     }
 }
 
@@ -500,6 +521,7 @@ pub(crate) fn discarded_screenshots_stale_in(dir: &Path, age: Duration) -> (u32,
             continue;
         }
         if fs::remove_file(Path::new(&f.path)).is_ok() {
+            let _ = fs::remove_file(time_marker_path(Path::new(&f.path)));
             count += 1;
             bytes += f.size;
         }
@@ -729,15 +751,15 @@ fn notify_folder_changed(app: &AppHandle, kind: MediaKind) {
     let _ = app.emit_to("main", "manager-changed", kind.as_str());
 }
 
-// Moves the named files to the holding folder; how many moved and the hours they stay there.
+// Moves the named files to the holding folder; what moved and the hours it stays there.
 #[tauri::command(async)]
-pub(crate) fn media_discard(app: AppHandle, state: State<'_, Db>, kind: String, names: Vec<String>) -> Result<(usize, f64), String> {
+pub(crate) fn media_discard(app: AppHandle, state: State<'_, Db>, kind: String, names: Vec<String>) -> Result<(Vec<Discarded>, f64), String> {
     let (kind, root) = kind_and_root(&state, &kind)?;
-    let n = media_discard_in(kind, &root, &names, &protected_recording_paths(&app));
-    if n > 0 {
+    let moved = media_discard_in(kind, &root, &names, &protected_recording_paths(&app));
+    if !moved.is_empty() {
         notify_folder_changed(&app, kind);
     }
-    Ok((n, discard_keep_hours(&state)))
+    Ok((moved, discard_keep_hours(&state)))
 }
 
 #[tauri::command(async)]
@@ -747,9 +769,11 @@ pub(crate) fn media_list_discarded(state: State<'_, Db>, kind: String) -> Result
 }
 
 #[tauri::command(async)]
-pub(crate) fn media_restore(app: AppHandle, state: State<'_, Db>, kind: String, name: String) -> Result<bool, String> {
+pub(crate) fn media_restore(
+    app: AppHandle, state: State<'_, Db>, kind: String, name: String, original: Option<String>,
+) -> Result<bool, String> {
     let (kind, root) = kind_and_root(&state, &kind)?;
-    let ok = media_restore_in(kind, &root, &name);
+    let ok = media_restore_in(kind, &root, &name, original.as_deref().unwrap_or(&name));
     if ok {
         notify_folder_changed(&app, kind);
     }

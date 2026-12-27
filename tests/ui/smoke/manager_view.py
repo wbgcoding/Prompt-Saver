@@ -335,7 +335,7 @@ def run(browser, tmp):
     const content = () => document.querySelector('#mm-view-stage img, #mm-view-stage video');
     tiles()[0].click();
     await until(() => !!content(), 40);
-    window.__STUB_RESULTS__.media_discard = () => [0, 0];
+    window.__STUB_RESULTS__.media_discard = () => [[], 0];
     window.__STUB_DELAY_MS__ = { media_discard: 1500 };
     const del = document.getElementById('mm-view-del');
     del.click();

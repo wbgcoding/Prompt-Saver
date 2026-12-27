@@ -98,8 +98,11 @@ function backupNodes(b, when, newest, onDelete) {
       contentLoaded = await renderBackupContent(contentBox, b.name) !== false; // a failed load retries on the next open
     }
   });
-  const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn"; restore.textContent = t("backupRestore");
-  restore.addEventListener("click", () => restoreBackup(b.name));
+  const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn btn-busyable";
+  const restoreText = document.createElement("span"); restoreText.className = "btn-label"; restoreText.textContent = t("backupRestore");
+  const restoreSpin = document.createElement("span"); restoreSpin.className = "btn-spinner"; restoreSpin.setAttribute("aria-hidden", "true");
+  restore.append(restoreText, restoreSpin);
+  restore.addEventListener("click", () => restoreBackup(b.name, undefined, 0, restore));
   const del = document.createElement("button"); del.type = "button"; del.className = "ghost-btn danger-btn"; del.textContent = t("delete");
   del.addEventListener("click", async () => {
     if (!armButton(del, t("deleteConfirmArmed"))) { setTimeout(() => disarmButton(del, t("delete")), DISARM_MS); return; }

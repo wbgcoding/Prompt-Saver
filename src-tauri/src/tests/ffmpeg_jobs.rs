@@ -859,7 +859,7 @@ fn only_a_stale_journal_lock_is_taken_over() {
 #[test]
 fn a_cancelled_background_job_ends_as_done_not_as_an_error() {
     assert_eq!(bg_op_end_state(&Ok::<(), String>(())), "done");
-    assert_eq!(bg_op_end_state::<()>(&Err("cancelled".to_string())), "done");
+    assert_eq!(bg_op_end_state::<()>(&Err("cancelled".to_string())), "cancelled");
     assert_eq!(bg_op_end_state::<()>(&Err("disk full".to_string())), "error");
 }
 
@@ -931,4 +931,17 @@ fn a_part_whose_crop_failed_still_owes_it() {
     drop(parts);
     let source = include_str!("../rec_cmds.rs");
     assert!(!source.contains("let _ = crop_recording_blocking("), "a failed crop of a part is not dropped");
+}
+
+#[test]
+fn a_cancelled_job_is_marked_in_the_list_and_stays_off_the_error_icon() {
+    let id = format!("cancel-mark-{}", now_ms());
+    record_bg_op(&id, "export", "running", Some(40), None, 10.0);
+    record_bg_op(&id, "export", "cancelled", None, None, 10.0);
+    let row = list_bg_ops_impl(10.0).into_iter().find(|o| o.id == id).expect("the job stays listed");
+    assert_eq!(row.state, "done");
+    assert!(row.cancelled);
+    assert!(row.finished_at_ms.is_some());
+    let ops = std::collections::HashMap::from([(id.clone(), bg_op(OpPhase::Cancelled))]);
+    assert_eq!(aggregate_taskbar_state(&ops), ("off", None));
 }

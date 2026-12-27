@@ -718,6 +718,39 @@ fn place_in_dir_with(
 // Beside a take that the session end could not move into the recordings folder at once, this
 // empty file says "keep it": the stale sweep leaves the take (and its sidecars) alone, and the
 // next start moves it into the recordings folder (rescue_marked_takes).
+const TIME_MARKER_SUFFIX: &str = ".mtime";
+
+pub(crate) fn time_marker_path(file: &Path) -> PathBuf {
+    let mut name = file.as_os_str().to_os_string();
+    name.push(TIME_MARKER_SUFFIX);
+    PathBuf::from(name)
+}
+
+fn set_write_time(file: &Path, time: SystemTime) {
+    if let Ok(f) = fs::OpenOptions::new().write(true).open(file) {
+        let _ = f.set_modified(time);
+    }
+}
+
+// The holding-area sweep ages a file by its write time, so a discard stamps the current moment,
+// or time spent open before it would count against the keep window. The time the file had stays
+// in a marker beside it for the restore.
+pub(crate) fn stamp_discarded(held: &Path) {
+    let before = fs::metadata(held).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+    if let Some(before) = before {
+        log_err("media_files write time marker", fs::write(time_marker_path(held), before.as_millis().to_string()));
+    }
+    set_write_time(held, SystemTime::now());
+}
+
+pub(crate) fn restore_write_time(held: &Path, restored: &Path) {
+    let marker = time_marker_path(held);
+    if let Some(ms) = fs::read_to_string(&marker).ok().and_then(|s| s.trim().parse::<u64>().ok()) {
+        set_write_time(restored, std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms));
+    }
+    let _ = fs::remove_file(marker);
+}
+
 const KEEP_MARKER_SUFFIX: &str = ".keep";
 
 pub(crate) fn keep_marker_path(file: &Path) -> PathBuf {
@@ -1464,11 +1497,7 @@ pub(crate) fn discard_recording_file_in(allowed: &[PathBuf], recording_root: &Pa
         let _ = fs::remove_file(keep_marker_path(path));
         return None;
     }
-    // A move keeps the last-write time, and the holding-area sweep ages a file by it: stamp the
-    // moment of the discard so time spent open before it does not count against the keep window.
-    if let Ok(f) = fs::OpenOptions::new().write(true).open(&dest) {
-        let _ = f.set_modified(SystemTime::now());
-    }
+    stamp_discarded(&dest);
     // A discarded recording takes its mic and key-overlay sidecars (if any) with it, best-effort
     // since most recordings have neither. Both are written next to an mp4 and stay beside the
     // take when it is converted to webm or avi, so every video container takes them along.
@@ -1543,20 +1572,26 @@ pub(crate) struct DiscardedRecording {
 }
 
 pub(crate) fn restore_discarded_recording_impl(dir: &str, name: &str, configured: &Path) -> bool {
-    if !is_bare_filename(name) {
+    restore_discarded_recording_as(dir, name, name, configured)
+}
+
+// `held` is the name in the holding folder, which can carry a number the file did not have.
+pub(crate) fn restore_discarded_recording_as(dir: &str, held: &str, name: &str, configured: &Path) -> bool {
+    if !is_bare_filename(held) || !is_bare_filename(name) {
         return false;
     }
     if !path_matches_configured_dir(std::path::Path::new(dir), configured) {
         return false;
     }
     let trash = discard_trash_dir(std::path::Path::new(dir));
-    let src = trash.join(name);
+    let src = trash.join(held);
     let dst = std::path::Path::new(dir).join(name);
     // Never overwrites a same-named file that appeared at the old spot since the discard:
     // restoring on top of someone else's recording would be worse than the restore failing.
     if !src.is_file() || dst.exists() || move_file(&src, &dst).is_err() {
         return false;
     }
+    restore_write_time(&src, &dst);
     let sidecar_src = src.with_extension("mic.wav");
     if sidecar_src.is_file() {
         let _ = move_file(&sidecar_src, &dst.with_extension("mic.wav"));
@@ -1588,6 +1623,7 @@ pub(crate) fn delete_discarded_recording_now_impl(dir: &str, name: &str, configu
     if fs::remove_file(&path).is_err() {
         return false;
     }
+    let _ = fs::remove_file(time_marker_path(&path));
     let _ = fs::remove_file(path.with_extension("mic.wav"));
     // "Delete for good" removes the key-overlay sidecar with its video.
     let _ = fs::remove_file(sidecar_path(&path, KEYS_SIDECAR_EXT));
@@ -1625,6 +1661,10 @@ pub(crate) fn migrate_staging_discards(staging: &Path, recording_root: &Path) ->
             }
         }
         move_mic_sidecar_alongside(&path, &dest);
+        let marker = time_marker_path(&path);
+        if marker.is_file() {
+            log_err("media_files move time marker", move_file(&marker, &time_marker_path(&dest)));
+        }
         moved += 1;
     }
     let _ = fs::remove_dir(&old);
