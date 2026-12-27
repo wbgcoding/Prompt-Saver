@@ -192,12 +192,13 @@ function editorWorld(state, extra = {}) {
     confirm: {},
   };
   const sb = run(
-    fns("editorLock.js", "function wipeEditorText(", "function wipeConfidentialEditor(", "function coverEditor(", "function lockOpenViews(")
+    fns("editorLock.js", "function wipeEditorText(", "function wipeConfidentialEditor(", "function coverEditor(", "function closeConfidentialPictures(", "function lockOpenViews(")
       + "\n" + fns("editorSession.js", "function closeModal("),
     {
       modalState: state, modal, modalSaving: false, modalInitial: "same", modalOpener: null, voiceState: "idle", voiceTargetEl: null,
       editorConfidential: () => !!sb.modalState && !!(sb.modalState.secret || sb.modalState.draftless),
       compareConfidential: () => false, editorLocked: () => !!sb.modalState?.covered, modalSnapshot: () => "same",
+      tileFolderPopId: null, prompts: [],
       stopVoice() {}, dropLateVoice() {}, closeColorPop() {}, closeColorDotPop() {}, closeTagSuggest() {}, commitTagInput() {},
       assignMdLastText() {}, updateCaptionPreview() {}, updateLenCounter() {}, clearHistory: () => log.push("history"), setFace() {},
       shrinkTo() {}, tileOnShow() {}, dialogBox() {}, bumpModalSession() {}, disarmDraftAutosave() {}, discardEditorDraft() {}, reportEditorFile() {},
@@ -325,6 +326,25 @@ async function relockRedraw() {
   }
 }
 
+// An open grid folder, its member menu and the lightbox go when they can show a confidential picture.
+function lockedPictures() {
+  for (const [what, members, want] of [
+    ["confidential member with a picture", [{ id: "s", secret: true, has_image: true }], "menu,folder,lightbox"],
+    ["confidential member without one", [{ id: "s", secret: true }], "menu,folder"],
+    ["plain members", [{ id: "p", has_image: true }], ""],
+  ]) {
+    const log = [];
+    const sb = run(fns("editorLock.js", "function closeConfidentialPictures(", "function lockOpenViews("), {
+      compareConfidential: () => false, editorConfidential: () => false, editorLocked: () => false,
+      tileFolderPopId: "f", folderById: () => ({ id: "f" }), folderMembers: () => members, prompts: members,
+      hasImage: (p) => !!p.has_image, closeCtx: () => log.push("menu"), closeTileFolderPop: () => log.push("folder"),
+      closeLightbox: () => log.push("lightbox"),
+    });
+    sb.lockOpenViews();
+    check(log.join() === want, `lock with a ${what}: closed "${log.join()}", expected "${want}"`);
+  }
+}
+
 function lockedThumbs() {
   const sb = run(fns("core.js", "function pruneThumbCache("), {
     prompts: [{ id: "s", secret: true, locked: true }, { id: "open", secret: true }, { id: "p" }], THUMB_CACHE_MAX: 10,
@@ -336,7 +356,7 @@ function lockedThumbs() {
 
 const finished = require("../finish_guard.js")();
 (async () => {
-  for (const part of [compareQuestion, saveWhileLocking, goneWhileLocking, questionOverCover, coverFocus, oneUnlockQuestion, closeWipes, dictationWhileLocked, restoreAfterLock, cutAfterCopy, relockRedraw, lockedThumbs]) {
+  for (const part of [compareQuestion, saveWhileLocking, goneWhileLocking, questionOverCover, coverFocus, oneUnlockQuestion, closeWipes, dictationWhileLocked, restoreAfterLock, cutAfterCopy, relockRedraw, lockedPictures, lockedThumbs]) {
     try { await part(); } catch (e) { check(false, `${part.name}: ${e.message || e}`); }
   }
   finished();
