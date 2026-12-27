@@ -326,6 +326,7 @@ pub(crate) fn move_store_dir(
     // files are copied, a legacy prompts.json or settings.json that was never imported included,
     // because delete_data_dir removes the app's data from the old folder right after.
     let adopted = new.join("data.db").exists();
+    let mut all_copied = true;
     if !adopted {
         // Attachments and unsaved recordings come first and are critical: stored rows name them
         // by absolute path and the cleanup deletes the old copies. Copying them before the store
@@ -344,8 +345,9 @@ pub(crate) fn move_store_dir(
             copy_dir_all(&from, &new.join(sub)).map_err(|e| format!("copy {sub}/: {e}"))?;
         }
         // Bring the local backup history along, or the Backup panel shows no snapshots at the new
-        // location while the old backups/ folder is offered for deletion. Best-effort, except that
-        // another file in the way stops the move: before the store, so the target holds no library yet.
+        // location while the old backups/ folder is offered for deletion. A copy that fails does not
+        // stop the move, but then the old folder keeps the only copy and is not offered. Another file
+        // in the way does stop it: before the store, so the target holds no library yet.
         let old_backups = current.join("backups");
         // A target inside old_backups is refused above, so the copy cannot recurse into itself.
         if old_backups.is_dir() {
@@ -353,7 +355,8 @@ pub(crate) fn move_store_dir(
                 if e.kind() == std::io::ErrorKind::AlreadyExists {
                     return Err(format!("copy backups/: {e}"));
                 }
-                append_crash_log(&format!("data dir move: could not copy backups/ ({e})"));
+                append_crash_log(&format!("data dir move: could not copy backups/, old folder kept ({e})"));
+                all_copied = false;
             }
         }
         copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
@@ -366,7 +369,7 @@ pub(crate) fn move_store_dir(
     // Everything the move consists of has landed, so the folder we came from is now
     // a redundant copy: and the only one delete_data_dir is allowed to clean. An adopted
     // library took nothing along, so the old folder stays the only copy of what is in it.
-    *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = (!adopted).then(|| current.to_path_buf());
+    *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = (!adopted && all_copied).then(|| current.to_path_buf());
     if !adopted {
         if let Err(e) = rebase() {
             // The rows could not be repointed (save failed, or a locked store cannot be rewritten),

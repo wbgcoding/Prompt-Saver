@@ -379,3 +379,31 @@ fn a_move_keeps_files_already_there_with_the_same_content() {
     assert!(root.join("new/data.db").is_file());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// Opens a file so that others can only do what `share` allows while the handle lives.
+fn hold_open(path: &Path, share: u32) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().read(true).share_mode(share).open(path).unwrap()
+}
+
+fn old_folder_offered() -> Option<PathBuf> {
+    LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+#[test]
+fn a_backup_that_could_not_be_copied_keeps_the_old_folder() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = scratch_dir("move", "backup-held");
+    let (old, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
+    let snapshot = old.join("backups/2026-01-01_10-00-00/data.db");
+    touch(&snapshot);
+    touch(&old.join("data.db"));
+    std::fs::create_dir_all(&pointer).unwrap();
+    let held = hold_open(&snapshot, 0);
+    let moved = move_store_dir(&old, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    drop(held);
+    assert_eq!(moved, Ok(false), "the library itself still moves");
+    assert!(!new.join("backups/2026-01-01_10-00-00/data.db").exists());
+    assert_eq!(old_folder_offered(), None, "the only copy of that backup is in the old folder");
+    let _ = std::fs::remove_dir_all(&root);
+}
