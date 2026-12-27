@@ -38,6 +38,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         let rescue_to = recording_dir(&store.settings.ui_texts.get("recordingDir").cloned().unwrap_or_default());
         let h = handle.clone();
         let attached = orphan_referenced_set(&store);
+        let unreadable = store.prompts_locked;
         STARTUP_SWEEP_RUNNING.store(true, Ordering::SeqCst);
         std::thread::spawn(move || {
             let (count, bytes) = sweep_stale_recordings(&h, &plan, recording_broken_grace());
@@ -53,8 +54,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
                 if cut_off > 0 {
                     append_crash_log(&format!("start-up: removed {cut_off} cut-off copy file(s)"));
                 }
-                unmark_attached_takes(&staging, &attached);
-                let moved = rescue_marked_takes(&staging, &rescue_to);
+                let moved = settle_marked_takes(&staging, &rescue_to, &attached, unreadable);
                 if moved > 0 {
                     append_crash_log(&format!("start-up: moved {moved} recording(s) kept at the last session end"));
                 }

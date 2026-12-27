@@ -499,7 +499,8 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
         return Err("data-move-recording".to_string());
     }
     // A video still being processed lands in the folder being left, after the copy.
-    if bg_ops_running_count() > 0 || video_jobs_running() > 0 {
+    // So does a recording on its way to another drive.
+    if bg_ops_running_count() > 0 || video_jobs_running() > 0 || take_moves_running() > 0 {
         return Err("data-move-jobs".to_string());
     }
     if !consume_granted_dir(Path::new(trimmed), "data") {

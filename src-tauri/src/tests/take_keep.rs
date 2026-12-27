@@ -118,9 +118,10 @@ fn an_undecided_result_and_its_parts_are_marked_at_quit_and_session_end() {
 fn the_file_the_open_editor_holds_is_protected_until_it_reports_none() {
     let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let held = std::env::temp_dir().join(format!("ps-editor-held-{}.mp4", std::process::id()));
-    set_editor_recording(Some(held.to_string_lossy().to_string()));
+    let elsewhere = std::env::temp_dir().join("ps-no-capture-folder");
+    editor_holds(&elsewhere, Some(held.to_string_lossy().to_string()), false, &Default::default());
     assert!(protected_take_paths().contains(&held) && protected_take_paths().contains(&held.with_extension("mic.wav")));
-    set_editor_recording(None);
+    editor_holds(&elsewhere, None, true, &Default::default());
     assert!(!protected_take_paths().contains(&held));
     assert!(source!("../../../ui/editorSession.js").contains("\"set_editor_recording\""));
 }
@@ -183,9 +184,9 @@ fn a_take_attached_in_an_unsaved_editor_is_kept_at_quit() {
     fs::create_dir_all(&staging).unwrap();
     let take = staging.join("rec-a.mp4");
     fs::write(&take, b"x").unwrap();
-    set_editor_recording(Some(take.to_string_lossy().to_string()));
+    editor_holds(&staging, Some(take.to_string_lossy().to_string()), false, &Default::default());
     keep_undecided_takes(&staging);
-    set_editor_recording(None);
+    editor_holds(&staging, None, false, &Default::default());
     assert!(keep_marker_path(&take).is_file());
     let _ = fs::remove_dir_all(&dir);
 }
@@ -216,5 +217,89 @@ fn a_shown_take_is_marked_at_once_and_a_discarded_one_never_comes_back() {
     assert!(!keep_marker_path(&raw).exists());
     assert_eq!(source!("../../../ui/capture.js").matches("\"release_recording_take\"").count(), 2);
     assert!(source!("../ffmpeg.rs").contains("keep_marker_path(&dst)"), "a conversion carries the marker over");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_take_in_the_editor_is_marked_so_a_crash_does_not_lose_it() {
+    let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = scratch_dir("keep", "crash");
+    let staging = dir.join("recordings");
+    fs::create_dir_all(&staging).unwrap();
+    let (take, other, saved) = (staging.join("rec-a.mp4"), staging.join("rec-b.mp4"), staging.join("rec-c.mp4"));
+    for f in [&take, &other, &saved] {
+        fs::write(f, b"x").unwrap();
+    }
+    let text = |p: &Path| Some(p.to_string_lossy().to_string());
+    let none = std::collections::HashSet::new();
+    // The dialog's release may land after the editor reported the file: the marker stays.
+    show_pending_take(&staging, text(&take));
+    editor_holds(&staging, text(&take), false, &none);
+    release_take(&staging, &take.to_string_lossy(), None);
+    assert!(keep_marker_path(&take).is_file(), "marked while the editor holds it");
+    show_pending_take(&staging, None);
+    // Replaced by another file: the earlier one is let go.
+    editor_holds(&staging, text(&other), true, &none);
+    assert!(!keep_marker_path(&take).exists() && keep_marker_path(&other).is_file());
+    // The page going away leaves the marker.
+    editor_holds(&staging, None, false, &none);
+    assert!(keep_marker_path(&other).is_file());
+    editor_holds(&staging, text(&other), false, &none);
+    editor_holds(&staging, None, true, &none);
+    assert!(!keep_marker_path(&other).exists(), "discarded");
+    // A saved prompt already names it: nothing to keep.
+    let named = std::collections::HashSet::from([pending_key(&saved.to_string_lossy())]);
+    editor_holds(&staging, text(&saved), false, &named);
+    assert!(!keep_marker_path(&saved).exists());
+    editor_holds(&staging, None, true, &none);
+    let session = source!("../../../ui/editorSession.js");
+    assert!(session.contains("reportEditorFile(\"\", true)"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn marked_takes_wait_while_a_prompt_cannot_be_read() {
+    let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = scratch_dir("keep", "unreadable");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    fs::create_dir_all(&staging).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    let take = staging.join("rec-a.mp4");
+    fs::write(&take, b"x").unwrap();
+    fs::write(keep_marker_path(&take), b"").unwrap();
+    let none = std::collections::HashSet::new();
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, true), 0);
+    assert!(take.is_file() && keep_marker_path(&take).is_file(), "waits for a start that reads every prompt");
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, false), 1);
+    assert!(source!("../startup.rs").contains("settle_marked_takes(&staging, &rescue_to, &attached, unreadable)"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// A flush cannot be observed from here: its place is checked in the source, and a read-only take,
+// whose copy cannot be opened for writing as it is, still moves.
+#[test]
+fn a_copy_is_on_the_drive_before_the_original_goes() {
+    let dir = scratch_dir("keep", "flush");
+    let (src, dst) = (dir.join("a.mp4"), dir.join("b.mp4"));
+    fs::write(&src, b"video").unwrap();
+    let mut readonly = fs::metadata(&src).unwrap().permissions();
+    readonly.set_readonly(true);
+    fs::set_permissions(&src, readonly).unwrap();
+    let moved = copy_then_remove(&src, &dst);
+    let kept_readonly = fs::metadata(&dst).map(|m| m.permissions().readonly()).unwrap_or(false);
+    for f in [&src, &dst] {
+        if let Ok(m) = fs::metadata(f) {
+            let mut p = m.permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            p.set_readonly(false);
+            let _ = fs::set_permissions(f, p);
+        }
+    }
+    // The original is removed despite its flag, as before.
+    assert!(moved.is_ok() && kept_readonly && !src.exists(), "{moved:?}");
+    let media = source!("../media_files.rs");
+    assert!(media.contains("fs::copy(src, &temp).and_then(|_| flush_to_disk(&temp)).and_then(|_| fs::rename(&temp, dst))"));
+    assert!(media.contains("f.sync_all()"));
     let _ = fs::remove_dir_all(&dir);
 }

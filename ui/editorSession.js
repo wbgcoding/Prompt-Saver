@@ -40,10 +40,12 @@ function tileOnShow(id) {
 
 // The recording sweep spares the file the editor holds: until the save no prompt names it.
 let reportedFile = "";
-export function reportEditorFile(path) {
+// `discarded`: the editor is done with the earlier file. A saved prompt names it by now, or its own
+// stored copy; otherwise nothing keeps it past the sweep.
+export function reportEditorFile(path, discarded = false) {
   if (path === reportedFile) return;
   reportedFile = path;
-  invoke("set_editor_recording", { path: path || null })?.catch(() => {});
+  invoke("set_editor_recording", { path: path || null, discarded })?.catch(() => {});
 }
 
 export function openModal({ mode, id, name = "", text = "", color = "", image = "", showImage = false, copyImage = false, filePath = "", pdfPage = 0, iconPath = "", caption = "", captionSize = 0, font = "", fontSize = 0, favorite = false, tags = [], notes = "", hotkey = "", hotkeyPaste = "", variants = [], rotateMode = "", rotateAuto = false, secret = false, draftless = false, locked = false, title, targetCell, fromComposer = false }) {
@@ -172,7 +174,7 @@ export function closeModal() {
   // offer back for nothing.
   disarmDraftAutosave();
   if (modalState) discardEditorDraft();
-  reportEditorFile("");
+  reportEditorFile("", true);
   assignModalState(null);
   assignModalInitial("");
   // A tile the editor was opened from can be gone by the time it closes (deleted mid-edit, or

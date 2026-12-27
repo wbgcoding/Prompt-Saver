@@ -37,6 +37,10 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Saving a recording to another drive**: the original is removed only after the copy is written out, so a power cut or a pulled drive cannot leave you with neither.
+- **Copies of a database with unreadable prompts**: a wrong system clock no longer deletes them by age, and the newest one is always kept.
+- **Recordings of a prompt that cannot be read**: the start no longer moves such a recording away from its prompt.
+- **Recordings in an unsaved prompt**: a crash or power cut while the prompt editor holds a new recording no longer loses it. The next start moves it into your recordings folder.
 - **Backups page**: the clean-up table is measured again each time you open it, so it no longer shows old numbers or "nothing to clean" until the next start.
 - **Backup settings**: when a change cannot be saved, the field shows the stored value again instead of the new one.
 - **Moving the data folder**: a picture attached while the copy still runs comes along to the new folder.
@@ -45,7 +49,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Voice models folder**: opening the model list no longer deletes unfinished downloads of other programs when the folder is one you also use for other things.
 - **Demo mode**: the data folder can no longer be changed while the demo runs, which could leave your own library hidden. Leaving the demo also brings it back if that has already happened.
 - **"Delete all data"** now also removes old copies of the library that a restore or an earlier problem had left in the data folder, and the usage counters.
-- **A wrong date** on the PC no longer empties the trash: when a start lies more than 30 days after the one before, nothing is removed by age that time, neither from the trash nor from the copy history or the daily counts, and discarded recordings and saved editing steps stay too.
+- **A wrong date** on the PC no longer empties the trash: when a start lies more than 30 days after the one before, nothing is removed by age for the next three days, neither from the trash nor from the copy history or the daily counts, and discarded recordings and saved editing steps stay too.
 - **Taking over the installed library** now brings its attachments and recordings along, and its shortcuts, tray menu and floating buttons work right away.
 - **Finished recordings stay**: a take that is still on its way to another drive, or still waiting for your decision, is no longer lost when you quit or sign out and shows up in the recordings folder at the next start. The same holds after a crash or a power cut while the result window is open, and for a recording attached in an editor you had not saved; a discarded one stays discarded. The automatic cleanup no longer removes a recording that a backup still refers to or that is open in the editor.
 - **Unreadable prompts**: if some prompts cannot be read, a banner now says so and leads to the backups, saving and exporting name that reason, and a failed settings write is tried again instead of being lost.

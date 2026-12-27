@@ -12,20 +12,36 @@ pub(crate) fn copy_log_has_rows(conn: &Connection) -> bool {
 // wrong clock than a long break, and what a purge takes does not come back.
 pub(crate) const PURGE_CLOCK_MAX_GAP_SECS: u64 = 30 * 86_400;
 
-// Records this start's time and says whether the age-based purges may run in it: not when it lies
-// further past the recorded one than the limit. An earlier date is recorded like any other.
-// `record` is false where this process may not write into the data folder.
+// How long the purges stay paused after such a gap, counted by the new clock.
+const PURGE_PAUSE_SECS: u64 = 3 * 86_400;
+// A date this far before the one the gap was seen at means the clock went back.
+const PURGE_CLOCK_BACK_SECS: u64 = 86_400;
+
+fn meta_secs(conn: &Connection, key: &str) -> Option<u64> {
+    conn.query_row("SELECT value FROM meta WHERE key = ?1", params![key], |r| r.get::<_, String>(0)).ok().and_then(|v| v.parse().ok())
+}
+
+// Records this start's time and says whether the age-based purges may run in it: not from the
+// start that lies further past the recorded one than the limit until the pause is over or the
+// clock goes back. `record` is false where this process may not write into the data folder.
 pub(crate) fn purge_clock_check(conn: &Connection, now: u64, record: bool) -> bool {
-    let last = conn
-        .query_row("SELECT value FROM meta WHERE key = 'purge_clock'", [], |r| r.get::<_, String>(0))
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok());
+    let jumped = meta_secs(conn, "purge_clock").is_some_and(|last| now.saturating_sub(last) > PURGE_CLOCK_MAX_GAP_SECS);
+    let paused_from = if jumped {
+        Some(now)
+    } else {
+        meta_secs(conn, "purge_jump").filter(|seen| now + PURGE_CLOCK_BACK_SECS >= *seen && now.saturating_sub(*seen) < PURGE_PAUSE_SECS)
+    };
     if record {
-        if let Err(e) = conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('purge_clock', ?1)", params![now.to_string()]) {
+        let write = |key: &str, value: u64| conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)", params![key, value.to_string()]);
+        let paused = match paused_from {
+            Some(seen) => write("purge_jump", seen),
+            None => conn.execute("DELETE FROM meta WHERE key = 'purge_jump'", []),
+        };
+        if let Err(e) = write("purge_clock", now).and(paused) {
             append_crash_log(&format!("could not record the start time: {e}"));
         }
     }
-    last.is_none_or(|last| now.saturating_sub(last) <= PURGE_CLOCK_MAX_GAP_SECS)
+    paused_from.is_none()
 }
 
 // Set for the rest of the run once a load found such a gap: a later load in the same run sees

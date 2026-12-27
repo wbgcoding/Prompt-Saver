@@ -533,6 +533,8 @@ const ORDERED_KEYS = {
   rename_view: () => "views",
   set_view_color: () => "views",
   set_layout: () => "views",
+  set_pending_recording: () => "pending_recording",
+  set_editor_recording: () => "editor_recording",
 };
 
 // The window's invoke: ordered commands go through serialInvoke, the rest straight on.
