@@ -10,6 +10,10 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Floating buttons**: a button now takes over changes from folder sync, the command line or an import at once.
+- **Tray search**: typing with an input method passes on the whole word, and Escape also cancels the quick search that is still opening.
+- **Input methods**: Escape while composing text no longer closes a window or dialog.
+- **Screen readers**: floating buttons no longer say "Copied!" when settings change.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.

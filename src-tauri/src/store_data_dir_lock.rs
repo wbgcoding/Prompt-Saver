@@ -405,6 +405,8 @@ pub(crate) fn refresh_after_store_swap(app: &AppHandle) {
     crate::rebuild_tray(app);
     crate::sync_float_windows(app);
     crate::notify_float_settings(app);
+    // The float buttons read their own prompt again: its name, text and picture may have changed.
+    let _ = app.emit("prompts-reloaded", ());
 }
 
 // Replaces the live store with what `build` reads. The build runs BEFORE the store lock is

@@ -409,6 +409,8 @@ impl SyncRoundHost for AppRoundHost<'_> {
         let _ = app.emit_to("main", "store-synced", refresh);
         notify_float_settings(app);
         rebuild_tray(app);
+        // The float buttons read their own prompt again: a synced file may have changed it.
+        let _ = app.emit("prompts-reloaded", ());
     }
 }
 
