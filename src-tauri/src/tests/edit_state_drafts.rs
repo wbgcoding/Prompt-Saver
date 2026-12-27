@@ -421,6 +421,7 @@ fn a_backup_snapshot_that_cannot_be_queried_is_not_counted_as_clean() {
 #[test]
 fn a_save_still_running_when_the_draft_is_discarded_leaves_no_row() {
     let conn = edit_state_test_conn();
+    conn.execute_batch("ALTER TABLE edit_state ADD COLUMN vetted TEXT;").unwrap();
     let (path, other) = ("c:/clips/discarded-late.mp4", "c:/clips/untouched-late.mp4");
     let now = (now_ms() / 1000) as i64;
     let rows = || conn.query_row("SELECT COUNT(*) FROM edit_state", [], |r| r.get::<_, i64>(0)).unwrap();

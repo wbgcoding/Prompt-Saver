@@ -330,7 +330,9 @@ fn saving_and_restoring_an_edit_state_go_through_the_vetted_list() {
         rest[..rest.find("\n}\n").expect("function end")].to_string()
     };
     let save = body_of("pub(crate) async fn save_edit_state(");
-    assert!(save.contains("source_trusted_unmarked(") && save.contains("edit_state_write_vetted("), "a save vets the named files and writes the list with the row");
+    assert!(save.contains("source_trusted_unmarked(") && save.contains("edit_state_write_unless_discarded("), "a save vets the named files and writes the list with the row");
+    let write = body_of("pub(crate) fn edit_state_write_unless_discarded(");
+    assert!(write.contains("edit_state_write_vetted(") && !write.contains("edit_state_write("), "the guarded write stores the list too");
     let (spawn, trusted) = (save.find("spawn_blocking").expect("the vetting runs on a blocking worker"), save.find("source_trusted_unmarked(").unwrap());
     assert!(spawn < trusted, "the trust check runs inside the blocking worker");
     assert!(!save.contains("source_trusted_now("), "one snapshot of the roots, not a store lock and a root scan per path");
