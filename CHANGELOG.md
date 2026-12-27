@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- Screenshot editor: a pixelated area also hides what it covers on a picture with a transparent background and at the picture edge.
 - **Recording result**: closing the window while a save fails now keeps the recording and the window open.
 - **Recording result**: Save, Save as and Copy no longer run on top of each other, and Save is off once the recording is saved.
 - **Recording result**: Copy works after Save as, and Save, Copy and Discard work after the save folder was changed.
