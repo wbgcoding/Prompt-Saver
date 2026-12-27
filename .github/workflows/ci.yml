@@ -71,8 +71,7 @@ jobs:
         working-directory: src-tauri
 
       - name: Frontend syntax
-        run: |
-          Get-ChildItem ui -Filter *.js | ForEach-Object { node --check $_.FullName }
+        run: node tests/ui_syntax_check.js
 
       - name: Source hygiene
         run: python tests/source_hygiene.py
