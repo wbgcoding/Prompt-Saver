@@ -1178,6 +1178,7 @@ export default {
     settingsWriteFailedTitle: "Ayarlar kaydedilemedi",
     settingsWriteFailedMsg: "Ayarlar diske yazılamadı. {app} denemeye devam ediyor. Veri klasöründe boş alan olduğunu ve {app} uygulamasının oraya yazabildiğini kontrol edin.",
     promptsLockedMsg: "{n} istem okunamadı. Bu çözülene kadar değişiklikler kaydedilmez. Okunamayan veriler veri klasöründe kopya olarak saklanır.",
+    promptsLockedMsgOne: "1 istem okunamadı. Bu çözülene kadar değişiklikler kaydedilmez. Okunamayan veriler veri klasöründe kopya olarak saklanır.",
     promptsLockedOpen: "Yedekleri aç",
     errPromptsLocked: "Kaydedilmedi: bazı istemler okunamadı. Önce bir yedeği geri yükleyin.",
     errExportPromptsLocked: "Bazı istemler okunamadığı için dışa aktarma eksik olurdu.",

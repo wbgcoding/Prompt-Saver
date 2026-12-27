@@ -37,6 +37,8 @@ async function main() {
     vm.runInContext(block.replace(/^export /, "") + "\nthis.__fn = renderPromptsLockedBanner;", sandbox);
     sandbox.__fn({ promptsLocked: true, unreadableRows: 3 });
     check(!hidden && shown === "promptsLockedMsg:n=3", `locked status must show the banner (hidden=${hidden}, text=${shown})`);
+    sandbox.__fn({ promptsLocked: true, unreadableRows: 1 });
+    check(!hidden && shown === "promptsLockedMsgOne:n=1", `one unreadable prompt has its own text (text=${shown})`);
     for (const status of [{ promptsLocked: false, unreadableRows: 0 }, { promptsLocked: true, unreadableRows: 0 }, null]) {
       hidden = false;
       sandbox.__fn(status);

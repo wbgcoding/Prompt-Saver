@@ -256,7 +256,7 @@ export function renderPromptsLockedBanner(status) {
   const banner = $("prompts-locked-banner");
   if (!banner) return;
   const n = status && status.promptsLocked ? status.unreadableRows : 0;
-  if (n) setStatusText($("prompts-locked-text"), "promptsLockedMsg", "n", n);
+  if (n) setStatusText($("prompts-locked-text"), n === 1 ? "promptsLockedMsgOne" : "promptsLockedMsg", "n", n);
   banner.classList.toggle("hidden", !n);
   syncBannerStack();
 }

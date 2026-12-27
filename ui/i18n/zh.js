@@ -1178,6 +1178,7 @@ export default {
     settingsWriteFailedTitle: "无法保存设置",
     settingsWriteFailedMsg: "无法将设置写入磁盘。{app} 会继续尝试。请检查数据文件夹是否有可用空间，以及 {app} 是否可以写入。",
     promptsLockedMsg: "有 {n} 个提示词无法读取。在解决之前，更改不会保存。无法读取的数据已作为副本保存在数据文件夹中。",
+    promptsLockedMsgOne: "有 1 个提示词无法读取。在解决之前，更改不会保存。无法读取的数据已作为副本保存在数据文件夹中。",
     promptsLockedOpen: "打开备份",
     errPromptsLocked: "未保存：部分提示词无法读取。请先还原备份。",
     errExportPromptsLocked: "由于部分提示词无法读取，导出将不完整。",

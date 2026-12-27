@@ -1178,6 +1178,7 @@ export default {
     settingsWriteFailedTitle: "Instellingen konden niet worden opgeslagen",
     settingsWriteFailedMsg: "De instellingen konden niet naar de schijf worden geschreven. {app} blijft het proberen. Controleer of de gegevensmap vrije ruimte heeft en of {app} erin kan schrijven.",
     promptsLockedMsg: "{n} prompts konden niet worden gelezen. Zolang dit niet is opgelost, worden wijzigingen niet opgeslagen. De onleesbare gegevens worden als kopie in de gegevensmap bewaard.",
+    promptsLockedMsgOne: "1 prompt kon niet worden gelezen. Zolang dit niet is opgelost, worden wijzigingen niet opgeslagen. De onleesbare gegevens worden als kopie in de gegevensmap bewaard.",
     promptsLockedOpen: "Back-ups openen",
     errPromptsLocked: "Niet opgeslagen: sommige prompts konden niet worden gelezen. Zet eerst een back-up terug.",
     errExportPromptsLocked: "De export zou onvolledig zijn omdat sommige prompts niet konden worden gelezen.",

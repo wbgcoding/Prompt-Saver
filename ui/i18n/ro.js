@@ -1178,6 +1178,7 @@ export default {
     settingsWriteFailedTitle: "Setările nu au putut fi salvate",
     settingsWriteFailedMsg: "Setările nu au putut fi scrise pe disc. {app} încearcă în continuare. Verifică dacă dosarul de date are spațiu liber și dacă {app} poate scrie în el.",
     promptsLockedMsg: "{n} prompturi nu au putut fi citite. Până la rezolvare, modificările nu se salvează. Datele ilizibile sunt păstrate ca o copie în dosarul de date.",
+    promptsLockedMsgOne: "1 prompt nu a putut fi citit. Până la rezolvare, modificările nu se salvează. Datele ilizibile sunt păstrate ca o copie în dosarul de date.",
     promptsLockedOpen: "Deschide copiile de rezervă",
     errPromptsLocked: "Nesalvat: unele prompturi nu au putut fi citite. Restaurează mai întâi o copie de rezervă.",
     errExportPromptsLocked: "Exportul ar fi incomplet deoarece unele prompturi nu au putut fi citite.",

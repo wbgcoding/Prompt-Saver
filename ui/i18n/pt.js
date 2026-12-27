@@ -1178,6 +1178,7 @@ export default {
     settingsWriteFailedTitle: "Não foi possível salvar as configurações",
     settingsWriteFailedMsg: "Não foi possível gravar as configurações no disco. {app} continua tentando. Verifique se a pasta de dados tem espaço livre e se {app} pode gravar nela.",
     promptsLockedMsg: "Não foi possível ler {n} prompts. Enquanto isso não for resolvido, as alterações não são salvas. Os dados ilegíveis ficam guardados como cópia na pasta de dados.",
+    promptsLockedMsgOne: "Não foi possível ler 1 prompt. Enquanto isso não for resolvido, as alterações não são salvas. Os dados ilegíveis ficam guardados como cópia na pasta de dados.",
     promptsLockedOpen: "Abrir backups",
     errPromptsLocked: "Não salvo: não foi possível ler alguns prompts. Restaure primeiro um backup.",
     errExportPromptsLocked: "A exportação ficaria incompleta porque não foi possível ler alguns prompts.",

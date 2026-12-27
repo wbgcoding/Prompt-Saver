@@ -1074,6 +1074,7 @@ export default {
     settingsWriteFailedTitle: "Settings could not be saved",
     settingsWriteFailedMsg: "The settings could not be written to disk. {app} keeps trying. Check that the data folder has free space and that {app} can write to it.",
     promptsLockedMsg: "{n} prompts could not be read. Until this is solved, changes are not saved. The unreadable data is kept as a copy in the data folder.",
+    promptsLockedMsgOne: "1 prompt could not be read. Until this is solved, changes are not saved. The unreadable data is kept as a copy in the data folder.",
     promptsLockedOpen: "Open backups",
     errPromptsLocked: "Not saved: some prompts could not be read. Restore a backup first.",
     errExportPromptsLocked: "The export would be incomplete because some prompts could not be read.",

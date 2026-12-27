@@ -1178,6 +1178,7 @@ export default {
     settingsWriteFailedTitle: "Impossibile salvare le impostazioni",
     settingsWriteFailedMsg: "Non è stato possibile scrivere le impostazioni su disco. {app} continua a provare. Controlla che la cartella dati abbia spazio libero e che {app} possa scriverci.",
     promptsLockedMsg: "Non è stato possibile leggere {n} prompt. Finché il problema non è risolto, le modifiche non vengono salvate. I dati illeggibili sono conservati come copia nella cartella dati.",
+    promptsLockedMsgOne: "Non è stato possibile leggere 1 prompt. Finché il problema non è risolto, le modifiche non vengono salvate. I dati illeggibili sono conservati come copia nella cartella dati.",
     promptsLockedOpen: "Apri i backup",
     errPromptsLocked: "Non salvato: non è stato possibile leggere alcuni prompt. Ripristina prima un backup.",
     errExportPromptsLocked: "L’esportazione sarebbe incompleta perché non è stato possibile leggere alcuni prompt.",

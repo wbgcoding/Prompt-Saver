@@ -1178,6 +1178,7 @@ export default {
     settingsWriteFailedTitle: "No se han podido guardar los ajustes",
     settingsWriteFailedMsg: "No se pudo escribir la configuración en el disco. {app} sigue intentándolo. Comprueba que la carpeta de datos tenga espacio libre y que {app} pueda escribir en ella.",
     promptsLockedMsg: "No se pudieron leer {n} prompts. Hasta que se resuelva, los cambios no se guardan. Los datos ilegibles se conservan como copia en la carpeta de datos.",
+    promptsLockedMsgOne: "No se pudo leer 1 prompt. Hasta que se resuelva, los cambios no se guardan. Los datos ilegibles se conservan como copia en la carpeta de datos.",
     promptsLockedOpen: "Abrir copias de seguridad",
     errPromptsLocked: "No se ha guardado: no se pudieron leer algunos prompts. Primero restaura una copia de seguridad.",
     errExportPromptsLocked: "La exportación quedaría incompleta porque no se pudieron leer algunos prompts.",

@@ -1074,6 +1074,7 @@ export default {
     settingsWriteFailedTitle: "Einstellungen konnten nicht gespeichert werden",
     settingsWriteFailedMsg: "Die Einstellungen konnten nicht auf die Festplatte geschrieben werden. {app} versucht es weiter. Prüfe, ob der Datenordner freien Speicherplatz hat und {app} darauf schreiben kann.",
     promptsLockedMsg: "{n} Prompts konnten nicht gelesen werden. Bis das gelöst ist, werden Änderungen nicht gespeichert. Die unlesbaren Daten liegen als Kopie im Datenordner.",
+    promptsLockedMsgOne: "1 Prompt konnte nicht gelesen werden. Bis das gelöst ist, werden Änderungen nicht gespeichert. Die unlesbaren Daten liegen als Kopie im Datenordner.",
     promptsLockedOpen: "Sicherungen öffnen",
     errPromptsLocked: "Nicht gespeichert: Einige Prompts konnten nicht gelesen werden. Stelle zuerst eine Sicherung wieder her.",
     errExportPromptsLocked: "Der Export wäre unvollständig, weil einige Prompts nicht gelesen werden konnten.",

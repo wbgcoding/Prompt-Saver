@@ -1073,6 +1073,7 @@ export default {
     settingsWriteFailedTitle: "Impossible d'enregistrer les paramètres",
     settingsWriteFailedMsg: "Les paramètres n’ont pas pu être écrits sur le disque. {app} continue d’essayer. Vérifiez que le dossier de données dispose d’espace libre et que {app} peut y écrire.",
     promptsLockedMsg: "{n} prompts n’ont pas pu être lus. Tant que ce n’est pas résolu, les modifications ne sont pas enregistrées. Les données illisibles sont conservées en copie dans le dossier de données.",
+    promptsLockedMsgOne: "1 prompt n’a pas pu être lu. Tant que ce n’est pas résolu, les modifications ne sont pas enregistrées. Les données illisibles sont conservées en copie dans le dossier de données.",
     promptsLockedOpen: "Ouvrir les sauvegardes",
     errPromptsLocked: "Non enregistré : certains prompts n’ont pas pu être lus. Restaurez d’abord une sauvegarde.",
     errExportPromptsLocked: "L’export serait incomplet, car certains prompts n’ont pas pu être lus.",

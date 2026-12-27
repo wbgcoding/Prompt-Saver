@@ -1178,6 +1178,7 @@ export default {
     settingsWriteFailedTitle: "Nie udało się zapisać ustawień",
     settingsWriteFailedMsg: "Nie udało się zapisać ustawień na dysku. {app} nadal próbuje. Sprawdź, czy w folderze danych jest wolne miejsce i czy {app} może w nim zapisywać.",
     promptsLockedMsg: "Nie udało się odczytać promptów: {n}. Dopóki to nie zostanie rozwiązane, zmiany nie są zapisywane. Nieczytelne dane są przechowywane jako kopia w folderze danych.",
+    promptsLockedMsgOne: "Nie udało się odczytać 1 promptu. Dopóki to nie zostanie rozwiązane, zmiany nie są zapisywane. Nieczytelne dane są przechowywane jako kopia w folderze danych.",
     promptsLockedOpen: "Otwórz kopie zapasowe",
     errPromptsLocked: "Nie zapisano: nie udało się odczytać niektórych promptów. Najpierw przywróć kopię zapasową.",
     errExportPromptsLocked: "Eksport byłby niekompletny, ponieważ nie udało się odczytać niektórych promptów.",
