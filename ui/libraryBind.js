@@ -1,5 +1,5 @@
 // Library window wiring: header controls, list events, open and close.
-import { $, debounced, errToast, flag, gridEl, gridSelected, invoke, libraryEl, libraryTab, prompts, settings, t, undoToast, val } from "./core.js";
+import { $, debounced, errToast, flag, gridEl, gridSelected, invoke, libraryEl, libraryTab, optFlag, prompts, settings, t, undoToast, val } from "./core.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { fillVideoFormatSelect } from "./floatShared.js";
 import { keepHeight } from "./motion.js";
@@ -102,7 +102,7 @@ export function bindLibrary() {
   $("lib-batch-none").addEventListener("click", () => { libSelected.clear(); assignLibLastId(null); applyLibSelectionDom(); updateBatchBar(); });
   $("lib-batch-fav").addEventListener("click", () => doBatch("favorite", { favorite: true }));
   $("lib-batch-unfav").addEventListener("click", () => doBatch("favorite", { favorite: false }));
-  $("lib-batch-addview").addEventListener("click", () => doBatch("addView", { viewId: $("lib-batch-view").value }));
+  $("lib-batch-addview").addEventListener("click", () => doBatch(optFlag("multiViewPrompt") ? "addView" : "moveView", { viewId: $("lib-batch-view").value }));
   $("lib-batch-removeview").addEventListener("click", () => doBatch("removeView", { viewId: $("lib-batch-view").value }));
   $("lib-batch-tag-add").addEventListener("click", () => batchTagAdd([...libSelected], doBatch));
   $("lib-batch-tag-remove").addEventListener("click", () => batchTagRemove([...libSelected], doBatch));

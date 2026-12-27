@@ -30,6 +30,9 @@
 - **Keyboard shortcuts**: with the prompt shortcuts switched off, their combinations are free for the app's own shortcuts and your prompts still save; holding a combination saves it once, and pressing the quick launcher shortcut twice in a row no longer brings the launcher back after you closed it.
 - **Show the introduction again** closes the settings first, so its hints point at controls you can see, and a button that is switched off gets no hint.
 - **Grid and library stay current**: deleted prompts leave the grid and the selection count, rotating prompts show their new entry count after a sync, and comparing no longer reports success when the other entry is gone.
+- **Grid changes hold**: a tile moved while a sync runs or just before you switch views stays where you put it, renaming a grid folder keeps what was added to it meanwhile, and a folder pressed during a redraw opens at its tile.
+- **Color changes show everywhere at once**: floating buttons, folder windows, grid folders and the color row for several selected prompts follow a new color or color theme right away, and the color picker closes when you scroll.
+- **One view per prompt stays one**: with "Prompt in multiple views" off, a Ctrl drop on a view tab and "Add to view" in the library now move the prompt, and dissolving a folder on a full grid keeps every prompt in its view.
 - **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.
 - **Backups page**: scrolling or a search hit no longer pushes the settings window up and out of view.
 - **Renamed backup folders**: the backups page still shows the newest and oldest backup when a folder name carries no date.

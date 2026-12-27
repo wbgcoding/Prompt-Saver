@@ -1428,11 +1428,13 @@ const RESULTS = {
           const { cell } = firstFreeCell(to);
           if (cell) toLayout[id] = cell;
         }
-        if (from && from !== to) {
-          for (const layout of Object.values(from.layouts)) {
+        const sources = a.fromViewId ? [from] : SETTINGS.views;
+        for (const source of sources) {
+          if (!source || source === to) continue;
+          for (const layout of Object.values(source.layouts)) {
             for (const id of ids) delete layout[id];
           }
-          from.members = (from.members || []).filter((m) => !ids.includes(m));
+          source.members = (source.members || []).filter((m) => !ids.includes(m));
         }
       }
     }
@@ -1493,9 +1495,9 @@ const RESULTS = {
   // Persists the active view's arrangement so a later get_state shows it, like the
   // backend does; without this every re-fetch snapped a moved tile back.
   set_layout: (a) => {
-    const view = SETTINGS.views.find((v) => v.id === SETTINGS.active_view);
-    if (view && a && a.layout) {
-      view.layouts[view.cols + "x" + view.rows] = JSON.parse(JSON.stringify(a.layout));
+    const view = SETTINGS.views.find((v) => v.id === (a && a.viewId));
+    if (view && a.layout) {
+      view.layouts[a.cols + "x" + a.rows] = JSON.parse(JSON.stringify(a.layout));
       // Like the backend: a prompt placed on the grid becomes a member.
       for (const id of Object.keys(a.layout)) {
         if (PROMPTS.some((p) => p.id === id) && !(view.members || (view.members = [])).includes(id)) view.members.push(id);

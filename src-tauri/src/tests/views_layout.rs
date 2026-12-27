@@ -338,6 +338,73 @@ fn moveview_action_saves_and_keeps_the_move_when_the_write_succeeds() {
     assert_eq!(settings.views[1].members, vec!["a".to_string()]);
 }
 
+// "home" and "notes" hold "a" (in "notes" inside a grid folder), "work" is the target.
+fn settings_with_two_placements() -> Settings {
+    let mut settings = Settings::default();
+    let mut home = test_view("home");
+    home.cols = 2;
+    home.rows = 1;
+    home.members = vec!["a".to_string()];
+    home.layouts.insert(grid_key(2, 1), HashMap::from([("a".to_string(), [0, 0])]));
+    let mut notes = test_view("notes");
+    notes.cols = 2;
+    notes.rows = 1;
+    notes.members = vec!["a".to_string(), "b".to_string()];
+    let mut work = test_view("work");
+    work.cols = 2;
+    work.rows = 1;
+    settings.views = vec![home, notes, work];
+    settings.tile_folders = vec![test_tile_folder("f", "notes", [0, 0], &["a", "b"])];
+    settings
+}
+
+#[test]
+fn a_move_without_a_source_takes_the_ids_out_of_every_other_view() {
+    let ids = vec!["a".to_string()];
+    let mut settings = settings_with_two_placements();
+    apply_view_batch_action(&mut settings, "moveView", &ids, "work", "", |_s| true).unwrap();
+    assert_eq!(settings.views[2].members, ["a"]);
+    assert!(settings.views[0].members.is_empty());
+    assert!(!settings.views[0].layouts[&grid_key(2, 1)].contains_key("a"));
+    assert_eq!(settings.views[1].members, ["b"]);
+    assert!(settings.tile_folders.is_empty(), "the folder left with one member dissolves");
+}
+
+#[test]
+fn a_move_without_a_source_is_all_or_nothing() {
+    let ids = vec!["a".to_string()];
+    let mut settings = settings_with_two_placements();
+    let result = apply_view_batch_action(&mut settings, "moveView", &ids, "work", "", |_s| false);
+    assert_eq!(result, Err("save-failed".to_string()));
+    assert_eq!(settings.views[0].members, ["a"]);
+    assert_eq!(settings.views[0].layouts[&grid_key(2, 1)].get("a"), Some(&[0, 0]));
+    assert_eq!(settings.views[1].members, ["a", "b"]);
+    assert_eq!(settings.tile_folders[0].members, ["a", "b"]);
+    assert!(settings.views[2].members.is_empty());
+
+    let mut settings = settings_with_two_placements();
+    settings.views[2].cols = 1;
+    settings.views[2].layouts.insert(grid_key(1, 1), HashMap::from([("z".to_string(), [0, 0])]));
+    let result = apply_view_batch_action(&mut settings, "moveView", &ids, "work", "", |_s| true);
+    assert_eq!(result, Err("view-full:1".to_string()));
+    assert_eq!(settings.views[0].members, ["a"]);
+    assert_eq!(settings.views[1].members, ["a", "b"]);
+    assert_eq!(settings.tile_folders.len(), 1);
+}
+
+#[test]
+fn dissolving_a_folder_on_a_full_view_keeps_every_member_in_it() {
+    let mut view = test_view("v");
+    view.cols = 1;
+    view.rows = 1;
+    view.members = vec!["a".to_string()];
+    view.layouts.insert(grid_key(1, 1), HashMap::from([("a".to_string(), [0, 0])]));
+    seat_dissolved_members(&mut view, &["b".to_string(), "c".to_string()], &[]);
+    assert_eq!(view.members, ["a", "b", "c"]);
+    assert_eq!(view.layouts[&grid_key(1, 1)].len(), 1);
+    assert_eq!(view.layouts[&grid_key(1, 1)].get("a"), Some(&[0, 0]));
+}
+
 #[test]
 fn addview_action_rolls_back_the_placement_when_save_fails() {
     let mut settings = Settings::default();

@@ -152,8 +152,8 @@ export async function savePalette(colors) {
   await renderGrid(true);
 }
 
-// Moves every saved prompt and view colour from the hues held before a palette change to the live
-// ones. True when a hue differed, so the caller has something to redraw.
+// Moves every saved prompt, view and folder colour from the hues held before a palette change to
+// the live ones. True when a hue differed, so the caller has something to redraw.
 export async function remapPaletteColors(oldHues) {
   const newHues = COLORS.slice(1);
   const pairs = [];

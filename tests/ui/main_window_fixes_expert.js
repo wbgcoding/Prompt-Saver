@@ -280,7 +280,7 @@ section(() => {
     const settings = { active_view: "v9", views: [] };
     const sb = run(restore, {
       settings, val: () => 8, libraryEl: { classList: { contains: () => true } }, renderLibrary() {}, batchErrorToast() {},
-      assignSettings: () => {}, invoke: async (cmd) => { if (cmd === "set_view_grid") throw new Error("denied"); return {}; },
+      assignSettings: () => {}, writeState: (write) => write(), invoke: async (cmd) => { if (cmd === "set_view_grid") throw new Error("denied"); return {}; },
       renderViews: () => calls.push("views"), renderGrid: async () => { calls.push("grid"); },
     });
     let threw = false;
@@ -293,7 +293,7 @@ section(() => {
     const modal = { name: { value: "New name", focus() {} }, cols: { value: "2" }, rows: { value: "2" } };
     const sb2 = run(confirm, {
       viewModal: modal, viewModalId: "v1", viewModalColor: "", viewModalSaving: false, settings: { views: [] }, clampGrid: (v) => Number(v),
-      assignSettings: (r) => assigned.push(r), errToast: (e) => errs.push(e), closeViewModal() {}, renderViews: () => redraw.push("views"), renderGrid: async () => {},
+      assignSettings: (r) => assigned.push(r), writeState: (write) => write(), errToast: (e) => errs.push(e), closeViewModal() {}, renderViews: () => redraw.push("views"), renderGrid: async () => {},
       invoke: async (cmd) => { if (cmd === "set_view_color") throw new Error("denied"); return { renamed: true }; },
     });
     await sb2.confirmViewModal();
@@ -311,6 +311,7 @@ section(() => {
       const other = { id: "v2", members: ["p1"], layouts: { k: { p1: [0, 0] } } };
       const log = [];
       const sb = run(place, {
+        writeState: (write) => write(),
         gridEl: { querySelector: () => null }, activeView: () => view, optFlag: () => false, viewsContaining: () => [other],
         layoutOf: (v) => v.layouts.k || (v.layouts.k = {}), gridKeyOf: () => "k", moveTileDom: () => true, flipRows: (box, change) => change(),
         invoke: async (cmd) => { log.push(cmd); if (cmd === bad) throw new Error("denied"); return {}; },
@@ -325,7 +326,7 @@ section(() => {
     const sb2 = run(place, {
       gridEl: { querySelector: () => null }, activeView: () => ({ id: "v1", members: [], layouts: {} }), optFlag: () => true, viewsContaining: () => [],
       layoutOf: (v) => v.layouts.k || (v.layouts.k = {}), gridKeyOf: () => "k", moveTileDom: () => true, flipRows: (box, change) => change(),
-      invoke: async () => ({}), errToast: () => okLog.push("toast"), assignSettings: () => okLog.push("assign"), renderGrid: async () => okLog.push("grid"),
+      invoke: async () => ({}), writeState: (write) => write(), errToast: () => okLog.push("toast"), assignSettings: () => okLog.push("assign"), renderGrid: async () => okLog.push("grid"),
       folderById: () => null, saveFolder: async () => true,
     });
     check((await sb2.placeTile("p1", 0, 0)) === true && !okLog.length, "an accepted placement stays quiet and returns true");

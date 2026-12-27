@@ -1,7 +1,7 @@
 // Grid folders: folder tiles, the folder popup, drag in and out.
 import { assignDrag, assignFolderArm, assignMemberDrag, assignSettings, convertFileSrc, ctxEl, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gridEl, ICON_EDIT, IMG_WAIT, inkShadow, invoke, memberDrag, openColorPop, prompts, readableInk, settings, t, TILE_FOLDER_ZONE } from "./core.js";
 import { confirmDialog } from "./dialog.js";
-import { activeView, layoutOf, openMiniMenu, renderGrid } from "./views.js";
+import { activeView, layoutOf, openMiniMenu, renderGrid, writeState } from "./views.js";
 import { recordToolUsage } from "./management.js";
 import { autoPasteDouble, autoPasteNow, cellAt, endDragVisuals, fitTilesShared, hasImage, imageOf, missingFiles, setHoverCell, showCopied, tileMedia, tileTypeIcon } from "./tiles.js";
 import { FOLDER_SVG } from "./floatShared.js";
@@ -44,14 +44,14 @@ export const folderTitle = (f) => f.name || t("tileFolderDefaultName");
 // the grid never shows a half-moved folder.
 export async function saveFolder(f, patch) {
   try {
-    assignSettings(await invoke("save_tile_folder", {
+    assignSettings(await writeState(() => invoke("save_tile_folder", {
       id: f.id || "",
       name: patch.name ?? f.name ?? "",
       color: patch.color ?? f.color ?? "",
       viewId: f.view_id,
       cell: patch.cell ?? f.cell ?? [0, 0],
       members: patch.members ?? f.members ?? [],
-    }));
+    })));
   } catch (e) {
     errToast(e);
     return false;
@@ -108,7 +108,10 @@ export async function renameTileFolder(f) {
     danger: false,
   });
   if (name === null || String(name).trim() === f.name) return;
-  if (await saveFolder(f, { name: String(name).trim() })) await renderGrid(true);
+  // Sync or the CLI may have changed or dissolved the folder while the dialog was open.
+  const now = folderById(f.id);
+  if (!now) { await renderGrid(true); return; }
+  if (await saveFolder(now, { name: String(name).trim() })) await renderGrid(true);
 }
 
 export let folderColorTimer = null;
@@ -147,7 +150,7 @@ export async function dissolveTileFolder(f) {
   });
   if (!ok) return;
   try {
-    assignSettings(await invoke("delete_tile_folder", { id: f.id }));
+    assignSettings(await writeState(() => invoke("delete_tile_folder", { id: f.id })));
   } catch (e) {
     errToast(e);
     return;
@@ -160,7 +163,7 @@ export async function dissolveTileFolder(f) {
 // the folder: the backend's invariant, so there is no special case here.
 export async function takeOutOfFolder(id, cell) {
   try {
-    assignSettings(await invoke("take_out_of_tile_folder", { id, cell }));
+    assignSettings(await writeState(() => invoke("take_out_of_tile_folder", { id, cell })));
   } catch (e) {
     errToast(e);
     return;
@@ -329,8 +332,12 @@ export function showMemberImage(btn, p, src) {
   btn.prepend(img);
 }
 
-export function openTileFolderPop(f, anchor) {
-  if (tileFolderPopId === f.id) { closeTileFolderPop(); return; }
+export function openTileFolderPop(pressed, anchor) {
+  if (tileFolderPopId === pressed.id) { closeTileFolderPop(); return; }
+  // A redraw during the press replaced both the folder object and the pressed tile.
+  const f = folderById(pressed.id);
+  if (f && !anchor.isConnected) anchor = gridEl.querySelector(`.folder-tile[data-folder-id="${CSS.escape(f.id)}"]`);
+  if (!f || !anchor) return;
   tileFolderPop.innerHTML = "";
   tileFolderPopId = f.id;
   const head = document.createElement("div");

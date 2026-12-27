@@ -428,6 +428,15 @@ SECTION = """\
             if (!window.__SMOKE_ARGS__.some(([cmd, args]) => cmd === 'restore_prompts_batch' && args && args.placements && args.placements[0] && args.placements[0].id === 'p4')) {
               out.errors.push('undoing the grid batch delete did not send the placement snapshot');
             }
+            if (!gridTile('p4')) out.errors.push('undoing the grid batch delete did not put the tile back on the grid');
+            // The steps below need one free cell on this view: take the restored tile off again.
+            const inv = window.__TAURI__.core.invoke;
+            const st = await inv('get_settings');
+            const view = st.views.find((v) => v.id === st.active_view);
+            const layout = { ...view.layouts[view.cols + 'x' + view.rows] };
+            delete layout.p4;
+            await inv('set_layout', { viewId: view.id, cols: view.cols, rows: view.rows, layout });
+            await (await import('./views.js')).renderGrid();
           }
         }
       }
