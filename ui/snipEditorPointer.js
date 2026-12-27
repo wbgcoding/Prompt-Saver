@@ -438,6 +438,7 @@ export function initSnipPointer(ctx) {
       if (SE.textEdit) { ctx.snipEditCancelTextInput(); return; }
       if (SE.eyedropArm) { SE.eyedropArm = null; ctx.snipEditRenderContext(); return; }
       if (SE.tool === "crop" && (SE.drag || (SE.cropRect && !ctx.snipEditCropIsFull(SE.cropRect)) || SE.ops.some((o) => o.tool === "crop"))) { ctx.snipEditCropDiscard(); return; }
+      if (SE.drag) { snipEditOnPointerCancel(); return; }
       // A selected or just-drawn shape gives up only the arrow keys, never the whole editor;
       // closing on Escape here would throw away every edit just because something is selected.
       if (SE.lastNudged) { ctx.snipEditDeselectShape(); return; }

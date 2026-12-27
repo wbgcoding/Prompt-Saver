@@ -148,6 +148,16 @@ function sandbox() {
   sb.snipEditKeydown(esc);
   check("Escape on the canvas asks to close the editor", sb.applied, true);
 }
+// Escape during a drag gives up only that drag, never the editor.
+{
+  const sb = sandbox();
+  let cancels = 0;
+  sb.snipEditOnPointerCancel = () => { cancels++; sb.SE.drag = null; };
+  sb.SE.drag = { kind: "rect" };
+  sb.SE.lastNudged = null;
+  sb.snipEditKeydown({ key: "Escape", target: { tagName: "BODY" }, preventDefault() {}, ctrlKey: false, metaKey: false, repeat: false });
+  check("Escape during a drag: drag dropped, editor not asked to close", [cancels, sb.applied], [1, false]);
+}
 // Keys typed in a field never switch tools; the same key on the canvas does.
 {
   const sb = sandbox();

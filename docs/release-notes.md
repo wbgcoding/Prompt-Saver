@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Screenshot editor: switching tools drops the selected shape, so its handles no longer come back later.
+- Screenshot editor: Escape while drawing or moving cancels only that stroke instead of asking to close the editor.
 - Screenshot editor: what you draw or crop while the close question is still saving is no longer lost; the editor stays open.
 - Screenshot editor: resizing a very large picture with the aspect ratio locked no longer distorts it at the 20000 pixel limit.
 - Screenshot editor: a pixelated area also hides what it covers on a picture with a transparent background and at the picture edge.
