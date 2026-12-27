@@ -1082,39 +1082,47 @@ const pending = [];
   expect("undo reaches back only the cap", sb.VE.ops.length === 4 && sb.VE.ops.some((o) => o.tool === "trim"), JSON.stringify(sb.VE.ops.map((o) => o.tool)));
 }
 
-// A re-edit passes a spread of the live op, which may carry an older `_prevLocked`. The flag must
-// describe only the predecessor of this edit, or undo raises the floor and blocks a valid step.
+// A replaced value goes back to its own slot. Set a trim, cut a piece, change the trim: the first
+// Undo restores the old trim, the second takes the cut, the third the trim. With a locked default
+// size in front, changing the size and undoing keeps the trim and the cut undoable.
 {
-  const sb = makeSandbox({ afterOpsChanged() {} });
-  const a = { tool: "crop", rect: { x: 0, y: 0, w: 10, h: 10 } };
-  sb.VE = Object.assign(baseState([a]), { floor: 1, redo: [], undoMax: 50 });
-  const run = (code) => vm.runInContext(code, sb);
-  run("pushReplacing")((o) => o.tool === "crop", { tool: "crop", rect: { x: 1, y: 1, w: 10, h: 10 } });
-  const b = sb.VE.ops[0];
-  expect("the first replacement records its locked predecessor", b._prevLocked === true && sb.VE.floor === 0, String(sb.VE.floor));
-  run("pushReplacing")((o) => o.tool === "crop", { ...b, rect: { x: 2, y: 2, w: 10, h: 10 } });
-  expect("a re-edit of an unlocked op carries no stale lock flag", !sb.VE.ops[0]._prevLocked, String(sb.VE.ops[0]._prevLocked));
-  run("undo()");
-  expect("undoing the re-edit does not raise the floor", sb.VE.floor === 0, String(sb.VE.floor));
-  run("undo()");
-  expect("the earlier replacement can still be undone", sb.VE.ops[0].rect.x === 0 && sb.VE.floor === 1, JSON.stringify(sb.VE.ops[0]) + " floor " + sb.VE.floor);
+  const trim = (e) => `pushReplacing((o) => o.tool === 'trim', { tool: 'trim', startMs: 0, endMs: ${e} })`;
+  const cut = "pushOp({ tool: 'cut', startMs: 100, endMs: 200 })";
+  const size = (w) => `pushReplacing((o) => o.tool === 'scale', { tool: 'scale', w: ${w}, h: 100 })`;
+  const cases = [
+    { name: "trim, cut, trim again", start: [], floor: 0, edits: [trim(900), cut, trim(800)], undoMax: 50 },
+    { name: "a locked default size changed last", start: [{ tool: "scale", w: 640, h: 100 }], floor: 1, edits: [trim(900), cut, size(320)], undoMax: 50 },
+    { name: "a locked size changed twice", start: [{ tool: "scale", w: 640, h: 100 }], floor: 1, edits: [trim(900), size(320), cut, size(200), trim(700)], undoMax: 50 },
+  ];
+  for (const c of cases) {
+    const sb = makeSandbox({ afterOpsChanged() {} });
+    sb.VE = Object.assign(baseState(c.start.map((o) => ({ ...o }))), { floor: c.floor, redo: [], undoMax: c.undoMax });
+    const run = (code) => vm.runInContext(code, sb);
+    const shot = () => JSON.stringify(sb.VE.ops, (k, v) => (k.startsWith("_") ? undefined : v));
+    const states = [shot()];
+    for (const e of c.edits) { run(e); states.push(shot()); }
+    const down = [shot()];
+    while (sb.VE.ops.length > sb.VE.floor && down.length < 20) { run("undo()"); down.push(shot()); }
+    expect(`${c.name}: undo walks back through every earlier list`, JSON.stringify(down) === JSON.stringify(states.slice().reverse()), down.join(" | "));
+    expect(`${c.name}: undo ends at the floor it started with`, sb.VE.floor === c.floor, String(sb.VE.floor));
+    const up = [shot()];
+    while (sb.VE.redo.length) { run("redo()"); up.push(shot()); }
+    expect(`${c.name}: redo walks forward through the same lists`, JSON.stringify(up) === JSON.stringify(states), up.join(" | "));
+  }
 }
 
-// Redo of a replacement whose predecessor was locked restores the floor as it was before the
-// undo, not a value derived from the list length.
+// A locked value that steps back after later edits moved the floor keeps the locked ones locked.
 {
   const sb = makeSandbox({ afterOpsChanged() {} });
-  const ops = [];
-  for (let i = 0; i < 39; i++) ops.push({ tool: "cut", startMs: i * 10, endMs: i * 10 + 5 });
-  ops.push({ tool: "crop", rect: { x: 1, y: 1, w: 10, h: 10 }, _prev: { tool: "crop", rect: { x: 0, y: 0, w: 10, h: 10 } }, _prevLocked: true });
-  sb.VE = Object.assign(baseState(ops), { floor: 1, redo: [], undoMax: 50 });
+  sb.VE = Object.assign(baseState([{ tool: "scale", w: 640, h: 100 }]), { floor: 1, redo: [], undoMax: 3 });
   const run = (code) => vm.runInContext(code, sb);
-  run("undo()");
-  expect("undo of a replacement with a locked predecessor locks it", sb.VE.floor === 40, String(sb.VE.floor));
+  run("pushReplacing((o) => o.tool === 'scale', { tool: 'scale', w: 320, h: 100 })");
+  for (let i = 0; i < 3; i++) run(`pushOp({ tool: 'cut', startMs: ${i}, endMs: ${i + 1} })`);
+  for (let i = 0; i < 3; i++) run("undo()");
+  const floor = sb.VE.floor, ops = sb.VE.ops.length;
+  expect("the window after later edits is used up", ops <= floor, `${ops}/${floor}`);
   run("redo()");
-  expect("redo gives the floor back exactly as it was", sb.VE.floor === 1, String(sb.VE.floor));
-  run("undo()"); run("redo()");
-  expect("a second undo and redo keeps it", sb.VE.floor === 1, String(sb.VE.floor));
+  expect("redo after it still adds the cut", sb.VE.ops.length === ops + 1 && sb.VE.floor === floor, `${sb.VE.ops.length}/${sb.VE.floor}`);
 }
 
 // The reload after an ffmpeg download hands the load everything the first load had: the export

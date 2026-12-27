@@ -27,13 +27,13 @@ export function pushOp(op, opts) {
 
 // Ops that may exist only once (trim, crop, speed, fade, scale) and an overlay being re-edited
 // replace their predecessor rather than stacking. The replaced value is kept on the new op as
-// `_prev`, so a second crop/spotlight drag stays in history and one undo steps back to it
-// instead of removing the operation. undo()/redo() walk this chain one link at a time.
+// `_prev` and its slot as `_prevAt`, so a second crop/spotlight drag stays in history and one
+// undo steps back to it instead of removing the operation. undo()/redo() walk this chain one
+// link at a time.
 export function pushReplacing(match, op, opts) {
-  const prev = VE.ops.find(match) || null;
-  // A replaced op below the floor was no longer undoable; stepping back to it later must not
-  // make it undoable again (see undo()).
-  const prevLocked = !!prev && VE.ops.indexOf(prev) < VE.floor;
+  const prevAt = VE.ops.findIndex(match);
+  const prev = prevAt < 0 ? null : VE.ops[prevAt];
+  const floorBefore = VE.floor;
   // The floor is a count-based boundary into VE.ops; removing entries below it
   // shifts every later index down, so it shrinks by that many (and only those) or
   // it would re-lock operations that were still undoable.
@@ -41,10 +41,10 @@ export function pushReplacing(match, op, opts) {
   VE.ops = VE.ops.filter((o) => !match(o));
   VE.floor = Math.max(0, VE.floor - lockedGone);
   if (prev && op.tool === "overlay" && op.z === undefined && prev.z !== undefined) op = { ...op, z: prev.z };
-  // Callers pass a spread of the live op, so the flag is always set afresh: a stale one from an
-  // earlier edit must not survive when this predecessor is not locked.
-  const next = prev ? { ...op, _prev: prev, _prevLocked: prevLocked || undefined } : op;
+  // Callers pass a spread of the live op, so every field of an earlier replacement is set afresh.
+  const next = prev ? { ...op, _prev: prev, _prevAt: prevAt, _floorBefore: floorBefore, _floorAfter: undefined } : op;
   pushOp(next._prev ? capPrevChain(next, VE.undoMax) : next, opts);
+  if (prev) next._floorAfter = VE.floor;
 }
 
 // A replacing op's `_prev` chain grows one link per re-edit of the same operation and never
@@ -117,15 +117,16 @@ export function undo() {
     if (Number.isFinite(cur.floor)) VE.floor = Math.max(VE.floor, Math.min(cur.floor, VE.ops.length));
     VE.redo.push(cur);
   } else if (cur._prev) {
-    // This slot was a replacement (pushReplacing): step it back to the
-    // value it replaced rather than removing the row outright, and keep the
-    // full entry (chain intact) on the redo stack so redo can restore it.
-    VE.ops[idx] = cur._prev;
-    // The restored op was locked when it was replaced: it stays, a second Undo stops at it.
-    if (cur._prevLocked) {
-      cur._floorBefore = VE.floor; // redo gives exactly this back
-      VE.floor = Math.max(VE.floor, idx + 1);
-    }
+    // A replacement (pushReplacing) steps back to the value it replaced, in that value's old
+    // slot; the full entry (chain intact) goes on the redo stack.
+    const at = Math.min(cur._prevAt ?? idx, idx);
+    VE.ops.pop();
+    VE.ops.splice(at, 0, cur._prev);
+    cur._floorRedo = VE.floor; // redo gives exactly this back
+    // Nothing moved the floor since the replacement: the old one. Otherwise later edits moved it,
+    // and a value going back below it takes one more locked slot.
+    if (VE.floor === cur._floorAfter) VE.floor = cur._floorBefore;
+    else if (at < VE.floor) VE.floor++;
     VE.redo.push(cur);
   } else {
     VE.redo.push(VE.ops.pop());
@@ -142,13 +143,9 @@ export function redo() {
     if (next.added) VE.ops.push(next.added);
     VE.ops.push(next);
   } else if (next._prev) {
-    // The matching undo left this slot holding next._prev: put the newer
-    // value back in the same slot instead of appending a second row.
-    VE.ops[VE.ops.length - 1] = next;
-    if (next._prevLocked) {
-      VE.floor = Number.isFinite(next._floorBefore) ? Math.min(next._floorBefore, VE.ops.length - 1) : Math.min(VE.floor, VE.ops.length - 1);
-      delete next._floorBefore;
-    }
+    VE.ops = VE.ops.filter((o) => o !== next._prev);
+    VE.ops.push(next);
+    VE.floor = next._floorRedo ?? VE.floor;
   } else {
     VE.ops.push(next);
   }
