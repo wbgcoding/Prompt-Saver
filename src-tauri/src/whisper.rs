@@ -754,14 +754,17 @@ pub(crate) fn delete_model_releasing(
     Ok(())
 }
 
-// Removes every partial download (`*.part`) in the models folder; only called while no download
-// runs. Returns how many files went.
+// Removes what a cut-off download (`<file>.part`) or move (`<file>.moving`) left of the app's own
+// files. The models folder is the user's choice, so any other file there is not the app's to
+// delete. Only called while no download or move runs. Returns how many files went.
 pub(crate) fn sweep_partial_downloads(dir: &Path) -> usize {
-    let Ok(entries) = fs::read_dir(dir) else { return 0 };
-    entries
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "part") && e.path().is_file())
-        .filter(|e| fs::remove_file(e.path()).is_ok())
+    WHISPER_MODELS
+        .iter()
+        .map(|m| m.asset.file)
+        .chain([WHISPER_VAD.file])
+        .flat_map(|file| [format!("{file}.part"), format!("{file}.moving")])
+        .map(|name| dir.join(name))
+        .filter(|path| path.is_file() && fs::remove_file(path).is_ok())
         .count()
 }
 
