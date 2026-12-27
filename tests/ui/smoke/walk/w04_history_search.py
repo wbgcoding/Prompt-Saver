@@ -771,6 +771,72 @@ SECTION = """\
       document.getElementById('gs-close').click();
       await sleep(100);
     }
+    // A capital letter still finds settings; an eleventh pin says why nothing happens; pinning
+    // and unpinning in search-everything hand the focus back to the field.
+    {
+      const rsPin = await import('./recentSearches.js');
+      const corePin = await import('./core.js');
+      const limitMsg = corePin.t('pinSearchLimitToast').replace('{max}', String(rsPin.PINNED_SEARCH_MAX));
+      const toastPin = document.getElementById('toast');
+      const gsOpenPin = async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+        await sleep(150);
+        return document.getElementById('gs-input');
+      };
+      const gsClosePin = async () => { document.getElementById('gs-close').click(); await sleep(100); };
+      const inpCap = await gsOpenPin();
+      inpCap.value = 'Theme';
+      inpCap.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(250);
+      if (!document.querySelector('#gs-results .gs-group-head[data-group="settings"]')) {
+        out.errors.push('search: a capitalised query finds no setting');
+      }
+      await gsClosePin();
+
+      for (let i = 1; i <= rsPin.PINNED_SEARCH_MAX; i++) rsPin.pinSearch({ query: 'pinned ' + i, tags: [], sort: '' });
+      rsPin.rememberSearch('one too many');
+      const inpPin = await gsOpenPin();
+      const pinOf = (term) => [...document.querySelectorAll('.search-suggest-item[data-term="' + term + '"] .search-suggest-pin')]
+        .find((b) => b.getClientRects().length);
+      const pressPin = async (term, what) => {
+        const btn = pinOf(term);
+        if (!btn) { out.errors.push('pin: no pin button for ' + what); return false; }
+        btn.focus();
+        btn.click();
+        await sleep(150);
+        return true;
+      };
+      toastPin.textContent = '';
+      if (await pressPin('one too many', 'the eleventh search')) {
+        if (!toastPin.textContent.includes(limitMsg)) out.errors.push('pin: an eleventh pin in search-everything says nothing');
+        if (document.activeElement !== inpPin) out.errors.push('pin: the focus left the search field after a refused pin');
+      }
+      if (await pressPin('pinned 1', 'unpinning') && document.activeElement !== inpPin) {
+        out.errors.push('pin: the focus left the search field after unpinning');
+      }
+      if (await pressPin('one too many', 'pinning below the limit')) {
+        if (document.activeElement !== inpPin) out.errors.push('pin: the focus left the search field after pinning');
+        if (!rsPin.pinnedList().some((e) => e.query === 'one too many')) out.errors.push('pin: pinning below the limit did not pin');
+      }
+      await gsClosePin();
+
+      // The same refusal in the list under the library search field.
+      rsPin.rememberSearch('library extra');
+      await click('library-btn');
+      await click('library-tab-prompts');
+      const libQ = document.getElementById('library-q');
+      libQ.value = '';
+      libQ.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(200);
+      toastPin.textContent = '';
+      if (await pressPin('library extra', 'the library list') && !toastPin.textContent.includes(limitMsg)) {
+        out.errors.push('pin: an eleventh pin in the library list says nothing');
+      }
+      document.getElementById('library-close').click();
+      await sleep(150);
+      for (const e of rsPin.pinnedList()) rsPin.forgetPinned(e);
+      rsPin.clearSearches();
+    }
     // The highlighted search-everything row survives a re-render that is not a new query (the
     // late picture-text answer) and "show more" lands on the first row it reveals.
     {

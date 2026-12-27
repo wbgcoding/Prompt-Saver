@@ -151,6 +151,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Stalled speech model**: when a model takes too long to load, dictation now reports it at once and can be started again.
 - **Offline voice input**: clicking the microphone while the speech model is still loading after app start now finishes that load at normal speed.
 - **Search everything**: picking a view now closes the library or the settings, so the view is in front.
+- **Search everything** finds settings when you type a capital letter, tells you when ten searches are already pinned, and keeps the keyboard in the search field after pinning or unpinning.
 
 <!-- release-notes:end -->
 

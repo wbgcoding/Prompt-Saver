@@ -8,7 +8,7 @@ import { fillVarHighlighted } from "./promptVars.js";
 import { placePopover } from "./popover.js";
 import { buildShortcutRows, closeShortcutsOverlay, keysLabel, openShortcutsOverlay, SCOPE_TITLE_KEYS } from "./shortcuts.js";
 import { renderHotkeysList } from "./hotkeys.js";
-import { forgetPinned, forgetSearch, pinnedList, pinSearch, recentList, recentRow, rememberSearch, unpinSearch } from "./recentSearches.js";
+import { forgetPinned, forgetSearch, pinnedList, pinSearchOrWarn, recentList, recentRow, rememberSearch, unpinSearch } from "./recentSearches.js";
 
 export function applyI18n() {
   document.documentElement.lang = LANG;
@@ -376,7 +376,7 @@ export function wireSearchSuggest(input, opts = {}) {
       pop.appendChild(recentRow(term, {
         id: `${popId}-opt-${pop.children.length}`,
         onPick: pick,
-        onPin: (x) => { pinSearch({ query: x, tags: [], sort: "" }); show(); },
+        onPin: (x) => { pinSearchOrWarn({ query: x, tags: [], sort: "" }); show(); },
         onForget: (x) => {
           forgetSearch(x);
           show(); // re-render the shortened list, keeping the popup open

@@ -8,7 +8,7 @@ import { editPrompt } from "./editor.js";
 import { switchToView } from "./views.js";
 import { hideSettings } from "./settingsPanel.js";
 import { varPreview } from "./floatShared.js";
-import { clearSearches, forgetPinned, forgetSearch, pinnedList, pinSearch, recentList, recentRow, rememberSearch, unpinSearch } from "./recentSearches.js";
+import { clearSearches, forgetPinned, forgetSearch, pinnedList, pinSearchOrWarn, recentList, recentRow, rememberSearch, unpinSearch } from "./recentSearches.js";
 import { EXPERT_DEFS, EXPERT_LABEL_KEYS } from "./expertMenuRegistry.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { openSettingsDirectoryEntry, settingHit, SETTINGS_DIRECTORY, settingsDirectoryHit } from "./settingsSearch.js";
@@ -360,7 +360,7 @@ export function gsRecentRow(term) {
     rowClass: "gs-recent-row",
     delClass: "gs-recent-del",
     onPick: gsPickRecent,
-    onPin: (x) => { pinSearch({ query: x, tags: [], sort: "" }); gsRender(); },
+    onPin: (x) => { pinSearchOrWarn({ query: x, tags: [], sort: "" }); gsRender(); $("gs-input").focus(); },
     onForget: gsForgetRecent,
   });
 }
@@ -375,7 +375,7 @@ export function gsPinnedRow(entry) {
     pinned: true,
     entry,
     onPick: () => gsPickRecent(entry.query),
-    onUnpin: (e) => { unpinSearch(e); gsRender(); },
+    onUnpin: (e) => { unpinSearch(e); gsRender(); $("gs-input").focus(); },
     onForget: () => gsForgetPinned(entry),
   });
 }

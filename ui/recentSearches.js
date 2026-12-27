@@ -2,7 +2,7 @@
 // Terms live in settings.state (encrypted like the rest of the settings), newest first, deduped
 // case-insensitively, capped at the searchListMax expert value. Pinned searches live beside
 // them in their own key, newest first, at most 10, and hide a recent twin.
-import { flag, invoke, saveState, settings, stateText, t, val } from "./core.js";
+import { flag, invoke, saveState, settings, stateText, t, toast, val } from "./core.js";
 
 const KEY = "recentSearches";
 const PIN_KEY = "pinnedSearches";
@@ -121,6 +121,13 @@ export function pinSearch(entry) {
   if (!had && rest.length >= PINNED_SEARCH_MAX) return false;
   pinSave([e, ...rest]);
   return true;
+}
+
+// Pins like pinSearch and says so when the list is full.
+export function pinSearchOrWarn(entry) {
+  const ok = pinSearch(entry);
+  if (!ok) toast(t("pinSearchLimitToast").replace("{max}", String(PINNED_SEARCH_MAX)));
+  return ok;
 }
 
 // Removes the pin and gives its query back to the top of the recent searches.
