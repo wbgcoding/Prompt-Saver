@@ -682,9 +682,12 @@ pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, sco
     let backups_root = crate::backups_dir_for(dir, settings);
     let backup_db = backup_db_file(&backups_root.join(name)).ok_or_else(|| "missing".to_string())?;
     let gfs = gfs_from_settings(settings);
-    crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name, !store.prompts_locked)
-        .map_err(|e| format!("safety-snapshot-failed: {e}"))?;
-    let staged = stage_and_validate_backup(&backup_db, dir)?;
+    // Before the safety snapshot: a refused backup leaves the store and the backup list as they are.
+    let staged = stage_restorable_backup(&backup_db, dir, scope)?;
+    if let Err(e) = crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name, !store.prompts_locked) {
+        let _ = std::fs::remove_file(&staged);
+        return Err(format!("safety-snapshot-failed: {e}"));
+    }
     if scope == "all" {
         if let Err(e) = crate::keep_machine_in_staged(&target, &staged) {
             let _ = std::fs::remove_file(&staged);

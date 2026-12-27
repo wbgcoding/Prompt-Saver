@@ -36,6 +36,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Unreadable prompts**: if some prompts cannot be read, a banner now says so and leads to the backups, saving and exporting name that reason, and a failed settings write is tried again instead of being lost.
+- **Restoring a backup from another Windows account or installation** is now refused with a clear message instead of leaving an empty library; a backup that can be read in part restores the rest and says before how many entries would be missing.
 - **Help and tooltips**: the texts on backups, the introduction, the Markdown preview, the statistics, the shortcut display and the copy history now say what really happens, and the expert menu names the switch for the library button in the top bar.
 - An error message now shows a warning sign in red instead of the check mark of a success.
 - A new screenshot always opens in front, also while a dialog or the picture view is open, and a file that is still loading asks before it replaces that screenshot. The crop view for text recognition no longer shows the tooltip of "Copy and close".

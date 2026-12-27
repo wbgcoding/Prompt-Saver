@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::atomic::AtomicUsize;
 
 // The raw copies kept while writes were locked by an unreadable row. Each incident gets its own
 // timestamped copy (`data.db.locked.<unix seconds>.bak`); the newest two stay and anything older
@@ -363,6 +364,28 @@ pub(crate) fn load_store_without_sweeps(app: &AppHandle) -> Store {
     load_store(app)
 }
 
+// Prompt and trash rows the last load could not read. The window announces them, and a refused
+// save names them as its reason.
+pub(crate) static UNREADABLE_ROWS: AtomicUsize = AtomicUsize::new(0);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PromptsLockStatus {
+    pub(crate) prompts_locked: bool,
+    pub(crate) unreadable_rows: usize,
+}
+
+// `locked` is the store's own flag: a wipe or a full import lifts it, and the rows counted at
+// load are then gone.
+pub(crate) fn prompts_lock_view(locked: bool) -> PromptsLockStatus {
+    PromptsLockStatus { prompts_locked: locked, unreadable_rows: if locked { UNREADABLE_ROWS.load(Ordering::Relaxed) } else { 0 } }
+}
+
+#[tauri::command]
+pub(crate) async fn prompts_lock_status(state: State<'_, Db>) -> Result<PromptsLockStatus, String> {
+    Ok(prompts_lock_view(lock(&state).prompts_locked))
+}
+
 pub(crate) fn load_store(app: &AppHandle) -> Store {
     // The search index is built in the background after start (search_index::warm_up), or by the
     // first search, so a large library does not wait for it here.
@@ -390,6 +413,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
             db_load(&conn, &mut written);
         let (mut trash, trash_fails, trash_plain) = db_load_trash(&conn, &mut written);
         let decrypt_fails = prompt_fails + trash_fails;
+        UNREADABLE_ROWS.store(decrypt_fails, Ordering::Relaxed);
         // A row (prompts, trash or settings) could not be read back or decrypted: preserve the raw
         // DB and lock the affected writes (prompts_locked, SETTINGS_LOCKED).
         let store_locked = decrypt_fails > 0 || settings_unreadable;
@@ -554,6 +578,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
         let _ = app.emit(event, kind);
     });
     SETTINGS_LOCKED.store(true, Ordering::Relaxed);
+    UNREADABLE_ROWS.store(0, Ordering::Relaxed);
     let mut store = unavailable_store();
     acquire_data_dir_lock(&dir);
     store.normalize_folders();

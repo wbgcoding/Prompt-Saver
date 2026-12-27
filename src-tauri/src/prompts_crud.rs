@@ -245,7 +245,7 @@ pub(crate) fn add_placed_prompt_core(store: &mut Store, prompt: &Prompt, save: i
         // Reported instead of handing back an id the editor believes is saved.
         store.prompts.pop();
         store.settings = original_settings;
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     Ok(())
 }
@@ -639,7 +639,7 @@ pub(crate) async fn update_prompt(
                     if let Some(slot) = store.prompts.iter_mut().find(|x| x.id == id) {
                         *slot = original;
                     }
-                    return Err("save-failed".into());
+                    return Err(save_refusal(&store));
                 }
                 staged_copies.commit();
                 // A file the user picked again is theirs now: the mark an import left on its path goes.

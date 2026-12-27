@@ -922,6 +922,11 @@ const RESULTS = {
     otherHost: window.__DATA_DIR_OTHER_HOST__ || null,
     unreachableDir: window.__DATA_DIR_UNREACHABLE__ || null,
   }),
+  // Readable unless a page sets window.__PROMPTS_UNREADABLE__ to a number of rows.
+  prompts_lock_status: () => ({
+    promptsLocked: (window.__PROMPTS_UNREADABLE__ || 0) > 0,
+    unreadableRows: window.__PROMPTS_UNREADABLE__ || 0,
+  }),
   current_data_dir_sync_hint: () => window.__DATA_DIR_SYNC_HINT__ || null,
   path_sync_folder_hint: () => window.__DATA_DIR_SYNC_HINT__ || null,
   // 122: a probe sets window.__OCR_CAPS_TEST__ before opening #ocr-langs-modal.
@@ -1165,7 +1170,7 @@ const RESULTS = {
   // edited (date null) and must sort to the end regardless of direction.
   backup_contents: () => ({
     entries: 3, views: 1, tags: 2, last_change: 1700000000,
-    program_version: "2.6.0", encrypted: true,
+    program_version: "2.6.0", encrypted: true, unreadable: window.__BACKUP_UNREADABLE__ || 0,
     items: [
       { id: "p1", name: "Draft reply", date: 1700000000, chars: 214, kind: "text" },
       { id: "p2", name: "Meeting notes", date: null, chars: 0, kind: "text" },

@@ -458,8 +458,8 @@ pub(crate) static QUIT_CONFIRMED: AtomicBool = AtomicBool::new(false);
 // Set once the user answered "quit anyway" to the unsaved-changes question of this quit attempt.
 static UNSAVED_QUIT_CONFIRMED: AtomicBool = AtomicBool::new(false);
 
-// The window warns before the quit when the database still owes prompt or trash rows, unless the
-// user already chose to leave.
+// The window warns before the quit when the database still owes prompt, trash or settings rows,
+// unless the user already chose to leave.
 pub(crate) fn quit_unsaved_warning_due(pending: bool, confirmed: bool) -> bool {
     pending && !confirmed
 }
@@ -531,7 +531,8 @@ pub(crate) fn request_app_quit(app: &AppHandle) {
     if persist_pending_prompt_data() {
         let _ = retry_pending_prompt_data(app, Duration::from_millis(500));
     }
-    if quit_unsaved_warning_due(persist_pending_prompt_data(), UNSAVED_QUIT_CONFIRMED.load(Ordering::SeqCst)) {
+    let settings_unsaved = settings_still_unsaved(app, Duration::from_millis(500));
+    if quit_unsaved_warning_due(persist_pending_prompt_data() || settings_unsaved, UNSAVED_QUIT_CONFIRMED.load(Ordering::SeqCst)) {
         show_main(app);
         let _ = app.emit_to("main", "bg-quit-unsaved", ());
         return;

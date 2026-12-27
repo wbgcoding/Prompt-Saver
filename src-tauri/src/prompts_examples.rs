@@ -102,7 +102,7 @@ pub(crate) fn seed_examples_core(store: &mut Store, created: Vec<Prompt>, save: 
         let ids: std::collections::HashSet<&str> = created.iter().map(|p| p.id.as_str()).collect();
         store.prompts.retain(|p| !ids.contains(p.id.as_str()));
         store.settings = original_settings;
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     Ok(created)
 }
