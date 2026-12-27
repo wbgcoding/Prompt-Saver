@@ -263,6 +263,7 @@ ROWS = r"""
     await rests();
 
     // The quick menu of the dictation button: its rows fold, and it stays at that button.
+    const flagsBefore = settings.ui_flags;
     settings.ui_flags = { ...(settings.ui_flags || {}), voice: true, voiceAutoStop: true };
     settings.ui_texts.voiceEngine = 'whisper';
     const button = document.getElementById('voice-btn');
@@ -309,14 +310,14 @@ ROWS = r"""
       (on) => { if (stopSwitch().checked !== on) stopSwitch().click(); });
 
     // A reset draws the rows anew; what comes or goes with it still folds.
+    engineTo(online);
+    await rests();
     row('voiceEngine').querySelector('.expert-row-reset').click();
     await sleep(20);
-    say(row('voiceMic').classList.contains('hidden') && painted(row('voiceMic')) && moves(row('voiceMic')), 'quick menu reset: the rows are gone at once');
+    say(!row('voiceMic').classList.contains('hidden') && painted(row('voiceMic')) && moves(row('voiceMic')), 'quick menu reset: the rows pop in');
     await rests();
-    say(!painted(row('voiceMic')) && row('voiceEngine').querySelector('select').value === online, 'quick menu reset: the rows stay');
+    say(painted(row('voiceMic')) && row('voiceEngine').querySelector('select').value === 'whisper', 'quick menu reset: the rows stay away');
     inPlace('quick menu reset');
-    engineTo('whisper');
-    await rests();
 
     // Pressed again while the row is on its way: the last press holds.
     for (const presses of [3, 2]) {
@@ -351,6 +352,7 @@ ROWS = r"""
     document.body.classList.remove('noflag-animations');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await rests();
+    settings.ui_flags = flagsBefore; // the dictation button makes the editor taller than this window
 
     await (await import('./editorSession.js')).editPrompt(document.querySelector('#grid .tile[data-id]').dataset.id);
     await sleep(1500); // virtual time gives no frames: the timer ends the movement

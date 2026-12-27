@@ -509,11 +509,12 @@ export function dropdownRow(key, after) {
       const local = cfg.get() === "whisper";
       const parts = document.querySelectorAll('[data-setting-row="voiceMic"], .voice-pop [data-setting-row="whisperGpu"], .voice-pop-models');
       unrollAll([...parts].map((el) => ({ el, open: local })));
-      const pop = document.querySelector(".voice-pop");
-      if (pop) refitPopover(pop);
     }
     if (expertOnlyChanged) renderExpert();
     syncRowReset("dropdowns", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
+    // Last: the reset icon makes its row taller.
+    const pop = sel.closest(".voice-pop");
+    if (pop) refitPopover(pop);
   });
   attachSelectPicker(sel); // themed popup instead of the native OS dropdown
   row.append(head, sel);
