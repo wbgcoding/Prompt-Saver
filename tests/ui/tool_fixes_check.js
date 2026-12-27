@@ -64,7 +64,7 @@ async function checkCompareAsks() {
   const src = read("management.js");
   const take = async (target, source, answer) => {
     const calls = [];
-    const sb = run("let takeSideBusy = false;\n" + strip(extractBlock(src, "export async function takeCompareSide(")), {
+    const sb = run("let takeSideBusy = false, compareQuestion = null, compareState = {};\n" + strip(extractBlock(src, "export async function takeCompareSide(")), {
       confirmDialog: async () => { calls.push("ask"); return answer; }, takeCompareSideRun: async () => { calls.push("take"); }, t: (k) => k,
     });
     await sb.takeCompareSide(target, source);

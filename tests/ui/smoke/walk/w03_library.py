@@ -937,7 +937,7 @@ SECTION = """\
         if (!rowOf(idsD[0])) out.errors.push('drag after batch: undo did not bring the prompt back');
       }
     }
-    await window.__TAURI__.core.invoke('set_layout', { layout: layoutKeep });
+    await window.__TAURI__.core.invoke('set_layout', { viewId: viewsKeep.activeView().id, cols: viewsKeep.activeView().cols, rows: viewsKeep.activeView().rows, layout: layoutKeep });
     await viewsKeep.renderGrid();
     await sleep(200);
     await click('library-close');

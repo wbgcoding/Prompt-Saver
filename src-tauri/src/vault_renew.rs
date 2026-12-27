@@ -179,14 +179,16 @@ fn switch_keys(app: &AppHandle, store: &mut Store, change: &KeyChange) -> Result
 #[tauri::command]
 pub(crate) async fn secret_vault_renew(app: AppHandle, state: State<'_, Db>, password: String, new_password: Option<String>) -> Result<(), String> {
     let password = zeroize::Zeroizing::new(password);
-    if password.is_empty() || password.len() > SECRET_PW_MAX {
+    if password.is_empty() {
         return Err("wrong-password".to_string());
     }
+    check_password_length(&password)?;
     let new_password = new_password.map(zeroize::Zeroizing::new);
     let chosen: &str = new_password.as_ref().map_or(password.as_str(), |p| p.as_str());
-    if chosen.is_empty() || chosen.len() > SECRET_PW_MAX {
+    if chosen.is_empty() {
         return Err("invalid-password".to_string());
     }
+    check_password_length(chosen)?;
     check_new_vault_password(chosen)?;
     // One lock for everything the password check and the later steps compare against.
     let (old_key, meta, expected, before) = {

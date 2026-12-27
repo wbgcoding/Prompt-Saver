@@ -323,6 +323,7 @@ async function main() {
   check("resolve reserved names fill themselves in", /^\d{4}-\d{10}$/.test((await api.resolveVarsList(["{?@year}-{?@epoch}"]))[0]), true);
   // A confidential prompt neither offers nor fills nor stores a remembered value.
   const realInvoke = sb.invoke;
+  sb.INVOKE_RESULT = { secret_vault_status: { unlocked: true } };
   let shown = null;
   sb.document = { documentElement: { getAttribute: () => "" } };
   sb.invoke = (cmd, args) => {

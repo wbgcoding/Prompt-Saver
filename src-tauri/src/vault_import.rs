@@ -297,6 +297,10 @@ pub(crate) async fn import_all(
     // write fails, so the disk has to hold the exact state it is replacing first:
     // otherwise a rollback lands on a store missing the last collected counters.
     valid_scope(&scope)?;
+    // Refused before the picked file is used up, so it stays picked for the next try.
+    if let Some(restore_password) = password.as_deref() {
+        check_password_length(restore_password)?;
+    }
     flush_settings_now(&app);
     let path = PathBuf::from(path);
     if !consume_granted_dir(&path, BACKUP_IMPORT_GRANT) {

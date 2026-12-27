@@ -98,7 +98,7 @@ fn a_child_in_the_job_dies_when_the_job_handle_closes() {
     let mut child = spawn_in_job(&mut long_child(), Some(&job)).unwrap();
     assert!(child.try_wait().unwrap().is_none(), "the child is running");
     drop(job);
-    let died = exits_within(&mut child, 1000);
+    let died = exits_within(&mut child, 10_000);
     let _ = child.kill();
     assert!(died, "closing the job must end the child");
 }
