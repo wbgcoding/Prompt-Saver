@@ -233,7 +233,11 @@ pub(crate) fn sync_seen_lock() -> std::sync::MutexGuard<'static, SyncSeenMap> {
 // in the old and the new folder after a folder change, and a stamp from one of them
 // must never be read as the other one's.
 pub(crate) fn sync_seen_key(path: &Path) -> String {
-    path.to_string_lossy().into_owned()
+    // The file system ignores case, so a file renamed only in case is still the same file.
+    match path.file_name() {
+        Some(name) => path.with_file_name(name.to_string_lossy().to_ascii_lowercase()).to_string_lossy().into_owned(),
+        None => path.to_string_lossy().into_owned(),
+    }
 }
 
 // Called right after the app writes a file itself: the content is ours and known,

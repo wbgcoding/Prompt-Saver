@@ -534,11 +534,26 @@ fn path_of(dir: &Path, stem: &str) -> PathBuf {
     dir.join(format!("{stem}.md"))
 }
 
+// Gives a file's stem the spelling of the prompt it belongs to. The file system ignores case, so
+// a file renamed only in case is still that prompt's file, not a second one.
+fn sync_respell<'a>(stems: impl Iterator<Item = &'a mut String>, store: &Store) {
+    // The library last: it wins over the trash.
+    let ids: HashMap<String, &str> =
+        store.trash.iter().chain(store.prompts.iter()).map(|p| (p.id.to_ascii_lowercase(), p.id.as_str())).collect();
+    for stem in stems {
+        if let Some(&id) = ids.get(&stem.to_ascii_lowercase()) {
+            if id != stem.as_str() {
+                *stem = id.to_string();
+            }
+        }
+    }
+}
+
 // Acts on the folder's delete markers: a prompt the library still holds is moved to its trash
 // (never dropped, so a local edit made meanwhile stays recoverable). Called with the folder
 // lock held.
 fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, tomb_files: &[PathBuf]) {
-    let tombs = sync_tombs_from(tomb_files);
+    let mut tombs = sync_tombs_from(tomb_files);
     let mut trashed: Vec<String> = Vec::new();
     let mut marks_changed = false;
     {
@@ -550,6 +565,7 @@ fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost,
         // Which marker stems name a prompt or a trashed prompt, from one pass over each list
         // instead of a search of both per marker. A stem is looked at once and only its own
         // deletion changes its row, so the answers hold for the whole loop.
+        sync_respell(tombs.iter_mut().map(|(stem, _, _)| stem), &store);
         let stems: std::collections::HashSet<&str> = tombs.iter().map(|(stem, _, _)| stem.as_str()).collect();
         let in_trash_plain: std::collections::HashSet<String> =
             store.trash.iter().filter(|p| !p.secret && stems.contains(p.id.as_str())).map(|p| p.id.clone()).collect();
@@ -745,7 +761,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     sync_settle_restore(db, &dir, host);
     let run = sync_run_lock();
     sync_requeue_unmarked(&dir);
-    let ((to_read, files, all), tomb_files) = match sync_scan_round(&dir) {
+    let ((mut to_read, files, mut all), tomb_files) = match sync_scan_round(&dir) {
         Ok(r) => r,
         Err(e) => {
             // An unreachable folder (a network share that is not mounted, a removed
@@ -779,6 +795,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         if store.prompts_locked || !sync_enabled(&store.settings) || store.settings.sync_restore_owed {
             return;
         }
+        sync_respell(all.iter_mut().map(|(stem, _)| stem).chain(to_read.iter_mut().map(|r| &mut r.stem)), &store);
         let ids: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
         let mut known = sync_known_lock();
         for (stem, key) in &all {

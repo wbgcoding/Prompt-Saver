@@ -18,6 +18,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Folder sync, after an outage**: changes made while the folder was unreachable are written once it is back, and a file deleted by hand is written again.
 - **Folder sync, confidential prompts**: the readable file of a deleted confidential prompt is removed at the next start.
 - **Folder sync, switching folders**: an old copy in another folder no longer brings a deleted prompt back from the trash.
+- **Folder sync, renamed files**: a file renamed only in upper or lower case no longer turns into a second prompt.
 
 ### Changed
 

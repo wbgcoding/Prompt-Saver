@@ -1096,3 +1096,22 @@ fn multi_the_same_folder_at_a_new_path_keeps_its_marks() {
     assert_eq!(rig.a.lock().settings.sync_trash_marks, marks);
     let _ = fs::remove_dir_all(&moved);
 }
+
+#[test]
+fn multi_a_file_renamed_only_in_case_stays_one_prompt() {
+    let rig = Rig::new();
+    let id = rig.a.add("Renamed", "one text");
+    rig.settle();
+    let upper = id.to_ascii_uppercase();
+    assert_ne!(upper, id);
+    fs::rename(rig.dir.join(format!("{id}.md")), rig.dir.join(format!("{upper}.md"))).unwrap();
+    rig.settle();
+    assert_eq!((rig.a.count(), rig.b.count()), (1, 1), "the renamed file became a second prompt");
+    rig.a.flush(&rig.dir);
+    assert_eq!(rig.files().len(), 1, "the sweep removed the renamed file of a live prompt");
+    rig.a.edit(&id, |p| p.text = "two".to_string());
+    rig.settle();
+    assert_eq!(rig.b.get(&id).map(|p| p.text), Some("two".to_string()));
+    assert_eq!((rig.a.count(), rig.b.count()), (1, 1));
+    assert!(!rig.dir.join(format!("{id}.deleted")).exists());
+}
