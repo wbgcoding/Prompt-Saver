@@ -692,8 +692,8 @@ pub(crate) fn build_graphs(
 }
 
 // Picture and sound are joined separately, so every piece must have its planned length: a
-// picture that starts late or ends early holds its first or last frame. The hold has to end by
-// itself, the trim behind it does not stop an endless one.
+// picture that starts late or ends early holds its first or last frame, for at most the whole
+// length; the trim behind it takes the piece out.
 fn held_picture(fps: &str, duration_ms: f64) -> String {
     format!("fps={fps}:start_time=0,tpad=stop_mode=clone:stop_duration={}", secs(duration_ms))
 }

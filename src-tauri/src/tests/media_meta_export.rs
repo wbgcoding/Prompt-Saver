@@ -90,6 +90,37 @@ fn mux_mic_track_real_ffmpeg_produces_two_distinct_audio_streams_and_removes_the
     let _ = fs::remove_dir_all(&dir);
 }
 
+// Silence followed by a tone in one channel: ffmpeg's own choice of AAC coder never ends on it.
+#[test]
+fn a_mono_track_of_silence_and_a_tone_is_encoded_to_its_end() {
+    use std::os::windows::process::CommandExt;
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-monotest-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let wav = dir.join("take.mic.wav");
+    let take = dir.join("take.mkv");
+    let picture = ["-f", "lavfi", "-i", "color=c=black:s=64x48:r=15:d=6", "-c:v", "libx264", "-c:a", "copy"];
+    for (more, out) in [(&[][..], &wav), (&picture[..], &take)] {
+        let done = std::process::Command::new(&ffmpeg)
+            .args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+            .arg("sine=frequency=440:sample_rate=48000:duration=3,adelay=3000:all=1")
+            .args(more)
+            .arg(out)
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .unwrap();
+        assert!(done.success());
+    }
+    let video = make_test_mp4_with_audio(&ffmpeg, &dir, "video.mp4", 6, "64x48");
+    mux_mic_track_blocking(&ffmpeg, &video, &wav, 192).expect("mux should succeed");
+    let converted = convert_recording_blocking(&ffmpeg, &take, "mp4", false, &dir, || false, |_| {}).expect("conversion should succeed");
+    for (file, stream) in [(video.as_path(), "0:a:1"), (Path::new(&converted), "0:a:0")] {
+        let secs = ffmpeg_stream_duration_secs(&ffmpeg, file, stream);
+        assert!((secs - 6.0).abs() < 0.1, "{}: {secs} s", file.display());
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
     let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());

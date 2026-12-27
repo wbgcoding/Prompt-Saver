@@ -105,7 +105,8 @@ pub(crate) fn export_video_blocking(
         let script = write_filter_script(dst, graph)?;
         output_args.extend(["-/filter_complex".to_string(), script.to_string_lossy().to_string()]);
         filter_script = Some(script);
-        output_args.extend(["-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"].map(String::from));
+        output_args.extend(["-map", "0:v", "-map", "[aout]", "-c:v", "copy"].map(String::from));
+        output_args.extend(AAC_ENCODER.iter().chain(&["-b:a", "192k"]).map(|a| a.to_string()));
     } else {
         // GIF carries no audio streams.
         let is_silent = req.format == "gif";
@@ -147,13 +148,13 @@ pub(crate) fn export_video_blocking(
             // the recording-conversion path does for mp4.
             "mp4" if req.lossless_quality => {
                 output_args.extend(["-c:v", "libx264", "-crf", "0", "-preset", "veryfast"].map(String::from));
-                output_args.extend(["-c:a", "aac", "-b:a", "320k"].map(String::from));
+                output_args.extend(AAC_ENCODER.iter().chain(&["-b:a", "320k"]).map(|a| a.to_string()));
             }
             "mp4" => {
                 output_args.extend(["-c:v", "libx264"].map(String::from));
                 let kbps = req.video_kbps.unwrap_or(8000).clamp(500, 50000);
                 output_args.extend(["-b:v".to_string(), format!("{kbps}k"), "-preset".to_string(), "medium".to_string()]);
-                output_args.extend(["-c:a", "aac", "-b:a", "192k"].map(String::from));
+                output_args.extend(AAC_ENCODER.iter().chain(&["-b:a", "192k"]).map(|a| a.to_string()));
             }
             "webm" if req.lossless_quality => {
                 output_args.extend(["-c:v", "libvpx-vp9", "-lossless", "1"].map(String::from));

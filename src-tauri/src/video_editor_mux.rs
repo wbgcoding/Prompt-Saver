@@ -65,13 +65,16 @@ pub(crate) fn mux_mic_track_blocking(ffmpeg: &Path, video: &Path, sidecar: &Path
     use std::os::windows::process::CommandExt;
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let staged = mux_staged_path(video, stamp);
+    let codec = mic_track_codec(video);
     let mut cmd = std::process::Command::new(ffmpeg);
     cmd.args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
         .arg(video)
         .arg("-i")
         .arg(sidecar)
-        .args(["-map", "0:v", "-map", "0:a?", "-map", "1:a", "-c:v", "copy", "-c:a:0", "copy", "-c:a:1", mic_track_codec(video), "-b:a:1"])
+        .args(["-map", "0:v", "-map", "0:a?", "-map", "1:a", "-c:v", "copy", "-c:a:0", "copy", "-c:a:1", codec, "-b:a:1"])
         .arg(format!("{audio_kbps}k"))
+        // The other codecs do not know the coder option.
+        .args(if codec == "aac" { &crate::ffmpeg::AAC_ENCODER[2..] } else { &[] })
         // No -shortest: the mic writer can stop slightly before the video, and -shortest would
         // permanently truncate the video's tail to match. Without it the mic track just ends a
         // little early inside a video-length file.

@@ -1063,6 +1063,11 @@ pub(crate) fn sweep_stale_exports(journal: &Path, host: &str, is_alive: impl Fn(
 // so only a process that has stopped reporting progress for this long is killed.
 pub(crate) const FFMPEG_STALL_SECS: u64 = 5 * 60;
 
+// The AAC encoder of ffmpeg 9.1 has three coders. The one it picks by itself and the older
+// "twoloop" both loop forever on some mono sounds, for example silence followed by a tone, and the
+// export never ends. "fast" always comes to an end and sounds no worse at the bitrates used here.
+pub(crate) const AAC_ENCODER: [&str; 4] = ["-c:a", "aac", "-aac_coder", "fast"];
+
 pub(crate) fn ffmpeg_stalled(secs_since_progress: u64) -> bool {
     secs_since_progress > FFMPEG_STALL_SECS
 }
@@ -1361,7 +1366,7 @@ pub(crate) fn convert_recording_blocking(
             } else {
                 args.extend(["-crf", "18", "-preset", "medium"].map(String::from));
             }
-            args.extend(["-c:a", "aac", "-b:a", "192k"].map(String::from));
+            args.extend(AAC_ENCODER.iter().chain(&["-b:a", "192k"]).map(|a| a.to_string()));
         }
         "webm" => {
             args.extend(["-c:v", "libvpx-vp9", "-pix_fmt", "yuv420p", "-crf", "30", "-b:v", "0", "-c:a", "libopus"].map(String::from));
