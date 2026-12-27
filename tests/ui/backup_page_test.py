@@ -275,6 +275,14 @@ SECTION = FIXTURE + """
   check(overlay.scrollTop === 0, "a scroll into view pushes the dialog up by " + overlay.scrollTop);
 """
 
+# The cached figures say 40 copies, a fresh measurement says 41.
+REMEASURED = """
+  window.__FRESH_COPIES__ = 41;
+  await openPage();
+  await until(() => $(".ret-meta", row("copyHistory")).textContent.startsWith("41"));
+  check($(".ret-meta", row("copyHistory")).textContent.startsWith("41"), "opening the page shows old figures: " + $(".ret-meta", row("copyHistory")).textContent);
+"""
+
 REFUSED = """
   await openPage();
   const select = () => $("select", row("trash"));
@@ -296,6 +304,11 @@ DELETES = """<script>(() => {
   const real = window.__TAURI__.core.invoke;
   window.__TAURI__.core.invoke = async (cmd, args, opts) => {
     if (cmd === "set_ui_value" && window.__REFUSE_SAVE__) throw "readonly";
+    if (cmd === "retention_overview" && args.force && window.__FRESH_COPIES__) {
+      const fresh = await real(cmd, args, opts);
+      fresh.items.find((i) => i.key === "copyHistory").count = window.__FRESH_COPIES__;
+      return fresh;
+    }
     if (cmd === "delete_backup") window.__BACKUPS_TEST__ = window.__BACKUPS_TEST__.filter((b) => b.name !== args.name);
     if (cmd === "create_backup") window.__BACKUPS_TEST__.unshift({ name: "2026-11-21_10-00-00", size: 1000000, prompts: 3, items: [] });
     return real(cmd, args, opts);
@@ -306,6 +319,7 @@ CASES = [
     ("retention", RETENTION, 1000, 800),
     ("retention-760", RETENTION, 760, 640),
     ("retention-narrow", NARROW, 600, 700),
+    ("remeasured", REMEASURED, 1000, 800),
     ("refused", REFUSED, 1000, 800),
     ("months", MONTHS, 1000, 800),
     ("months-no-date", NO_DATE, 1000, 800),

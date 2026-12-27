@@ -83,7 +83,7 @@ export function openBackups() {
   // The promise lets a caller (settings search) wait until every section is drawn.
   return Promise.all([
     renderStoragePanel($("storage-panel")),
-    renderRetentionPanel($("retention-panel")),
+    remeasuredRetentionPanel($("retention-panel")),
     backups,
   ]);
 }
@@ -311,16 +311,30 @@ function retentionControl(row, hintId, onValue, rerender) {
   return wrap;
 }
 
-export async function renderRetentionPanel(root, force) {
+export async function renderRetentionPanel(root, force, data) {
   const refocus = holdFocus(root);
-  await drawRetentionPanel(root, force);
+  await drawRetentionPanel(root, force, data);
   refocus();
 }
 
-async function drawRetentionPanel(root, force) {
+const measuredText = (data) => t("storageMeasured").replace("{when}", () => new Date(data.measured_at * 1000).toLocaleString(LANG));
+
+// The cached figures show at once. A fresh measurement follows, and the table is drawn again only
+// when they moved, so an open list or a typed value is not thrown away for nothing.
+async function remeasuredRetentionPanel(root) {
+  await renderRetentionPanel(root);
   let data;
-  try { data = await invoke("retention_overview", { force: !!force }); }
+  try { data = await invoke("retention_overview", { force: true }); }
   catch (e) { errToast(e); return; }
+  if (JSON.stringify(data.items) !== root.dataset.figures) return renderRetentionPanel(root, false, data);
+  const measured = root.querySelector(".storage-measured");
+  if (measured) measured.textContent = measuredText(data);
+}
+
+async function drawRetentionPanel(root, force, data) {
+  try { data ||= await invoke("retention_overview", { force: !!force }); }
+  catch (e) { errToast(e); return; }
+  root.dataset.figures = JSON.stringify(data.items);
   const byKey = Object.fromEntries(data.items.map((i) => [i.key, i]));
   root.innerHTML = "";
   const panel = document.createElement("div");
@@ -335,7 +349,7 @@ async function drawRetentionPanel(root, force) {
   introText.textContent = t("retentionIntro");
   const measuredEl = document.createElement("span");
   measuredEl.className = "storage-measured";
-  measuredEl.textContent = t("storageMeasured").replace("{when}", () => new Date(data.measured_at * 1000).toLocaleString(LANG));
+  measuredEl.textContent = measuredText(data);
   intro.append(introText, measuredEl);
 
   const table = document.createElement("div");

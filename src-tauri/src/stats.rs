@@ -940,8 +940,14 @@ pub(crate) fn clear_error_log_file() -> Result<(), String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.to_string()),
     }
-    *STORAGE_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    forget_measurements();
     Ok(())
+}
+
+// Drops both cached measurements after something on disk changed.
+pub(crate) fn forget_measurements() {
+    *STORAGE_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *RETENTION_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 // Opens a storage-breakdown row's own folder (or the data folder a takeover just moved to).
