@@ -53,6 +53,8 @@ function sandbox(status) {
   };
   sb.renderLibrary = () => {};
   sb.closeGlobalSearch = () => {};
+  sb.$ = () => ({ childElementCount: 0 }); // no copy history drawn
+  sb.hideTileTip = () => {};
   sb.shown = false; // confidential text in the editor or the compare view
   sb.locks = 0;
   sb.confidentialOnShow = () => sb.shown;
