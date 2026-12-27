@@ -395,6 +395,15 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
     if adopt {
         refuse_during_demo(&default_data_dir(&app))?;
     }
+    // Shares the claim of a data folder move: the two never run at once, and no recording starts
+    // into the folder while files are copied in.
+    let _busy = match adopt {
+        true if crate::snip::DATA_MOVE_BUSY.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() => {
+            return Err("data-move-busy".to_string());
+        }
+        true => Some(crate::snip::DataMoveGuard),
+        false => None,
+    };
     let dir = data_dir(&app);
     let src = appdata_store_dir(&app, &dir);
     let mut kept = None;
