@@ -361,7 +361,7 @@ export function refreshVideoFolderInfo(dir) {
   const gen = ++videoFolderGen;
   invoke("video_folder_stats", { dir })
     .then(([count, bytes]) => { if (gen === videoFolderGen) { videoFolderInfo = { count, bytes }; renderExpert(); } })
-    .catch(() => { if (gen === videoFolderGen) { videoFolderInfo = { count: 0, bytes: 0 }; renderExpert(); } });
+    .catch((err) => { if (gen === videoFolderGen) { videoFolderInfo = { error: errText(err) }; renderExpert(); } });
 }
 
 // Switching the Markdown-sync folder. The files in the old folder stay unless the user says
@@ -497,9 +497,8 @@ export function pathRow(key) {
     const info = document.createElement("div");
     info.className = "path-video-stats";
     const text = document.createElement("span");
-    text.textContent = videoFolderInfo
-      ? t("videoFolderStatsLine").replace("{n}", () => videoFolderInfo.count).replace("{size}", fmtBytes(videoFolderInfo.bytes, LANG))
-      : t("videoFolderStatsLoading");
+    text.textContent = !videoFolderInfo ? t("videoFolderStatsLoading") : videoFolderInfo.error
+      || t("videoFolderStatsLine").replace("{n}", () => videoFolderInfo.count).replace("{size}", fmtBytes(videoFolderInfo.bytes, LANG));
     const cleanBtn = document.createElement("button");
     cleanBtn.type = "button";
     cleanBtn.className = "ghost-btn";

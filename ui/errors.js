@@ -37,6 +37,7 @@ export const ERROR_MSG_KEYS = {
   "recording-target-switch-timeout": "recTargetSwitchTimeout",
   "file-missing": "openFileMissing",
   "media-file-not-found": "openFileMissing",
+  "folder-unreachable:{path}": "managerFolderUnreachable",
   "ffmpeg-missing": "recFfmpegMissingHint",
   "dir-not-picked": "syncDirNotApplied",
   "recording-busy": "recBusy",
@@ -239,7 +240,7 @@ function resolveErrMessage(err, t) {
     }
   }
   let msg = t(key || "errUnexpected");
-  if (args.length) msg = msg.replace("{n}", () => args[0]); // a function: `$&` in a path is no pattern
+  if (args.length) msg = msg.replace(/\{(n|path)\}/, () => args[0]); // a function: `$&` in a path is no pattern
   if (args.length > 1) msg = msg.replace("{m}", () => args[1]);
   return { msg, known: !!key };
 }

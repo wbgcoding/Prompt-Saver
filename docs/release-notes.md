@@ -6,6 +6,7 @@
 
 ### Improved
 
+- **Media manager**: "Delete forever" no longer damages a recording that is still open, a folder that cannot be reached is reported instead of looking empty, a failed background job now says so, and the file dialog lists every picture and video type that drag and drop takes.
 - The backup list folds by month, and an open month starts with its three newest backups, with a button for the rest.
 - **A tidier expert menu**: switches for dragging onto views and for the tray search show only where they work, the mouse wheel switch stays without the capture tools, two small groups moved into their neighbors, and picking a color no longer saves on every mouse move.
 - **Backups have their own section**: the list moved out of "Troubleshooting" into "Backups", with the number of backups in its title.

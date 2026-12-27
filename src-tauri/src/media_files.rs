@@ -372,18 +372,19 @@ pub(crate) fn video_folder_stats_in(dir: &std::path::Path) -> (u64, u64) {
 // `configured` is Rust's resolved recording folder (see `configured_recording_dir`); `dir`
 // is trusted only once proven to be that folder. Kept apart from the tauri::command wrapper
 // so it is unit-testable without a running app.
-pub(crate) fn video_folder_stats_impl(dir: &str, configured: &Path) -> (u64, u64) {
+pub(crate) fn video_folder_stats_impl(dir: &str, configured: &Path) -> Result<(u64, u64), String> {
     let base = std::path::Path::new(dir);
     if !path_matches_configured_dir(base, configured) {
-        return (0, 0);
+        return Ok((0, 0));
     }
+    folder_reachable(base, Path::new(&default_recording_dir()))?;
     let (c1, b1) = video_folder_stats_in(base);
     let (c2, b2) = video_folder_stats_in(&base.join(crate::stats::DISCARD_SUBDIR));
-    (c1 + c2, b1 + b2)
+    Ok((c1 + c2, b1 + b2))
 }
 
 #[tauri::command(async)]
-pub(crate) fn video_folder_stats(state: State<'_, Db>, dir: String) -> (u64, u64) {
+pub(crate) fn video_folder_stats(state: State<'_, Db>, dir: String) -> Result<(u64, u64), String> {
     video_folder_stats_impl(&dir, &configured_recording_dir(&state))
 }
 
@@ -1246,8 +1247,11 @@ pub(crate) fn discard_or_remove_take(path: &std::path::Path, recording_root: &Pa
     let moved = path.parent().and_then(|dir| discard_recording_file_in(&[dir.to_path_buf()], recording_root, path)).is_some();
     if !moved {
         let _ = fs::remove_file(path);
-        for ext in ["mic.wav", KEYS_SIDECAR_EXT, CAM_SIDECAR_EXT] {
-            let _ = fs::remove_file(sidecar_path(path, ext));
+        // A video that could not be removed stays a take: its sidecars stay with it.
+        if !path.exists() {
+            for ext in ["mic.wav", KEYS_SIDECAR_EXT, CAM_SIDECAR_EXT] {
+                let _ = fs::remove_file(sidecar_path(path, ext));
+            }
         }
     }
 }
@@ -1273,7 +1277,7 @@ pub(crate) fn is_bare_filename(name: &str) -> bool {
 }
 
 // One entry of the "Recently discarded" list.
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 pub(crate) struct DiscardedRecording {
     pub(crate) name: String,
     pub(crate) size: u64,
@@ -1321,11 +1325,15 @@ pub(crate) fn delete_discarded_recording_now_impl(dir: &str, name: &str, configu
     if !path.is_file() {
         return false;
     }
+    // The video first: one still held open stays, and must keep its sidecars.
+    if fs::remove_file(&path).is_err() {
+        return false;
+    }
     let _ = fs::remove_file(path.with_extension("mic.wav"));
     // "Delete for good" removes the key-overlay sidecar with its video.
     let _ = fs::remove_file(sidecar_path(&path, KEYS_SIDECAR_EXT));
     let _ = fs::remove_file(sidecar_path(&path, CAM_SIDECAR_EXT));
-    fs::remove_file(&path).is_ok()
+    true
 }
 
 // Older builds also kept a trash inside the capture staging folder (<data>/recordings). At

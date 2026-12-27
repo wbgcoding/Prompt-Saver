@@ -459,6 +459,14 @@ fn the_overlay_picker_lists_only_types_the_export_accepts() {
 }
 
 #[test]
+fn the_picker_for_opening_a_file_offers_every_picture_and_video_type() {
+    let body = source!("../images.rs");
+    let cmd = body.split("pub(crate) async fn pick_media_file_path").nth(1).unwrap().split("pub(crate) async fn load_image_file").next().unwrap();
+    assert!(cmd.contains("OVERLAY_IMAGE_EXTS") && cmd.contains("OVERLAY_VIDEO_EXTS"), "both lists feed the filter");
+    assert!(!cmd.contains("\"png\""), "no list of its own beside them");
+}
+
+#[test]
 fn the_video_editor_pickers_name_their_kind_and_share_one_in_flight_guard() {
     let js = source!("../../../ui/videoOverlays.js");
     assert!(!js.contains("invoke(\"pick_file_path\")"), "every picker passes its kind");
