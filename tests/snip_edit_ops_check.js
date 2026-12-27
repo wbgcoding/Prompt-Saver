@@ -513,6 +513,52 @@ const asyncChecks = [];
 
 const finished = require("./finish_guard.js")();
 Promise.all(asyncChecks).then(() => {
+  // Resize with the aspect kept: the 20000 limit stops both sides together.
+  {
+    const node = () => {
+      const n = { children: [], classList: { add() {}, remove() {}, contains: () => true }, on: {},
+        append(...c) { n.children.push(...c); }, appendChild(c) { n.children.push(c); },
+        addEventListener(ev, fn) { n.on[ev] = fn; } };
+      return n;
+    };
+    const fields = [];
+    const made = [];
+    const sb = {
+      SE: { w: 4000, h: 1000 }, t: (k) => k, snipWheelOn: () => false,
+      snipScalePop: node(), closeSnipScalePop() {}, placePopover() {},
+      document: { createElement: () => { const n = node(); made.push(n); return n; }, createTextNode: (s) => s },
+      numberField: (o) => {
+        const clamp = (v) => Math.min(o.max, Math.max(o.min, v));
+        const f = { value: o.value, setValue(v) { f.value = clamp(v); }, type(v) { f.value = clamp(v); o.onChange(f.value); },
+          querySelector: () => f };
+        fields.push(f);
+        return f;
+      },
+    };
+    vm.createContext(sb);
+    vm.runInContext(CTX_SHIM, sb);
+    vm.runInContext(extractBlock("function openSnipScalePop(anchor) {"), sb);
+    sb.openSnipScalePop({ getBoundingClientRect: () => ({}) });
+    const [width, height, percent] = fields;
+    const sizes = () => [width.value, height.value];
+    const press = (label) => made.find((n) => n.textContent === label).on.click();
+    width.type(20000);
+    check("scale: a wide width within the limit", [...sizes(), percent.value], [20000, 5000, 500]);
+    height.type(8000);
+    check("scale: typed height stops with the width", [...sizes(), percent.value], [20000, 5000, 500]);
+    percent.type(1000);
+    check("scale: percent stops at the limit", [...sizes(), percent.value], [20000, 5000, 500]);
+    sb.SE.w = 1000; sb.SE.h = 20000;
+    fields.length = 0; made.length = 0;
+    sb.openSnipScalePop({ getBoundingClientRect: () => ({}) });
+    fields[0].type(5000);
+    check("scale: typed width stops with the height", [fields[0].value, fields[1].value], [1000, 20000]);
+    press("200%");
+    check("scale: a preset stops at the limit", [fields[0].value, fields[1].value, fields[2].value], [1000, 20000, 100]);
+    press("snipScalePresetFit1920");
+    check("scale: Fit 1920 keeps the aspect at the limit", [fields[0].value, fields[1].value, fields[2].value], [1000, 20000, 100]);
+  }
+
   for (const p of problems) console.log("FAIL", p);
   finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");

@@ -10,6 +10,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- Screenshot editor: what you draw or crop while the close question is still saving is no longer lost; the editor stays open.
+- Screenshot editor: resizing a very large picture with the aspect ratio locked no longer distorts it at the 20000 pixel limit.
 - Screenshot editor: a pixelated area also hides what it covers on a picture with a transparent background and at the picture edge.
 - **Recording result**: closing the window while a save fails now keeps the recording and the window open.
 - **Recording result**: Save, Save as and Copy no longer run on top of each other, and Save is off once the recording is saved.
