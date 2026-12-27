@@ -1718,6 +1718,7 @@ export default {
     backupContentNoMatch: "No entry matches the search",
     statTypeText: "Text",
     backupList: "Backups",
+    backupGroupNoDate: "Without a date",
     backupCount: "Count",
     backupTotalSize: "Total size",
     backupNewest: "Newest",

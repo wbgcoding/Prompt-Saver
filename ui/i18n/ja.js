@@ -1711,6 +1711,7 @@ export default {
     backupContentNoMatch: "検索に一致する項目はありません",
     statTypeText: "テキスト",
     backupList: "バックアップ",
+    backupGroupNoDate: "日付なし",
     backupCount: "個数",
     backupTotalSize: "合計サイズ",
     backupNewest: "最新",

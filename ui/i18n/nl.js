@@ -1711,6 +1711,7 @@ export default {
     backupContentNoMatch: "Geen item komt overeen met de zoekopdracht",
     statTypeText: "Tekst",
     backupList: "Back-ups",
+    backupGroupNoDate: "Zonder datum",
     backupCount: "Aantal",
     backupTotalSize: "Totale grootte",
     backupNewest: "Nieuwste",

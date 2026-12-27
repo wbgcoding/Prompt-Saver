@@ -22,6 +22,7 @@ export function statSection(text) {
   h.textContent = text;
   return h;
 }
+export const CHEVRON_SVG = '<svg class="collapse-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>';
 // Collapsible section head (chevron) shared by the backup and statistics panels: it
 // folds `contentEl` away and remembers the state under `stateKey`. An untouched panel starts
 // open unless `defaultOpen` says otherwise.
@@ -33,7 +34,7 @@ export function collapsibleHead(labelText, contentEl, stateKey, defaultOpen = tr
   const s = document.createElement("span");
   s.textContent = labelText;
   h.appendChild(s);
-  h.insertAdjacentHTML("beforeend", '<svg class="collapse-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>');
+  h.insertAdjacentHTML("beforeend", CHEVRON_SVG);
   contentEl.classList.toggle("hidden", !open);
   h.addEventListener("click", () => {
     const o = contentEl.classList.contains("hidden");

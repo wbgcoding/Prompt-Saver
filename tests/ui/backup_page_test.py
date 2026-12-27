@@ -3,7 +3,9 @@
   * retention: one table without group headings, column heads, an intro line with the time of
     measuring, seven rows with control and clean-up button each on one vertical line, rows at
     most 56 px high, the effect line as tooltip, focus kept after a change,
-  * under 640 px a row takes two lines: name and button, then the control at full width.
+  * under 640 px a row takes two lines: name and button, then the control at full width,
+  * snapshot list: months fold completely, the newest starts open with three rows and a
+    "show more" button, a delete keeps the month state and moves the focus on.
 
 Run:  python tests/ui/backup_page_test.py
 Exit: 0 = clean, 1 = problems found. Skips cleanly when no Chromium is installed.
@@ -140,10 +142,83 @@ NARROW = """
   }
 """
 
+# 14 snapshots over three months (9 / 4 / 1), newest first.
+FIXTURE = """
+  const snap = (day) => ({ name: day + "_09-15-00", size: 1000000, prompts: 3, items: [] });
+  const days = (month, n) => Array.from({ length: n }, (_, i) => snap(`2026-${month}-${String(20 - i).padStart(2, "0")}`));
+  window.__BACKUPS_TEST__ = [...days("11", 9), ...days("10", 4), ...days("09", 1)];
+"""
+
+MONTHS = FIXTURE + """
+  await openPage();
+  const host = $("#backup-list-host");
+  // The list sits in the troubleshooting section, which starts closed.
+  for (const h of $$(".backup-list-head", $("#settings-backup"))) if (!h.classList.contains("open")) { h.click(); await sleep(600); }
+  const heads = () => $$(".backup-group-head", host);
+  const group = (i) => $$(".backup-group-rows", host)[i];
+  const shown = (i) => $$(".backup-row", group(i)).filter((r) => r.offsetHeight > 0).length;
+  const more = (i) => $(".backup-more", group(i));
+  if (heads().length !== 3 || !group(0)) { errs.push("month heads: " + heads().length); return; }
+  check(heads().every((h) => h.tagName === "BUTTON" && h.type === "button" && h.parentElement.tagName === "H4"), "a month head is no button inside a heading");
+  check(heads().map((h) => h.getAttribute("aria-expanded")).join() === "true,false,false", "start state: " + heads().map((h) => h.getAttribute("aria-expanded")));
+  check(group(0).getAttribute("role") === "group" && group(0).getAttribute("aria-labelledby") === heads()[0].id, "the rows are not a group named by the head");
+  check(heads()[0].textContent.includes("November 2026") && $(".backup-group-count", heads()[0]).textContent === "9", "head: " + heads()[0].textContent);
+  check(/MB/.test($(".backup-group-size", heads()[0])?.textContent || ""), "head shows no total size");
+  check(!!$("svg", heads()[0]), "head has no chevron");
+  check(shown(0) === 3, "newest month shows " + shown(0) + " rows");
+  check(more(0)?.textContent === "6 weitere anzeigen", "button: " + more(0)?.textContent);
+  check($$(".backup-row", group(1)).length === 0, "a closed month already built its rows");
+
+  heads()[1].click(); await sleep(600);
+  check(shown(1) === 4 && !more(1), "a month of four shows " + shown(1) + " rows, button: " + !!more(1));
+  heads()[1].click(); await sleep(600);
+  check(group(1).classList.contains("hidden") && heads()[1].getAttribute("aria-expanded") === "false", "the second month does not fold");
+
+  more(0).click(); await sleep(600);
+  check(shown(0) === 9 && more(0).textContent === "Weniger anzeigen", `after show more: ${shown(0)} rows, ${more(0).textContent}`);
+  more(0).click(); await sleep(600);
+  check(shown(0) === 3 && more(0).textContent === "6 weitere anzeigen", "show less left " + shown(0) + " rows");
+  more(0).click(); await sleep(600);
+
+  const del = () => $$(".backup-row .danger-btn", group(0));
+  del()[4].focus(); del()[4].click(); del()[4].click();
+  await until(() => $$(".backup-row", group(0)).length === 8); await sleep(600);
+  check(shown(0) === 8, "after one delete the month shows " + shown(0) + " rows");
+  check(document.activeElement === del()[4], "focus is not on the next row's delete button");
+  del()[7].focus(); del()[7].click(); del()[7].click();
+  await until(() => $$(".backup-row", group(0)).length === 7); await sleep(600);
+  check(document.activeElement === heads()[0], "after deleting the last row the focus is not on the month head");
+
+  heads()[0].click(); await sleep(600);
+  check(group(0).classList.contains("hidden"), "the open month does not fold completely");
+  $("#settings-close").click(); await sleep(400);
+  $("#gear").click(); await sleep(200); $("#settings-backup-btn").click(); await sleep(900);
+  check(heads()[0].getAttribute("aria-expanded") === "true" && shown(0) === 3, "reopening the dialog does not start afresh");
+"""
+
+NO_DATE = FIXTURE + """
+  window.__BACKUPS_TEST__.unshift({ name: "manual-copy", size: 5, prompts: 1, items: [] });
+  await openPage();
+  const heads = $$("#backup-list-host .backup-group-head");
+  check(heads.length === 4, "one unreadable name switched the months off: " + heads.length);
+  check(heads.at(-1)?.textContent.includes("Ohne Datum"), "last group: " + heads.at(-1)?.textContent);
+"""
+
+# A delete the stub really carries out.
+DELETES = """<script>(() => {
+  const real = window.__TAURI__.core.invoke;
+  window.__TAURI__.core.invoke = async (cmd, args, opts) => {
+    if (cmd === "delete_backup") window.__BACKUPS_TEST__ = window.__BACKUPS_TEST__.filter((b) => b.name !== args.name);
+    return real(cmd, args, opts);
+  };
+})();</script>"""
+
 CASES = [
     ("retention", RETENTION, 1000, 800),
     ("retention-760", RETENTION, 760, 640),
     ("retention-narrow", NARROW, 600, 700),
+    ("months", MONTHS, 1000, 800),
+    ("months-no-date", NO_DATE, 1000, 800),
 ]
 
 
@@ -152,7 +227,7 @@ def run(browser, tmp, name, body, w, h):
              "try {" + body + "} catch (e) { errs.push('probe: ' + (e && e.stack || e)); }"
              "finally { finish(); } })();</script>")
     page = tmp / "ui" / f"index-{name}.html"
-    pre = '<script src="tauri_stub.js"></script>\n<script>SETTINGS.language = "de";</script>'
+    pre = '<script src="tauri_stub.js"></script>\n<script>SETTINGS.language = "de";</script>' + DELETES
     page.write_text(
         (REPO / "ui" / "index.html").read_text(encoding="utf-8")
         .replace("<script", pre + "\n<script", 1)

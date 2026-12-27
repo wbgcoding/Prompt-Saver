@@ -1,17 +1,18 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
-import { $, armButton, DISARM_MS, PASSWORD_MIN_CHARS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
-import { revealPassword, unroll } from "./motion.js";
+import { $, PASSWORD_MIN_CHARS, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
+import { revealPassword } from "./motion.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { rowResetBtn, syncRowReset, withTip } from "./expertMenuRows.js";
 import { countRange, dataHint, keepSection, nextHintId, retRow, retStepper } from "./backupRetention.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openCaptureManager } from "./captureUi.js";
+import { fillBackupList } from "./backupList.js";
 import { collapsibleHead, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
 import { fmtBytes, fmtUnit } from "./floatShared.js";
 import { restoreClipInbox } from "./journal.js";
 import { dynLocale } from "./promptVars.js";
-import { fmtBackupParts, fmtAge, fmtMonth } from "./timeFmt.js";
+import { fmtBackupParts } from "./timeFmt.js";
 import { runExportAll, runExportForOtherPc, runImportAll } from "./settingsPanel.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { confirmDialog, EYE_SVG } from "./dialog.js";
@@ -481,8 +482,6 @@ function holdFocus(root) {
 }
 
 const renderGen = new WeakMap();
-// From this many snapshots on, the list is split by month.
-const BACKUP_GROUP_FROM = 8;
 
 export async function renderBackupPanel(body) {
   const refocus = holdFocus(body);
@@ -835,111 +834,11 @@ async function drawBackupPanel(body) {
     empty.append(emptyTitle, emptyHint, emptyBtn);
     list.appendChild(empty);
   } else {
-    // A long list gets a heading per month; a short one stays a plain list.
-    const monthKey = (d) => `${d.getFullYear()}-${d.getMonth()}`;
-    const stamps = backups.map((b) => parseStamp(b.name));
-    const grouped = backups.length > BACKUP_GROUP_FROM && stamps.every(Boolean);
-    const perMonth = new Map();
-    if (grouped) for (const d of stamps) perMonth.set(monthKey(d), (perMonth.get(monthKey(d)) || 0) + 1);
-    let shownMonth = "";
-    for (const [idx, b] of backups.entries()) {
-      const when = stamps[idx];
-      if (grouped && monthKey(when) !== shownMonth) {
-        shownMonth = monthKey(when);
-        const gh = document.createElement("div"); gh.className = "backup-group-head";
-        gh.setAttribute("role", "heading"); gh.setAttribute("aria-level", "4");
-        const gl = document.createElement("span"); gl.textContent = fmtMonth(when, dynLocale());
-        const gc = document.createElement("span"); gc.className = "backup-group-count"; gc.textContent = nf(perMonth.get(shownMonth));
-        gh.append(gl, gc);
-        list.appendChild(gh);
-      }
-      const row = document.createElement("div"); row.className = "backup-row";
-      // Date and time on top, how long ago below; the exact stamp (seconds included) is the tooltip.
-      const name = document.createElement("span"); name.className = "backup-name";
-      if (when) {
-        const parts = fmtBackupParts(when, dynLocale());
-        const main = document.createElement("span"); main.className = "backup-when"; main.textContent = `${parts.date} ${parts.time}`;
-        const age = document.createElement("span"); age.className = "backup-age"; age.textContent = fmtAge(when, dynLocale());
-        name.title = when.toLocaleString(dynLocale());
-        name.append(main);
-        if (idx === 0) {
-          const badge = document.createElement("span"); badge.className = "backup-badge"; badge.textContent = t("backupNewest");
-          name.append(badge);
-        }
-        name.append(age);
-      } else { name.textContent = prettyStamp(b.name); }
-      // What is actually in that snapshot: read from the snapshot itself, not guessed.
-      const count = document.createElement("span"); count.className = "backup-count";
-      count.textContent = b.prompts === null || b.prompts === undefined ? EMPTY_VALUE
-        : b.prompts === 1 ? t("tagUsedOne") : t("tagUsedMany").replace("{n}", () => nf(b.prompts));
-      count.title = t("backupPrompts");
-      // Names are read from the snapshot (DPAPI-sealed like the live library; a local
-      // snapshot is never password-protected, only the manual export-to-file is), so
-      // nothing needs asking. An empty list means an older backup made before names were
-      // stored.
-      let namesBox = null;
-      if (b.items && b.items.length) {
-        namesBox = document.createElement("ul");
-        namesBox.className = "backup-names-list hidden";
-        for (const item of b.items) {
-          const li = document.createElement("li"); li.className = "backup-name-row";
-          const nm = document.createElement("span"); nm.className = "backup-name-row-name"; nm.textContent = item.name;
-          const kind = document.createElement("span");
-          kind.className = "backup-name-row-kind";
-          kind.textContent = t(PROMPT_TYPE_LABELS[item.kind] || item.kind);
-          const chars = document.createElement("span");
-          chars.className = "backup-name-row-chars";
-          chars.textContent = item.chars ? nf(item.chars) : EMPTY_VALUE;
-          li.append(nm, kind, chars);
-          namesBox.appendChild(li);
-        }
-        count.classList.add("backup-count-toggle");
-        count.setAttribute("role", "button");
-        count.tabIndex = 0;
-        count.title = t("backupNamesToggle");
-        count.setAttribute("aria-expanded", "false");
-        const toggle = () => {
-          const open = namesBox.classList.contains("hidden");
-          unroll(namesBox, open);
-          count.setAttribute("aria-expanded", String(open));
-        };
-        count.addEventListener("click", toggle);
-        count.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
-        });
-      }
-      const size = document.createElement("span"); size.className = "backup-size"; size.textContent = fmtBytes(b.size, LANG);
-      // Opens the read rail restoring uses (stage, validate, read), but never writes the
-      // result anywhere (see backup_contents).
-      const contentBox = document.createElement("div");
-      contentBox.className = "backup-content hidden";
-      let contentLoaded = false;
-      const viewContent = document.createElement("button");
-      viewContent.type = "button"; viewContent.className = "ghost-btn"; viewContent.textContent = t("backupViewContent");
-      viewContent.addEventListener("click", async () => {
-        const opening = contentBox.classList.toggle("hidden") === false;
-        if (opening && !contentLoaded) {
-          contentLoaded = true; // set before the await: a double click must not start a second load
-          contentLoaded = await renderBackupContent(contentBox, b.name) !== false; // a failed load retries on the next open
-        }
-      });
-      const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn"; restore.textContent = t("backupRestore");
-      restore.addEventListener("click", () => restoreBackup(b.name));
-      const del = document.createElement("button"); del.type = "button"; del.className = "ghost-btn danger-btn"; del.textContent = t("delete");
-      del.addEventListener("click", async () => {
-        if (!armButton(del, t("deleteConfirmArmed"))) { setTimeout(() => disarmButton(del, t("delete")), DISARM_MS); return; }
-        await invoke("delete_backup", { name: b.name }).catch((e) => errToast(e));
-        await saveUiState("backupListOpen", true); // stay in the list after delete
-        revealTroubleshooting();
-        renderBackupPanel(body);
-      });
-      const acts = document.createElement("div"); acts.className = "backup-row-acts";
-      acts.append(viewContent, restore, del);
-      row.append(name, count, size, acts);
-      list.appendChild(row);
-      if (namesBox) list.appendChild(namesBox);
-      list.appendChild(contentBox);
-    }
+    fillBackupList(list, backups, async () => {
+      await saveUiState("backupListOpen", true); // stay in the list after delete
+      revealTroubleshooting();
+      await renderBackupPanel(body);
+    });
   }
   $("backup-list-host").replaceChildren(listHead, list);
   wireClearButtons(body); // clear-X on the number fields

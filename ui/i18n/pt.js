@@ -1711,6 +1711,7 @@ export default {
     backupContentNoMatch: "Nenhuma entrada corresponde à pesquisa",
     statTypeText: "Texto",
     backupList: "Backups",
+    backupGroupNoDate: "Sem data",
     backupCount: "Contagem",
     backupTotalSize: "Tamanho total",
     backupNewest: "Mais recente",

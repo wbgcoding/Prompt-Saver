@@ -1711,6 +1711,7 @@ export default {
     backupContentNoMatch: "没有条目匹配搜索",
     statTypeText: "文本",
     backupList: "备份",
+    backupGroupNoDate: "无日期",
     backupCount: "数量",
     backupTotalSize: "总大小",
     backupNewest: "最新",

@@ -1711,6 +1711,7 @@ export default {
     backupContentNoMatch: "Nicio intrare nu corespunde căutării",
     statTypeText: "Text",
     backupList: "Copii de rezervă",
+    backupGroupNoDate: "Fără dată",
     backupCount: "Număr",
     backupTotalSize: "Dimensiune totală",
     backupNewest: "Cea mai nouă",

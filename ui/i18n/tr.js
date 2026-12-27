@@ -1711,6 +1711,7 @@ export default {
     backupContentNoMatch: "Aramayla eşleşen giriş yok",
     statTypeText: "Metin",
     backupList: "Yedekler",
+    backupGroupNoDate: "Tarihsiz",
     backupCount: "Adet",
     backupTotalSize: "Toplam boyut",
     backupNewest: "En yeni",
