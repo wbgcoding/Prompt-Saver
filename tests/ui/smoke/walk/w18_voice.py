@@ -172,26 +172,28 @@ SECTION = """\
           await sleep(80);
         }
       };
-      // A rotating or media prompt has no text field: the first tile that opens with the
-      // rendered pane on screen is taken.
+      // The first tile holds a rotating prompt by now, which has no text field: with rotation off
+      // it opens as a text prompt, and Markdown text rests in the preview instead of taking focus.
+      const flags = SETTINGS.ui_flags;
+      const rotatingWas = flags.rotatingPrompts;
+      const shown = PROMPTS.find((p) => p.id === document.querySelector('#grid .tile')?.dataset.id);
+      const textWas = shown?.text;
+      flags.rotatingPrompts = false;
+      if (shown) shown.text = '# Heading';
+      window.__FIRE__('store-synced', {});
+      await sleep(300);
       const openEditor = async () => {
-        const count = document.querySelectorAll('#grid .tile').length;
-        for (let i = 0; i < count; i++) {
-          document.querySelectorAll('#grid .tile')[i]?.dispatchEvent(
-            new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-          await sleep(200);
-          document.querySelector('#ctx [data-act="edit"]')?.click();
-          await sleep(400);
-          if (document.getElementById('modal').classList.contains('hidden')) continue;
-          if (!document.getElementById('modal-md-preview').closest('.hidden')) return true;
-          await dirtyClose();
-        }
-        return false;
+        document.querySelector('#grid .tile')?.dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        await sleep(200);
+        document.querySelector('#ctx [data-act="edit"]')?.click();
+        await sleep(400);
+        return !document.getElementById('modal').classList.contains('hidden');
       };
       // Each case opens the editor anew: the rendered pane is its resting state then.
       const probe = async (name, token, phrase, fieldFocusedFirst) => {
         if (!(await openEditor())) {
-          out.errors.push('vp73 ' + name + ': NOT_MEASURED, no prompt opens with the preview');
+          out.errors.push('vp73 ' + name + ': NOT_MEASURED, the editor did not open');
           return;
         }
         const field = document.getElementById('modal-text');
@@ -228,6 +230,10 @@ SECTION = """\
       };
       await probe('from the preview', 5, 'spoken into the preview', false);
       await probe('from the focused field', 6, 'spoken after the field', true);
+      if (rotatingWas === undefined) delete flags.rotatingPrompts; else flags.rotatingPrompts = rotatingWas;
+      if (shown) shown.text = textWas;
+      window.__FIRE__('store-synced', {});
+      await sleep(300);
     }
     // Welcome hints -- all three reachable, each with its own text and a highlighted control,
     // no raw i18n key, the popover stays inside the window and off its control,
