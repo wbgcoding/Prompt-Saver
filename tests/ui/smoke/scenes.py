@@ -406,11 +406,13 @@ DROP = r"""
 
     // The folder tile itself, onto a free cell: held until it is saved, then it glides on.
     const folderTile = () => grid.querySelector('.folder-tile');
-    const open = free()[0];
-    const [ox, oy] = centre(open);
+    // The redraw builds the cells anew, so the cell is looked up by its place.
+    const spare = free()[0];
+    const open = () => grid.querySelector('.cell[data-col="' + spare.dataset.col + '"][data-row="' + spare.dataset.row + '"]');
+    const [ox, oy] = centre(spare);
     let shown = null;
     const look = new MutationObserver(() => {
-      if (shown || folderTile()?.parentElement !== open) return;
+      if (shown || folderTile()?.parentElement !== open()) return;
       shown = { at: corner(folderTile()), picture: !!ghost() };
     });
     look.observe(grid, { childList: true, subtree: true });
@@ -418,13 +420,13 @@ DROP = r"""
     const carried = corner(ghost());
     ptr('pointerup', ox + 30, oy + 20, window);
     await sleep(60);
-    const early = folderTile().parentElement === open ? corner(folderTile()) : null;
+    const early = folderTile().parentElement === open() ? corner(folderTile()) : null;
     await sleep(400);
     look.disconnect();
     say(!!shown && !shown.picture, 'folder drop: the folder did not take the cell, or the picture stayed');
-    if (MOTION && early) say(!near(early, rest(open)) || near(carried, rest(open)), 'folder drop: the folder jumps into its cell');
+    if (MOTION && early) say(!near(early, rest(open())) || near(carried, rest(open())), 'folder drop: the folder jumps into its cell');
     await finish();
-    say(near(corner(folderTile()), rest(open)), 'folder drop: the folder does not come to rest');
+    say(near(corner(folderTile()), rest(open())), 'folder drop: the folder does not come to rest');
     clean('folder drop');
 
     // A refused layout: the tile is back in its old cell and nothing of the drag is left.

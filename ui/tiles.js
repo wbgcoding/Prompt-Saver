@@ -96,14 +96,14 @@ export function fitTilesShared(tiles, maxW, maxH) {
     if (name) names.push(name);
   }
   if (!names.length) return;
-  const sizeOf = fitSizes(names, maxW, maxH, [false, true]);
-  const wrapMax = Math.max(...names.map((name) => sizeOf(name, false)));
-  const oneLine = Math.min(...names.map((name) => sizeOf(name, true)));
+  const sizeFor = fitSizes(names, maxW, maxH, [false, true]);
+  const wrapMax = Math.max(...names.map((name) => sizeFor(name, false)));
+  const oneLine = Math.min(...names.map((name) => sizeFor(name, true)));
   const single = oneLine >= ONE_LINE_SHARE * wrapMax;
   for (const name of names) {
     name.classList.add("fit");
     name.classList.toggle("fit-one-line", single);
-    name.style.fontSize = `${single ? oneLine : sizeOf(name, false)}px`;
+    name.style.fontSize = `${single ? oneLine : sizeFor(name, false)}px`;
   }
 }
 
