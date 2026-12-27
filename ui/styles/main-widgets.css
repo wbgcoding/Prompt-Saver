@@ -1198,6 +1198,8 @@ input[type="password"]::-ms-clear { display: none; }
 /* Row one of the history filters: the search field with the source select beside it. */
 .journal-search-row { display: flex; gap: 8px; align-items: center; }
 .journal-search-row > .lib-sort, .journal-search-row > .journal-source-field { flex: 0 0 auto; }
+/* The source select sits inside its label, so the row height rule does not reach it. */
+.journal-search-row .lib-sort { min-height: var(--ctl-h); box-sizing: border-box; }
 .journal-source-field > .cols-label { font-size: 0.85714286rem; color: var(--muted); }
 .journal-source-field.hidden { display: none; }
 .journal-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
