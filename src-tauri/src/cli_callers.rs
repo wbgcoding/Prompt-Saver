@@ -429,8 +429,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             if key == "autostart" {
                 crate::set_autostart(worker.clone(), state, on).map(|_| ())
             } else {
-                crate::set_always_on_top(worker.clone(), state, on);
-                Ok(())
+                crate::set_always_on_top(worker.clone(), state, on)
             }
         })
         .await

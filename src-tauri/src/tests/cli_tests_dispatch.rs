@@ -298,3 +298,13 @@ fn a_forwarded_command_touches_its_file_without_the_store_lock() {
         assert!(branch.contains("drop(store);"), "{file_work} runs after the lock is released");
     }
 }
+
+#[test]
+fn a_refused_always_on_top_write_is_an_error_and_keeps_the_old_value() {
+    let mut settings = crate::Settings::default();
+    let before = settings.always_on_top;
+    assert!(crate::keep_on_top_setting(&mut settings, !before, |_| false).is_err());
+    assert_eq!(settings.always_on_top, before);
+    assert!(crate::keep_on_top_setting(&mut settings, !before, |_| true).is_ok());
+    assert_eq!(settings.always_on_top, !before);
+}

@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- **Always on top**: when the setting cannot be saved, the switch goes back and the app says so; the command line exits with 3 instead of 0.
 - **Command line**: `export`, `import` and `backup list` on a slow or unreachable network drive no longer freeze the running app.
 - **Command line**: a refused command without a running app no longer adds an empty line to its error message.
 - **Command line**: after `screenshot` or `edit-image` started the app from a terminal, pressing Ctrl+C there or closing the terminal no longer ends the app.
