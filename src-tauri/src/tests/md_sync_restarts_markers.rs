@@ -929,3 +929,36 @@ fn multi_a_restored_file_that_arrives_before_its_marker_is_removed_is_read_later
     }
     assert!(rig.b.get(&id).is_some(), "the file skipped beside the marker was never read again");
 }
+
+#[test]
+fn multi_a_write_given_up_while_the_folder_was_away_is_made_when_it_returns() {
+    let rig = Rig::new();
+    rig.a.add("There", "already written");
+    rig.settle();
+    let away = take_folder_away(&rig.dir);
+    let id = rig.a.add("New", "made while away");
+    for _ in 0..SYNC_WRITE_RETRIES + 3 {
+        rig.tick(3);
+        rig.a.step(&rig.dir);
+    }
+    bring_folder_back(&rig.dir, &away);
+    for _ in 0..3 {
+        rig.tick(3);
+        rig.a.step(&rig.dir);
+    }
+    assert!(leftover_of(&rig, &id).exists(), "the write was dropped for good");
+}
+
+#[test]
+fn multi_a_file_deleted_by_hand_is_written_again() {
+    let rig = Rig::new();
+    let id = rig.a.add("Kept", "its tile stays");
+    rig.settle();
+    fs::remove_file(leftover_of(&rig, &id)).unwrap();
+    for _ in 0..4 {
+        rig.tick(3);
+        rig.a.step(&rig.dir);
+    }
+    assert!(leftover_of(&rig, &id).exists());
+    assert!(rig.a.get(&id).is_some());
+}

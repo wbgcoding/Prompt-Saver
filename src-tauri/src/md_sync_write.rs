@@ -162,7 +162,9 @@ pub(crate) fn sync_write_all_now_core(
     if !current() {
         return 0; // the folder was switched or the feature turned off while this waited
     }
-    sync_write_dir_noting(dir, prompts, settings, is_live, agreed)
+    let failed = sync_write_dir_noting(dir, prompts, settings, is_live, agreed);
+    sync_state().write_failed.store(failed > 0, Ordering::SeqCst);
+    failed
 }
 
 // A library entry that still owns its file. A confidential one does not: its

@@ -2,6 +2,16 @@ use super::*;
 
 // What one instance remembers about the folder: seen stamps, hashes, conflict copies.
 
+#[derive(Default)]
+pub(crate) struct SyncOwed {
+    /// Ids of eligible prompts that had no file in the last round.
+    pub(crate) missing: std::collections::HashSet<String>,
+    /// Rounds still to wait before the owed write is queued again.
+    pub(crate) wait: u32,
+    /// How often it has been queued since nothing was last owed.
+    pub(crate) tries: u32,
+}
+
 // Everything one running instance remembers about the folder it syncs. A process has exactly
 // one (`sync_state`); the test rig hosts two in one process by pointing a thread at its own,
 // so two instances can share a folder without sharing their memory of it.
@@ -13,6 +23,10 @@ pub(crate) struct SyncState {
     pub(crate) synced: Mutex<SyncSyncedMap>,
     /// Tombstones this instance has acted on, per file: path -> the text the file held.
     pub(crate) tombs: Mutex<HashMap<String, String>>,
+    /// True while the last folder write could not write every file.
+    pub(crate) write_failed: std::sync::atomic::AtomicBool,
+    /// What the folder is still owed and when the poll queues that write again.
+    pub(crate) owed: Mutex<SyncOwed>,
     /// Stems of files left unread because a live delete marker lay beside them.
     pub(crate) beside_marker: Mutex<std::collections::HashSet<String>>,
     /// When this instance first saw each tombstone text, by its own clock: path -> (text, time).

@@ -207,6 +207,53 @@ fn sync_requeue_unmarked(dir: &Path) {
     sync_requeue_candidates(dir, &gone);
 }
 
+// Queues the folder write again for a write the folder never took (it was away longer than the
+// retries last) and for a file that is gone while its prompt is not. Only once every file present
+// has been read, so a newer file is never written over; a folder that keeps refusing is asked
+// ever less often.
+fn sync_queue_owed_write(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, all: &[(String, String)]) {
+    let present: HashMap<String, &str> = all.iter().map(|(stem, key)| (stem.to_ascii_lowercase(), key.as_str())).collect();
+    let mut files: Vec<(String, String)> = Vec::new(); // (seen key, id)
+    let mut missing = std::collections::HashSet::new();
+    {
+        let store = db.lock().unwrap_or_else(|e| e.into_inner());
+        if store.prompts_locked || !sync_enabled(&store.settings) || store.settings.sync_restore_owed {
+            return;
+        }
+        for p in store.prompts.iter().filter(|p| sync_eligible(p)) {
+            match present.get(&p.id.to_ascii_lowercase()) {
+                Some(key) => files.push((key.to_string(), p.id.clone())),
+                None => {
+                    missing.insert(p.id.clone());
+                }
+            }
+        }
+    }
+    let mut owed = sync_state().owed.lock().unwrap_or_else(|e| e.into_inner());
+    // Missing two rounds in a row: a client replacing a file may remove it for a moment.
+    let gone = missing.iter().any(|id| owed.missing.contains(id));
+    owed.missing = missing;
+    if !gone && !sync_state().write_failed.load(Ordering::SeqCst) {
+        (owed.wait, owed.tries) = (0, 0);
+        return;
+    }
+    if owed.wait > 0 {
+        owed.wait -= 1;
+        return;
+    }
+    let unread = {
+        let seen = sync_seen_lock();
+        files.iter().any(|(key, id)| !seen.get(key).is_some_and(|s| s.handled && sync_stamp_of(&path_of(dir, id)) == Some(s.stamp)))
+    };
+    if unread {
+        return;
+    }
+    owed.wait = 10 << owed.tries.min(6);
+    owed.tries = owed.tries.saturating_add(1);
+    drop(owed);
+    host.write_due(&db.lock().unwrap_or_else(|e| e.into_inner()));
+}
+
 // A file the stat scan wants read this round.
 pub(crate) struct SyncToRead {
     pub(crate) path: PathBuf,
@@ -667,6 +714,8 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
             // An unreachable folder (a network share that is not mounted, a removed
             // drive) must not turn into a failure every few seconds for the rest of
             // the session. After enough failed rounds the poll pauses and says so.
+            // A write that is owed is queued in the first round that finds the folder again.
+            *sync_state().owed.lock().unwrap_or_else(|e| e.into_inner()) = SyncOwed::default();
             let max = SYNC_FAIL_MAX;
             let just_paused = {
                 let mut h = sync_health_lock();
@@ -703,6 +752,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     }
     sync_poll_tombstones(db, &dir, host, &tomb_files);
     if to_read.is_empty() {
+        sync_queue_owed_write(db, &dir, host, &all);
         return; // nothing changed: no prompt or settings copy is made
     }
     // Only now, with at least one file to read, is the library copied for the
