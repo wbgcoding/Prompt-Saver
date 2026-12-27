@@ -500,6 +500,22 @@ later(async () => {
   check(input.value === "tag:work" && pop.classList.contains("hidden"), "the pinned search is entered and the list is closed");
 }
 
+// The list of recent searches takes its name when it opens, so it follows a language switch.
+{
+  const doc = { body: fakeEl("body"), createElement: (t) => fakeEl(t) };
+  const input = fakeEl("input");
+  let name = "A";
+  input.getAttribute = (k) => (k === "aria-label" ? name : ""); input.value = "";
+  run(extractBlock(read("windowChrome.js"), "export function wireSearchSuggest(").replace("export ", "") + ";wireSearchSuggest(input);", {
+    document: doc, window: fakeEl("window"), input, searchSuggestSeq: 0, flag: () => true, rememberSearch() {}, placePopover: (p) => p.classList.remove("hidden"), placeBelow() {}, t: (k) => k,
+    pinnedList: () => [], recentList: () => ["term"], setTimeout: (fn) => fn(), clearTimeout() {},
+    recentRow: () => fakeEl("div"), Event: class { constructor(type) { this.type = type; } },
+  });
+  name = "B";
+  input.dispatch("pointerdown", {});
+  check(doc.body.children[0].attrs["aria-label"] === "B", `the list is named like its field, got ${doc.body.children[0].attrs["aria-label"]}`);
+}
+
 // A confidential entry shows no picture while the vault is closed, in the grid and in the library.
 {
   const box = run(extractBlock(read("tiles.js"), "export function tileMedia(").replace("export ", "")

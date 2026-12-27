@@ -116,6 +116,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Theme**: a window that is still loading no longer goes back to the old theme when the theme is changed at that moment.
 - **Language**: after two quick language switches the recording bar, the screenshot overlay and the camera window no longer stay in the earlier language.
 - **Full-size picture view**: zooming back to 100 % while still dragging no longer leaves the picture off centre or closes the view.
+- **Screen readers**: the list of recent searches is announced in the current language after a language switch.
 
 ### Changed
 

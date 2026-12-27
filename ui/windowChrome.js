@@ -309,7 +309,6 @@ export function wireSearchSuggest(input, opts = {}) {
   const popId = `search-suggest-${++searchSuggestSeq}`;
   pop.id = popId;
   pop.setAttribute("role", "listbox");
-  pop.setAttribute("aria-label", input.getAttribute("aria-label") || input.placeholder || "");
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
   input.setAttribute("aria-controls", popId);
@@ -389,6 +388,8 @@ export function wireSearchSuggest(input, opts = {}) {
     pop.style.width = "";
     pop.style.minWidth = `${Math.min(220, r.width)}px`;
     pop.style.maxWidth = `${r.width}px`;
+    // Read on every open: a language switch renames the field, not the list.
+    pop.setAttribute("aria-label", input.getAttribute("aria-label") || input.placeholder || "");
     input.setAttribute("aria-expanded", "true");
     placePopover(pop, r);
   };
