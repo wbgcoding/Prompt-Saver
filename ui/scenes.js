@@ -111,8 +111,9 @@ export function endSize(box) {
 }
 
 // Lets a dialog that is as large as its content travel from the size "was" to the one it has now.
-// "pin" is a page that has its final size from the first frame, so its content is laid out once.
-export function settleSize(box, was, pin = sizeRuns.get(box)?.pin) {
+// "pin" is a page that has its final size from the first frame, so its content is laid out once;
+// it stays at least "tall" while a taller old page still leaves inside it.
+export function settleSize(box, was, pin = sizeRuns.get(box)?.pin, tall = sizeRuns.get(box)?.tall || 0) {
   if (!box) return;
   const before = sizeRuns.get(box);
   const time = before?.anim.currentTime;
@@ -122,7 +123,7 @@ export function settleSize(box, was, pin = sizeRuns.get(box)?.pin) {
   if (!motionOn() || !was.w || !now.w || (was.w === now.w && was.h === now.h)) return;
   const duration = durationMs(cssToken(box, "--motion-page"));
   if (!duration) return;
-  const held = pin && holdStyles(pin, { width: toPx(pin.offsetWidth), height: toPx(pin.offsetHeight), flex: "none" });
+  const held = pin && holdStyles(pin, { width: toPx(pin.offsetWidth), height: toPx(Math.max(pin.offsetHeight, tall)), flex: "none" });
   box.classList.add("resizing");
   // A redraw that leaves the goal where it was does not start the movement over.
   const goesOn = before && before.to.w === now.w && before.to.h === now.h;
@@ -138,7 +139,7 @@ export function settleSize(box, was, pin = sizeRuns.get(box)?.pin) {
     box.classList.remove("resizing");
     held?.();
   };
-  const run = { end, pin, anim, from, to: now };
+  const run = { end, pin, tall, anim, from, to: now };
   sizeRuns.set(box, run);
   const stop = playTogether([anim], duration, end);
   if (goesOn) {
@@ -248,7 +249,7 @@ export async function pushContent(page, dir, change, { inside = false, also = []
     : () => {};
   frame.append(ghost);
   push(frame, ghost, fresh, dir < 0, start, () => { ghost.remove(); release(); });
-  if (dialog) settleSize(dialog, was);
+  if (dialog) settleSize(dialog, was, inside ? page : undefined, tall);
   return result;
 }
 

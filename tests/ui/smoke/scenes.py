@@ -82,9 +82,16 @@ BODY = r"""
     }
     document.getElementById('expert-open').click();
     await sleep(1500);
+    const rows = document.getElementById('expert-flags');
     document.querySelectorAll('#expert-tabs-bar .expert-tab')[2].click();
+    await sleep(40);
+    if (MOTION) {
+      say(frame.classList.contains('resizing'), 'the chosen expert tab does not change the size of the dialog: nothing is tested');
+      say(rows.style.height !== '', 'the expert page is laid out anew in every frame of the resize');
+    }
     await sleep(1500); // virtual time gives no frames: the timer ends each movement
     say(!left(), 'an old expert tab stays behind');
+    say(rows.style.height === '' && rows.style.width === '', 'the expert page keeps a held size');
 
     df.folderFollows(5, 5);
     say(document.querySelectorAll('.drop-folder').length === (MOTION ? 1 : 0), 'the drop folder ' + (MOTION ? 'is missing' : 'shows without motion'));
