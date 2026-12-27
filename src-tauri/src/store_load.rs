@@ -63,13 +63,6 @@ pub(crate) fn keep_locked_backup(dir: &Path, now: u64, conn: Option<&Connection>
     prune_locked_backups(dir, now);
 }
 
-// Removes every locked copy: the data wipe only.
-pub(crate) fn remove_locked_backup(dir: &Path) {
-    for (_, path) in locked_backups(dir) {
-        log_err("store_load remove file path", fs::remove_file(path));
-    }
-}
-
 // The write a load defers until the data-folder lock is resolved (see load_store_inner).
 #[derive(Default)]
 pub(crate) struct StartupWrites {

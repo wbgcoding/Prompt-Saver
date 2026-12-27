@@ -454,3 +454,90 @@ fn every_value_and_text_key_has_a_reset_decision() {
     }
     assert!(seen > 20, "the scan must find the writes, found {seen}");
 }
+
+const STORE_SIDE_FILES: [&str; 17] = [
+    "data.db.locked.bak",
+    "data.db.locked.1700000000.bak",
+    "data.db.restoring",
+    "data.db.restoring-p1760000000000000000_3",
+    "data.db.restoring-p1760000000000000000_3-wal",
+    "data.db.restoring-p1760000000000000000_3-shm",
+    "data.db.adopting",
+    "data.db.tmp",
+    "data.db.copying",
+    "prompts.json.copying",
+    "settings.json.copying",
+    "prompts.json.tmp",
+    "settings.json.tmp-p123_4",
+    "prompts.json.pre-restore-1760000000000",
+    "settings.json.pre-restore-1760000000000",
+    "prompts.json.unreadable-1760000000000",
+    "settings.json.unreadable-1760000000000",
+];
+
+// Look-alikes of the names above and everything a wipe leaves in place.
+const NOT_SIDE_FILES: [&str; 10] = [
+    "backup.psb",
+    "data.db",
+    "data.db-wal",
+    "data.db.locked.before-my-edit.bak",
+    "data.db.restoring-notes.txt",
+    "datadir.lock.json",
+    "my.copying",
+    "notes.txt",
+    "prompts.json.pre-restore-mine",
+    "scrub.pending",
+];
+
+#[test]
+fn a_data_wipe_leaves_no_copy_of_the_store_and_no_foreign_file_goes() {
+    let dir = scratch_dir("wipe", "side-files");
+    for name in STORE_SIDE_FILES.iter().chain(&NOT_SIDE_FILES) {
+        touch(&dir.join(name));
+    }
+    // Leftover fallback files of the app's carry prompts and counters; a foreign one stays.
+    fs::write(dir.join("prompts.json"), format!("{ENC_PREFIX}x")).unwrap();
+    fs::write(dir.join("settings.json"), r#"{"editor.fontSize": 14}"#).unwrap();
+    assert!(remove_store_copies(&dir, true));
+    let mut left: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    left.sort();
+    let mut kept: Vec<&str> = NOT_SIDE_FILES.iter().copied().chain(["settings.json"]).collect();
+    kept.sort();
+    assert_eq!(left, kept);
+
+    // The app's own settings file only goes once the current settings are saved.
+    fs::write(dir.join("settings.json"), format!("{ENC_PREFIX}x")).unwrap();
+    assert!(remove_store_copies(&dir, false));
+    assert!(dir.join("settings.json").exists());
+    assert!(remove_store_copies(&dir, true));
+    assert!(!dir.join("settings.json").exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_old_data_folder_clean_up_knows_every_side_file() {
+    for name in STORE_SIDE_FILES.iter().chain(&["scrub.pending"]) {
+        assert!(crate::snip::is_app_data_file(name, false), "{name}");
+    }
+    for name in ["my.copying", "data.db.locked.before-my-edit.bak", "data.db.restoring-notes.txt", "prompts.json.pre-restore-mine"] {
+        assert!(!crate::snip::is_app_data_file(name, false), "{name}");
+    }
+}
+
+#[test]
+fn a_data_wipe_drops_the_usage_counters() {
+    let mut settings = Settings::default();
+    settings.usage.insert("p1".to_string(), 3);
+    settings.last_used.insert("p1".to_string(), 1_700_000_000);
+    clear_prompt_placements(&mut settings);
+    assert!(settings.usage.is_empty() && settings.last_used.is_empty());
+}
+
+#[test]
+fn delete_all_data_removes_the_store_copies() {
+    let data = include_str!("../data_cmds.rs").replace("\r\n", "\n");
+    let at = data.find("pub(crate) async fn delete_all_data").unwrap();
+    let body = &data[at..];
+    let body = &body[..body.find("\n}\n").unwrap()];
+    assert!(body.contains("remove_store_copies(&data_dir(&app), settings_saved)"));
+}

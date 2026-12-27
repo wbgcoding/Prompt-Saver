@@ -179,18 +179,18 @@ fn the_answer_is_written_before_the_restart_runs() {
 }
 
 #[test]
-fn the_locked_database_copy_is_removed_and_nothing_else() {
+fn a_data_wipe_removes_the_locked_database_copies_and_keeps_the_database() {
     let root = std::env::temp_dir().join(format!("{}-test-locked-bak-{}", brand::SLUG, std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     for name in ["data.db", "data.db.locked.bak", "data.db.locked.1700000000.bak", "data.db.locked.1700009999.bak"] {
         std::fs::write(root.join(name), b"x").unwrap();
     }
-    remove_locked_backup(&root);
+    assert!(remove_store_copies(&root, true));
     assert!(!root.join("data.db.locked.bak").exists());
     assert!(!root.join("data.db.locked.1700000000.bak").exists());
     assert!(!root.join("data.db.locked.1700009999.bak").exists());
     assert!(root.join("data.db").exists());
-    remove_locked_backup(&root); // already gone: harmless
+    assert!(remove_store_copies(&root, true)); // already gone: harmless
     let _ = std::fs::remove_dir_all(&root);
 }

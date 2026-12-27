@@ -15,6 +15,47 @@ pub(crate) fn clear_prompt_placements(settings: &mut Settings) {
     settings.video_prefs.clear();
     settings.rotate_pos.clear();
     settings.rotate_bag.clear();
+    settings.usage.clear();
+    settings.last_used.clear();
+}
+
+// Removes the old copies of the library from the data folder: every side file of the store, and
+// a leftover prompts.json or settings.json of the app's, which the next start would read back.
+// The settings one only goes once the current settings are saved. False when something stays.
+pub(crate) fn remove_store_copies(dir: &Path, settings_saved: bool) -> bool {
+    let Ok(rd) = std::fs::read_dir(dir) else { return false };
+    let mut ok = true;
+    for e in rd.flatten() {
+        if !e.file_type().is_ok_and(|t| t.is_file()) {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        let fallback = match name.to_ascii_lowercase().as_str() {
+            "prompts.json" => true,
+            "settings.json" => settings_saved,
+            _ => false,
+        };
+        let remove = if fallback {
+            // Another program's file of that name stays.
+            match crate::fallback_file(&e.path()) {
+                crate::FallbackFile::Own => true,
+                crate::FallbackFile::Unread => {
+                    ok = false;
+                    false
+                }
+                _ => false,
+            }
+        } else {
+            crate::snip::is_store_side_file(&name)
+        };
+        if remove {
+            if let Err(err) = std::fs::remove_file(e.path()) {
+                ok = false;
+                append_crash_log(&format!("delete_all_data: could not remove {name}: {err}"));
+            }
+        }
+    }
+    ok
 }
 
 // Empties the library and the trash in memory. With prompt sync on, the files in the folder are
@@ -53,7 +94,7 @@ const SCRUB_TRY_WAIT_MS: u64 = 1_000;
 
 // This marker in the data folder stands for a repack that is owed; the next start finishes one
 // that a quit, a crash or a busy file cut short.
-const SCRUB_PENDING_FILE: &str = "scrub.pending";
+pub(crate) const SCRUB_PENDING_FILE: &str = "scrub.pending";
 
 // After a wipe the deleted rows still sit in SQLite's free pages and in the write-ahead log.
 // Repacks the file, then folds the log back and truncates it, so the old bytes are overwritten.
@@ -173,6 +214,7 @@ pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Res
         }
     }
     let mut incomplete = false;
+    let settings_saved;
     // Owed before the first row goes: a quit anywhere in here must not leave the old text behind.
     mark_scrub_pending(&data_dir(&app));
     {
@@ -180,7 +222,8 @@ pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Res
         wipe_store_prompts(&mut store);
         // Settings first: the owed delete markers are on disk before the rows go, and no view or
         // folder there keeps naming a deleted id.
-        if !save_settings_paired(&app, &store.settings) {
+        settings_saved = save_settings_paired(&app, &store.settings);
+        if !settings_saved {
             incomplete = true;
         }
         if !save_prompts(&app, &store) {
@@ -211,7 +254,9 @@ pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Res
     // With the lock dropped: every picture and attachment the deleted prompts named is an orphan
     // now (the sweep re-checks the live store and keeps pending captures), and the freed
     // database pages and the log must not keep the old rows.
-    remove_locked_backup(&data_dir(&app));
+    if !remove_store_copies(&data_dir(&app), settings_saved) {
+        incomplete = true;
+    }
     let sweep_app = app.clone();
     let swept = tauri::async_runtime::spawn_blocking(move || {
         sweep_all_files(&sweep_app);

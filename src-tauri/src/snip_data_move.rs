@@ -572,9 +572,36 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
     Ok(old)
 }
 
+// Copies and leftovers the app makes of its store files: locked and pre-restore copies, files it
+// set aside, staging files of a restore, takeover or move, and atomic-write temps. One list for
+// the folder clean-up and the data wipe; a name it does not match may be the user's.
+pub(crate) fn is_store_side_file(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if lower == "data.db.locked.bak" || lower.strip_prefix("data.db.locked.").and_then(|r| r.strip_suffix(".bak")).is_some_and(digits) {
+        return true;
+    }
+    if lower == "data.db.adopting" || lower == "data.db.adopting-journal" {
+        return true;
+    }
+    // A staged restore: the fixed name of older builds or the one with an id, and its companions.
+    if let Some(rest) = lower.strip_prefix(crate::backups::STAGED_RESTORE_PREFIX) {
+        let rest = ["-wal", "-shm", "-journal"].iter().find_map(|s| rest.strip_suffix(s)).unwrap_or(rest);
+        return rest.is_empty()
+            || rest.strip_prefix("-p").and_then(|id| id.split_once('_')).is_some_and(|(a, b)| digits(a) && digits(b));
+    }
+    STORE_FILES.iter().any(|store| {
+        let Some(rest) = lower.strip_prefix(store) else { return false };
+        rest == ".tmp"
+            || rest == ".copying"
+            || (rest.starts_with(".tmp-") && is_atomic_temp_name(name))
+            || (*store != "data.db" && [".pre-restore-", ".unreadable-"].iter().any(|p| rest.strip_prefix(p).is_some_and(digits)))
+    })
+}
+
 // Whether a file name is something the app itself wrote into its data folder: the store
-// files, their atomic-write leftovers, the locked-database copies, the export journal, the
-// folder lock, the redirect pointer and vault backups. Anything else is the user's.
+// files and their side files, the export journal, the folder lock, an owed repack, the redirect
+// pointer and vault backups. Anything else is the user's.
 pub(crate) fn is_app_data_file(name: &str, keep_pointer: bool) -> bool {
     let lower = name.to_lowercase();
     if lower == "datapath" {
@@ -583,19 +610,11 @@ pub(crate) fn is_app_data_file(name: &str, keep_pointer: bool) -> bool {
     if lower.ends_with(".psb") {
         return true;
     }
-    let known = ["data.db", "data.db-wal", "data.db-shm", "prompts.json", "settings.json", "export-staging.txt", DATA_DIR_LOCK_FILE];
-    if known.iter().any(|k| lower == *k) || crate::store::is_takeover_marker_name(&lower) {
-        return true;
-    }
-    if lower == "data.db.locked.bak" || (lower.starts_with("data.db.locked.") && lower.ends_with(".bak")) {
-        return true;
-    }
-    for k in ["data.db", "prompts.json", "settings.json"] {
-        if lower == format!("{k}.tmp") || (is_atomic_temp_name(name) && lower.starts_with(&format!("{k}.tmp-"))) {
-            return true;
-        }
-    }
-    false
+    let known = [
+        "data.db", "data.db-wal", "data.db-shm", "prompts.json", "settings.json", "export-staging.txt", DATA_DIR_LOCK_FILE,
+        crate::data_cmds::SCRUB_PENDING_FILE,
+    ];
+    known.iter().any(|k| lower == *k) || crate::store::is_takeover_marker_name(&lower) || is_store_side_file(name)
 }
 
 // Removes what the app created inside a data folder and nothing else: the store files and
