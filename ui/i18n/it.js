@@ -1676,6 +1676,7 @@ export default {
     errDataMoveBusy: "La cartella dei dati è già in fase di spostamento.",
     errDataMoveJobs: "Ci sono ancora attività in background. Sposta la cartella dei dati quando sono finite.",
     errDataMoveDemo: "Esci dalla demo prima di cambiare la cartella dei dati.",
+    errDataMoveForeign: "La cartella di destinazione contiene già file di un’altra libreria di Prompt Saver. Scegli una cartella vuota; non è stato spostato nulla.",
     errToolStart: "Non è stato possibile avviare lo strumento video",
     errFfmpegTimeout: "ffmpeg non ha risposto in tempo. Il file si trova su un'unità lenta o scollegata?",
     errMicMux: "Non è stato possibile aggiungere la traccia del microfono",

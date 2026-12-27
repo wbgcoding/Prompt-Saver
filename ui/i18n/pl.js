@@ -1676,6 +1676,7 @@ export default {
     errDataMoveBusy: "Folder z danymi jest już przenoszony.",
     errDataMoveJobs: "Zadania w tle jeszcze trwają. Przenieś folder z danymi, gdy się zakończą.",
     errDataMoveDemo: "Przed zmianą folderu z danymi wyjdź z trybu demo.",
+    errDataMoveForeign: "Folder docelowy zawiera już pliki innej biblioteki Prompt Saver. Wybierz pusty folder; niczego nie przeniesiono.",
     errToolStart: "Nie udało się uruchomić narzędzia wideo",
     errFfmpegTimeout: "ffmpeg nie odpowiedział na czas. Czy plik znajduje się na wolnym lub odłączonym dysku?",
     errMicMux: "Nie udało się dodać ścieżki mikrofonu",

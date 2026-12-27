@@ -1680,6 +1680,7 @@ export default {
     errDataMoveBusy: "Le dossier de données est déjà en cours de déplacement.",
     errDataMoveJobs: "Des tâches d'arrière-plan sont encore en cours. Déplacez le dossier de données quand elles seront terminées.",
     errDataMoveDemo: "Quittez la démo avant de changer de dossier de données.",
+    errDataMoveForeign: "Le dossier cible contient déjà des fichiers d’une autre bibliothèque Prompt Saver. Choisissez un dossier vide ; rien n’a été déplacé.",
     errToolStart: "L'outil vidéo n'a pas pu être démarré",
     errFfmpegTimeout: "ffmpeg n'a pas répondu à temps. Le fichier se trouve-t-il sur un lecteur lent ou déconnecté ?",
     errMicMux: "La piste du microphone n'a pas pu être ajoutée",

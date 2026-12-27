@@ -1676,6 +1676,7 @@ export default {
     errDataMoveBusy: "Folderul de date este deja în curs de mutare.",
     errDataMoveJobs: "Încă rulează sarcini în fundal. Mută folderul de date când s-au terminat.",
     errDataMoveDemo: "Închide demonstrația înainte de a schimba folderul de date.",
+    errDataMoveForeign: "Dosarul țintă conține deja fișiere ale altei biblioteci Prompt Saver. Alege un dosar gol; nu s-a mutat nimic.",
     errToolStart: "Instrumentul video nu a putut fi pornit",
     errFfmpegTimeout: "ffmpeg nu a răspuns la timp. Fișierul se află pe o unitate lentă sau deconectată?",
     errMicMux: "Pista microfonului nu a putut fi adăugată",
