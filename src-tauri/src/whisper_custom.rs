@@ -112,7 +112,8 @@ pub(crate) fn validate_file(path: &str) -> Result<CustomModel, String> {
 }
 
 // Adds the files that pass `validate`; one that is already in the list (same path) is left as
-// it is. Every refusal is reported with its reason, the others are still added.
+// it is, unless another file now lies there: then its entry takes the new size and name and
+// counts as added. Every refusal is reported with its reason, the others are still added.
 pub(crate) fn add_models(
     list: &mut Vec<CustomModel>,
     paths: &[String],
@@ -122,7 +123,12 @@ pub(crate) fn add_models(
     for path in paths {
         match validate(path) {
             Ok(model) => {
-                if list.iter().any(|m| m.id == model.id) {
+                if let Some(listed) = list.iter_mut().find(|m| m.id == model.id) {
+                    if listed.bytes != model.bytes || listed.name != model.name {
+                        listed.bytes = model.bytes;
+                        listed.name = model.name;
+                        result.added.push(listed.clone());
+                    }
                     continue;
                 }
                 if list.len() >= MAX_MODELS {

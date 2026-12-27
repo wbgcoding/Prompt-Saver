@@ -447,3 +447,18 @@ fn the_worker_only_takes_the_file_its_id_names() {
     register(&[]);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_replaced_file_added_again_takes_its_new_size() {
+    let dir = scratch_dir("custom", "replaced");
+    let path = make_file(&dir, "swap.bin", &MAGIC, 3 * MB);
+    let mut list = Vec::new();
+    add_models(&mut list, std::slice::from_ref(&path), &validate_file);
+    make_file(&dir, "swap.bin", &MAGIC, 6 * MB);
+    let again = add_models(&mut list, std::slice::from_ref(&path), &validate_file);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].bytes, 6 * MB);
+    assert_eq!(again.added, list);
+    assert!(again.rejected.is_empty());
+    let _ = fs::remove_dir_all(&dir);
+}

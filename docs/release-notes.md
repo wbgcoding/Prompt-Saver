@@ -35,6 +35,7 @@
 - **Dictation with your own model file**: if the file disappears just as dictation starts, the message now says that the file is missing.
 - **Dictation**: a sentence no longer ends in an error when only the check for a repeated phrase fails.
 - **Dictation in Turkish**: an invented closing line written in lower case is now filtered out like the capitalised one.
+- **Own speech model files**: a file that was replaced and added again now shows its real size, and the memory check uses it.
 
 ### Changed
 
