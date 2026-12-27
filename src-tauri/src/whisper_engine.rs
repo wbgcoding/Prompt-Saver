@@ -125,7 +125,14 @@ impl<T> ModelCache<T> {
         }
     }
 
+    // The model goes now. A release timer that is waiting stays the only one: it ends itself
+    // when it finds nothing, or watches whatever was loaded since.
     pub(crate) fn clear(&self) {
+        self.state().entry = None;
+    }
+
+    // The release timer could not be started: the model goes, and the next release may try again.
+    fn without_timer(&self) {
         let mut s = self.state();
         s.entry = None;
         s.sweeper = false;
@@ -154,7 +161,7 @@ pub(crate) fn spawn_sweeper<T: Send + Sync + 'static>(cache: &'static ModelCache
         }
     });
     if spawned.is_err() {
-        cache.clear();
+        cache.without_timer();
     }
 }
 
@@ -365,8 +372,8 @@ impl Tuning {
 // 10.8 %) for 2.6 times the final-pass time, so it keeps the fitted window. A beam of 5 lowers
 // turbo's error a little more (5.4 % against 5.7 %) at the same mean final-pass time; for the small
 // model it changed nothing and cost time, so only the large-v3 family gets it. Handing the previous text on as the
-// start of the next phrase lowers turbo's error again (5.1 % against 4.8 %) and leaves the small model's
-// as it was or worse (12.9 % against 13.3 %), so again only the large-v3 family gets it.
+// start of the next phrase lowers turbo's error again (4.8 % against 5.1 %) and leaves the small model's
+// as it was or worse (13.3 % against 12.9 %), so again only the large-v3 family gets it.
 pub(crate) fn production_tuning(model_id: &str) -> Tuning {
     if whisper_model(model_id).is_some_and(|m| m.large_v3) {
         Tuning { window: Window::Full, beam: Some(5), context: true, ..Tuning::PRODUCTION }
@@ -489,12 +496,13 @@ pub(crate) fn repeats_context(history: &str, heard: &str) -> bool {
 
 // The text of a final pass given the session's earlier text as context. When it repeats the end
 // of that text, the same audio is decoded again without it (`again`) and that result is kept:
-// words the user really said twice come out of the second pass too, an echo does not.
-pub(crate) fn without_context_echo(history: &str, heard: String, again: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+// words the user really said twice come out of the second pass too, an echo does not. A second
+// pass that fails costs nothing: what the first one heard stays.
+pub(crate) fn without_context_echo(history: &str, heard: String, again: impl FnOnce() -> Result<String, String>) -> String {
     if repeats_context(history, &clean_text(&heard)) {
-        again()
+        again().unwrap_or(heard)
     } else {
-        Ok(heard)
+        heard
     }
 }
 
@@ -916,7 +924,7 @@ pub(crate) mod real {
                     let text = h.text.clone();
                     again = Some(h);
                     Ok(text)
-                })?;
+                });
                 if let Some(h) = again {
                     heard = h;
                 }

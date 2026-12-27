@@ -1530,14 +1530,15 @@ fn a_phrase_that_repeats_the_end_of_the_context_is_caught() {
 #[test]
 fn an_echo_of_the_context_is_decoded_again_without_it() {
     let again = || Ok("Untertitel".to_string());
-    assert_eq!(without_context_echo(SAID, ECHO.to_string(), again).unwrap(), "Untertitel");
+    assert_eq!(without_context_echo(SAID, ECHO.to_string(), again), "Untertitel");
     // A user who really says the same words again gets them from the second pass as well.
     let same = || Ok(" ihm nicht gewachsen.".to_string());
-    assert_eq!(without_context_echo(SAID, " Ihm nicht gewachsen.".to_string(), same).unwrap(), " ihm nicht gewachsen.");
+    assert_eq!(without_context_echo(SAID, " Ihm nicht gewachsen.".to_string(), same), " ihm nicht gewachsen.");
     // A phrase that does not repeat the context costs no second pass.
     let never = || -> Result<String, String> { panic!("no second pass expected") };
-    assert_eq!(without_context_echo(SAID, " Der Bus fährt.".to_string(), never).unwrap(), " Der Bus fährt.");
-    assert!(without_context_echo(SAID, ECHO.to_string(), || Err("abort".to_string())).is_err());
+    assert_eq!(without_context_echo(SAID, " Der Bus fährt.".to_string(), never), " Der Bus fährt.");
+    // A second pass that fails leaves what the first one heard.
+    assert_eq!(without_context_echo(SAID, ECHO.to_string(), || Err("broke".to_string())), ECHO);
 }
 
 #[test]
