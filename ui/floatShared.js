@@ -227,7 +227,7 @@ export function fileUri(path) {
 // and the video editor's.
 export function trapTabWithin(container, e) {
   const list = [...container.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"]), select, textarea, a[href]')]
-    .filter((el) => !el.disabled && el.offsetParent !== null);
+    .filter((el) => !el.disabled && el.offsetParent !== null && el.getAttribute("tabindex") !== "-1");
   if (!list.length) return;
   const first = list[0], last = list[list.length - 1];
   if (!container.contains(document.activeElement)) { e.preventDefault(); first.focus(); return; }

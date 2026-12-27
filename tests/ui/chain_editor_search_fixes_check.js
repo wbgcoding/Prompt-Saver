@@ -376,7 +376,7 @@ later(async () => {
   const renders = [];
   const sandbox = run(code.replace(/export /g, "") + "\n;globalThis.refresh = gsRefreshImageHits; globalThis.hits = () => gsImageHits;", {
     gsQuery: "",
-    gsOpen: true,
+    gsOpen: true, gsAsksPrompts: () => true,
     optFlag: () => true,
     gsRender: () => renders.push(1),
     invoke: (cmd, args) => { const d = deferred(); calls.push({ cmd, args, d }); return d.promise; },
@@ -416,7 +416,7 @@ later(async () => {
   const sandbox = run(code + "\n;globalThis.request = gsPromptRequest; globalThis.current = () => gsPromptReq; globalThis.more = gsLoadMoreHits;", {
     gsQuery: "",
     gsHistoryLog: [{ id: "b" }, { id: "b" }, { id: "a" }],
-    gsOpen: true,
+    gsOpen: true, gsAsksPrompts: () => true,
     prompts: [{ id: "a" }, { id: "b" }],
     flag: () => true,
     tagsOn: () => true,
@@ -472,7 +472,7 @@ later(async () => {
 const GS_GROUPS = [{ key: "prompts", headerKey: "g", hits: () => (gsPromptReq ? gsPromptReq.hits.map((h) => ({ id: h.id, label: h.id })) : []), unloaded: gsUnloadedPrompts }];
 ${code}
 globalThis.expandedNow = () => gsExpanded; globalThis.expand = () => gsExpanded.add("prompts");`, {
-    gsQuery: "ab", gsHistoryLog: [], gsOpen: true, prompts: [{ id: "a" }],
+    gsQuery: "ab", gsHistoryLog: [], gsOpen: true, gsScope: "all", gsAsksPrompts: () => true, prompts: [{ id: "a" }],
     flag: () => true, tagsOn: () => true, notesOn: () => true,
     val: () => 50, t: (k) => k, recentList: () => [], pinnedList: () => [],
     gsRefreshImageHits() {}, gsSetActive() {},

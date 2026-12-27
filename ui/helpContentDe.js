@@ -538,6 +538,7 @@ export const HELP_DE = [
     howTo: [
       "Auf die Lupe in der Werkzeugleiste klicken oder Strg+K drücken.",
       "Mindestens zwei Zeichen tippen; die Treffer erscheinen in Gruppen.",
+      "Die Auswahl unter dem Feld beschränkt die Suche auf eine Art, zum Beispiel nur Einstellungen.",
       "Mit den Pfeiltasten wählen und Enter drücken, oder einen Treffer anklicken.",
     ],
     whatHappens:

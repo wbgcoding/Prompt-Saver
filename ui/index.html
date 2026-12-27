@@ -665,6 +665,15 @@
               <button type="button" class="lib-type" data-type="pdf" data-i18n="filterPdf">PDF</button>
               <button type="button" class="lib-type" data-type="file" data-i18n="filterFile">File</button>
             </div>
+            <div id="journal-order">
+              <button id="journal-reverse" type="button" class="journal-sort hidden"></button>
+              <select id="journal-sort" class="lib-sort" data-i18n-aria="sortBy">
+                <option value="new" data-i18n="histSortNewest">Newest first</option>
+                <option value="old" data-i18n="histSortOldest">Oldest first</option>
+                <option value="used" data-i18n="histSortUsed">Most used</option>
+                <option value="grouped" data-i18n="histSortGrouped">Grouped by prompt</option>
+              </select>
+            </div>
           </div>
         </div>
         <div id="journal-body" class="journal-body"></div>
@@ -859,9 +868,10 @@
           </button>
         </div>
         <input id="gs-input" class="modal-input gs-input-full" type="text" role="combobox" aria-expanded="true" aria-controls="gs-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" data-i18n-ph="globalSearchPh" data-i18n-aria="globalSearchPh" />
+        <div id="gs-scopes" class="lib-types" role="radiogroup" data-i18n-aria="globalSearchScope"></div>
       </div>
-      <div id="gs-results" class="gs-results" role="listbox" data-i18n-aria="globalSearchBtn"></div>
       <div id="gs-empty" class="gs-empty hidden"></div>
+      <div id="gs-results" class="gs-results" role="listbox" data-i18n-aria="globalSearchBtn"></div>
     </div>
   </div>
 

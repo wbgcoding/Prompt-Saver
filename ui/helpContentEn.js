@@ -532,6 +532,7 @@ export const HELP_EN = [
     howTo: [
       "Click the magnifier in the toolbar, or press Ctrl+K.",
       "Type at least two characters; hits appear in groups.",
+      "The chips under the field limit the search to one kind, for example only settings.",
       "Move with the arrow keys and press Enter, or click a hit.",
     ],
     whatHappens:

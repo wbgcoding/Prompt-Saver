@@ -1188,8 +1188,13 @@ input[type="password"]::-ms-clear { display: none; }
 }
 /* Type chips + colour dots share one row (colours to the right of the chips). */
 /* One filter row for BOTH windows: type chips left, colours right of them. */
-.journal-filters { display: flex; gap: 12px; align-items: center; flex-wrap: nowrap; }
-.journal-filters > .lib-colors { flex: 1 1 auto; min-width: 0; }
+.journal-filters { display: flex; gap: 8px 12px; align-items: center; flex-wrap: nowrap; }
+/* The type chips take the free width and wrap among themselves, the sort field keeps the right end. */
+#journal-types { flex: 1 1 auto; min-width: 0; }
+#journal-order { flex: 0 0 auto; margin-left: auto; display: flex; gap: 8px; align-items: center; }
+#journal-order.hidden { display: none; }
+#journal-order > * { min-height: var(--ctl-h); box-sizing: border-box; }
+@media (max-width: 639px) { .journal-filters { flex-wrap: wrap; } }
 /* Row one of the history filters: the search field with the source select beside it. */
 .journal-search-row { display: flex; gap: 8px; align-items: center; }
 .journal-search-row > .lib-sort, .journal-search-row > .journal-source-field { flex: 0 0 auto; }
@@ -1223,12 +1228,6 @@ input[type="password"]::-ms-clear { display: none; }
   letter-spacing: 0.03em;
 }
 .journal-col .lib-thumb { width: 30px; height: 30px; flex: 0 0 auto; object-fit: cover; }
-.journal-col .lib-section { padding: 2px 4px; }
-/* Column titles stay pinned while the list scrolls. */
-.journal-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border-bottom: 1px solid var(--border); }
-.journal-head > span:first-child { font-size: 1rem; font-weight: 600; }
-.journal-head .head-check { text-transform: none; letter-spacing: normal; font-weight: 400; }
-.journal-head-extras { display: inline-flex; align-items: stretch; gap: 8px; flex: 0 0 auto; }
 .journal-sort { font-size: 0.85714286rem; white-space: nowrap; line-height: 1; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
 .journal-sort:hover { border-color: var(--accent); color: var(--fg); }
 .journal-sort.rev { color: var(--accent-text); border-color: var(--accent); }

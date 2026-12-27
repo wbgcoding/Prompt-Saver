@@ -251,7 +251,7 @@ SECTION = """\
     {
       const core276 = await import('./core.js');
       const sortSel276 = () => document.getElementById('journal-sort');
-      const sortBtn276 = () => document.querySelector('#journal-body .journal-sort');
+      const sortBtn276 = () => document.querySelector('#journal-reverse:not(.hidden)');
       const pick276 = async (v) => { const sel = sortSel276(); sel.value = v; sel.dispatchEvent(new Event('change')); await sleep(300); };
       const rowNames276 = () => [...document.querySelectorAll('#journal-body .journal-item')].map((r) => r.dataset.tipName || '');
       if (document.getElementById('journal-grouped')) out.errors.push('hd276: the old Grouped checkbox is still there');
@@ -275,9 +275,28 @@ SECTION = """\
         if (!window.__SMOKE_ARGS__.some(([cmd, a]) => cmd === 'recent_copies' && a.grouped === false)) out.errors.push('hd276: leaving the grouped entry did not ask for every copy');
         await pick276('used');
         if (!sortBtn276() || !sortBtn276().textContent.includes(core276.t('journalMostFirst'))) out.errors.push('hd276: in most-used mode the order button does not say ' + core276.t('journalMostFirst'));
+        // The sort field stands in the filter row: no row of its own above the list.
+        const mids276 = () => [...document.querySelectorAll('.journal-filters #journal-types .lib-type, .journal-filters #journal-order > *')]
+          .filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
+        const oneLine276 = (where) => {
+          const m = mids276();
+          if (window.innerWidth >= 640 && Math.max(...m) - Math.min(...m) > 4) out.errors.push('hd276: the filter row is not one line ' + where + ' (middles ' + m.map(Math.round).join(', ') + ')');
+        };
+        await pick276('used');
+        oneLine276('in most-used mode');
+        if (!document.querySelector('.journal-filters #journal-reverse') || !document.querySelector('.journal-filters #journal-sort')) out.errors.push('hd276: the sort field and the order button are not in the filter row');
+        const chipsAt276 = document.getElementById('journal-types').getBoundingClientRect().left;
         await pick276('new');
-        const headKids276 = [...document.querySelectorAll('#journal-body .journal-head > *, #journal-body .journal-head-extras > *')].map((e) => e.getBoundingClientRect().top);
-        if (Math.max(...headKids276) - Math.min(...headKids276) > 4) out.errors.push('hd276: the history head is not one line (tops ' + headKids276.map(Math.round).join(', ') + ')');
+        oneLine276('on newest first');
+        if (document.getElementById('journal-types').getBoundingClientRect().left !== chipsAt276) out.errors.push('hd276: the order button moves the type chips');
+        if (document.querySelector('#journal-body .journal-head')) out.errors.push('hd276: the list still has a head row of its own');
+        const first276 = document.querySelector('#journal-body .journal-item, #journal-body .journal-clip');
+        const gap276 = first276 ? first276.getBoundingClientRect().top - document.querySelector('.journal-filters').getBoundingClientRect().bottom : 0;
+        if (gap276 > 20) out.errors.push('hd276: the first row starts ' + Math.round(gap276) + ' px below the filters');
+        sortSel276().focus();
+        await pick276('old');
+        if (document.activeElement !== sortSel276()) out.errors.push('hd276: the sort field lost the focus after a change');
+        await pick276('new');
       }
     }
     // 279: a video whose thumbnail shows its duration needs no VIDEO chip; other types keep theirs.
@@ -501,6 +520,29 @@ SECTION = """\
       document.querySelector('.view-btn[data-view-id="home"]')?.click();
       await sleep(150);
 
+      // A view hit leaves whatever covers the grid: the library and the settings.
+      for (const cover of ['library', 'settings']) {
+        document.getElementById(cover === 'settings' ? 'gear' : 'library-btn').click();
+        await sleep(200);
+        const coverEl = document.getElementById(cover);
+        if (coverEl.classList.contains('hidden')) out.errors.push('view hit: could not open the ' + cover);
+        openGS();
+        await sleep(150);
+        gsInput.value = 'Work';
+        gsInput.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(200);
+        window.__SMOKE_ARGS__ = [];
+        firstRowOfGroup('views')?.click();
+        await sleep(200);
+        if (!coverEl.classList.contains('hidden')) out.errors.push('picking a view in search-everything left the ' + cover + ' open');
+        if (!window.__SMOKE_ARGS__.some(([cmd, a]) => cmd === 'set_active_view' && a.id === 'work')) {
+          out.errors.push('picking a view over the ' + cover + ' did not switch to it');
+        }
+        coverEl.classList.add('hidden');
+        document.querySelector('.view-btn[data-view-id="home"]')?.click();
+        await sleep(150);
+      }
+
       // Settings group: a query matching the theme setting outside the expert menu.
       openGS();
       await sleep(150);
@@ -547,6 +589,74 @@ SECTION = """\
       if (!document.getElementById('global-search').classList.contains('hidden')) {
         out.errors.push('clicking outside the search-everything card did not close it');
       }
+    }
+    // The chips under the field limit the search to one kind.
+    {
+      const gsPs = await import('./globalSearch.js');
+      const input = document.getElementById('gs-input');
+      const results = document.getElementById('gs-results');
+      const chip = (key) => document.querySelector('#gs-scopes [data-scope="' + key + '"]');
+      const checked = () => [...document.querySelectorAll('#gs-scopes [aria-checked="true"]')].map((c) => c.dataset.scope).join(',');
+      const open = async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+        await sleep(150);
+      };
+      const type = async (text) => {
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(200);
+      };
+      const key = (el, name) => el.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+      const close = async () => { document.getElementById('gs-close').click(); await sleep(100); };
+
+      await open();
+      if (document.querySelectorAll('#gs-scopes [role="radio"]').length !== 7) out.errors.push('search scope: not seven chips');
+      if (checked() !== 'all') out.errors.push('search scope: opens with ' + checked() + ' instead of all');
+      const before = results.textContent;
+      chip('settings')?.click();
+      await sleep(100);
+      if (results.textContent !== before) out.errors.push('search scope: choosing a chip under two characters changed the recent list');
+      if (document.activeElement !== input) out.errors.push('search scope: choosing a chip does not return to the field');
+      window.__SMOKE_CALLS__ = [];
+      window.__SMOKE_ARGS__ = [];
+      await type('theme');
+      const names = [...results.querySelectorAll('.gs-row:not(.gs-more-row) .gs-row-name')].map((n) => n.textContent);
+      const allowed = new Set(gsPs.gsSettingsHits('theme').map((h) => h.label));
+      if (!names.length || names.some((n) => !allowed.has(n))) out.errors.push('search scope: settings scope lists other rows: ' + names.join('|'));
+      if (results.querySelector('.gs-group-head')) out.errors.push('search scope: a single kind still shows a group heading');
+      if (window.__SMOKE_ARGS__.some(([cmd]) => cmd === 'search_prompts')) out.errors.push('search scope: settings scope still asks the prompt index');
+      const last = chip('settings');
+      if (last) {
+        if (last.tabIndex !== 0 || chip('all').tabIndex !== -1) out.errors.push('search scope: the chip row has no single tab stop');
+        last.focus();
+        key(last, 'ArrowRight');
+        await sleep(100);
+        if (checked() !== 'help' || document.activeElement !== chip('help')) out.errors.push('search scope: Right does not move the choice');
+        key(chip('help'), 'ArrowLeft');
+        await sleep(100);
+        if (checked() !== 'settings') out.errors.push('search scope: Left does not move the choice back');
+        key(chip('settings'), 'Tab');
+        if (document.activeElement !== document.getElementById('gs-close')) out.errors.push('search scope: Tab from the last stop does not wrap inside the overlay');
+        key(chip('settings'), 'Escape');
+        await sleep(100);
+        if (!document.getElementById('global-search').classList.contains('hidden')) out.errors.push('search scope: Escape in the chips does not close');
+      }
+      await close();
+
+      await open();
+      if (checked() !== 'all') out.errors.push('search scope: still ' + checked() + ' after reopening');
+      chip('views')?.click();
+      await type('theme');
+      const empty = document.getElementById('gs-empty');
+      const back = results.querySelector('.gs-row');
+      if (empty.classList.contains('hidden') || !back) out.errors.push('search scope: no way back from an empty kind');
+      else {
+        if (empty.getBoundingClientRect().top >= back.getBoundingClientRect().top) out.errors.push('search scope: the empty text stands below its button');
+        key(input, 'Enter');
+        await sleep(200);
+        if (checked() !== 'all' || !results.querySelector('.gs-group-head')) out.errors.push('search scope: Enter does not search everything again');
+      }
+      await close();
     }
     // 528: the search-everything head is a titlebar row (title left, close
     // right) above a full-width input, and each recent term can be deleted
@@ -703,6 +813,9 @@ SECTION = """\
         if (!activePs() || activePs().classList.contains('gs-more-row')) out.errors.push('show more left no real row highlighted');
         else if (nowPs.indexOf(activePs()) !== moreAt) out.errors.push('show more should highlight the first revealed row, got index ' + nowPs.indexOf(activePs()) + ' of ' + moreAt);
       }
+      document.querySelector('#gs-scopes [data-scope="prompts"]')?.click();
+      await sleep(250);
+      if (rowsPs().length !== 20) out.errors.push('search scope: one kind should list five times as many rows, got ' + rowsPs().length);
       document.getElementById('gs-close').click();
       await sleep(100);
       corePs.assignPrompts(keepPs);

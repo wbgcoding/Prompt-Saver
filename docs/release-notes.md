@@ -18,6 +18,8 @@
 - **Quick voice settings**: a second right-click on the microphone button closes them again.
 - **Tidier windows**: the backup manager puts each button beside its text and shows long explanations as tooltips, and tooltips that only repeated a label are gone.
 - **Calmer retention settings**: "Retention" on the backups page is now one table that shows for each kind of data how much it holds, how long it is kept and a button to clean up now. Explanations show as tooltips.
+- **Copy history**: the sort field now stands at the end of the filter row, so the list starts one line higher.
+- **Search everything**: chips under the field limit the search to one kind, for example only settings.
 
 ### Fixed
 
@@ -140,6 +142,7 @@
 - **Spoken punctuation**: dictated quote marks, hyphens, slashes and dashes now get the right spaces, so "e hyphen mail" becomes "e-mail".
 - **Stalled speech model**: when a model takes too long to load, dictation now reports it at once and can be started again.
 - **Offline voice input**: clicking the microphone while the speech model is still loading after app start now finishes that load at normal speed.
+- **Search everything**: picking a view now closes the library or the settings, so the view is in front.
 
 ## Prompt Saver 4.0.0
 
