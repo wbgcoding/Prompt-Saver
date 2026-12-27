@@ -10,6 +10,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Grid folders**: releasing a member over its own open folder now leaves it inside, instead of moving it to the cell underneath.
+- **Grid folders**: dragging a prompt that sits in a folder from the library onto the grid now takes it out and places it, instead of nothing happening.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.

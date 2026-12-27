@@ -16,7 +16,7 @@ import { tileTimeLines } from "./journal.js";
 import { prettyAccel, promptHotkeysOn } from "./hotkeys.js";
 import { recordToolUsage } from "./management.js";
 import { openModal } from "./editor.js";
-import { armFolderDrop, disarmFolder, dropIntoFolder, endMemberDragLayers, folderById, folderMiniCard, foldersOfView, openTileFolderPop, saveFolder, showMemberImage } from "./gridFolders.js";
+import { armFolderDrop, disarmFolder, dropIntoFolder, endMemberDragLayers, folderById, folderMiniCard, foldersOfView, openTileFolderPop, saveFolder, showMemberImage, takeOutOfFolder } from "./gridFolders.js";
 import { openTileCtx } from "./gridMenus.js";
 
 // Auto-fit cache per (text, cell size); cleared on font changes.
@@ -814,6 +814,11 @@ export async function placeTile(id, col, row, held) {
   // with, so that drop is refused.
   const onFolder = gridEl.querySelector(`.cell[data-col="${col}"][data-row="${row}"] > .folder-tile`);
   const folderThere = onFolder ? folderById(onFolder.dataset.folderId) : null;
+  // A member of a folder on this view has no tile: placing it takes it out of the folder.
+  if (foldersOfView(activeView().id).some((f) => (f.members || []).includes(id))) {
+    held?.put();
+    return folderThere ? false : takeOutOfFolder(id, [col, row]);
+  }
   if (folderThere) {
     const from = layoutOf(activeView())[id];
     if (!from) return false;

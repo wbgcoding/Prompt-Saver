@@ -839,8 +839,10 @@ pub(crate) fn apply_tile_folder_save(
     color: String,
     view_id: String,
     cell: [u32; 2],
-    members: Vec<String>,
+    mut members: Vec<String>,
 ) -> Result<(), String> {
+    let mut seen = std::collections::HashSet::new();
+    members.retain(|m| seen.insert(m.clone()));
     for pid in &members {
         if !prompt_ids.contains(pid) {
             return Err(format!("unknown {}", brand::ITEM));

@@ -166,10 +166,11 @@ export async function takeOutOfFolder(id, cell) {
     assignSettings(await writeState(() => invoke("take_out_of_tile_folder", { id, cell })));
   } catch (e) {
     errToast(e);
-    return;
+    return false;
   }
   closeTileFolderPop();
   await renderGrid(true);
+  return true;
 }
 
 // One mini card of the folder preview: the member's colour or image, its name as a caption.
@@ -500,7 +501,8 @@ export function disarmFolder() {
 export function armFolderDrop(e) {
   if (!tileFoldersOn() || !drag || drag.folderId) return disarmFolder();
   const host = cellAt(e.clientX, e.clientY)?.firstElementChild;
-  if (!host || host === drag.el) return disarmFolder();
+  // By id too: a redraw during the drag gives the dragged prompt a new tile.
+  if (!host || host === drag.el || (host.dataset.id && host.dataset.id === drag.id)) return disarmFolder();
   const r = host.getBoundingClientRect();
   const zone = TILE_FOLDER_ZONE / 100;
   const inside =
@@ -582,6 +584,11 @@ export function wireGridFolders() {
   tileFolderPop.className = "ctx tile-folder-pop hidden";
   tileFolderPop.setAttribute("role", "dialog"); // buttons and a tile grid, not menu items
   document.body.appendChild(tileFolderPop);
+  // A member held over its own open folder is not over the cell underneath.
+  const overPop = (e) => {
+    const r = tileFolderPop.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  };
   window.addEventListener("pointermove", (e) => {
     if (!memberDrag) return;
     if (!memberDrag.moved) {
@@ -607,7 +614,7 @@ export function wireGridFolders() {
     }
     memberDrag.ghost.style.transform =
       `translate(${e.clientX - memberDrag.offX}px, ${e.clientY - memberDrag.offY}px)`;
-    setHoverCell(cellAt(e.clientX, e.clientY));
+    setHoverCell(overPop(e) ? null : cellAt(e.clientX, e.clientY));
   });
   window.addEventListener("pointerup", async (e) => {
     if (!memberDrag) return;
@@ -622,7 +629,7 @@ export function wireGridFolders() {
       return;
     }
     // Looked up while the layers still let the pointer through, released right after.
-    const cell = cellAt(e.clientX, e.clientY);
+    const cell = overPop(e) ? null : cellAt(e.clientX, e.clientY);
     endMemberDragLayers();
     if (!cell) return;
     await takeOutOfFolder(d.id, [Number(cell.dataset.col), Number(cell.dataset.row)]);
