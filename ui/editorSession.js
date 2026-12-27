@@ -40,10 +40,11 @@ function tileOnShow(id) {
 
 // The recording sweep spares the file the editor holds: until the save no prompt names it.
 let reportedFile = "";
-export function reportEditorFile(path) {
+// `discarded`: the earlier file was let go without a save, so nothing keeps it past the sweep.
+export function reportEditorFile(path, discarded = false) {
   if (path === reportedFile) return;
   reportedFile = path;
-  invoke("set_editor_recording", { path: path || null })?.catch(() => {});
+  invoke("set_editor_recording", { path: path || null, discarded })?.catch(() => {});
 }
 
 export function openModal({ mode, id, name = "", text = "", color = "", image = "", showImage = false, copyImage = false, filePath = "", pdfPage = 0, iconPath = "", caption = "", captionSize = 0, font = "", fontSize = 0, favorite = false, tags = [], notes = "", hotkey = "", hotkeyPaste = "", variants = [], rotateMode = "", rotateAuto = false, secret = false, draftless = false, locked = false, title, targetCell, fromComposer = false }) {
@@ -152,7 +153,7 @@ export function trackFilePreview(work) {
   const done = () => { if (filePreviewPending === work) filePreviewPending = null; };
   work.then(done, done);
 }
-export function closeModal() {
+export function closeModal(how) {
   // A save in flight still reads modalState after its awaits: a close request waits for it.
   if (modalSaving) return;
   if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice(); // its field is about to disappear
@@ -172,7 +173,7 @@ export function closeModal() {
   // offer back for nothing.
   disarmDraftAutosave();
   if (modalState) discardEditorDraft();
-  reportEditorFile("");
+  reportEditorFile("", how !== "saved");
   assignModalState(null);
   assignModalInitial("");
   // A tile the editor was opened from can be gone by the time it closes (deleted mid-edit, or
@@ -357,7 +358,7 @@ export async function confirmModal() {
   // (primeRotateState only ever peeks once per id otherwise).
   if (saved) rotateState.delete(saved.id);
   const before = wasEdit && saved ? prompts.find((p) => p.id === saved.id) : null;
-  closeModal();
+  closeModal("saved");
   // A plain edit redraws only its own tile (what update_prompt returned is the stored state);
   // everything else, creation included, takes the fetching full render.
   const patched = !!before && !targetCell && patchPromptTile(saved);

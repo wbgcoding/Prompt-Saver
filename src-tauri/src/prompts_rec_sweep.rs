@@ -455,9 +455,30 @@ pub(crate) fn protected_take_paths() -> Vec<PathBuf> {
 static EDITOR_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 // The editor reports its attached file on open and on every change, and null when it closes.
-#[tauri::command]
-pub(crate) fn set_editor_recording(path: Option<String>) {
-    *EDITOR_FILE.lock().unwrap_or_else(|e| e.into_inner()) = path.filter(|p| !p.is_empty()).map(PathBuf::from);
+// `discarded` says it let the earlier file go without saving.
+#[tauri::command(async)]
+pub(crate) fn set_editor_recording(app: AppHandle, state: State<'_, Db>, path: Option<String>, discarded: Option<bool>) {
+    let named = orphan_referenced_set(&lock(&state));
+    editor_holds(&data_dir(&app).join("recordings"), path, discarded.unwrap_or(false), &named);
+}
+
+// A capture the editor holds carries the keep marker, so it outlasts a crash; one a saved prompt
+// names needs none.
+pub(crate) fn editor_holds(staging: &Path, path: Option<String>, discarded: bool, named: &std::collections::HashSet<String>) {
+    let next = path.filter(|p| !p.is_empty()).map(PathBuf::from);
+    // Held across the marker work, so a release arriving meanwhile cannot undo it.
+    let mut held = EDITOR_FILE.lock().unwrap_or_else(|e| e.into_inner());
+    let before = std::mem::replace(&mut *held, next.clone());
+    if let Some(before) = before.filter(|b| discarded && Some(b) != next.as_ref()) {
+        for file in undecided_take_files(staging, Some(before), &[]) {
+            if keep_marker_path(&file).is_file() {
+                log_err("keep marker of a discarded file", fs::remove_file(keep_marker_path(&file)));
+            }
+        }
+    }
+    let mut files = undecided_take_files(staging, next, &[]);
+    files.retain(|f| !named.contains(&pending_key(&f.to_string_lossy())));
+    mark_takes_for_keep(&files);
 }
 
 // Of the file the result dialog shows and the parts it decides on, those still in the capture
@@ -512,8 +533,11 @@ pub(crate) fn release_recording_take(app: AppHandle, path: String, take: Option<
 pub(crate) fn release_take(staging: &Path, path: &str, take: Option<&str>) {
     let mut parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
     parts.retain(|p| Some(p.take.as_str()) == take);
-    for file in undecided_take_files(staging, Some(PathBuf::from(path)), &parts) {
-        log_err("keep marker of a released take", fs::remove_file(keep_marker_path(&file)));
+    let files = undecided_take_files(staging, Some(PathBuf::from(path)), &parts);
+    // The editor may have taken the file over before this release arrived.
+    let held = EDITOR_FILE.lock().unwrap_or_else(|e| e.into_inner());
+    for file in files.iter().filter(|f| held.as_ref() != Some(*f)) {
+        log_err("keep marker of a released take", fs::remove_file(keep_marker_path(file)));
     }
 }
 

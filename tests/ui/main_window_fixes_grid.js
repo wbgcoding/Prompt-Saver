@@ -541,7 +541,7 @@ section(() => {
     const idle = mk(false);
     check((await idle.confirmDiscardIfDirty()) === true, "an idle editor still asks and closes");
   });
-  check(/export function closeModal\(\) \{\n  \/\/[^\n]*\n  if \(modalSaving\) return;/.test(ed), "closeModal waits for the save in flight");
+  check(/export function closeModal\([^)]*\) \{\n  \/\/[^\n]*\n  if \(modalSaving\) return;/.test(ed), "closeModal waits for the save in flight");
 });
 
 // 19. U25: a failed safety backup before a wipe asks before the wipe goes on.

@@ -375,7 +375,7 @@ export function bindEditor() {
     const path = await withDialog(() => invoke("pick_file_path"));
     if (!path || !modalState || session !== modalSession) return;
     modalState.filePath = path;
-    reportEditorFile(path);
+    reportEditorFile(path, true);
     modalState.pdfPage = 0; // a different file starts back at its own first page
     const kind = mediaKind(path);
     const req = ++previewReq;
