@@ -259,6 +259,30 @@ banned("tr", Object.keys(I18N.tr).filter((k) => k !== "flagVoicePunct" && k !== 
 for (const lang of ["zh", "ja"]) banned(lang, null, /[\u3040-\u30ff\u3400-\u9fff][,:?!;][\u3040-\u30ff\u3400-\u9fff]/, "has a half-width mark between CJK characters");
 for (const lang of LANGS) banned(lang, null, /Prompt[ -]Saver/, "spells the product name instead of {app}");
 
+// Sync states and restore share their verbs with the buttons; one word per thing and language.
+banned("zh", Object.keys(I18N.zh).filter((k) => k !== "winRestore"), /还原/, "restores with another verb than the buttons");
+banned("zh", null, /录像/, "names a recording differently than the rest");
+banned("ja", Object.keys(I18N.ja).filter((k) => k !== "example3Text"), /[\u3040-\u30ff\u3400-\u9fff」』）}]:|:\s?[\u3040-\u30ff\u3400-\u9fff「]/, "has a half-width colon in Japanese text");
+banned("nl", null, /[‘][^’]*’|\bopnames\b/, "breaks the quote style or the plural of opname");
+banned("fr", null, /’/, "uses the curved apostrophe");
+banned("it", null, /’/, "uses the curved apostrophe");
+banned("pt", null, /prévia/i, "calls the preview something else");
+banned("tr", null, /senkron|kitaplık|(^|[^\p{L}])öge|ses (kanal|parça)/iu, "leaves the Turkish glossary");
+banned("tr", ["veTrimToSel", "veTrimGroup", "veSkTrimmed", "veHelpCutTitle", "veCutOutside"], /kırp/i, "calls trimming cropping");
+banned("pl", null, /(^|[\s(])two(i|ich|je|ja|im|imi|jej|ją)(?!\p{L})/u, "writes the address in lower case");
+for (const lang of ["fr", "ro"]) if (I18N[lang].optRecQualityHigh !== I18N[lang].veQualityHigh) problems.push(`${lang}: the two 'High' quality levels differ`);
+// A button named in [[...]] in the video editor help is written exactly like its label.
+for (const lang of LANGS) {
+  for (const [key, text] of Object.entries(I18N[lang])) {
+    for (const [, name] of String(I18N.en[key] || "").matchAll(/\[\[([^\]]+)\]\]/g)) {
+      const at = [...String(I18N.en[key]).matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1]).indexOf(name);
+      const used = [...String(text).matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1]);
+      const labels = Object.keys(I18N.en).filter((k) => I18N.en[k] === name);
+      if (labels.length && at >= 0 && !used.some((u) => labels.some((k) => I18N[lang][k] === u))) problems.push(`${lang}: '${key}' quotes a button that is not called '${name}'`);
+    }
+  }
+}
+
 for (const p of problems) console.log("FAIL", p);
 console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
 process.exit(problems.length ? 1 : 0);
