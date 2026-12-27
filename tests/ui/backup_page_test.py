@@ -194,14 +194,32 @@ MONTHS = FIXTURE + """
   $("#settings-close").click(); await sleep(400);
   $("#gear").click(); await sleep(200); $("#settings-backup-btn").click(); await sleep(900);
   check(heads()[0].getAttribute("aria-expanded") === "true" && shown(0) === 3, "reopening the dialog does not start afresh");
+
+  // Dragging a prompt onto the grid from a library raised over the statistics closes the
+  // settings too: that is a close like any other.
+  heads()[0].click(); await sleep(600);
+  const lib = await import("./libraryList.js");
+  document.body.classList.add("library-front");
+  lib.dropLibraryFront(true);
+  check($("#settings").classList.contains("hidden"), "the settings stayed open behind the grid");
+  $("#gear").click(); await sleep(200); $("#settings-backup-btn").click(); await sleep(900);
+  check(heads()[0].getAttribute("aria-expanded") === "true", "a month stayed folded over a close from the library");
 """
 
 NO_DATE = FIXTURE + """
   window.__BACKUPS_TEST__.unshift({ name: "manual-copy", size: 5, prompts: 1, items: [] });
+  window.__BACKUPS_TEST__.push({ name: "0-copy", size: 5, prompts: 1, items: [] });
   await openPage();
   const heads = $$("#backup-list-host .backup-group-head");
   check(heads.length === 4, "one unreadable name switched the months off: " + heads.length);
   check(heads.at(-1)?.textContent.includes("Ohne Datum"), "last group: " + heads.at(-1)?.textContent);
+  // Names without a date sort to either end: the figures come from the readable ones.
+  const card = $("#backup-panel .backup-overview-cards .stat-card");
+  check(!!$(".dt-date", card), "newest card: " + card.textContent);
+  const badges = $$("#backup-list-host .backup-badge");
+  check(badges.length === 1 && badges[0].closest(".backup-row").textContent.includes("20.11.2026"), "newest badges: " + badges.length);
+  const details = $("#settings-backup .backup-details").textContent;
+  check(details.includes("20.9.2026") && details.includes("61"), "oldest and span: " + details);
 """
 
 SECTION = FIXTURE + """

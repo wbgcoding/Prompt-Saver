@@ -535,8 +535,10 @@ async function drawBackupPanel(body) {
     c.appendChild(h);
     return c;
   };
-  const newest = backups.length ? parseStamp(backups[0].name) : null;
-  const oldest = backups.length ? parseStamp(backups[backups.length - 1].name) : null;
+  // A renamed backup folder carries no date: newest and oldest come from the names that do.
+  const dated = backups.filter((b) => parseStamp(b.name));
+  const newest = dated.length ? parseStamp(dated[0].name) : null;
+  const oldest = dated.length ? parseStamp(dated[dated.length - 1].name) : null;
   const total = backups.reduce((s, b) => s + b.size, 0);
 
   // ---- Overview: where things stand at a glance, then the four actions in one row ----
@@ -793,7 +795,7 @@ async function drawBackupPanel(body) {
   const details = document.createElement("div"); details.className = "backup-details";
   if (backups.length) {
     const parts = [
-      [t("backupOldest"), oldest ? prettyStamp(backups[backups.length - 1].name) : EMPTY_VALUE],
+      [t("backupOldest"), oldest ? prettyStamp(dated[dated.length - 1].name) : EMPTY_VALUE],
       [t("backupSpan"), newest && oldest ? fmtUnit(Math.max(0, Math.round((newest - oldest) / 86400000)), "day", LANG, 0, "long") : EMPTY_VALUE],
       [t("backupLargest"), fmtBytes(Math.max(...sizes), LANG)],
       [t("backupSmallest"), fmtBytes(Math.min(...sizes), LANG)],

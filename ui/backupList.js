@@ -144,10 +144,10 @@ function backupMonth(key, label, entries, openByDefault, onDelete) {
   const fill = () => {
     if (built) return;
     built = true;
-    entries.forEach(({ b, when, idx }, at) => {
+    entries.forEach(({ b, when, newest }, at) => {
       const item = document.createElement("div");
       item.className = "backup-item" + (at < first ? "" : " backup-extra");
-      item.append(...backupNodes(b, when, idx === 0, onDelete));
+      item.append(...backupNodes(b, when, newest, onDelete));
       box.appendChild(item);
     });
     if (first === entries.length) return;
@@ -208,11 +208,14 @@ export function fillBackupList(list, backups, reload) {
     next?.focus();
   };
 
-  const entries = backups.map((b, idx) => ({ b, idx, when: parseStamp(b.name) }));
+  const entries = backups.map((b) => ({ b, when: parseStamp(b.name), newest: false }));
+  // The badge goes to the first name with a readable date.
+  const latest = entries.find((e) => e.when);
+  if (latest) latest.newest = true;
   const reveal = openNewest;
   openNewest = false;
   if (backups.length <= BACKUP_GROUP_FROM) {
-    for (const { b, when, idx } of entries) list.append(...backupNodes(b, when, idx === 0, onDelete));
+    for (const { b, when, newest } of entries) list.append(...backupNodes(b, when, newest, onDelete));
     return;
   }
   // Names without a readable date share one group at the end.
