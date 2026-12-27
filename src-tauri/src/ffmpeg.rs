@@ -1391,7 +1391,9 @@ pub(crate) fn convert_recording_blocking(
         let graph = |rest: String| ["-filter_complex".to_string(), format!("{picture}{rest}")];
         let palette = graph(",split[a][b];[a]palettegen=stats_mode=diff[vout];[b]null[vtick]".to_string());
         let gif = graph("[v];[v][1:v]paletteuse=dither=bayer[vout]".to_string());
-        run_gif_to_staged(ffmpeg, src, &dst, &[], &cap, &palette, &gif, is_cancelled, &mut on_progress)
+        // An input option: as an output option the palette pass would read the whole recording,
+        // since the palette leaves only at the end of the input.
+        run_gif_to_staged(ffmpeg, src, &dst, &cap, &[], &palette, &gif, is_cancelled, &mut on_progress)
     } else {
         run_ffmpeg_to_staged(ffmpeg, src, &dst, &[], &args, is_cancelled, &mut on_progress)
     };
