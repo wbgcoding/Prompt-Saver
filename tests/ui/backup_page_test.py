@@ -170,7 +170,7 @@ MONTHS = FIXTURE + """
   check($$(".backup-row", group(1)).length === 0, "a closed month already built its rows");
 
   heads()[1].click(); await sleep(600);
-  check(shown(1) === 4 && !more(1), "a month of four shows " + shown(1) + " rows, button: " + !!more(1));
+  check(shown(1) === 3 && more(1)?.textContent === "1 weitere anzeigen", "a month of four shows " + shown(1) + " rows, button: " + more(1)?.textContent);
   heads()[1].click(); await sleep(600);
   check(group(1).classList.contains("hidden") && heads()[1].getAttribute("aria-expanded") === "false", "the second month does not fold");
 

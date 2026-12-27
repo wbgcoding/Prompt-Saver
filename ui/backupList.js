@@ -9,7 +9,7 @@ import { parseStamp, prettyStamp, renderBackupContent, restoreBackup } from "./b
 
 // From this many snapshots on, the list is split by month.
 const BACKUP_GROUP_FROM = 8;
-// Rows an open month starts with. A single further row is shown at once, not behind a button.
+// Rows an open month starts with; the rest waits behind a button.
 const BACKUP_MONTH_FIRST = 3;
 // What was opened, closed or shown in full, per month, for as long as the settings stay open.
 const backupMonths = new Map();
@@ -139,7 +139,7 @@ function backupMonth(key, label, entries, openByDefault, onDelete) {
   box.setAttribute("role", "group");
   box.setAttribute("aria-labelledby", head.id);
 
-  const first = entries.length > BACKUP_MONTH_FIRST + 1 ? BACKUP_MONTH_FIRST : entries.length;
+  const first = Math.min(BACKUP_MONTH_FIRST, entries.length);
   let built = false;
   const fill = () => {
     if (built) return;
