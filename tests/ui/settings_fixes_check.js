@@ -197,7 +197,7 @@ later(async () => {
   const sb = run(code, {
     settings: { ui_flags: {} }, document: { createElement: el }, t: (k) => k, flagLabelKey: String, withTip() {}, shipsOn: () => true, flagState: () => false,
     invoke: async () => {}, applyFlags() {}, syncFlagSwitches() {}, afterFlagWrite: async () => {}, syncRowReset() {}, renderViews() {},
-    renderGrid: async () => {}, fitAllTiles() {}, rowResetBtn: () => null, TILE_DOM_FLAGS: new Set(), GATING_FLAGS: new Set(), expertOnlyChanged: false,
+    renderGrid: async () => {}, fitAllTiles() {}, rowResetBtn: () => null, labelControl() {}, TILE_DOM_FLAGS: new Set(), GATING_FLAGS: new Set(), expertOnlyChanged: false,
     EXPERT_COLORS: { recOutlineColor: { gate: "recOutline" } }, renderExpert: () => { renders++; },
   });
   for (const [key, want] of [["recOutline", 1], ["compact", 1]]) {

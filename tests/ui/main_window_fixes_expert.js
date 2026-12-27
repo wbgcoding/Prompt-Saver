@@ -50,7 +50,7 @@ section(() => {
   const settings = { ui_values: { retentionDays: 7 } };
   const sb = run(sel, {
     settings, EXPERT_SELECTS: { retentionDays: { label: "x", options: [1, 7, 30], def: 7, unit: "d" } },
-    document: { createElement: () => { const e = el(); made.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null,
+    document: { createElement: () => { const e = el(); made.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null, labelControl() {},
     formatValue: (c, o) => String(o), TIME_UNITS: { d: "day" }, fmtUnitName: () => "d", LANG: "en", attachSelectPicker() {}, SELECT_CUSTOM_MIN: 1, SELECT_CUSTOM_MAX: 999,
     invoke: async () => { throw new Error("denied"); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {},
   });
@@ -67,7 +67,7 @@ section(() => {
   const kept = { ui_values: { keepDays: 0 } };
   const sb2 = run(sel, {
     settings: kept, EXPERT_SELECTS: { keepDays: { label: "x", options: [0, 30, 90], def: 30, unit: "d" } },
-    document: { createElement: () => { const e = el(); e.addEventListener = (ev, fn) => { (e.h = e.h || {})[ev] = fn; }; own.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null,
+    document: { createElement: () => { const e = el(); e.addEventListener = (ev, fn) => { (e.h = e.h || {})[ev] = fn; }; own.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null, labelControl() {},
     formatValue: (c, o) => String(o), TIME_UNITS: { d: "day" }, fmtUnitName: () => "d", LANG: "en", attachSelectPicker() {}, SELECT_CUSTOM_MIN: 1, SELECT_CUSTOM_MAX: 999,
     invoke: async (_, a) => { writes.push(a.value); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {},
   });

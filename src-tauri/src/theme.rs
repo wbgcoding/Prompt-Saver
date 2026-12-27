@@ -86,7 +86,7 @@ pub(crate) fn known_theme(name: &str) -> String {
 // Variable overrides of the active theme, or nothing at all: switching the feature
 // off in the expert menu parks the custom themes without deleting them.
 pub(crate) fn theme_vars_of(settings: &Settings) -> HashMap<String, String> {
-    if settings.ui_flags.get("customThemes") != Some(&true) {
+    if settings.ui_flags.get("customThemes") == Some(&false) {
         return HashMap::new();
     }
     settings
