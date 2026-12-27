@@ -1678,6 +1678,7 @@ export default {
     errExportDest: "The export destination is not valid",
     errRecordingUnreadable: "The recording could not be read",
     errSourceNotAllowed: "This file is on another computer, so it cannot be used here.",
+    errRecDirIsCaptureFolder: "This folder holds takes that are not saved yet, so it cannot be the recording folder. Please choose another one.",
     errVideoEditorBusy: "The video editor is still opening. Try again in a moment.",
     errDataMoveRecording: "Stop the recording before moving the data folder.",
     errDataMoveBusy: "The data folder is already being moved.",

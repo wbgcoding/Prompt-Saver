@@ -670,10 +670,18 @@ pub(crate) enum DirKind {
     Recording,
 }
 
+// The capture folder holds undecided takes that the sweep removes, so it is no recording folder.
+pub(crate) fn refuse_capture_folder(dir: &str, data: &Path) -> Result<(), String> {
+    if !dir.is_empty() && path_matches_configured_dir(Path::new(dir), &data.join("recordings")) {
+        return Err("recording-dir-is-capture-folder".to_string());
+    }
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub(crate) fn set_dir(app: AppHandle, state: State<Db>, win: tauri::Window, kind: DirKind, path: String) -> Result<(), String> {
     // The shared capability must still limit each secondary window to its own folder.
-    let (key, default_dir, purpose) = match (kind, win.label()) {
+    let (key, default_dir, purpose) = match (&kind, win.label()) {
         (DirKind::Screenshot, "main") => ("screenshotDir", default_screenshot_dir(), "screenshot"),
         // With no configured export folder, the editor saves beside the source file.
         (DirKind::VideoExport, "main" | "video-editor") => ("videoExportDir", String::new(), "videoExport"),
@@ -681,6 +689,9 @@ pub(crate) fn set_dir(app: AppHandle, state: State<Db>, win: tauri::Window, kind
         _ => return Err("source-not-allowed".to_string()),
     };
     let value = accept_dir_setting(&path, Path::new(&default_dir), purpose)?;
+    if matches!(kind, DirKind::Recording) {
+        refuse_capture_folder(&value, &data_dir(&app))?;
+    }
     let mut store = lock(&state);
     store.settings.ui_texts.insert(key.to_string(), value);
     save_settings(&app, &store.settings);

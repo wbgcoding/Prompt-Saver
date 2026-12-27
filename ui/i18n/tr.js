@@ -1671,6 +1671,7 @@ export default {
     errExportDest: "Dışa aktarma hedefi geçerli değil",
     errRecordingUnreadable: "Kayıt okunamadı",
     errSourceNotAllowed: "Bu dosya başka bir bilgisayarda olduğu için burada kullanılamaz.",
+    errRecDirIsCaptureFolder: "Bu klasörde henüz kaydedilmemiş kayıtlar bulunduğu için kayıt klasörü olamaz. Lütfen başka bir klasör seçin.",
     errVideoEditorBusy: "Video düzenleyici hâlâ açılıyor. Biraz sonra tekrar deneyin.",
     errDataMoveRecording: "Veri klasörünü taşımadan önce kaydı durdurun.",
     errDataMoveBusy: "Veri klasörü zaten taşınıyor.",

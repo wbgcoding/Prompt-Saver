@@ -41,6 +41,7 @@ export const ERROR_MSG_KEYS = {
   "folder-unreachable:{path}": "managerFolderUnreachable",
   "ffmpeg-missing": "recFfmpegMissingHint",
   "dir-not-picked": "syncDirNotApplied",
+  "recording-dir-is-capture-folder": "errRecDirIsCaptureFolder",
   "recording-busy": "recBusy",
   "portable-update-manual": "errUpdatePortableManual",
   "admin-update-manual": "errUpdateAdminManual",

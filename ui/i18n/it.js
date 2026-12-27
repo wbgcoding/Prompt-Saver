@@ -1671,6 +1671,7 @@ export default {
     errExportDest: "La destinazione dell'esportazione non è valida",
     errRecordingUnreadable: "Non è stato possibile leggere la registrazione",
     errSourceNotAllowed: "Questo file si trova su un altro computer, quindi non può essere usato qui.",
+    errRecDirIsCaptureFolder: "Questa cartella contiene registrazioni non ancora salvate, quindi non può essere la cartella delle registrazioni. Scegline un'altra.",
     errVideoEditorBusy: "L'editor video si sta ancora aprendo. Riprova tra un momento.",
     errDataMoveRecording: "Interrompi la registrazione prima di spostare la cartella dei dati.",
     errDataMoveBusy: "La cartella dei dati è già in fase di spostamento.",

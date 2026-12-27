@@ -335,6 +335,9 @@ fn write_prompts_and_trash(app: &AppHandle, store: &Store, backoff_ms: &[u64], a
 // lets the frontend listener cover all callers.
 pub(crate) fn save_settings(app: &AppHandle, settings: &Settings) -> bool {
     let _writing = settings_write_lock();
+    if !data_dir_write_blocked_quiet() {
+        crate::prompts::keep_saved_takes(&data_dir(app), settings);
+    }
     let outcome = write_settings_outcome(app, settings);
     crate::whisper_keep::sync_from(settings);
     crate::whisper_move::remember(settings);

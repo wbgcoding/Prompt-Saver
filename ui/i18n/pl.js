@@ -1671,6 +1671,7 @@ export default {
     errExportDest: "Miejsce docelowe eksportu jest nieprawidłowe",
     errRecordingUnreadable: "Nie udało się odczytać nagrania",
     errSourceNotAllowed: "Ten plik znajduje się na innym komputerze, więc nie można go tutaj użyć.",
+    errRecDirIsCaptureFolder: "W tym folderze są jeszcze niezapisane nagrania, więc nie może być folderem nagrań. Wybierz inny.",
     errVideoEditorBusy: "Edytor wideo wciąż się otwiera. Spróbuj ponownie za chwilę.",
     errDataMoveRecording: "Zatrzymaj nagrywanie przed przeniesieniem folderu z danymi.",
     errDataMoveBusy: "Folder z danymi jest już przenoszony.",
