@@ -133,6 +133,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Folder sync** no longer overwrites newer files with older text after only the prompts or only the settings were restored or imported from a backup.
 - **Videos and the data folder**: converting or cropping a recording keeps every audio track and the files that belong to it, the data folder waits until a video is finished before it moves, and the taskbar icon no longer stays red after a failed job.
 - **Names in the expert menu**: a click on the name of a switch now toggles it. Before, nothing happened or a changed switch jumped back to its default, and a click on the backup interval name reset it.
+- **Your own color themes** show in every window, also on floating buttons, folders, the quick launcher, the tray menu and the video editor, without switching "Own themes" off and on first.
 
 <!-- release-notes:end -->
 
