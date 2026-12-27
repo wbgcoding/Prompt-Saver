@@ -194,6 +194,7 @@ pub(crate) fn read_sync_file_capped(path: &Path) -> std::io::Result<Vec<u8>> {
 
 // `is_live` is asked right before a file would be swept: true means the library holds
 // that id now, so the file is not an orphan after all.
+#[cfg(test)]
 pub(crate) fn sync_write_dir_checked(dir: &Path, prompts: &[Prompt], settings: &Settings, is_live: &dyn Fn(&str) -> bool) -> usize {
     sync_write_dir_noting(dir, prompts, settings, is_live, &|_, _, _| {})
 }

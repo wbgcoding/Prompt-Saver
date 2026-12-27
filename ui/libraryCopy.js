@@ -44,10 +44,12 @@ export async function readyForCopy(p, beforeAsk) {
 }
 
 // Resolves a prompt (vault, variables, rotation) and copies it. `out`, when given, receives the
-// text that reached the clipboard, so a caller can count what was really copied.
-export async function copyResolved(p, out = null) {
-  p = await readyForCopy(p);
+// text that reached the clipboard, so a caller can count what was really copied. `beforeAsk`
+// is for a caller whose window may be hidden (see readyForCopy).
+export async function copyResolved(p, out = null, beforeAsk) {
+  p = await readyForCopy(p, beforeAsk);
   if (!p) return false;
+  const asking = { secret: !!p.secret, beforeAsk };
   const copyText = async (text, extra) => {
     const ok = await copyTextChecked(invoke, text, { ...extra, secret: !!p.secret }).then(() => true, (e) => { errToast(e); return false; });
     if (ok && out) out.text = text;
@@ -61,7 +63,7 @@ export async function copyResolved(p, out = null) {
     // front so later pastes of the session deliver filled text. The backend moves the pointer
     // itself here, so no commit follows.
     if (p.rotate_auto && flag("rotatingPrompts") && flag("rotateAuto") && anyEntryHasVars(p)) {
-      const resolved = await resolveVarsList([p.text, ...p.variants], { secret: !!p.secret });
+      const resolved = await resolveVarsList([p.text, ...p.variants], asking);
       if (!resolved) return false;
       if (await invoke("rotation_arm_session", { id: p.id, resolved }).catch(() => false)) {
         recordToolUsage("rotation_advance");
@@ -75,11 +77,11 @@ export async function copyResolved(p, out = null) {
     const armId = p.rotate_auto && !anyEntryHasVars(p) ? p.id : undefined;
     return peekResolveCommit(p, (text) => copyText(text, { id: armId }), {
       vaultChecked: true,
-      resolve: (raw) => (varTokens(p, raw).length ? resolveVars(raw, { secret: !!p.secret }) : raw),
+      resolve: (raw) => (varTokens(p, raw).length ? resolveVars(raw, asking) : raw),
     });
   }
   if (varTokens(p).length) {
-    const text = await resolveVars(p.text, { secret: !!p.secret });
+    const text = await resolveVars(p.text, asking);
     if (text === null) return false;
     return copyText(text);
   }

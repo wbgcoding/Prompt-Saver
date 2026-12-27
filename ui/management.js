@@ -8,8 +8,8 @@ import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
 import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, refreshLastEdited, renderLibrary, restoreBatchDelete } from "./library.js";
-import { renderGrid, renderViews } from "./views.js";
-import { confirmDialog } from "./dialog.js";
+import { renderGrid, renderViews, armVaultRelock } from "./views.js";
+import { confirmDialog, withdrawDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
 import { saveBackupSetting, saveUiState, statCard } from "./backups.js";
 import { editPrompt, ensureSecretVaultUnlocked, renderDiffInto, splitDiffSides } from "./editor.js";
@@ -513,9 +513,14 @@ export async function openCompareView(ids, dupGroup = null) {
   renderCompareView();
   rememberOpener($("compare-modal"));
   $("compare-modal").classList.remove("hidden");
+  if (fetched.some((p) => p.secret)) armVaultRelock();
 }
+let compareQuestion = null; // the open question about taking over confidential text
 export function closeCompareView() {
+  if (compareQuestion) withdrawDialog(compareQuestion);
   hideRestoringFocus($("compare-modal"));
+  // A hidden column would still hold the confidential text.
+  if (compareState?.prompts.some((p) => p.secret)) $("compare-body").replaceChildren();
   compareState = null;
 }
 // A rotating prompt's full entry list, entry 1 first.
@@ -644,11 +649,18 @@ export async function takeCompareSide(target, source) {
   takeSideBusy = true;
   try {
     // The target stays an ordinary prompt: its text would lie on the disk in the clear.
-    if (source.secret && !target.secret && !(await confirmDialog({
-      title: t("flagSecretPrompts"),
-      message: t("compareSecretMsg").replace("{name}", () => target.name),
-      confirmLabel: t("apply"),
-    }))) return;
+    if (source.secret && !target.secret) {
+      const view = compareState;
+      compareQuestion = {
+        title: t("flagSecretPrompts"),
+        message: t("compareSecretMsg").replace("{name}", () => target.name),
+        confirmLabel: t("apply"),
+      };
+      const ok = await confirmDialog(compareQuestion);
+      compareQuestion = null;
+      // A view gone meanwhile (the vault locked) takes its text with it.
+      if (!ok || compareState !== view) return;
+    }
     await takeCompareSideRun(target, source);
   } finally {
     takeSideBusy = false;

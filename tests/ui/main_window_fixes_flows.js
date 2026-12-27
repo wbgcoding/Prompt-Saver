@@ -134,6 +134,36 @@ section(() => {
   });
 });
 
+// An over-long restore password is answered with the limit, not with "wrong password", and the
+// password fields never cut a paste short.
+section(() => {
+  const sp = read("settingsPanel.js");
+  const errors = run(read("errors.js").replace(/^export /gm, "").replace(/^import .*$/gm, ""), {});
+  const t = (k) => (k === "errPasswordTooLong" ? "limit {n}" : k);
+  const refusal = "password too long (limit 128 bytes)";
+  const asked = [];
+  const answers = ["needed", refusal];
+  const sb = run(extractBlock(sp, "export async function runImportAll(").replace("export ", ""), {
+    withDialog: (f) => f(), $: () => ({ checked: true }), LANG: "en", LOCK_SVG: "", Number, t,
+    errText: (e) => errors.errMessage(e, t),
+    invoke: async (cmd) => {
+      if (cmd === "pick_backup_file") return "p.zip";
+      throw answers.shift() === "needed" ? "password-required" : refusal;
+    },
+    confirmDialog: async (o) => {
+      if (!o.input) return true;
+      asked.push(o.message);
+      return asked.length > 1 ? null : "typed";
+    },
+    withTaskbarBusy: async (_k, f) => f(),
+  });
+  later(async () => {
+    await sb.runImportAll();
+    check(asked.join("|") === "backupPwBody|limit 128", "the retry dialog names the limit, got " + asked.join("|"));
+    check(!/pwIn2?\.maxLength/.test(read("backups.js")), "the backup password fields do not truncate");
+  });
+});
+
 // 76. The compare view's keep-one and take-side actions run once per click burst.
 section(() => {
   const mg = read("management.js");

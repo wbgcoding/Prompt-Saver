@@ -153,6 +153,38 @@ const finished = require("../finish_guard.js")();
   chain.push(); await tick();
   check(writes.at(-1)?.secret === true, "a step that turned confidential after its pick is copied as ordinary text");
 
+  // editorLock.js: a copy or cut in a confidential editor or compare view goes out as a private one.
+  const lockFile = path.join(uiDir, "editorLock.js");
+  check(fs.existsSync(lockFile), "nothing handles Ctrl+C in the editor: the text lands in the clipboard history");
+  if (fs.existsSync(lockFile)) {
+    const calls = [], deleted = [];
+    const field = { value: "one two", selectionStart: 4, selectionEnd: 7, readOnly: false };
+    const root = (hidden, has) => ({ classList: { contains: () => hidden }, contains: (x) => has.includes(x) });
+    const box = {}, cell = {};
+    let editor = true, compare = false, selected = "";
+    const copy = run(between(read("editorLock.js"), "function privateCopy", "export function bindEditorLock") + "\n;globalThis.go = privateCopy;", {
+      modal: { root: root(false, [field, box]) }, $: () => root(false, [cell]), errToast() {},
+      editorConfidential: () => editor, compareConfidential: () => compare,
+      window: { getSelection: () => ({ containsNode: () => false, toString: () => selected }) },
+      document: { activeElement: field, execCommand: (c) => deleted.push(c) },
+      invoke: async (cmd, args) => { calls.push({ cmd, ...args }); },
+      copyTextChecked: async (invoke, text, extra) => { await invoke("copy_text", { text, ...extra }); },
+    });
+    const fire = (type, target) => { let stopped = false; copy.go({ type, target, preventDefault() { stopped = true; } }); return stopped; };
+    check(fire("copy", field), "a copy in a confidential editor keeps the browser copy");
+    check(JSON.stringify(calls) === JSON.stringify([{ cmd: "copy_text", text: "two", secret: true }]), `private copy of the selection, got ${JSON.stringify(calls)}`);
+    check(!deleted.length, "a copy deletes nothing");
+    fire("cut", field);
+    await tick();
+    check(deleted.join() === "delete", "a cut removes the selection through the undoable edit");
+    calls.length = 0; editor = false;
+    check(!fire("copy", field) && !calls.length, "a plain prompt keeps the ordinary copy");
+    compare = true; selected = "diff words";
+    check(fire("copy", cell) && calls[0]?.secret === true && calls[0]?.text === "diff words", "a copy in the compare view is private");
+    calls.length = 0;
+    check(!fire("copy", {}) && !calls.length, "a copy elsewhere stays ordinary");
+  }
+
   finished();
   if (problems.length) {
     console.log(problems.join("\n"));

@@ -14,6 +14,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Improved
 
+- **Long passwords**: a password over the limit of 128 bytes is now refused with a message that names the limit, instead of "enter a password" or being cut off unnoticed in the backup password fields. A full backup made in demo mode no longer carries the folder path of the sample files.
+- **Key display in recordings**: importing settings or restoring a backup can no longer switch it on or widen it to every key, so a file cannot make typed passwords show up in your videos.
 - **Media manager**: "Delete forever" no longer damages a recording that is still open, a folder that cannot be reached is reported instead of looking empty, a failed background job now says so, and the file dialog lists every picture and video type that drag and drop takes.
 - The backup list folds by month, and an open month starts with its three newest backups, with a button for the rest.
 - **A tidier expert menu**: switches for dragging onto views and for the tray search show only where they work, the mouse wheel switch stays without the capture tools, two small groups moved into their neighbors, and picking a color no longer saves on every mouse move.
@@ -37,6 +39,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Help and tooltips**: the texts on backups, the introduction, the Markdown preview, the statistics, the shortcut display and the copy history now say what really happens, and the expert menu names the switch for the library button in the top bar.
 - An error message now shows a warning sign in red instead of the check mark of a success.
 - A new screenshot always opens in front, also while a dialog or the picture view is open, and a file that is still loading asks before it replaces that screenshot. The crop view for text recognition no longer shows the tooltip of "Copy and close".
+- **Copying a locked confidential prompt** by keyboard shortcut or from the tray now brings the window to the front for the password question, and a vault that locks while you fill in placeholders ends that copy.
+- **The vault lock covers more**: the editor and the compare view no longer show confidential text once the vault locks, unsaved edits come back after unlocking, text copied there stays out of the clipboard history, and a typed tag is no longer lost when you mark a prompt confidential.
 - **Keyboard shortcuts**: with the prompt shortcuts switched off, their combinations are free for the app's own shortcuts and your prompts still save; holding a combination saves it once, and pressing the quick launcher shortcut twice in a row no longer brings the launcher back after you closed it.
 - **Show the introduction again** closes the settings first, so its hints point at controls you can see, and a button that is switched off gets no hint.
 - **Dictation ends with its switch**: switching voice input off, or "Rotation" on in the editor, while it listens now closes the microphone, the last sentence still arrives, and sentences about subtitles are no longer dropped.

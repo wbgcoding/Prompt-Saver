@@ -31,7 +31,7 @@ async function session(fromHotkey, flags) {
   const handlers = {};
   const classes = { classList: { contains: () => true, toggle() {} } };
   const sb = {
-    voiceState: "idle", voiceSessionId: null, voiceToken: 0, voiceTargetEl: null, voiceActiveBtn: null,
+    modal: {}, voiceState: "idle", voiceSessionId: null, voiceToken: 0, voiceTargetEl: null, voiceActiveBtn: null,
     voiceInterim: null, voiceArmCancelled: false, voiceResolvedLang: "", voicePrev: null, voiceHotkeyHold: null,
     voiceModalSession: 0, modalSession: 0, voiceByHotkey: false,
     voiceHotkeyBuffer: { value: "" },
