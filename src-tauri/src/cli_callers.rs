@@ -170,7 +170,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         let keep = keep.unwrap_or_else(|| default_keep(&store.settings));
         return match restore_backup_standalone(&dir, name, keep, scope, &store) {
             Ok(dropped) => {
-                out(format_args!("{}", crate::restore_answer(name, dropped, *json)));
+                out(format_args!("{}", restore_answer(name, dropped, *json)));
                 0
             }
             Err(e) => {
@@ -388,7 +388,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
         return match outcome {
             Ok(dropped) => {
                 *restart = true;
-                (0, crate::restore_answer(name, dropped, *json), String::new())
+                (0, restore_answer(name, dropped, *json), String::new())
             }
             Err(e) => {
                 let code = if e == "missing" { 2 } else { 3 };
