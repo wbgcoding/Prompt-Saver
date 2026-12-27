@@ -442,3 +442,22 @@ fn a_move_stops_at_the_journal_of_another_database() {
     assert_eq!(moved, Ok(false), "an empty journal holds nothing");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_move_takes_the_copies_of_an_unreadable_database_along() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let copies = ["data.db.locked.bak", "data.db.locked.1700000000.bak"];
+    let (root, moved) = move_case("locked", &[("old/data.db", "db"), ("old/data.db.locked.bak", "a"), ("old/data.db.locked.1700000000.bak", "b")]);
+    assert_eq!(moved, Ok(false));
+    for name in copies {
+        assert_eq!(content(&root, &format!("new/{name}")), content(&root, &format!("old/{name}")), "{name}");
+    }
+    assert_eq!(old_folder_offered(), Some(root.join("old")));
+    let _ = std::fs::remove_dir_all(&root);
+    // One that differs from a file already there is neither copied nor given up.
+    let (root, moved) = move_case("locked-clash", &[("old/data.db", "db"), ("old/data.db.locked.bak", "a"), ("new/data.db.locked.bak", "theirs")]);
+    assert_eq!(moved, Ok(false));
+    assert_eq!(content(&root, "new/data.db.locked.bak").as_deref(), Some("theirs"));
+    assert_eq!(old_folder_offered(), None);
+    let _ = std::fs::remove_dir_all(&root);
+}

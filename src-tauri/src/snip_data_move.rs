@@ -375,6 +375,16 @@ pub(crate) fn move_store_dir(
                 all_copied = false;
             }
         }
+        // The copies of an unreadable database may hold the only rows from before, and the cleanup
+        // deletes them, so they come along or the old folder stays.
+        for (_, from) in crate::locked_backups(current) {
+            let to = new.join(from.file_name().unwrap_or_default());
+            let there = if to.exists() { same_content(&from, &to) } else { copy_file_atomic(&from, &to).map(|_| true) };
+            if !matches!(there, Ok(true)) {
+                append_crash_log(&format!("data dir move: {} not copied, old folder kept", from.display()));
+                all_copied = false;
+            }
+        }
         copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
     }
     rebind();

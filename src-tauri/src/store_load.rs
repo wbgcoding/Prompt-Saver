@@ -10,7 +10,7 @@ const LOCKED_BAK_SAME_INCIDENT_SECS: u64 = 3600;
 
 // (timestamp, path) of every locked copy, newest first. The legacy un-numbered name takes its
 // file time.
-fn locked_backups(dir: &Path) -> Vec<(u64, PathBuf)> {
+pub(crate) fn locked_backups(dir: &Path) -> Vec<(u64, PathBuf)> {
     let mut out: Vec<(u64, PathBuf)> = Vec::new();
     let Ok(rd) = fs::read_dir(dir) else { return out };
     for e in rd.flatten() {
