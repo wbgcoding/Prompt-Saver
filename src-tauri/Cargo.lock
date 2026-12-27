@@ -3141,6 +3141,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "tao",
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",

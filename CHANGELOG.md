@@ -35,6 +35,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Sound stays in step with the picture** in long screen recordings, also after a moment of heavy load or a pause.
 - **Screen recording of a window** with the recording area "All screens" or "Current screen": a maximized window is no longer cut off at the left and top, a closed one no longer jumps into the corner, and a minimized one no longer turns the picture black.
 - **The recording bar leaves your keyboard alone**: Escape and Space reach the program you are recording instead of stopping or pausing the take, and the bar stays on screen beside a window that hangs over a screen edge.
+- **Hiding works again for windows that appeared without taking the focus**: floating buttons stay out of screenshots and recordings, and after recording a screen area the main window returns without being pinned above everything and closes to the tray as before.
 - **Your microphone stays chosen**: voice input, screen recording and the camera window find it again by its name when Windows gives it a new number, for example after replugging. While it is unplugged the Windows default stands in, and your choice returns with the device.
 - **Offline voice input** still types what you said when the microphone is unplugged in the middle of a sentence.
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.

@@ -217,7 +217,7 @@ pub(crate) fn spawn_rec_bar_follow(app: AppHandle, hwnd: isize) {
             // is retried on the next tick; the bar closes once it went
             // through or nothing records or switches any more.
             if follow_stop_settled(stop_ok, recording_active(&app), REC_STARTING.load(Ordering::SeqCst)) {
-                hide_rec_window(&win);
+                let _ = win.hide();
                 break;
             }
             continue;
@@ -319,20 +319,8 @@ pub(crate) fn fit_rec_bar(app: AppHandle, width: f64, height: f64) {
 #[tauri::command]
 pub(crate) fn hide_rec_bar(app: AppHandle) {
     if let Some(w) = app.get_webview_window("rec-bar") {
-        hide_rec_window(&w);
+        let _ = w.hide();
     }
-}
-
-// The bar is shown past the window library (show_without_focus), whose own hide() then does
-// nothing: it has to go the same way.
-pub(crate) fn hide_rec_window(win: &tauri::WebviewWindow) {
-    #[cfg(windows)]
-    if let Ok(h) = win.hwnd() {
-        const SW_HIDE: i32 = 0;
-        crate::capture::show_window(h.0 as isize, SW_HIDE);
-        return;
-    }
-    let _ = win.hide();
 }
 
 // A region recording's own outline, standing in for the Windows capture border that a

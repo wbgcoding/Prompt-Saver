@@ -396,18 +396,9 @@ fn only_a_claimed_overlay_session_sets_the_switch_flag() {
     assert_eq!(src.matches(", true, true).await").count(), 1, "only the switch picker asks for a switch");
 }
 
-// The recorded app keeps the keyboard: the bar and the outline are never activated, and the bar,
-// shown past the window library, is hidden the same way.
+// The recorded app keeps the keyboard: the bar and the outline are never activated.
 #[test]
 fn the_recording_bar_and_outline_never_take_the_focus() {
     let bar = source!("../rec_bar.rs");
     assert!(!bar.contains(".show()"), "a plain show activates the window");
-    let body = |name: &str| bar.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
-    for name in ["fn spawn_rec_bar_follow(", "fn hide_rec_bar("] {
-        assert!(!body(name).contains(".hide()"), "{name} must use hide_rec_window");
-        assert!(body(name).contains("hide_rec_window("), "{name}");
-    }
-    assert!(body("fn hide_rec_window(").contains("show_window("));
-    let keys = source!("../shortcuts.rs");
-    assert!(!keys.contains("get_webview_window(\"rec-bar\")"), "the hotkey stop goes through hide_rec_bar");
 }
