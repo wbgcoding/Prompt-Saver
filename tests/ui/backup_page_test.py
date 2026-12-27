@@ -104,6 +104,7 @@ RETENTION = """
     const hint = $("p.sr-only", r);
     check(!!hint && r.title === hint.textContent, `${key}: effect line is not the tooltip`);
     check(!$(".ret-hint", r), `${key}: effect line is still visible`);
+    check(hint?.offsetParent === r, `${key}: the effect line is placed outside its row`);
     const ctl = $("input, select", r);
     check(!ctl || ctl.getAttribute("aria-describedby") === hint?.id, `${key}: control does not name its effect line`);
   }
@@ -264,6 +265,12 @@ SECTION = FIXTURE + """
   check(head().classList.contains("open") && shown().length === 3, "the search hit does not open the list: " + shown().length);
   check(head().classList.contains("settings-search-hit"), "the search hit does not mark the section");
   check(trouble.classList.contains("hidden"), "the search hit opened troubleshooting");
+  // Nothing inside the dialog may make the area behind it scroll: a scroll into view (or the
+  // wheel) would push the dialog off the window.
+  const overlay = $("#settings");
+  check(overlay.scrollHeight <= overlay.clientHeight, "the area behind the dialog scrolls: " + overlay.scrollHeight);
+  $("#backup-list-host").scrollIntoView({ block: "start" }); await sleep(300);
+  check(overlay.scrollTop === 0, "a scroll into view pushes the dialog up by " + overlay.scrollTop);
 """
 
 # A delete and a new backup the stub really carries out.

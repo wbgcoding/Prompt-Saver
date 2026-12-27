@@ -29,6 +29,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Backups page**: scrolling or a search hit no longer pushes the settings window up and out of view.
 - **Renamed backup folders**: the backups page still shows the newest and oldest backup when a folder name carries no date.
 - **Closing the settings by dragging a prompt onto the grid** now works like the close button, so a typed but unsaved backup password is cleared.
 - **View tabs and view dialog by keyboard**: Escape in a grid size list closes only that list, the focus stays on the tab or folder you came from, Enter switches tabs again after dragging one, and closing the view dialog while it saves keeps its color and grid size.
