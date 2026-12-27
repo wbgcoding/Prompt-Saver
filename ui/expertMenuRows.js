@@ -48,6 +48,13 @@ export function rowResetBtn(kind, key, after) {
   });
   return btn;
 }
+// A label hands clicks on its text to its first labelable child, which is the reset button when the
+// row has one, hidden or not. Naming the control keeps those clicks on the switch or list.
+let labelledSeq = 0;
+export function labelControl(label, control) {
+  control.id = `setting-control-${++labelledSeq}`;
+  label.htmlFor = control.id;
+}
 // Re-checks one row's changed-from-default state and flips its already-built
 // reset button in place: no menu rebuild, so scroll position/focus survive.
 // A no-op if that row isn't on screen right now (row list is filtered, or a
@@ -161,6 +168,7 @@ export function flagRow(key, after) {
   input.type = "checkbox";
   input.className = "switch";
   input.checked = flagState(key);
+  labelControl(row, input);
   input.addEventListener("change", async () => {
     const enabled = input.checked;
     // Turning sync on starts writing every text prompt as a plain-text .md file

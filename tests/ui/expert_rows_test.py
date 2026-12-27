@@ -142,6 +142,118 @@ FORMAT_PROBE = """
 </script>
 """
 
+# A click on the name of a switch toggles it: every row has its switch as its label's control, and
+# the reset button answers only on its own visible area.
+NAME_CLICK_PROBE = """
+<script>
+(async () => {""" + FIND + """
+  const errs = [];
+  try {
+    await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
+    await sleep(400);
+    await openSettings();
+    await sleep(200);
+    // The stubbed start offers to take over old data; that dialog would cover every row.
+    const asking = () => !document.getElementById('confirm-modal').classList.contains('hidden');
+    if (await until(asking, 20)) document.getElementById('confirm-cancel').click();
+    await until(() => !asking());
+    document.getElementById('expert-open').click();
+    await sleep(300);
+    const ASKS = ['promptSync', 'clipWatcher'];   // these two open a dialog when flipped
+    const rowOf = (key) => document.querySelector('#expert-flags .switch-field[data-setting-row="' + key + '"]');
+    const read = (key) => {
+      const row = rowOf(key);
+      return { row: row, box: row.querySelector('input.switch'), reset: row.querySelector('.expert-row-reset') };
+    };
+    const clickAndRead = async (el, key) => { el.click(); await sleep(150); return read(key); };
+    const done = {};
+    let count = 0;
+    for (const tb of document.querySelectorAll('#expert-tabs-bar .expert-tab')) {
+      tb.click();
+      await sleep(150);
+      const rows = [...document.querySelectorAll('#expert-flags .switch-field')];
+      for (const row of rows) {
+        count++;
+        const box = row.querySelector('input.switch');
+        if (box.labels.length !== 1) errs.push(row.dataset.settingRow + ': the switch has ' + box.labels.length + ' labels');
+      }
+      const usable = rows.filter((r) => !ASKS.includes(r.dataset.settingRow));
+      const kinds = {
+        plain: usable.find((r) => !r.querySelector('.default-off-badge') && !r.closest('.expert-sub')),
+        marked: usable.find((r) => r.querySelector('.default-off-badge')),
+        sub: usable.find((r) => r.closest('.expert-sub')),
+      };
+      for (const [kind, first] of Object.entries(kinds)) {
+        if (!first || done[kind]) continue;
+        done[kind] = true;
+        const key = first.dataset.settingRow;
+        const what = kind + ' row ' + key + ': ';
+        let cur = read(key);
+        const start = cur.box.checked;
+        // At its default: the name toggles, and the reset button shows up.
+        cur = await clickAndRead(cur.row.querySelector('span'), key);
+        if (cur.box.checked === start) errs.push(what + 'a click on the name of a default switch did not toggle it');
+        if (cur.reset.classList.contains('hidden')) errs.push(what + 'no reset button on the changed switch');
+        // Changed: the name toggles back.
+        cur = await clickAndRead(cur.row.querySelector('span'), key);
+        if (cur.box.checked !== start) errs.push(what + 'a click on the name of a changed switch did not toggle it');
+        const mark = cur.row.querySelector('.default-off-badge');
+        if (mark) {
+          cur = await clickAndRead(mark, key);
+          if (cur.box.checked === start) errs.push(what + 'a click on the mark did not toggle it');
+          cur = await clickAndRead(cur.row, key);
+        }
+        // The reset button answers on its own area only; next to it the row toggles.
+        cur = await clickAndRead(cur.row.querySelector('span'), key);
+        cur.row.scrollIntoView({ block: 'center' });
+        await sleep(100);
+        const r = cur.reset.getBoundingClientRect();
+        const beside = document.elementFromPoint(r.left - 3, r.top + r.height / 2);
+        const on = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!on || !cur.reset.contains(on)) errs.push(what + 'the reset button is not on top of its own area');
+        if (!beside || cur.reset.contains(beside) || !cur.row.contains(beside)) errs.push(what + 'no row area beside the reset button');
+        else {
+          cur = await clickAndRead(beside, key);
+          if (cur.box.checked !== start) errs.push(what + 'a click beside the reset button did not toggle');
+          cur = await clickAndRead(cur.row.querySelector('span'), key);
+        }
+        cur = await clickAndRead(cur.reset, key);
+        if (cur.box.checked !== start) errs.push(what + 'the reset button did not restore the default');
+        // A disabled switch ignores its name.
+        cur.box.disabled = true;
+        cur = await clickAndRead(cur.row.querySelector('span'), key);
+        if (cur.box.checked !== start || !cur.reset.classList.contains('hidden')) errs.push(what + 'a disabled switch reacted to its name');
+        cur.box.disabled = false;
+      }
+    }
+    for (const kind of ['plain', 'marked', 'sub']) if (!done[kind]) errs.push('no ' + kind + ' switch row found');
+    if (count < 30) errs.push('only ' + count + ' switch rows found');
+
+    // The same switch can be on screen twice (expert menu and dictation quick menu).
+    const rows = await import('./expertMenuRows.js');
+    const a = rows.flagRow('whisperGpu').querySelector('input.switch');
+    const b = rows.flagRow('whisperGpu').querySelector('input.switch');
+    if (!a.id || a.id === b.id) errs.push('two copies of one switch share the id "' + a.id + '"');
+
+    // The backup interval row: its name belongs to the list, not to the reset button.
+    document.getElementById('settings-backup-btn').click();
+    const interval = () => document.querySelector('[data-setting-row="backup-interval"]');
+    if (!await until(interval)) errs.push('backup interval row not found');
+    else {
+      const sel = interval().querySelector('select');
+      if (sel.labels.length !== 1) errs.push('backup interval list has ' + sel.labels.length + ' labels');
+      interval().querySelector('span').click();
+      await sleep(300);
+      const after = interval().querySelector('select').value;
+      if (after !== '12') errs.push('a click on the interval name set ' + after + ', expected 12');
+    }
+  } catch (e) { errs.push('probe threw: ' + (e && e.stack || e)); }
+  finish(errs);
+})();
+</script>
+"""
+
+
 # copySizeLevel: the "Copied!" bubble of a copied tile reports its font size, the run compares the levels.
 COPYSIZE_PROBE = """
 <script>
@@ -687,6 +799,9 @@ def main():
             problems += [f"[{label}] {e}" for e in errs]
         texts = {"ui_flags": {g: True for g in ("autoPaste", "fileAttach", "attachTextPreview", "floating")},
                  "ui_values": {"autoPasteDelayMs": 80}}
+        names = {"ui_flags": {**on["ui_flags"], "autoBackup": True}, "ui_values": {"backupIntervalH": 12}}
+        errs = run(browser, tmp, "index.html", NAME_CLICK_PROBE, names)
+        problems += [f"[name click] {e}" for e in errs]
         errs = run(browser, tmp, "index.html", VALUE_TEXT_PROBE, texts)
         problems += [f"[value texts] {e}" for e in errs]
         problems += consumer_problems(browser, tmp)

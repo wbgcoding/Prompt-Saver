@@ -3,7 +3,7 @@ import { $, armButton, DISARM_MS, PASSWORD_MIN_CHARS, disarmButton, EMPTY_VALUE,
 import { revealPassword, unroll } from "./motion.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { rowResetBtn, syncRowReset, withTip } from "./expertMenuRows.js";
+import { labelControl, rowResetBtn, syncRowReset, withTip } from "./expertMenuRows.js";
 import { countRange, dataHint, keepSection, nextHintId, retRow, retStepper } from "./backupRetention.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openCaptureManager } from "./captureUi.js";
@@ -644,6 +644,7 @@ async function drawBackupPanel(body) {
     const ivs = document.createElement("select"); ivs.className = "modal-input backup-interval";
     for (const h of [6, 12, 24, 48, 168]) { const o = document.createElement("option"); o.value = String(h); o.textContent = fmtInterval(h); ivs.appendChild(o); }
     ivs.value = String(val("backupIntervalH"));
+    labelControl(iv, ivs);
     ivs.addEventListener("change", async () => { await saveBackupSetting("value", "backupIntervalH", Number(ivs.value)); renderBackupPanel(body); });
     attachSelectPicker(ivs); // themed popup instead of the native OS dropdown
     const ivRight = document.createElement("span"); ivRight.className = "numrow-right";
