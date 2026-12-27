@@ -1,6 +1,7 @@
 // Editor wiring: the modal's event handlers and the window drag and drop.
 import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, t, toast } from "./core.js";
 import { enter, motionOn, unroll, unrollBox } from "./motion.js";
+import { settleSize, sizeOf } from "./scenes.js";
 import { folderFollows, folderLeaves, folderTakes } from "./dropFolder.js";
 import { ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
 import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
@@ -107,6 +108,8 @@ export function bindEditor() {
       modal.text.value = (modalState.rotateEntries || [])[0] ?? modal.text.value;
       modalState.rotateEntries = [];
     }
+    const dialog = modal.root.querySelector(".modal");
+    const was = sizeOf(dialog);
     renderRotateUi();
     // The switch row only exists for a text prompt, so textVisible is true here. Flipping it has
     // to move the same three surfaces syncModalImageUi does: hiding only the textarea left the
@@ -117,9 +120,10 @@ export function bindEditor() {
     $("modal-text-label").classList.toggle("hidden", rotating);
     syncVarsUi(true, rotating);
     syncMdUi(true, rotating);
-    // The dialog may change its width with the list, so what takes the place only fades in.
+    // The dialog travels to its new width and height, and what takes the place fades in meanwhile.
     enter(rotating ? modal.rotateList : modal.text);
-    scheduleFitText();
+    fitEditorTextHeight(); // the text needs its height before the way is measured
+    settleSize(dialog, was);
     if (!modal.rotateSwitch.checked) modal.text.focus();
     // Must hide/show the readout on the same tick as the toggle: a rAF-deferred
     // scheduleLenCounter() left it visible for one frame.
