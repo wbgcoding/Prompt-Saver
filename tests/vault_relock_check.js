@@ -138,6 +138,19 @@ const finished = require("./finish_guard.js")();
     await sb.armVaultRelock();
     check("already locked: the open view is locked at once", sb.locks, 1);
   }
+  // The key ran out before a timer was armed: the decrypted text goes from the list as well.
+  {
+    const sb = sandbox({ unlocked: false, configured: true, remaining_secs: null });
+    await sb.armVaultRelock();
+    check("expired on arming: refetched", sb.renders, 1);
+    check("expired on arming: the locked shape is back", sb.prompts[0].locked, true);
+    // A fetch that brings nothing new is not asked for over and over.
+    const stuck = sandbox({ unlocked: false, configured: true, remaining_secs: null });
+    stuck.renderGrid = async () => { stuck.renders++; stuck.armVaultRelock(); };
+    await stuck.armVaultRelock();
+    await new Promise((r) => setTimeout(r, 0));
+    check("expired on arming, failed fetch: one try", stuck.renders, 1);
+  }
   // A write under way when the timeout runs out holds the fetch back: nothing is drawn from the
   // unlocked list meanwhile.
   {

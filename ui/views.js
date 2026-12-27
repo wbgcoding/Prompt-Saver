@@ -227,7 +227,11 @@ export async function armVaultRelock() {
   let st = null;
   try { st = await invoke("secret_vault_status"); } catch (_) { /* no timer; copies still re-check */ }
   vaultRelockAsking = false;
-  if (st && !st.unlocked) { lockOpenViews(); return; } // it ran out before anything was armed
+  if (st && !st.unlocked) { // it ran out before anything was armed
+    if (prompts.some((p) => p.secret && !p.locked)) return relockViews(true);
+    lockOpenViews();
+    return;
+  }
   if (!st || st.remaining_secs == null) return;
   const at = Date.now() + (st.remaining_secs + 1) * 1000;
   if (vaultRelockTimer && vaultRelockAt <= at) return;
@@ -237,18 +241,20 @@ export async function armVaultRelock() {
 }
 
 // Takes confidential text off the page once the key is gone and draws the prompts again.
-async function relockViews() {
+async function relockViews(ranOut) {
   if (vaultRelocking) return;
   vaultRelocking = true;
-  let expired = false;
+  let expired = ranOut;
   try {
     clearTimeout(vaultRelockTimer);
     vaultRelockTimer = 0;
     closeGlobalSearch(); // its hits show the text that was just locked
-    // A use since the arming may have extended the key: the open views stay while it lives.
-    // No seconds at all means no timeout any more, not an expired one.
-    const now = await invoke("secret_vault_status").catch(() => null);
-    expired = !now?.unlocked || now.remaining_secs === 0;
+    if (!expired) {
+      // A use since the arming may have extended the key: the open views stay while it lives.
+      // No seconds at all means no timeout any more, not an expired one.
+      const now = await invoke("secret_vault_status").catch(() => null);
+      expired = !now?.unlocked || now.remaining_secs === 0;
+    }
     if (expired) lockOpenViews();
     // A write holds fetched prompts back: nothing is drawn until they arrived without one.
     let seen;
