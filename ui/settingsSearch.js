@@ -1,6 +1,6 @@
 // Settings search: matches a query against setting names in the UI language and in English,
 // and opens a hit that lives outside the expert menu.
-import { $, assignLibraryTab, DICT, gateOpen, settingsEl } from "./core.js";
+import { $, assignLibraryTab, DICT, gateOpen, saveState, settingsEl } from "./core.js";
 import { EXPERT_TIP_SET } from "./expertConfig.js";
 import { hideSettings } from "./settingsPanel.js";
 import EN from "./i18n/en.js";
@@ -54,6 +54,7 @@ export const SETTINGS_DIRECTORY = [
   { key: "backup-monthly", area: "backup", label: "valBackupMonthly", gate: "backupGfs" },
   { key: "backup-yearly", area: "backup", label: "valBackupYearly", gate: "backupGfs" },
   { key: "backup-password", area: "backup", label: "backupPasswordLabel" },
+  { key: "backup-list", area: "backup", label: "backupList" },
 ];
 
 export function settingsDirectoryHit(entry, q) {
@@ -92,6 +93,8 @@ export async function openSettingsDirectoryEntry(entry) {
     assignLibraryTab("prompts");
     $("library-btn").click();
   } else if (entry.area === "backup") {
+    // The list is a folding section: a hit on it shows the list, not just its heading.
+    if (entry.key === "backup-list") await saveState("backupListOpen", true);
     await openBackups();
   }
   flashSettingsRow(settingsDirectoryTarget(entry));

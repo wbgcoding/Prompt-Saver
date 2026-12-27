@@ -381,21 +381,22 @@ SECTION = """\
       if (document.querySelectorAll('#backup-list-host .backup-details .backup-detail').length !== 4) {
         out.errors.push('the backup detail line does not show oldest, span, largest and smallest');
       }
-      // 414: the three sections appear in the fixed order backups, storage,
-      // retention, and the storage section lists every row the backend sent
+      // 414: the sections appear in the fixed order backups, retention, list,
+      // troubleshooting, and the storage section lists every row the backend sent
       // with a "measure again" button to force a fresh scan.
       {
         const sections = [...document.querySelectorAll('#settings-backup > div')].map((d) => d.id);
-        if (sections.join(',') !== 'backup-panel,retention-panel,troubleshooting-panel') {
-          out.errors.push('903: the sections are not in backups/retention/troubleshooting order (' + sections.join(',') + ')');
+        if (sections.join(',') !== 'backup-panel,retention-panel,backup-list-host,troubleshooting-panel') {
+          out.errors.push('903: the sections are not in backups/retention/list/troubleshooting order (' + sections.join(',') + ')');
         }
-        // 381: storage, error log and the restore list sit in one section that starts closed.
+        // 381: storage and error log sit in a section that starts closed, the list has its own.
         const tsBody = document.getElementById('troubleshooting-body');
         const tsHead = document.querySelector('#troubleshooting-head-slot .backup-list-head');
         if (!tsBody || !tsHead) out.errors.push('381: the troubleshooting section is missing');
         else {
           if (!tsBody.classList.contains('hidden') || tsHead.classList.contains('open')) out.errors.push('381: the troubleshooting section does not start closed');
-          if (!tsBody.querySelector('#storage-panel') || !tsBody.querySelector('#backup-list-host .backup-row')) out.errors.push('381: storage and the restore list are not inside the troubleshooting section');
+          if (!tsBody.querySelector('#storage-panel')) out.errors.push('381: storage is not inside the troubleshooting section');
+          if (tsBody.querySelector('#backup-list-host') || !document.querySelector('#backup-list-host .backup-row')) out.errors.push('381: the restore list has no section of its own');
           tsHead.click();
           await sleep(100);
           if (tsBody.classList.contains('hidden')) out.errors.push('381: the troubleshooting head does not open the section');

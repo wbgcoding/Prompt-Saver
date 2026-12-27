@@ -708,7 +708,7 @@ select.modal-input { padding-right: 30px; }
    line at the left, the control at the right, a hairline between rows. The text block takes the
    free width and wraps, so a long translation grows the row downward instead of squeezing the
    control. */
-.ret-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--border); }
+.ret-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--border); }
 .ret-row:first-child { border-top: 0; }
 .ret-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ret-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
@@ -727,16 +727,47 @@ select.modal-input { padding-right: 30px; }
 /* A version cannot be skipped while it is being installed. */
 #update-modal-skip:disabled { opacity: 0.5; cursor: not-allowed; }
 /* The switch row keeps its own look; its effect line sits right under it. */
-.ret-switch { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--border); }
+.ret-switch { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--border); }
 .ret-switch > .switch-field { margin: 0; }
 /* The per-period steppers hang under the switch, set in from the left by a quiet rule. */
 .backup-tier-grid.ret-sub { display: flex; flex-direction: column; gap: 0; margin-left: 4px; padding: 0 0 0 12px; border-left: 2px solid var(--border); }
 .ret-sub > .ret-tier { padding: 4px 0; border-top: 0; }
 /* What the current values keep and delete, in one sentence the numbers above change live. */
 .ret-summary { margin: 4px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); font-size: 0.92857143rem; line-height: 1.4; color: var(--fg); }
-.ret-group { display: flex; flex-direction: column; margin-top: 8px; }
-.ret-group-title { margin: 0 0 2px; padding-bottom: 4px; border-bottom: 1px solid var(--border); font-size: 0.85714286rem; font-weight: 700; color: var(--muted); }
-.ret-group-title + .ret-row { border-top: 0; }
+/* The data rows read as one table: name and amount, the control, the clean-up button. Both right
+   columns have a fixed width, so controls and buttons each stand on one vertical line. The control
+   column keeps room left of the control for the reset arrow. */
+.ret-intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; margin: 0; font-size: 0.85714286rem; line-height: 1.4; color: var(--muted); }
+.ret-table { --ret-ctl-w: 176px; --ret-reset-w: 34px; --ret-clean-w: 10.5rem; display: flex; flex-direction: column; margin-top: 8px; }
+.ret-table > .ret-colhead, .ret-table > .ret-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.ret-colhead { padding-bottom: 4px; font-size: 0.78571429rem; color: var(--muted); }
+.ret-table > .ret-item { padding: 6px 0; border-top: 1px solid var(--border); }
+.ret-table .ret-text { gap: 0; }
+.ret-table .ret-title { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.35; }
+.ret-table .ret-side { display: grid; grid-template-columns: calc(var(--ret-reset-w) + var(--ret-ctl-w)) var(--ret-clean-w); align-items: center; gap: 12px; }
+.ret-table .ret-cell { display: flex; justify-content: flex-end; align-items: center; min-width: 0; text-align: right; font-size: 0.92857143rem; }
+.ret-colhead .ret-cell { font-size: inherit; }
+.ret-table .ret-ctl > .modal-input, .ret-table .ret-fill { width: var(--ret-ctl-w); }
+.ret-fill { display: flex; align-items: center; gap: 4px; }
+.ret-table .ret-fill .numfield { flex: 1 1 0; gap: 2px; }
+.ret-table .ret-fill .numfield-dec, .ret-table .ret-fill .numfield-inc { width: 28px; flex: 0 0 auto; }
+.ret-table .ret-fill .numfield > .clear-wrap { flex: 1 1 0; }
+.ret-table .ret-fill .numfield input[type="number"] { width: 100%; padding: 4px; }
+/* The clear-X takes its room only while the field is being edited, so a long number fits. */
+.ret-table .ret-fill .clear-wrap:focus-within > input[type="number"] { padding-right: 24px; }
+.ret-table .ret-fill .clear-wrap > .clear-btn { right: 2px; }
+.ret-table .ret-fill .clear-wrap:not(:focus-within) > .clear-btn { opacity: 0; pointer-events: none; }
+.ret-unit { flex: 0 0 auto; font-size: 0.85714286rem; color: var(--muted); }
+.ret-table .retention-clean { width: 100%; white-space: nowrap; }
+@media (max-width: 640px) {
+  .ret-table > .ret-colhead { display: none; }
+  .ret-table > .ret-item { grid-template-columns: minmax(0, 1fr) var(--ret-clean-w); }
+  .ret-table .ret-side { display: contents; }
+  .ret-table .ret-cell { grid-column: 1 / -1; grid-row: 2; }
+  .ret-table .retention-clean { grid-column: 2; grid-row: 1; }
+  .ret-table .ret-ctl { width: 100%; }
+  .ret-table .ret-ctl > .modal-input, .ret-table .ret-fill { flex: 1 1 auto; width: auto; }
+}
 /* Optional backup password: label left, field + eye button right. */
 .field.backup-pw-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
 .backup-pw-row > span { font-size: 0.92857143rem; }
@@ -821,8 +852,16 @@ input[type="password"]::-ms-clear { display: none; }
 .backup-row-acts { display: flex; justify-content: flex-end; gap: 6px; }
 .backup-row-acts .ghost-btn { flex: 0 0 auto; padding: 3px 10px; font-size: 0.85714286rem; white-space: nowrap; }
 .backup-row-acts .danger-btn { min-width: 5.5em; }
-.backup-group-head { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; padding: 0 2px; font-size: 0.85714286rem; font-weight: 700; color: var(--fg); }
-.backup-group-head:first-child, .backup-details + .backup-group-head { margin-top: 0; }
+.backup-group-title { margin: 6px 0 0; font: inherit; }
+.backup-group-title:first-child, .backup-details + .backup-group-title { margin-top: 0; }
+.backup-group-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 11px; border: none; border-radius: 8px; background: transparent; color: var(--fg); font: inherit; font-size: 0.85714286rem; font-weight: 700; text-align: left; cursor: pointer; }
+.backup-group-head:hover { background: var(--surface-2); }
+.backup-group-size { margin-left: auto; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.backup-group-head .collapse-chevron { flex: 0 0 auto; transition: transform var(--motion-panel) var(--ease-in); }
+.backup-group-head.open .collapse-chevron { transform: rotate(180deg); transition: transform var(--motion-panel) var(--ease-out); }
+.backup-group-rows, .backup-item { display: flex; flex-direction: column; gap: 6px; }
+.backup-group-rows:not(.all):not(.unrolling) > .backup-extra { display: none; }
+.backup-more { align-self: flex-start; padding: 3px 10px; font-size: 0.85714286rem; }
 .backup-group-count { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
 .backup-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px dashed var(--border); border-radius: var(--radius); }
 .backup-empty > .modal-hint { margin: 0; }

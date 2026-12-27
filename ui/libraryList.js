@@ -1,11 +1,12 @@
 // Library list: sorting, paged rendering, rows and their icon actions.
-import { $, GRID_PLUS, ICON_EDIT, ICON_TRASH, LANG, assignDrag, assignPrompts, cellKey, flag, invoke, libThumbCache, libraryEl, optFlag, prompts, putIcon, settings, settingsEl, t, toast } from "./core.js";
+import { $, GRID_PLUS, ICON_EDIT, ICON_TRASH, LANG, assignDrag, assignPrompts, cellKey, flag, invoke, libThumbCache, libraryEl, optFlag, prompts, putIcon, settings, t, toast } from "./core.js";
 import { activeView, cellHolders, layoutOf, renderGrid, spareCell } from "./views.js";
 import { armDragOut, placeTile } from "./tiles.js";
 import { editPrompt } from "./editor.js";
 import { foldersOfView } from "./gridFolders.js";
 import { openCtx } from "./gridMenus.js";
 import { renderStatsPanel } from "./management.js";
+import { hideSettings } from "./settingsPanel.js";
 import { renderTagFilter, tagsOn } from "./tags.js";
 import { tileTimeLines } from "./journal.js";
 import { varPreview } from "./floatShared.js";
@@ -80,9 +81,7 @@ export function fillLibrarySort() {
 export function dropLibraryFront(closeBehind) {
   if (!document.body.classList.contains("library-front")) return false;
   document.body.classList.remove("library-front");
-  if (closeBehind) {
-    settingsEl.classList.add("hidden");
-  }
+  if (closeBehind) hideSettings();
   return true;
 }
 // Close the library and flush any deferred grid rebuild from batch edits.

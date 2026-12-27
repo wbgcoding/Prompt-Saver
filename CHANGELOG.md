@@ -14,6 +14,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Improved
 
+- The backup list folds by month, and an open month starts with its three newest backups, with a button for the rest.
+- **Backups have their own section**: the list moved out of "Troubleshooting" into "Backups", with the number of backups in its title.
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
 - **Smooth motion**: menus slide out of their button and back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
@@ -23,11 +25,15 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Dropping files**: a folder opens as you drag a file closer and takes it in.
 - **Quick voice settings**: a second right-click on the microphone button closes them again.
 - **Tidier windows**: the backup manager puts each button beside its text and shows long explanations as tooltips, and tooltips that only repeated a label are gone.
+- **Calmer retention settings**: "Retention" on the backups page is now one table that shows for each kind of data how much it holds, how long it is kept and a button to clean up now. Explanations show as tooltips.
 
 ### Fixed
 
 - **Grid and library stay current**: deleted prompts leave the grid and the selection count, rotating prompts show their new entry count after a sync, and comparing no longer reports success when the other entry is gone.
 - **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.
+- **Backups page**: scrolling or a search hit no longer pushes the settings window up and out of view.
+- **Renamed backup folders**: the backups page still shows the newest and oldest backup when a folder name carries no date.
+- **Closing the settings by dragging a prompt onto the grid** now works like the close button, so a typed but unsaved backup password is cleared.
 - **View tabs and view dialog by keyboard**: Escape in a grid size list closes only that list, the focus stays on the tab or folder you came from, Enter switches tabs again after dragging one, and closing the view dialog while it saves keeps its color and grid size.
 - **Setup over an installed version**: the old version now stays until you click Install, so cancelling leaves it working, and an update into the same folder keeps your taskbar pin and desktop shortcut.
 - **Uninstalling next to a portable copy**: removing the installed version no longer switches off the Windows autostart of a portable Prompt Saver.

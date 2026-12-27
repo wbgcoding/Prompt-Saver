@@ -17,6 +17,7 @@ import { applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { refreshSettingsLocked } from "./expertMenuLive.js";
 import { collapsibleHead, maybeDupImportToast } from "./management.js";
 import { clearBackupPwDraft, openBackups } from "./backups.js";
+import { forgetBackupMonths } from "./backupList.js";
 import { withDialog } from "./editor.js";
 import { loadKeyLabels } from "./hotkeys.js";
 
@@ -42,6 +43,7 @@ export function closeImportMenu() {
 export function hideSettings() {
   settingsEl.classList.add("hidden");
   clearBackupPwDraft(); // an unsaved backup password never outlives the page
+  forgetBackupMonths(); // the next visit starts with the newest month open
   closeImportMenu();
   const uv = $("update-version");
   if (uv && appVersion && !uv.classList.contains("update-avail")) setStatusText(uv, "versionInstalled", "v", appVersion);

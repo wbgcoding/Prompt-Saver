@@ -340,11 +340,11 @@ RETENTION_PANEL_PROBE = """
       errs.push('413: the backups page did not open');
     }
 
-    const order = ['copyHistory', 'clipInbox', 'trash', 'recordings', 'discardedRecordings', 'tempExports', 'editStates'];
+    const order = ['trash', 'copyHistory', 'clipInbox', 'recordings', 'discardedRecordings', 'tempExports', 'editStates'];
     const rows = [...document.querySelectorAll('#retention-panel [data-setting-row^="retention-"]')];
     const gotOrder = rows.map((r) => r.dataset.settingRow.replace('retention-', ''));
     if (gotOrder.join(',') !== order.join(',')) {
-      errs.push('413: the retention rows are not in the grouped order (by number, then by age), got: ' + gotOrder.join(','));
+      errs.push('413: the retention rows are not in the table order, got: ' + gotOrder.join(','));
     }
 
     const trashRow = document.querySelector('#retention-panel [data-setting-row="retention-trash"]');
