@@ -449,11 +449,11 @@ section(() => {
     check(!toasts.length, `a finished busy entry raises no toast of its own (got ${toasts.length})`);
   });
   const bs = String.fromCharCode(92);
-  for (const file of ["bgOps.js", "backups.js", "dictation.js", "management.js"]) {
+  for (const file of ["bgOps.js", "backups.js", "backupList.js", "dictation.js", "management.js"]) {
     check(!read(file).includes(bs + "u2014"), `${file} writes no em dash escape`);
   }
   check(read("core.js").includes('export const EMPTY_VALUE = "' + bs + 'u2013";'), "core.js defines EMPTY_VALUE as a lone en dash");
-  check(read("backups.js").includes('armButton(del, t("deleteConfirmArmed"))'), "the armed delete label is a translated string");
+  check(read("backupList.js").includes('armButton(del, t("deleteConfirmArmed"))'), "the armed delete label is a translated string");
 });
 
 // 14. Destructive one-click clears now ask first.
