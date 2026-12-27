@@ -69,6 +69,9 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Undoing a deleted view** also brings back its folders with their names, colors and contents.
 - **Moving or removing a prompt from a view** also works when it lies in a folder.
 - **Floating buttons** keep their place when windows are minimized, a screen is disconnected or settings are saved right after a move, and editing states of files on an unplugged drive are kept.
+- **A narrow floating button at a screen edge** stays in its place after its right-click menu, also with several screens.
+- **Floating folders and buttons with several screens**: after a screen is unplugged a folder no longer jumps onto it, "Take out" puts the button right below its folder, a move with the arrow keys is remembered, and the marker for a missing screen goes once you have moved the button or folder.
+- **Copy sound** of floating buttons and folders plays only when something was copied.
 - **Restoring an older version** asks first when the editor holds unsaved changes, and "Advanced options" stays open.
 - **Pasting from Word or Excel** into the composer inserts the text instead of a picture of it.
 - **Cancelling an update** really stops the download, and the app neither installs it nor closes.

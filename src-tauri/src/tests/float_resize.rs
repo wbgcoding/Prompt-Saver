@@ -217,3 +217,17 @@ fn an_arrow_step_inside_a_work_area_goes_where_it_asks() {
     assert_eq!(nudge_spot(&works, r(500.0, 400.0, 200.0, 100.0), (520.0, 400.0)), (520.0, 400.0));
     assert_eq!(nudge_spot(&[], r(500.0, 400.0, 200.0, 100.0), (520.0, 400.0)), (520.0, 400.0));
 }
+
+#[test]
+fn the_pill_menu_is_kept_on_the_screen_the_pill_sits_on() {
+    let works = [work(), r(-1920.0, 0.0, 1920.0, 1040.0)];
+    // The menu is wider than the pill, so it asks for a corner on the left neighbour.
+    let home = home_work(&works, r(10.0, 300.0, 100.0, 40.0)).expect("a screen");
+    assert_eq!(clamp_to_work(home, 230.0, 246.0, -55.0, 300.0), (0.0, 300.0));
+    // Hanging off the outer edge with no screen under the centre: the one it still touches.
+    assert_eq!(home_work(&works, r(1900.0, 300.0, 100.0, 40.0)), Some(works[0]));
+    assert_eq!(home_work(&works, r(5000.0, 300.0, 100.0, 40.0)), None);
+    let src = floating_source();
+    let body = fn_body(&src, "pub(crate) async fn set_float_bounds(");
+    assert!(body.contains("home_work(&work_rects(&app), cur)"), "the clamp asks for the screen of the window itself");
+}

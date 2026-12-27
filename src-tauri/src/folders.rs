@@ -11,7 +11,9 @@ pub(crate) async fn set_folder_position(app: AppHandle, id: String, x: f64, y: f
         if let Some(win) = app.get_webview_window(&folder_label(&id)) {
             let dpi = win.scale_factor().unwrap_or(1.0);
             let to = (x * dpi, y * dpi);
-            let (cx, cy) = window_rect(&win).map_or(to, |cur| nudge_spot(&work_rects(&app), cur, to));
+            let cur = window_rect(&win);
+            let (cx, cy) = cur.map_or(to, |cur| nudge_spot(&work_rects(&app), cur, to));
+            announce_nudge(&folder_label(&id), cur, (cx, cy));
             let _ = win.set_position(tauri::LogicalPosition::new(cx / dpi, cy / dpi));
         }
     }
@@ -364,6 +366,17 @@ pub(crate) fn folder_resize_origin(parked: bool, stored: (f64, f64), live_icon: 
     if parked { live_icon.unwrap_or(stored) } else { stored }
 }
 
+// A folder whose stored spot lies on a screen that is gone counts as parked, marked or not: the mark
+// is only set while a window is built or synced, not when a screen is unplugged under a running app.
+pub(crate) fn folder_home_gone(marked: bool, pos: &Pos, screens: &[ScreenRect]) -> bool {
+    marked || resolve_float_spot(pos, 0.0, 0.0, screens, None, &[]).2
+}
+
+// Where a member taken out through the menu lands: centred under the folder's icon, one box lower.
+pub(crate) fn taken_out_spot(icon: Rect) -> (f64, f64) {
+    (icon.center().0, icon.bottom() + icon.h)
+}
+
 // Per-folder size, mirroring the per-pill float_scale. `persist: Some(false)` is a drag frame:
 // the size lives in memory and on the window only, with no settings write and no
 // `folder-changed` (the release sends the call without it and does both).
@@ -402,7 +415,7 @@ pub(crate) async fn set_float_folder_scale(
         let dpi = win.scale_factor().unwrap_or(1.0);
         let side = folder_box(scale) * dpi;
         // Read before the expansion is cleared: the icon's live spot depends on it.
-        let parked = float_parked(&app, &id);
+        let parked = folder_home_gone(float_parked(&app, &id), &pos, &screen_snapshot(&app));
         let live_icon = window_rect(&win).map(|r| {
             let icon = folder_icon_rect(&app, &id, r);
             (icon.x, icon.y)
@@ -538,30 +551,29 @@ pub(crate) async fn dissolve_float_folder(app: AppHandle, state: State<'_, Db>, 
 }
 
 // A member leaves the open folder and becomes a free pill, clamped onto the work area it lands
-// on. A drag sends no x/y: the pointer is read here in physical pixels, since page screen
-// coordinates are not one space across monitors with different scaling. The menu entry sends
-// x/y in the folder window's CSS pixels. Removing the second-to-last member dissolves the
-// folder (normalize).
+// on. The spot is worked out here in physical pixels, since page screen coordinates are not one
+// space across monitors with different scaling: under the pointer for a drag, under the folder
+// for the menu entry (`below`). Removing the second-to-last member dissolves the folder
+// (normalize).
 #[tauri::command]
 pub(crate) async fn remove_folder_member(
     app: AppHandle,
     state: State<'_, Db>,
     folder_id: String,
     id: String,
-    x: Option<f64>,
-    y: Option<f64>,
+    below: Option<bool>,
 ) -> Result<(), String> {
-    let folder_dpi = app
-        .get_webview_window(&folder_label(&folder_id))
-        .and_then(|w| w.scale_factor().ok())
-        .unwrap_or(1.0);
-    let (px, py, dpi) = match (x, y) {
-        (Some(x), Some(y)) if x.is_finite() && y.is_finite() => (x * folder_dpi, y * folder_dpi, folder_dpi),
-        (None, None) => {
-            let (px, py) = cursor_phys().ok_or("bad drop position")?;
-            (px, py, scale_at(&app, px, py).unwrap_or(folder_dpi))
-        }
-        _ => return Err("bad drop position".to_string()),
+    let folder_win = app.get_webview_window(&folder_label(&folder_id));
+    let folder_dpi = folder_win.as_ref().and_then(|w| w.scale_factor().ok()).unwrap_or(1.0);
+    // The menu's button stays on the folder's own screen, however low the folder sits on it.
+    let (px, py, dpi, home) = if below.unwrap_or(false) {
+        let window = folder_win.as_ref().and_then(window_rect).ok_or("bad drop position")?;
+        let icon = folder_icon_rect(&app, &folder_id, window);
+        let (px, py) = taken_out_spot(icon);
+        (px, py, folder_dpi, home_work(&work_rects(&app), icon))
+    } else {
+        let (px, py) = cursor_phys().ok_or("bad drop position")?;
+        (px, py, scale_at(&app, px, py).unwrap_or(folder_dpi), None)
     };
     let (pw, ph) = {
         let store = lock(&state);
@@ -579,7 +591,7 @@ pub(crate) async fn remove_folder_member(
         }
         pill_box_of(&store.settings, prompt)
     };
-    let work = work_rect_at(&app, px, py);
+    let work = home.unwrap_or_else(|| work_rect_at(&app, px, py));
     let (nx, ny) = clamp_to_work(work, pw * dpi, ph * dpi, px - pw * dpi / 2.0, py - ph * dpi / 2.0);
     {
         let mut store = lock(&state);

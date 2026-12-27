@@ -47,17 +47,57 @@ pub(super) fn move_is_user_drag(label: &str, at: (i32, i32)) -> bool {
 // show the marker.
 pub(crate) struct ParkedFloats(pub(crate) Mutex<HashMap<String, std::time::Instant>>);
 
-// Records or clears one id's parked state. An already-parked id keeps its first-seen
-// instant, so re-syncing (any settings change) never resets it.
-pub(crate) fn mark_parked(app: &AppHandle, id: &str, parked: bool) {
-    if let Some(state) = app.try_state::<ParkedFloats>() {
-        let mut map = state.0.lock().unwrap_or_else(|e| e.into_inner());
-        if parked {
-            map.entry(id.to_string()).or_insert_with(std::time::Instant::now);
-        } else {
-            map.remove(id);
-        }
+// Records or clears one id's parked state, true when that changed something. An already-parked
+// id keeps its first-seen instant, so re-syncing (any settings change) never resets it.
+pub(crate) fn set_parked(map: &mut HashMap<String, std::time::Instant>, id: &str, parked: bool) -> bool {
+    if !parked {
+        return map.remove(id).is_some();
     }
+    let is_new = !map.contains_key(id);
+    map.entry(id.to_string()).or_insert_with(std::time::Instant::now);
+    is_new
+}
+
+pub(crate) fn mark_parked(app: &AppHandle, id: &str, parked: bool) {
+    let Some(state) = app.try_state::<ParkedFloats>() else { return };
+    let changed = set_parked(&mut state.0.lock().unwrap_or_else(|e| e.into_inner()), id, parked);
+    // A new parking is asked for when its page boots; an ended one has to be told.
+    if changed && !parked {
+        let _ = app.emit_to(flabel(id).as_str(), "parked-changed", ());
+        let _ = app.emit_to(folder_label(id).as_str(), "parked-changed", ());
+    }
+}
+
+// Arrow-key moves waiting for their Moved event, per label. No mouse button is down for them, so
+// without the note a move off a screen that is gone would be taken for Windows moving the window.
+pub(super) static NUDGED: Mutex<Vec<(String, std::time::Instant)>> = Mutex::new(Vec::new());
+
+// A step against a screen edge brings no Moved event, and its note must not pass a later move off
+// as made by hand.
+const NUDGE_NOTE: std::time::Duration = std::time::Duration::from_secs(1);
+
+pub(crate) fn note_nudge(notes: &mut Vec<(String, std::time::Instant)>, label: &str, now: std::time::Instant) {
+    notes.retain(|(l, _)| l != label);
+    notes.push((label.to_string(), now));
+}
+
+// Whether the label's Moved event is an announced arrow-key move; the note is used up.
+pub(crate) fn take_nudge(notes: &mut Vec<(String, std::time::Instant)>, label: &str, now: std::time::Instant) -> bool {
+    let Some(i) = notes.iter().position(|(l, _)| l == label) else { return false };
+    let (_, noted) = notes.remove(i);
+    now.saturating_duration_since(noted) <= NUDGE_NOTE
+}
+
+// Announces an arrow-key move, unless the window already sits at the target.
+pub(crate) fn announce_nudge(label: &str, cur: Option<Rect>, to: (f64, f64)) {
+    if cur.is_some_and(|c| (c.x.round(), c.y.round()) == (to.0.round(), to.1.round())) {
+        return;
+    }
+    note_nudge(&mut NUDGED.lock().unwrap_or_else(|e| e.into_inner()), label, std::time::Instant::now());
+}
+
+pub(crate) fn nudged_by_hand(label: &str) -> bool {
+    take_nudge(&mut NUDGED.lock().unwrap_or_else(|e| e.into_inner()), label, std::time::Instant::now())
 }
 
 // Whether a pill/folder is parked right now: floating.js/folder.js ask this

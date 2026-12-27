@@ -639,7 +639,7 @@ function showCopied(notice) {
   pill.classList.add("copied");
   clearTimeout(copiedTimer);
   copiedTimer = setTimeout(() => pill.classList.remove("copied"), COPIED_MS);
-  if (copyPrefs.copySoundOn) playCopySound(copyPrefs.copySoundVolume);
+  if (!notice && copyPrefs.copySoundOn) playCopySound(copyPrefs.copySoundVolume);
 }
 
 // ---- Right-click menu ----
@@ -684,8 +684,9 @@ function placeMenu(box, mw, mh) {
   const { px, py, side } = menuState;
   document.body.classList.remove("menu-below", "menu-above", "menu-right", "menu-left");
   document.body.classList.add("menu-open", "menu-" + side);
-  // offX/offY = the pill's offset inside the window, so the pill can be put back exactly on
-  // close (even after the window was dragged).
+  // offX/offY = the pill's offset inside the window, shiftX/shiftY = how far the screen edge
+  // pushed the window from where it was asked: together they put the pill back exactly on close
+  // (even after the window was dragged).
   let x = px, y = py, w, h, offX = 0, offY = 0;
   if (side === "below" || side === "above") {
     w = Math.max(box.w, mw);
@@ -700,10 +701,31 @@ function placeMenu(box, mw, mh) {
     y = py - offY;
     if (side === "left") { offX = MENU_GAP + mw; x = px - offX; }
   }
-  menuState.offX = offX;
-  menuState.offY = offY;
+  const st = menuState;
+  Object.assign(st, { offX, offY, shiftX: 0, shiftY: 0 });
   confineResizeToPill(offX, offY, box.w, box.h);
-  invoke("set_float_bounds", { id: promptId, x, y, width: w, height: h, clamp: true, appMove: true }).catch(() => {});
+  const placed = invoke("set_float_bounds", { id: promptId, x, y, width: w, height: h, clamp: true, appMove: true })
+    .then((at) => {
+      if (!at || st.placed !== placed) return; // a newer placement counts
+      st.shiftX = x - at[0];
+      st.shiftY = y - at[1];
+    })
+    .catch(() => {});
+  st.placed = placed;
+}
+
+// Where the pill belongs while the menu is open, read from the window as it is now (it may have
+// been dragged). None when the window does not answer.
+async function pillSpot(st) {
+  await st?.placed; // the edge shift comes with the backend's answer
+  try {
+    const p = await appWin.outerPosition();
+    const d = window.devicePixelRatio || 1;
+    return {
+      x: p.x / d + (st ? st.offX + st.shiftX : 0),
+      y: p.y / d + (st ? st.offY + st.shiftY : 0),
+    };
+  } catch { return null; }
 }
 
 async function openMenu() {
@@ -750,13 +772,7 @@ async function closeMenu() {
   // dragged while the menu was open). Shrink first, with the pill still locked, so it never
   // stretches to the larger box.
   const box = pillBox();
-  let x = st ? st.px : 0, y = st ? st.py : 0;
-  try {
-    const p = await appWin.outerPosition();
-    const d = window.devicePixelRatio || 1;
-    x = p.x / d + (st ? st.offX : 0);
-    y = p.y / d + (st ? st.offY : 0);
-  } catch {}
+  const { x, y } = (await pillSpot(st)) || { x: st ? st.px : 0, y: st ? st.py : 0 };
   await invoke("set_float_bounds", { id: promptId, x, y, width: box.w, height: box.h, appMove: true }).catch(() => {});
   document.body.classList.remove("menu-open", "menu-below", "menu-above", "menu-right", "menu-left");
   resetResizeOverlay();
@@ -799,9 +815,11 @@ for (const btn of menu.querySelectorAll("[data-scale]")) {
     markSelectedSize(menu, scale);
     updateCaptionScale();
     await invoke("set_float_scale", { id: promptId, scale, resize: false }).catch(() => {});
-    // closeMenu (Escape) may have run while the scale was being stored and already restored the
-    // window.
-    if (!menuOpen) return;
+    const st = menuState;
+    const spot = st && await pillSpot(st);
+    // closeMenu (Escape) may have run while we awaited and already restored the window.
+    if (!menuOpen || !st || menuState !== st) return;
+    if (spot) { st.px = spot.x; st.py = spot.y; }
     const box = pillBox();
     lockPillBox(box.w, box.h);
     placeMenu(box, menu.offsetWidth, menu.offsetHeight);
@@ -1189,6 +1207,9 @@ listen("settings-changed", () => {
   armRelock(); // the lock timeout may just have been shortened
   refreshParkedBadge(invoke, promptId, parkedBadge);
 });
+
+// Dragging a parked pill ends the parking; the backend says so.
+listen("parked-changed", () => refreshParkedBadge(invoke, promptId, parkedBadge));
 
 // Moving onto a monitor with a different DPI can leave a stale frame:
 // re-apply the size so the window repaints at the new scale factor.

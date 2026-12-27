@@ -391,7 +391,7 @@ function flash(id, notice) {
       if (ok && notice) ok.textContent = TXT.copied;
     }, COPIED_MS));
   }
-  if (copyPrefs.copySoundOn) playCopySound(copyPrefs.copySoundVolume);
+  if (!notice && copyPrefs.copySoundOn) playCopySound(copyPrefs.copySoundVolume);
   const live = document.getElementById("live");
   live.textContent = "";
   live.textContent = notice || TXT.copied;
@@ -807,11 +807,9 @@ document.getElementById("mm-edit").addEventListener("click", async () => {
 document.getElementById("mm-out").addEventListener("click", async () => {
   const id = memberMenu.dataset.id;
   memberMenu.classList.add("hidden");
-  const box = iconEl.getBoundingClientRect();
-  const sx = window.screenX + box.left + box.width / 2;
-  const sy = window.screenY + box.bottom + FOLDER_BOX * state.scale;
   await closePopover();
-  invoke("remove_folder_member", { folderId, id, x: sx, y: sy }).catch(() => {});
+  // The backend places it under the folder: page screen coordinates are not one space across screens.
+  invoke("remove_folder_member", { folderId, id, below: true }).catch(() => {});
 });
 
 // ---- backend events ----
@@ -847,6 +845,9 @@ listen("rotation-changed", (e) => {
   const el = gridEl.querySelector(`.folder-member[data-id="${CSS.escape(id)}"] .rotate-badge`);
   if (el) el.textContent = rotateBadgeLabel(rotateInfo.get(id));
 });
+
+// Dragging a parked folder ends the parking; the backend says so.
+listen("parked-changed", () => refreshParkedBadge(invoke, folderId, parkedBadge));
 
 // Moving onto a monitor with a different DPI invalidates the physical box the
 // expansion was computed from; recompute it (or re-assert the collapsed icon).
