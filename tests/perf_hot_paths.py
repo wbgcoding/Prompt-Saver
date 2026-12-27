@@ -39,6 +39,7 @@ import json
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -692,8 +693,10 @@ def main():
         return report(rows, all_errors, calib)
     browser = find_browser()
     if not browser:
-        print("SKIP: no Chromium browser found for UI timings")
-        return report(rows, all_errors, calib)
+        missing_on_ci = bool(os.environ.get("CI"))
+        print("FAIL: no Chromium browser found on a CI runner" if missing_on_ci
+              else "SKIP: no Chromium browser found for UI timings")
+        return report(rows, all_errors, calib) or int(missing_on_ci)
 
     tmp_root = Path(tempfile.mkdtemp(prefix="ps-perf-"))
     try:
@@ -748,9 +751,14 @@ def main():
     return report(rows, all_errors, calib)
 
 
+# Beyond this the scaled targets say nothing about the app any more.
+MAX_LOAD_FACTOR = 5.0
+
+
 def load_factor(calib):
-    """How much slower the slowest calibration sample ran than on an idle machine (>= 1)."""
-    return max(1.0, max(calib) / CALIB_REF_MS) if calib else 1.0
+    """How much slower the calibration ran than on an idle machine (>= 1): the median sample, so a
+    single stall does not loosen every target."""
+    return max(1.0, statistics.median(calib) / CALIB_REF_MS) if calib else 1.0
 
 
 def report(rows, all_errors, calib):
@@ -759,6 +767,9 @@ def report(rows, all_errors, calib):
 
     failed = len(all_errors)
     factor = load_factor(calib)
+    if factor > MAX_LOAD_FACTOR:
+        print(f"FAIL: the machine is too busy to time anything (x{factor:.1f}), repeat on a quieter one")
+        failed += 1
     if calib:
         print(f"machine load factor x{factor:.2f} (calibration {min(calib):.1f}-{max(calib):.1f} ms "
               f"against {CALIB_REF_MS} ms idle); every target below is scaled by it")

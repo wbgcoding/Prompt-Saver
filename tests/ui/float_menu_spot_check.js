@@ -80,6 +80,7 @@ const at = (m, want, text) => {
   }
 };
 
+const finished = require("../finish_guard.js")();
 (async () => {
   const cases = [
     ["left edge", [MAIN], [10, 300]],
@@ -146,9 +147,10 @@ const at = (m, want, text) => {
   if (!m.isOpen()) problems.push("the menu no longer opens after a close");
   await m.close();
 
+  finished();
   if (problems.length) {
     console.error("float_menu_spot_check: FAILED\n  " + problems.join("\n  "));
     process.exit(1);
   }
   console.log("float_menu_spot_check: ok");
-})();
+})().catch((e) => { console.error(e); process.exit(1); });

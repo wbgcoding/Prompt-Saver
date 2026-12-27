@@ -29,7 +29,7 @@ const finished = require("../finish_guard.js")();
     if (sent.at(-1) !== expected) problems.push(`${label}: last state ${sent.at(-1)}, expected ${expected}`);
     if (thrown !== fail) problems.push(`${label}: the error must reach the caller unchanged`);
   }
-  if (problems.length) console.error(problems.join("\n"));
+  console.log(problems.length ? problems.map((p) => `FAIL ${p}`).join("\n") : "busy state check: ok");
   finished();
   process.exit(problems.length ? 1 : 0);
 })();

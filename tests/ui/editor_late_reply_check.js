@@ -207,7 +207,9 @@ later(async () => {
   }
 });
 
+const finished = require("../finish_guard.js")();
 Promise.all(pending).then(() => {
+  finished();
   problems.forEach((p) => console.error("FAIL " + p));
   console.log(problems.length ? `${problems.length} problem(s)` : "editor late reply check: clean");
   process.exit(problems.length ? 1 : 0);

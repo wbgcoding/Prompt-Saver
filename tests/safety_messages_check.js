@@ -47,6 +47,7 @@ async function adoption(kept) {
   return shown;
 }
 
+const finished = require("./finish_guard.js")();
 (async () => {
   assert((await restoreQuestion(() => { throw new Error("busy"); })).includes("backupRestoreUnchecked"));
   assert(!(await restoreQuestion(() => ({ unreadable: 0 }))).includes("backupRestoreUnchecked"));
@@ -56,5 +57,6 @@ async function adoption(kept) {
   assert(left.dialogs.length === 1 && left.dialogs[0].includes("takeoverFilesKept") && left.dialogs[0].includes("C:\\old"));
   const whole = await adoption(null);
   assert(whole.dialogs.length === 0 && whole.toasts === 1);
+  finished();
   console.log("safety messages ok");
 })().catch((e) => { console.error(e); process.exit(1); });
