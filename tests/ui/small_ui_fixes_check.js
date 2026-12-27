@@ -257,6 +257,36 @@ later(async () => {
   }
 });
 
+// windowChrome.js lightbox: zooming out with the button still held ends the drag, and the click
+// that follows leaves the viewer open.
+later(async () => {
+  const src = read("windowChrome.js");
+  const code = "let lbScale = 1, lbX = 0, lbY = 0, lbDrag = null;\n"
+    + ["export function lbMedia", "export function lbApply", "export function lbToLocal", "export function wireLightbox"]
+      .map((m) => extractBlock(src, m).replace(/export /g, "")).join("\n")
+    + "\n;globalThis.wire = wireLightbox; globalThis.state = () => ({ lbScale, lbX, lbY });";
+  const handlers = {};
+  let closed = 0;
+  const media = { style: {}, classList: { contains: () => false }, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const stage = { classList: { toggle() {}, add() {}, remove() {} }, addEventListener: (t, f) => { handlers[t] = f; }, closest: () => null };
+  const els = { "lightbox-img": media, "lightbox-stage": stage, "lightbox-close": { addEventListener() {} } };
+  const sandbox = run(code, { $: (id) => els[id], closeLightbox() { closed++; } });
+  sandbox.wire();
+  const at = (x) => ({ target: stage, clientX: x, clientY: 30, pointerId: 1, preventDefault() {} });
+  handlers.wheel({ ...at(40), deltaY: -1 });
+  handlers.pointerdown(at(40));
+  handlers.wheel({ ...at(40), deltaY: 1 });
+  handlers.pointermove(at(90));
+  const st = sandbox.state();
+  check(st.lbScale === 1 && st.lbX === 0 && st.lbY === 0, `the drag ends at 100 %, got ${st.lbScale} ${st.lbX} ${st.lbY}`);
+  handlers.pointerup(at(90));
+  handlers.click(at(90));
+  check(closed === 0, "the click that ends a drag keeps the viewer open");
+  handlers.pointerdown(at(5));
+  handlers.click(at(5));
+  check(closed === 1, "a plain backdrop click still closes it");
+});
+
 // hotkeys.js prettyAccel: named keys and Alt follow the UI language.
 later(async () => {
   const src = read("hotkeys.js");
