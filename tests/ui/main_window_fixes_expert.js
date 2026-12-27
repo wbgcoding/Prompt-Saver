@@ -265,7 +265,7 @@ section(() => {
 // 36. A backup hit from settings search opens the dialog through the shared path and waits for every panel.
 section(() => {
   const open = extractBlock(read("backups.js"), "export function openBackups(");
-  check(/renderStoragePanel/.test(open) && /renderRetentionPanel/.test(open) && /renderBackupPanel/.test(open) && /Promise\.all/.test(open), "openBackups returns the render of all three panels");
+  check(/renderStoragePanel/.test(open) && /remeasuredRetentionPanel/.test(open) && /renderBackupPanel/.test(open) && /Promise\.all/.test(open), "openBackups returns the render of all three panels");
   const search = extractBlock(read("settingsSearch.js"), "export async function openSettingsDirectoryEntry(");
   check(/await openBackups\(\)/.test(search) && !/renderBackupPanel/.test(search), "settings search uses the shared backup open path");
 });
