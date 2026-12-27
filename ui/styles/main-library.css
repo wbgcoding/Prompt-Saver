@@ -119,6 +119,8 @@
   font-size: 0.89285714rem;
   flex: 0 0 auto;
 }
+.prompts-locked-banner { flex-wrap: wrap; justify-content: space-between; }
+.prompts-locked-banner > span { flex: 1 1 260px; }
 /* The demo-mode marker: an accent bar across the top, deliberately louder
    and more permanent-looking than the other banners here, since its entire
    job is to be impossible to miss while working in the sample library.

@@ -287,7 +287,7 @@ pub(crate) async fn import_prompts(app: AppHandle, state: State<'_, Db>, path: S
     // reached disk: an appended tail is trivial to roll back exactly. The marks go first, so a
     // restart can never find an imported path without its mark.
     if !save_imported(&app, &mut store, before_len, marks_before) {
-        return Err("save-failed".into());
+        return Err(save_refusal(&store));
     }
     let settings = store.settings.clone();
     drop(store);

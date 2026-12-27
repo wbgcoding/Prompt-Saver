@@ -26,6 +26,7 @@
 
 ### Fixed
 
+- **Unreadable prompts**: if some prompts cannot be read, a banner now says so and leads to the backups, saving and exporting name that reason, and a failed settings write is tried again instead of being lost.
 - **Help and tooltips**: the texts on backups, the introduction, the Markdown preview, the statistics, the shortcut display and the copy history now say what really happens, and the expert menu names the switch for the library button in the top bar.
 - **Keyboard shortcuts**: with the prompt shortcuts switched off, their combinations are free for the app's own shortcuts and your prompts still save; holding a combination saves it once, and pressing the quick launcher shortcut twice in a row no longer brings the launcher back after you closed it.
 - **Show the introduction again** closes the settings first, so its hints point at controls you can see, and a button that is switched off gets no hint.

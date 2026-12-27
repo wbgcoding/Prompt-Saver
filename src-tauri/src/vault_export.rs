@@ -71,6 +71,7 @@ pub(crate) fn stored_backup_password(store: &Store) -> Option<String> {
 pub(crate) async fn export_all(app: AppHandle, state: State<'_, Db>) -> Result<usize, String> {
     let (json, count, password) = {
         let mut store = lock(&state);
+        export_guard(&store)?;
         // The export itself takes the live block, so it is right either way: but
         // an export is also the moment the store on disk should agree with it.
         merge_pending_float_pos(&mut store.settings);

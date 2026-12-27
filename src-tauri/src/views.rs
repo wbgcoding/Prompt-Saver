@@ -457,7 +457,7 @@ pub(crate) fn rename_tag_in_store(
     let prompts_changed = rename_tag_in(&mut store.prompts, old_key, new);
     if prompts_changed && !save_prompts_fn(store) {
         restore_tags(store, original_tags);
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     // The archive tag is known by name (ui_texts["archiveTag"]): renaming it has to move that
     // name too, or every archived entry would stop counting as archived.
@@ -531,7 +531,7 @@ pub(crate) fn delete_tag_in_store(
     let prompts_changed = remove_tag_from(&mut store.prompts, key);
     if prompts_changed && !save_prompts_fn(store) {
         restore_tags(store, original_tags);
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     if !save_settings_fn(&store.settings) {
         // The prompts without the tag are already on disk: put them back there too.
@@ -660,7 +660,7 @@ pub(crate) fn remap_colors(app: AppHandle, state: State<Db>, pairs: Vec<(String,
     };
     if prompts_changed && !save_prompts(&app, &store) {
         restore_prompt_colors(&mut store);
-        return Err("save-failed".into());
+        return Err(save_refusal(&store));
     }
     let original_view_colors: Vec<(String, String)> = store
         .settings

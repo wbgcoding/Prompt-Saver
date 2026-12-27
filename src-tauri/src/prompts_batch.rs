@@ -24,7 +24,7 @@ pub(crate) fn set_favorite(app: AppHandle, state: State<Db>, id: String, favorit
         }
     };
     if !ok {
-        return Err("save-failed".into());
+        return Err(save_refusal(&store));
     }
     rebuild_tray(&app); // The favourites section follows the stars
     Ok(())
@@ -121,7 +121,7 @@ pub(crate) fn delete_prompt_core(store: &mut Store, id: &str, now: u64, save: im
                 store.prompts.insert(at, p);
             }
             store.settings = original_settings;
-            return Err("save-failed".into());
+            return Err(save_refusal(store));
         }
     }
     Ok(moved.is_some())
@@ -188,7 +188,7 @@ pub(crate) fn delete_batch_core(store: &mut Store, ids: &[String], now: u64, sav
         store.trash.drain(0..moved.len());
         store.prompts.extend(moved);
         store.settings = original_settings;
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     Ok(true)
 }
@@ -249,7 +249,7 @@ pub(crate) async fn batch_prompts(
                         p.favorite = was;
                     }
                 }
-                return Err("save-failed".into());
+                return Err(save_refusal(&store));
             }
         }
         "color" => {
@@ -271,7 +271,7 @@ pub(crate) async fn batch_prompts(
                         p.color = was;
                     }
                 }
-                return Err("save-failed".into());
+                return Err(save_refusal(&store));
             }
         }
         "addView" | "removeView" => {
@@ -323,7 +323,7 @@ pub(crate) async fn batch_prompts(
                         p.tags = tags;
                     }
                 }
-                return Err("save-failed".into());
+                return Err(save_refusal(&store));
             }
         }
         _ => return Err("bad-action".into()),

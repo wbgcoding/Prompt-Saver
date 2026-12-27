@@ -16,6 +16,7 @@ import { bindLibrary, dropFromLibSelection, hideLibrary, isArchived, libSelected
 import { closeTagManager, wireTags } from "./tags.js";
 import { bindJournal } from "./journal.js";
 import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, holdThemeForEditor, wireTheme } from "./theme.js";
+import { openBackups } from "./backups.js";
 import { applySettingsCore, applySettingsUi, bindSettingsPanel, closeImportMenu, hideSettings, offerTakeover, runExportAll } from "./settingsPanel.js";
 import { bindHotkeys } from "./hotkeys.js";
 import { bindAbout } from "./about.js";
@@ -332,6 +333,7 @@ function bind() {
   // reloaded the library from disk: drop the read-only banner (the grid itself refetches on the
   // store-synced event sent along).
   listen("data-dir-lock-changed", () => refreshDataDirLock());
+  $("prompts-locked-open").addEventListener("click", () => openBackups());
   // The disk problem went away and a later write of that kind reached the database again: the
   // banner and the settings notice come straight back down (the dialog itself still stays
   // told-once for the session).

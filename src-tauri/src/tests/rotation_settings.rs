@@ -1095,3 +1095,12 @@ fn a_folder_edit_keeps_the_members_cells_in_views_other_than_the_folders() {
     assert_eq!(settings.views[1].layouts[&kb].get("p1"), Some(&[2, 0]), "the other view keeps its tile");
     assert_eq!(settings.views[1].layouts[&kb].get("p2"), Some(&[3, 0]));
 }
+
+#[test]
+fn a_failed_immediate_write_is_owed_without_an_earlier_mark() {
+    let delay = SettingsDelay::new(0);
+    delay.settle_immediate(SettingsWrite::Failed);
+    assert!(delay.owed(), "the failed write is retried and flushed at exit");
+    assert!(!delay.due(), "the retry waits out its backoff");
+    assert!(delay.take(true), "an exit does not wait");
+}

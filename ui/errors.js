@@ -56,6 +56,8 @@ export const ERROR_MSG_KEYS = {
   "unsaved-changes": "errUpdateUnsaved",
   "ffmpeg-busy": "ffmpegDownloadBusy",
   "save-failed": "persistFailed",
+  "prompts-locked": "errPromptsLocked",
+  "export-prompts-locked": "errExportPromptsLocked",
   "refused: that path belongs to the program files": "errExportProgramFile",
   "corrupt backup": "errCorruptBackup",
   "backup-not-picked": "errBackupNotPicked",

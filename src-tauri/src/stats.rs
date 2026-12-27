@@ -596,6 +596,7 @@ pub(crate) async fn export_stats(app: AppHandle, state: State<'_, Db>, format: S
     let daily = db_conn(&app).map(|c| db_daily_copies(&c, 14, local_utc_offset_secs())).unwrap_or_default();
     let (entries, tools) = {
         let store = lock(&state);
+        export_guard(&store)?;
         let entries = stats_export_entries(&store);
         // Every tool, not just the dashboard's top-N: the export holds everything, the dashboard
         // only the top slice.

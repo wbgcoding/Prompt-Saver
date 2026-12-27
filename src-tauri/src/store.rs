@@ -49,6 +49,8 @@ pub(crate) use upgrade::*;
 mod load;
 pub(crate) use load::*;
 
+pub(crate) use load::{prompts_lock_status, __cmd__prompts_lock_status, __tauri_command_name_prompts_lock_status};
+
 #[path = "store_rowkey.rs"]
 mod rowkey;
 pub(crate) use rowkey::*;
