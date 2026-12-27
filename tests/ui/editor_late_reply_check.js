@@ -116,7 +116,7 @@ later(async () => {
       },
       syncModalImageUi() {}, commitTagInput() {}, editorLocked: () => false, rotationUiOn: () => false, rotationActive: () => false,
       hasEmptyVarToken: () => false, rotateState: new Map(), prompts: [], closeModal() { sb.modalState = null; },
-      patchPromptTile: () => true, renderGrid: async () => {}, pollMissingFiles() {},
+      patchPromptTile: () => true, renderGrid: async () => {}, pollMissingFiles() {}, writeState: (write) => write(),
       libraryEl: { classList: { contains: () => true } }, flag: () => false, maybeShowSimilarHint() {},
     };
     run(src, sb);
@@ -154,6 +154,56 @@ later(async () => {
     });
     try { sb.openModal({ mode: "create" }); } catch (e) { if (e.message !== "enough") throw e; }
     check(stopped === want, `editor opened with dictation ${state} in ${own ? "its text field" : "another field"}: ${stopped} stop(s)`);
+  }
+});
+
+// A save and the favorite star write what the grid shows, so a state answer still on its way is
+// dropped. The password question stays outside of the write.
+function writes() {
+  const box = { open: 0 };
+  box.writeState = async (write) => { box.open++; try { return await write(); } finally { box.open--; } };
+  return box;
+}
+
+later(async () => {
+  const src = read("editorSave.js").replace(/^import .*$/gm, "").replace(/^export /gm, "");
+  for (const [what, errors, want] of [
+    ["a locked vault", ["secret-locked"], "update_prompt:1,password:0,update_prompt:1"],
+    ["a text changed elsewhere, kept", ["edit-conflict"], "update_prompt:1,get_prompt:0,update_prompt:1,update_prompt:1"],
+  ]) {
+    const box = writes(), seen = [];
+    const sb = run(src, {
+      modalState: { id: "1", base: {} }, writeState: box.writeState, flag: () => true, t: (k) => k, errToast() {}, failToast() {},
+      confirmDialog: async () => "alt",
+      ensureSecretVaultUnlocked: async () => { seen.push(`password:${box.open}`); return true; },
+      invoke: async (cmd) => {
+        seen.push(`${cmd}:${box.open}`);
+        if (cmd === "update_prompt" && errors.length) throw errors.shift();
+        return { id: "1", text: "theirs" };
+      },
+    });
+    await sb.saveEdit({ name: "n" });
+    check(seen.join() === want, `save with ${what}: ${seen.join()}, expected ${want}`);
+  }
+});
+
+later(async () => {
+  const src = extractBlock(read("libraryBatch.js"), "export async function toggleFavoritePrompt(").replace("export ", "");
+  for (const fail of [false, true]) {
+    const box = writes(), patched = [];
+    let during = 0;
+    const p = { id: "1", favorite: false, text: "old" };
+    const sb = run(src, {
+      prompts: [p], writeState: box.writeState, errToast() {}, patchPromptTile: (x) => patched.push(x),
+      libraryEl: { classList: { contains: () => true } }, glideLibrary() {},
+      // A fetch replaces the list while the star is being saved.
+      invoke: async () => { during = box.open; sb.prompts = [{ id: "1", favorite: false, text: "new" }]; if (fail) throw "save-failed"; },
+    });
+    await sb.toggleFavoritePrompt(p);
+    const now = sb.prompts[0];
+    check(during === 1, `favorite is saved as a write (open writes: ${during})`);
+    check(now.favorite === !fail && now.text === "new" && patched[0] === now,
+      `favorite${fail ? " refused" : ""}, list replaced meanwhile: star ${now.favorite}, patched "${patched[0]?.text}"`);
   }
 });
 

@@ -53,6 +53,8 @@ function sandbox(status) {
   };
   sb.renderLibrary = () => {};
   sb.closeGlobalSearch = () => {};
+  sb.$ = () => ({ childElementCount: 0 }); // no copy history drawn
+  sb.hideTileTip = () => {};
   sb.shown = false; // confidential text in the editor or the compare view
   sb.locks = 0;
   sb.confidentialOnShow = () => sb.shown;
@@ -62,8 +64,12 @@ function sandbox(status) {
   sb.varTokens = () => [];
   sb.errToast = () => {};
   vm.createContext(sb);
-  vm.runInContext("let vaultRelockTimer = 0; let vaultRelockAt = 0; let vaultRelockAsking = false;", sb);
+  sb.stateWrites = 0; // no write under way unless a case runs the real writeState
+  sb.writesStarted = 0;
+  sb.writesSettled = () => null;
+  vm.runInContext("let vaultRelockTimer = 0; let vaultRelockAt = 0; let vaultRelockAsking = false; let vaultRelocking = false;", sb);
   vm.runInContext(extractBlock("async function armVaultRelock() {"), sb);
+  vm.runInContext(extractBlock("async function relockViews("), sb);
   vm.runInContext(extractBlock("async function readyForCopy(p, beforeAsk) {"), sb);
   vm.runInContext(extractBlock("async function copyResolved("), sb);
   // The placeholder, formatted and hotkey copies share the same re-check through this.
@@ -131,6 +137,49 @@ const finished = require("./finish_guard.js")();
     sb.shown = true;
     await sb.armVaultRelock();
     check("already locked: the open view is locked at once", sb.locks, 1);
+  }
+  // The key ran out before a timer was armed: the decrypted text goes from the list as well.
+  {
+    const sb = sandbox({ unlocked: false, configured: true, remaining_secs: null });
+    await sb.armVaultRelock();
+    check("expired on arming: refetched", sb.renders, 1);
+    check("expired on arming: the locked shape is back", sb.prompts[0].locked, true);
+    // A fetch that brings nothing new is not asked for over and over.
+    const stuck = sandbox({ unlocked: false, configured: true, remaining_secs: null });
+    stuck.renderGrid = async () => { stuck.renders++; stuck.armVaultRelock(); };
+    await stuck.armVaultRelock();
+    await new Promise((r) => setTimeout(r, 0));
+    check("expired on arming, failed fetch: one try", stuck.renders, 1);
+  }
+  // A write under way when the timeout runs out holds the fetch back: nothing is drawn from the
+  // unlocked list meanwhile.
+  {
+    const sb = sandbox({ unlocked: true, configured: true, remaining_secs: 5 });
+    const plain = sb.prompts;
+    const answer = sb.invoke;
+    sb.invoke = async (cmd) => cmd === "get_state"
+      ? { prompts: sb.status.unlocked ? plain : plain.map((p) => ({ ...p, locked: true, text: "" })), settings: {} }
+      : answer(cmd);
+    sb.assignPrompts = (p) => { sb.prompts = p; };
+    sb.assignSettings = () => {};
+    sb.settings = {};
+    sb.updateExamplesBanner = async () => {};
+    const drawn = [];
+    sb.libraryEl = { classList: { contains: () => false } };
+    sb.renderLibrary = () => drawn.push(sb.prompts[0].text);
+    const from = src.indexOf("let renderGridSeq = 0;");
+    const code = src.slice(from, src.indexOf("  armVaultRelock();\n  const view = activeView();", from)).replace(/export /g, "") + "}";
+    vm.runInContext(code, sb);
+    await sb.armVaultRelock();
+    let finishWrite;
+    const write = sb.writeState(() => new Promise((r) => { finishWrite = r; }));
+    sb.status = { unlocked: false, configured: true, remaining_secs: null };
+    const fired = live(sb)[0].fn();
+    await new Promise((r) => setTimeout(r, 0));
+    check("relock during a write: nothing drawn yet", drawn, []);
+    finishWrite();
+    await Promise.all([write, fired]);
+    check("relock during a write: drawn from the locked shape", drawn, [""]);
   }
   // Nothing decrypted shown, "until quit" and a locked vault arm nothing.
   {

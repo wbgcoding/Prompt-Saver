@@ -10,6 +10,7 @@ import { syncBannerStack } from "./expertMenuLive.js";
 import { buildSwatches } from "./editor.js";
 import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
 import { buildFolderTile, foldersOfView, saveFolder } from "./gridFolders.js";
+import { renderJournal } from "./journal.js";
 import { tagKey } from "./tags.js";
 import { closeGlobalSearch } from "./globalSearch.js";
 import { redrawKbFocus } from "./copyFlow.js";
@@ -219,28 +220,57 @@ function gridMemberIds(view) {
 let vaultRelockTimer = 0;
 let vaultRelockAt = 0;
 let vaultRelockAsking = false;
+let vaultRelocking = false; // its own render must not arm or relock a second time
 export async function armVaultRelock() {
-  if (vaultRelockAsking || !(prompts.some((p) => p.secret && !p.locked) || confidentialOnShow())) return;
+  if (vaultRelocking || vaultRelockAsking || !(prompts.some((p) => p.secret && !p.locked) || confidentialOnShow())) return;
   vaultRelockAsking = true; // claimed while the status call is in flight
   let st = null;
   try { st = await invoke("secret_vault_status"); } catch (_) { /* no timer; copies still re-check */ }
   vaultRelockAsking = false;
-  if (st && !st.unlocked) { lockOpenViews(); return; } // it ran out before anything was armed
+  if (st && !st.unlocked) { // it ran out before anything was armed
+    if (prompts.some((p) => p.secret && !p.locked)) return relockViews(true);
+    lockOpenViews();
+    return;
+  }
   if (!st || st.remaining_secs == null) return;
   const at = Date.now() + (st.remaining_secs + 1) * 1000;
   if (vaultRelockTimer && vaultRelockAt <= at) return;
   clearTimeout(vaultRelockTimer);
   vaultRelockAt = at;
-  vaultRelockTimer = setTimeout(async () => {
+  vaultRelockTimer = setTimeout(() => { vaultRelockTimer = 0; return relockViews(false); }, at - Date.now());
+}
+
+// Takes confidential text off the page once the key is gone and draws the prompts again.
+async function relockViews(ranOut) {
+  if (vaultRelocking) return;
+  vaultRelocking = true;
+  let expired = ranOut;
+  try {
+    clearTimeout(vaultRelockTimer);
     vaultRelockTimer = 0;
     closeGlobalSearch(); // its hits show the text that was just locked
-    // A use since the arming may have extended the key: the open views stay while it lives.
-    const now = await invoke("secret_vault_status").catch(() => null);
-    // No seconds at all means no timeout any more, not an expired one.
-    if (!now?.unlocked || now.remaining_secs === 0) lockOpenViews();
-    await renderGrid().catch(() => {});
+    if (!expired) {
+      // A use since the arming may have extended the key: the open views stay while it lives.
+      // No seconds at all means no timeout any more, not an expired one.
+      const now = await invoke("secret_vault_status").catch(() => null);
+      expired = !now?.unlocked || now.remaining_secs === 0;
+    }
+    if (expired) lockOpenViews();
+    // A write holds fetched prompts back: nothing is drawn until they arrived without one.
+    let seen;
+    do {
+      await writesSettled();
+      seen = writesStarted;
+      await renderGrid().catch(() => {});
+    } while (stateWrites || seen !== writesStarted);
     if (!libraryEl.classList.contains("hidden")) renderLibrary();
-  }, at - Date.now());
+    // A drawn copy history is rebuilt too, on screen or behind the other tab.
+    if ($("journal-body").childElementCount) renderJournal();
+    hideTileTip(); // one raised from an old row meanwhile
+  } finally {
+    vaultRelocking = false;
+  }
+  if (!expired) armVaultRelock();
 }
 
 // A fetching render takes a number before its await: an answer that is no longer the newest
@@ -250,6 +280,9 @@ let renderGridNewest = Promise.resolve();
 let renderGridFetches = 0; // still under way
 let renderGridOwed = false; // a fetch was cut short and no later one has brought its prompts yet
 let stateWrites = 0; // changes made here that the backend has not answered yet
+let writesStarted = 0;
+const writeWaiters = [];
+const writesSettled = () => (stateWrites ? new Promise((resolve) => writeWaiters.push(resolve)) : null);
 
 // A get_state answer still on its way predates a change made here: it must not be laid over it.
 // What it was bringing is fetched again.
@@ -263,12 +296,16 @@ function cutFetches() {
 export async function writeState(write) {
   cutFetches();
   stateWrites++;
+  writesStarted++;
   try {
     return await write();
   } finally {
     stateWrites--;
     cutFetches(); // a fetch may have started meanwhile
-    if (!stateWrites && renderGridOwed) renderGrid().catch(() => {});
+    if (!stateWrites) {
+      if (renderGridOwed) renderGrid().catch(() => {});
+      writeWaiters.splice(0).forEach((resolve) => resolve());
+    }
   }
 }
 
@@ -1063,21 +1100,22 @@ export function bindViews() {
     if (viewDeleting) return;
     viewDeleting = true;
     try {
+      const id = viewModalId; // another view's dialog may be open once the delete answers
       // Snapshot before the delete call: `settings` is replaced only once it resolves, so the
       // pre-delete view is still in the current list.
-      const deleted = settings.views.find((v) => v.id === viewModalId);
-      const wasActive = settings.active_view === viewModalId;
+      const deleted = settings.views.find((v) => v.id === id);
+      const wasActive = settings.active_view === id;
       const prevActive = settings.active_view;
       // The delete drops the view's grid folders with it, so the undo needs its own copy.
-      const folders = (settings.tile_folders || []).filter((f) => f.view_id === viewModalId);
+      const folders = (settings.tile_folders || []).filter((f) => f.view_id === id);
       const order = settings.views.map((v) => v.id);
       try {
-        assignSettings(await writeState(() => invoke("delete_view", { id: viewModalId })));
+        assignSettings(await writeState(() => invoke("delete_view", { id })));
       } catch (err) {
         errToast(err);
         return;
       }
-      closeViewModal();
+      if (viewModalId === id) closeViewModal();
       renderViews();
       await renderGrid(true);
       if (deleted) {

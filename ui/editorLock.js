@@ -1,6 +1,6 @@
 // The editor and the compare view under the vault: once it locks, their confidential text leaves
 // the page, and a copy taken from them reaches the clipboard only as a private one.
-import { $, closeColorPop, errToast, invoke, modal, modalState, t } from "./core.js";
+import { $, closeColorPop, errToast, invoke, modal, modalState, prompts, t } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { copyTextChecked } from "./floatShared.js";
 import { stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
@@ -16,6 +16,10 @@ import { focusModalText, updateLenCounter } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
 import { renderRotateUi } from "./editorRotate.js";
 import { clearHistory, loadHistory } from "./editorHistory.js";
+import { closeTileFolderPop, folderById, folderMembers, tileFolderPopId } from "./gridFolders.js";
+import { closeCtx } from "./gridMenus.js";
+import { hasImage } from "./tiles.js";
+import { closeLightbox } from "./windowChrome.js";
 
 // The duplicate of a confidential prompt (draftless) shows the revealed text as well.
 const editorConfidential = () => !!modalState && !!(modalState.secret || modalState.draftless);
@@ -25,15 +29,27 @@ export const editorLocked = () => !!modalState?.covered;
 // Whether confidential text is readable in one of the two right now.
 export const confidentialOnShow = () => (editorConfidential() && !editorLocked()) || compareConfidential();
 
+// Pictures of confidential prompts outside the editor: an open grid folder with its member menu,
+// and the lightbox over any of them.
+function closeConfidentialPictures() {
+  const folder = tileFolderPopId && folderById(tileFolderPopId);
+  if (folder && folderMembers(folder).some((p) => p.secret)) {
+    closeCtx();
+    closeTileFolderPop();
+  }
+  if (prompts.some((p) => p.secret && (hasImage(p) || p.icon_path))) closeLightbox();
+}
+
 // The vault locked: the compare view closes, and so does an unchanged editor. One with unsaved
 // edits keeps them in memory behind a lock face.
 export function lockOpenViews() {
+  closeConfidentialPictures();
   if (compareConfidential()) closeCompareView();
   if (!editorConfidential() || editorLocked()) return;
   commitTagInput(); // a tag still in the input counts as an edit
   // A dictation still running has a phrase to come, which only a covered editor can keep.
   const dictating = voiceState !== "idle" && voiceTargetEl === modal.text;
-  if (modalState.mode === "edit" && !modalSaving && !dictating && modalSnapshot() === modalInitial) { closeModal(); return; }
+  if (modalState.mode === "edit" && !modalState.gone && !modalSaving && !dictating && modalSnapshot() === modalInitial) { closeModal(); return; }
   coverEditor();
 }
 
@@ -79,7 +95,7 @@ function coverEditor() {
   if (!at || at === document.body || modal.root.contains(at)) $("modal-unlock").focus();
 }
 
-async function unlockEditor() {
+export async function unlockEditor() {
   const session = modalSession;
   if (!(await ensureSecretVaultUnlocked())) return;
   const held = modalState?.covered;

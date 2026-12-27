@@ -95,6 +95,45 @@ async function saveWhileLocking() {
   }
 }
 
+// The prompt was deleted elsewhere and the vault locks under the question "save as a new one".
+async function goneWhileLocking() {
+  for (const opens of [true, false]) {
+    const calls = [];
+    const { sb } = editorWorld({ mode: "edit", secret: true, id: "s", rotateEntries: [] }, {
+      modalSession: 1, filePreviewPending: null, pointAtMissing() {}, rotationUiOn: () => false, hasEmptyVarToken: () => false,
+      editorTexts: () => ["x"], rotationActive: () => false, focusModalText() {}, t: (k) => k, errToast() {}, failToast() {},
+      editorValues: () => ({}), modalSaveBase: {}, HOTKEY_ERRORS: {},
+      saveEdit: async () => null, invoke: async (cmd) => { calls.push(cmd); if (cmd === "add_prompt") throw "stop"; return null; },
+      confirmDialog: async () => { sb.lockOpenViews(); return true; },
+      unlockEditor: async () => { if (opens) { sb.modal.text.value = sb.modalState.covered.text; delete sb.modalState.covered; } },
+      ensureSecretVaultUnlocked: async () => opens,
+    });
+    run(GONE, sb);
+    let thrown = "";
+    await sb.askGone().catch((e) => { thrown = String(e.message || e); });
+    check(!thrown, `deleted elsewhere, locked under the question: ${thrown}`);
+    check(!!sb.modalState && !!sb.modalState.covered === !opens, `deleted elsewhere: the editor is ${sb.modalState ? "in the wrong state" : "gone with its text"}`);
+    check((sb.retried || 0) === (opens ? 1 : 0), `deleted elsewhere: saved again ${sb.retried || 0} time(s)`);
+  }
+}
+// The question's branch of confirmModal, its retry counted.
+const GONE = (() => {
+  const src = read("editorSession.js");
+  const at = src.indexOf('if (!saved && modalState.mode === "edit") {');
+  const body = extractBlock(src.slice(at), 'if (!saved && modalState.mode === "edit") {').replace("await confirmModal()", "globalThis.retried = 1");
+  return "const saved = null, filePath = '', copyImage = false;\nglobalThis.askGone = async () => { " + body + " };";
+})();
+
+// A question that closes over a covered editor hands the focus to Unlock: its opener is hidden.
+function questionOverCover() {
+  const done = read("dialog.js").split("opener?.focus?.();")[1].split("onClosed?.();")[0];
+  for (const [what, shown, active, want] of [["covered", {}, "body", 1], ["covered, opener outside", {}, "opener", 0], ["open", null, "opener", 0], ["open, opener gone", null, "body", 0]]) {
+    let focused = 0;
+    run(done, { $: () => ({ offsetParent: shown, focus: () => { focused++; } }), opener: "opener", document: { activeElement: active } });
+    check(focused === want, `question over an editor, ${what}: Unlock focused ${focused} time(s), expected ${want}`);
+  }
+}
+
 function coverFocus() {
   for (const where of ["editor", "nowhere", "dialog on top"]) {
     let focused = 0;
@@ -153,12 +192,13 @@ function editorWorld(state, extra = {}) {
     confirm: {},
   };
   const sb = run(
-    fns("editorLock.js", "function wipeEditorText(", "function wipeConfidentialEditor(", "function coverEditor(", "function lockOpenViews(")
+    fns("editorLock.js", "function wipeEditorText(", "function wipeConfidentialEditor(", "function coverEditor(", "function closeConfidentialPictures(", "function lockOpenViews(")
       + "\n" + fns("editorSession.js", "function closeModal("),
     {
       modalState: state, modal, modalSaving: false, modalInitial: "same", modalOpener: null, voiceState: "idle", voiceTargetEl: null,
       editorConfidential: () => !!sb.modalState && !!(sb.modalState.secret || sb.modalState.draftless),
       compareConfidential: () => false, editorLocked: () => !!sb.modalState?.covered, modalSnapshot: () => "same",
+      tileFolderPopId: null, prompts: [],
       stopVoice() {}, dropLateVoice() {}, closeColorPop() {}, closeColorDotPop() {}, closeTagSuggest() {}, commitTagInput() {},
       assignMdLastText() {}, updateCaptionPreview() {}, updateLenCounter() {}, clearHistory: () => log.push("history"), setFace() {},
       shrinkTo() {}, tileOnShow() {}, dialogBox() {}, bumpModalSession() {}, disarmDraftAutosave() {}, discardEditorDraft() {}, reportEditorFile() {},
@@ -265,9 +305,59 @@ async function cutAfterCopy() {
   }
 }
 
+// The timeout runs out with the library open: what was drawn while the vault was open is redrawn.
+async function relockRedraw() {
+  for (const drawn of [2, 0]) {
+    const log = [];
+    let fire = null;
+    const sb = run(
+      "var vaultRelockTimer = 0, vaultRelockAt = 0, vaultRelockAsking = false, vaultRelocking = false, stateWrites = 0, writesStarted = 0;\n" +
+        fns("views.js", "async function armVaultRelock(", "async function relockViews("),
+      {
+        prompts: [{ id: "s", secret: true }], confidentialOnShow: () => false, writesSettled: () => null, setTimeout: (f) => { fire = f; return 1; }, clearTimeout() {},
+        invoke: async () => (fire ? { unlocked: false } : { unlocked: true, remaining_secs: 1 }),
+        closeGlobalSearch() {}, lockOpenViews: () => log.push("lock"), renderGrid: async () => log.push("grid"),
+        libraryEl: { classList: { contains: () => false } }, renderLibrary: () => log.push("library"),
+        $: () => ({ childElementCount: drawn }), renderJournal: () => log.push("journal"), hideTileTip: () => log.push("tip"),
+      });
+    await sb.armVaultRelock();
+    await fire();
+    const want = drawn ? "lock,grid,library,journal,tip" : "lock,grid,library,tip";
+    check(log.join() === want, `relock with ${drawn} history rows: ${log.join()}, expected ${want}`);
+  }
+}
+
+// An open grid folder, its member menu and the lightbox go when they can show a confidential picture.
+function lockedPictures() {
+  for (const [what, members, want] of [
+    ["confidential member with a picture", [{ id: "s", secret: true, has_image: true }], "menu,folder,lightbox"],
+    ["confidential member without one", [{ id: "s", secret: true }], "menu,folder"],
+    ["plain members", [{ id: "p", has_image: true }], ""],
+  ]) {
+    const log = [];
+    const sb = run(fns("editorLock.js", "function closeConfidentialPictures(", "function lockOpenViews("), {
+      compareConfidential: () => false, editorConfidential: () => false, editorLocked: () => false,
+      tileFolderPopId: "f", folderById: () => ({ id: "f" }), folderMembers: () => members, prompts: members,
+      hasImage: (p) => !!p.has_image, closeCtx: () => log.push("menu"), closeTileFolderPop: () => log.push("folder"),
+      closeLightbox: () => log.push("lightbox"),
+    });
+    sb.lockOpenViews();
+    check(log.join() === want, `lock with a ${what}: closed "${log.join()}", expected "${want}"`);
+  }
+}
+
+function lockedThumbs() {
+  const sb = run(fns("core.js", "function pruneThumbCache("), {
+    prompts: [{ id: "s", secret: true, locked: true }, { id: "open", secret: true }, { id: "p" }], THUMB_CACHE_MAX: 10,
+  });
+  const cache = new Map([["s", 1], ["open", 1], ["p", 1], ["gone", 1]]);
+  sb.pruneThumbCache(cache);
+  check([...cache.keys()].join() === "open,p", `thumbnails kept after the lock: ${[...cache.keys()].join()}`);
+}
+
 const finished = require("../finish_guard.js")();
 (async () => {
-  for (const part of [compareQuestion, saveWhileLocking, coverFocus, oneUnlockQuestion, closeWipes, dictationWhileLocked, restoreAfterLock, cutAfterCopy]) {
+  for (const part of [compareQuestion, saveWhileLocking, goneWhileLocking, questionOverCover, coverFocus, oneUnlockQuestion, closeWipes, dictationWhileLocked, restoreAfterLock, cutAfterCopy, relockRedraw, lockedPictures, lockedThumbs]) {
     try { await part(); } catch (e) { check(false, `${part.name}: ${e.message || e}`); }
   }
   finished();

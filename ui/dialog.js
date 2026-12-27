@@ -184,6 +184,9 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
       eye.removeEventListener("click", onEye);
       confirmCleanup = null;
       opener?.focus?.();
+      // The editor may have been covered under this dialog, which hides the opener.
+      const unlock = $("modal-unlock");
+      if (unlock?.offsetParent && document.activeElement !== opener) unlock.focus();
       onClosed?.();
       resolve(val);
     };

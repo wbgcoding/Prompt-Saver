@@ -20,6 +20,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Improved
 
+- **Vault timeout**: the copy history now drops the text and pictures of confidential prompts as soon as the vault locks.
+- **Vault timeout**: an open grid folder holding a confidential prompt, and an enlarged picture of one, now close when the vault locks.
 - **Restoring from the command line**: the answer now says how many unreadable entries were left out, and a backup of which no entry opens is refused.
 - **Restoring a backup**: if its content cannot be checked beforehand, the question now says so.
 - **Taking over your library**: if the attachment paths cannot be updated, a message now says that the files still lie in the old folder and that you must keep it.
@@ -48,6 +50,10 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Vault timeout**: the grid no longer keeps confidential text in memory when the timeout had already run out as it was drawn.
+- **Vault timeout**: confidential text also leaves the library and the copy history when a change is still being saved as the vault locks.
+- **Deleting a view** no longer closes the dialog of another view that you opened while the delete was still running.
+- **Favorite star**: a change from folder sync or the command line arriving while you click the star no longer brings back the old star or the old text.
 - **Undo in the video editor**: after changing a value a second time, Undo takes back the edits in the order they were made and no longer locks the earlier ones.
 - **Copy and tile after closing the editor**: an export left running in the background still copies the file to the clipboard or adds the tile, and the main window says how it went. The draft of the edits is gone then, too, instead of being offered again.
 - **Discarded video edits stay discarded**: edits thrown away or already exported no longer come back when the video is opened again.

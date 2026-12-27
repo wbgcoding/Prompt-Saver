@@ -104,14 +104,17 @@ export function fillBatchViews(selId = "lib-batch-view") {
 
 // The one favorite toggle: the library star and the tile menu entry both land here.
 export async function toggleFavoritePrompt(p) {
-  p.favorite = !p.favorite;
+  let favorite = p.favorite = !p.favorite;
   try {
-    await invoke("set_favorite", { id: p.id, favorite: p.favorite });
+    await writeState(() => invoke("set_favorite", { id: p.id, favorite }));
   } catch (err) {
-    p.favorite = !p.favorite; // backend rolled back on a failed save: mirror it locally
+    favorite = p.favorite = !favorite; // backend rolled back on a failed save: mirror it locally
     errToast(err);
   }
-  patchPromptTile(p); // the tile's favorite badge; no tile on this grid, nothing happens
+  // The list may have been fetched anew meanwhile: only the star is set on what is there now.
+  const now = prompts.find((x) => x.id === p.id);
+  if (now) now.favorite = favorite;
+  patchPromptTile(now); // the tile's favorite badge; no tile on this grid, nothing happens
   if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });
 }
 

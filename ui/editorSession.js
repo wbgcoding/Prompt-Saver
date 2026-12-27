@@ -23,7 +23,7 @@ import { updateSecretToggleUi, ensureSecretVaultUnlocked } from "./editorVault.j
 import { setNotesOpen, focusModalText } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
 import { rotationActive, rotationUiOn } from "./editorRotate.js";
-import { confirmDiscardLocked, editorLocked, resetEditorLock, wipeConfidentialEditor } from "./editorLock.js";
+import { confirmDiscardLocked, editorLocked, unlockEditor, resetEditorLock, wipeConfidentialEditor } from "./editorLock.js";
 import { captureSaveBase, editorTexts, editorValues, saveEdit } from "./editorSave.js";
 
 // Whatever had keyboard focus before the editor opened, so closing returns focus there instead
@@ -328,20 +328,25 @@ export async function confirmModal() {
     modalSaving = false;
     modal.confirm.disabled = false;
     // The disabled button could not take the focus the closing question gave back.
-    if (kept) modal.confirm.focus();
+    if (kept) (editorLocked() ? $("modal-unlock") : modal.confirm).focus();
   }
   // The entry vanished while it was open (deleted elsewhere): closing now would
   // lose everything typed, so the dialog stays and offers the text as a new one.
   if (!saved && modalState.mode === "edit") {
+    const state = modalState;
+    // This editor holds the only copy now: a lock covers it instead of closing it.
+    state.gone = true;
     const asNew = await confirmDialog({
       title: t("editGoneTitle"),
       message: t("editGoneMsg"),
       confirmLabel: t("editGoneSaveNew"),
       danger: false,
     });
-    if (!asNew) return;
+    if (!asNew || modalState !== state) return;
     // A confidential text stays confidential, which needs the vault open.
-    if (modalState.secret && !(await ensureSecretVaultUnlocked())) return;
+    if (editorLocked()) await unlockEditor();
+    else if (state.secret && !(await ensureSecretVaultUnlocked())) return;
+    if (modalState !== state || editorLocked()) return;
     modalState.reSecret = !!modalState.secret;
     modalState.mode = filePath ? "file-create" : copyImage ? "image-create" : "create";
     await confirmModal();

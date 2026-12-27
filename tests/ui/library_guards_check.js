@@ -360,6 +360,17 @@ async function checkViewDeleteOnce() {
   check(calls === 1, `two quick clicks on the view delete send one delete_view (got ${calls})`);
   await handler();
   check(calls === 2, "the guard is released: a later delete goes through");
+
+  // The dialog of another view opened while the delete is on its way stays open.
+  let closed = 0, sent = null;
+  sandbox.closeViewModal = () => { closed++; };
+  sandbox.invoke = async (_, args) => { sandbox.viewModalId = "v2"; sent = args.id; return {}; };
+  await handler();
+  check(sent === "v1" && closed === 0, `another view's dialog opened meanwhile: deleted ${sent}, closed ${closed}`);
+  sandbox.viewModalId = "v1";
+  sandbox.invoke = async () => ({});
+  await handler();
+  check(closed === 1, `the dialog of the deleted view closes (closed ${closed})`);
 }
 
 // ---- 155: a busy clipboard in a library copy reaches the user
