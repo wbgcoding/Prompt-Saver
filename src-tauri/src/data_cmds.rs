@@ -359,23 +359,40 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
         let mut landed = false;
         // The installed app may be running in the tray and writing to this store.
         wait_for_closes(CLOSE_WAIT); // the copy replaces data.db, which a connection still closing holds
-        let copied = copy_live_store_files(&src, &dir, &mut landed);
+        // Attachments and recordings first: a copy that fails there leaves this library as it was.
+        let copied = copy_media_subdirs(&src, &dir).and_then(|_| copy_live_store_files(&src, &dir, &mut landed));
+        let swapped = copied.is_ok() || landed;
         // Whatever arrived is the store on disk now, while the one in memory (and its row
         // bookkeeping) still describes the empty one it replaced, so the next save would delete
         // every adopted row as gone. The source in %APPDATA% is untouched either way; reload from
         // what landed, also when the copy failed halfway. The freshly copied database supersedes
         // whatever the empty one wrote, so its write-ahead files must not survive into the new one.
-        if copied.is_ok() || landed {
+        if swapped {
             let _ = fs::remove_file(dir.join("data.db-wal"));
             let _ = fs::remove_file(dir.join("data.db-shm"));
             // Loaded under the guard, so without the sweeps that lock the store again.
             let fresh = load_store_without_sweeps(&app);
             end_session_if_vault_changed(&store.settings, &fresh.settings);
             *store = fresh;
+            // The rows still name the installed app's folders, which its uninstall empties.
+            if let Err(e) = rebase_live_store_media(&app, &mut store, &src, &dir) {
+                append_crash_log(&format!("takeover: attachment paths not updated ({e})"));
+            }
             mirror_minimize_to_tray(&store.settings);
         }
         drop(store);
         crate::search_index::warm_up_in_background(&app);
+        // Also after a partial copy: the adopted prompts are live then, with their hotkeys, tray
+        // entries, floating buttons and saved editor work.
+        if swapped {
+            if let Some(c) = db_conn(&app) {
+                if let Err(e) = rebase_edit_state(&c, &src, &dir) {
+                    append_crash_log(&format!("takeover: saved editor state not updated ({e})"));
+                }
+            }
+            crate::apply_capture_tools_state(&app);
+            crate::store::refresh_after_store_swap(&app);
+        }
         copied?;
         // An adopted store must bring its backup history along too (as set_data_dir does), or the
         // Backup panel shows 0 snapshots.
