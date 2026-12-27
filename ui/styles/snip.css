@@ -43,7 +43,7 @@ html, body {
 }
 .snip-size {
   position: absolute;
-  top: -27px;
+  bottom: calc(100% + 4px);
   left: 0;
   padding: 2px 7px;
   border-radius: 5px;
@@ -52,7 +52,7 @@ html, body {
   font: 0.85714286rem system-ui, sans-serif;
   white-space: nowrap;
 }
-.snip-size.inside { top: 4px; left: 4px; }
+.snip-size.inside { top: 4px; bottom: auto; left: 4px; }
 .snip-hint {
   position: fixed;
   bottom: 26px;
@@ -150,7 +150,8 @@ body.pick { cursor: none; }
    so swatches parked inside it can never be clicked. */
 .pick-history {
   position: fixed;
-  bottom: 74px;
+  /* Above the hint at every text size: its offset, padding and one line. */
+  bottom: calc(26px + 16px + 1.4rem + 12px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;

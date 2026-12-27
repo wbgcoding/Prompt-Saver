@@ -8,6 +8,7 @@
 
 - The backup list folds by month, and an open month starts with its three newest backups, with a button for the rest.
 - **Backups have their own section**: the list moved out of "Troubleshooting" into "Backups", with the number of backups in its title.
+- **Accessibility**: color fields stay visible in Windows contrast mode; with large Windows text the speech model dialog fits, the shortcut list stays readable in a small window, and the media manager and video editor no longer cut off buttons; screen readers get a name for every field, and the small x on a tag is easier to hit.
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
 - **Smooth motion**: menus slide out of their button and back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
@@ -23,6 +24,7 @@
 
 ### Fixed
 
+- **Keyboard shortcuts**: with the prompt shortcuts switched off, their combinations are free for the app's own shortcuts and your prompts still save; holding a combination saves it once, and pressing the quick launcher shortcut twice in a row no longer brings the launcher back after you closed it.
 - **Grid and library stay current**: deleted prompts leave the grid and the selection count, rotating prompts show their new entry count after a sync, and comparing no longer reports success when the other entry is gone.
 - **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.
 - **Backups page**: scrolling or a search hit no longer pushes the settings window up and out of view.

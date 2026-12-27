@@ -246,11 +246,32 @@ pub(crate) fn summon_launcher(app: &AppHandle) {
     open_launcher_window(app, false);
 }
 
+// Counts the requests to open the launcher: a rebuild still waiting for the old window to go gives up
+// once a newer request has been made, or it would open the launcher again after it was closed.
+pub(crate) struct LaunchRequests(AtomicU64);
+
+impl LaunchRequests {
+    pub(crate) const fn new() -> Self {
+        Self(AtomicU64::new(0))
+    }
+
+    pub(crate) fn next(&self) -> u64 {
+        self.0.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    pub(crate) fn is_latest(&self, request: u64) -> bool {
+        self.0.load(Ordering::SeqCst) == request
+    }
+}
+
+static LAUNCHER_REQUESTS: LaunchRequests = LaunchRequests::new();
+
 // The launcher window, shared by the hotkey and the tray filter row. `deferred` builds it
 // hidden without taking focus: the tray keeps the typist's field until the launcher page has
 // loaded and calls launcher_ready, since keystrokes sent earlier are lost. A launcher that
 // never reports in is revealed after LAUNCHER_REVEAL_FALLBACK anyway.
 pub(crate) fn open_launcher_window(app: &AppHandle, deferred: bool) {
+    let request = LAUNCHER_REQUESTS.next();
     crate::rec_bar::rec_hid_forget(LAUNCHER_WIN_LABEL);
     if let Some(win) = app.get_webview_window(LAUNCHER_WIN_LABEL) {
         let _ = win.close();
@@ -260,12 +281,14 @@ pub(crate) fn open_launcher_window(app: &AppHandle, deferred: bool) {
         let app2 = app.clone();
         tauri::async_runtime::spawn(async move {
             for _ in 0..50 {
-                if app2.get_webview_window(LAUNCHER_WIN_LABEL).is_none() {
+                if !LAUNCHER_REQUESTS.is_latest(request) || app2.get_webview_window(LAUNCHER_WIN_LABEL).is_none() {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
-            build_launcher_window(&app2, deferred);
+            if LAUNCHER_REQUESTS.is_latest(request) {
+                build_launcher_window(&app2, deferred);
+            }
         });
         return;
     }
@@ -363,9 +386,40 @@ pub(crate) fn third_party_notices() -> &'static str {
 // The window's minimum logical size at a webview zoom factor: the 680x460 floor grown by the
 // factor keeps that many CSS pixels visible, capped to the monitor.
 pub(crate) fn zoom_min_size(factor: f64, cap: (u32, u32)) -> (u32, u32) {
-    let min_w = ((MAIN_WIN_MIN_W as f64 * factor).round() as u32).min(cap.0);
-    let min_h = ((MAIN_WIN_MIN_H as f64 * factor).round() as u32).min(cap.1);
+    scaled_min_size((MAIN_WIN_MIN_W, MAIN_WIN_MIN_H), factor, cap)
+}
+
+// The same rule for any window's minimum.
+pub(crate) fn scaled_min_size(base: (u32, u32), factor: f64, cap: (u32, u32)) -> (u32, u32) {
+    let min_w = ((base.0 as f64 * factor).round() as u32).min(cap.0);
+    let min_h = ((base.1 as f64 * factor).round() as u32).min(cap.1);
     (min_w, min_h)
+}
+
+// The minimum of a window without an interface zoom of its own: it grows with the Windows text
+// size only.
+pub(crate) fn text_min_size(base: (u32, u32), monitor: Option<tauri::window::Monitor>) -> (u32, u32) {
+    scaled_min_size(base, composed_zoom(1.0, current_text_scale()), monitor_cap(monitor))
+}
+
+// Sets that minimum on an open window and grows the window when it is below it.
+pub(crate) fn hold_text_min_size(win: &tauri::WebviewWindow, base: (u32, u32)) {
+    let monitor = win.current_monitor().ok().flatten().or_else(|| win.primary_monitor().ok().flatten());
+    set_min_and_grow(win, text_min_size(base, monitor));
+}
+
+fn set_min_and_grow(win: &tauri::WebviewWindow, (min_w, min_h): (u32, u32)) {
+    let _ = win.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
+    if let Ok(size) = win.outer_size() {
+        let scale = win.scale_factor().unwrap_or(1.0);
+        // Round like scaled_min_size, not truncate: a size right at the new minimum could otherwise
+        // read 1px under it and shave the other, already fine dimension too.
+        let cur_w = (size.width as f64 / scale).round() as u32;
+        let cur_h = (size.height as f64 / scale).round() as u32;
+        if cur_w < min_w || cur_h < min_h {
+            let _ = win.set_size(tauri::LogicalSize::new(cur_w.max(min_w), cur_h.max(min_h)));
+        }
+    }
 }
 
 // The zoom a screen can hold: past it the page would show fewer CSS pixels than the smallest
@@ -417,18 +471,7 @@ fn apply_ui_zoom(app: &AppHandle, factor: f64) -> Result<(), String> {
         // the header and composer stay reachable (the fixed OS minimum shows fewer CSS pixels as
         // zoom climbs). Capped against the monitor the window is on now, falling back to primary.
         let cap = monitor_cap(win.current_monitor().ok().flatten().or_else(|| win.primary_monitor().ok().flatten()));
-        let (min_w, min_h) = zoom_min_size(composed_zoom(f, current_text_scale()), cap);
-        let _ = win.set_min_size(Some(tauri::LogicalSize::new(min_w, min_h)));
-        if let Ok(size) = win.outer_size() {
-            let scale = win.scale_factor().unwrap_or(1.0);
-            // Round like zoom_min_size, not truncate: a size right at the new minimum could otherwise
-            // read 1px under it and shave the other, already fine dimension too.
-            let cur_w = (size.width as f64 / scale).round() as u32;
-            let cur_h = (size.height as f64 / scale).round() as u32;
-            if cur_w < min_w || cur_h < min_h {
-                let _ = win.set_size(tauri::LogicalSize::new(cur_w.max(min_w), cur_h.max(min_h)));
-            }
-        }
+        set_min_and_grow(&win, zoom_min_size(composed_zoom(f, current_text_scale()), cap));
     }
     Ok(())
 }

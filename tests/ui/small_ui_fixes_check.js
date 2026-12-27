@@ -258,6 +258,11 @@ later(async () => {
   log.commits.length = 0;
   await press("Delete");
   check(log.commits.length === 1 && log.commits[0] === "", "a bare Delete still clears");
+  log.commits.length = 0;
+  const held = { ctrlKey: true, altKey: true };
+  await press("k", held);
+  await press("k", { ...held, repeat: true });
+  check(log.commits.length === 1, `a held combination is saved once, got ${log.commits.length}`);
 });
 
 // folder.js openPopover: the grid is drawn once the popover is visible, so the name fitting can measure it.

@@ -370,10 +370,11 @@ export function themeVarRow(key, fallback, defaults = {}) {
   swatch.type = "button";
   swatch.className = "theme-swatch";
   swatch.title = t("colorCustom");
-  swatch.setAttribute("aria-label", t("colorCustom"));
+  swatch.setAttribute("aria-label", `${t("colorCustom")}: ${name.textContent}`);
   const hex = document.createElement("input");
   hex.type = "text";
   hex.className = "modal-input theme-hex";
+  hex.setAttribute("aria-label", name.textContent);
   hex.maxLength = 7;
   hex.spellcheck = false;
   const reset = document.createElement("button");

@@ -401,3 +401,46 @@ fn the_layout_names_only_parseable_keys() {
         assert_eq!(label.chars().count(), 1);
     }
 }
+
+// Switched off, the prompt shortcuts are neither registered nor listed, so they hold no keys.
+#[test]
+fn switched_off_prompt_hotkeys_block_no_keys() {
+    let mut s = Settings { hotkey: "Ctrl+Alt+Q".to_string(), ..Settings::default() };
+    let mut prompts = sample_prompts();
+    prompts[0].hotkey = "Ctrl+Alt+K".into();
+    let sc = parse_accel("Ctrl+Alt+K").unwrap();
+    assert!(hotkey_in_use(&s, &prompts, None, sc));
+    assert!(slot_key_taken(&s, &prompts, HotkeySlot::App, sc));
+    s.ui_flags.insert("promptHotkeys".to_string(), false);
+    assert!(!hotkey_in_use(&s, &prompts, None, sc));
+    assert!(!slot_key_taken(&s, &prompts, HotkeySlot::App, sc));
+}
+
+// The app may have taken a prompt's keys while the field was hidden: the prompt still saves and keeps
+// them, and once switched on again only the app shortcut is registered.
+#[test]
+fn a_prompt_keeps_its_combination_while_prompt_hotkeys_are_off() {
+    let mut s = Settings { hotkey: "Ctrl+Alt+K".to_string(), ..Settings::default() };
+    let mut prompts = sample_prompts();
+    prompts[0].hotkey = "Ctrl+Alt+K".into();
+    let others: Vec<&Prompt> = Vec::new();
+    assert_eq!(prompt_hotkey("Ctrl+Alt+K", &s, &others), Err("hotkey-taken".into()));
+    s.ui_flags.insert("promptHotkeys".to_string(), false);
+    assert_eq!(prompt_hotkey("Ctrl+Alt+K", &s, &others), Ok("Ctrl+Alt+K".to_string()));
+    let others: Vec<&Prompt> = prompts.iter().collect();
+    assert_eq!(prompt_hotkey("Ctrl+Alt+K", &s, &others), Ok("Ctrl+Alt+K".to_string()));
+    assert_eq!(prompt_hotkey("Ctrl+C", &s, &others), Err(HK_SYSTEM.into()), "the shape is still checked");
+    let plan = hotkey_plan(&s.hotkey, None, None, None, &prompts, true);
+    let keys = parse_accel("Ctrl+Alt+K").unwrap();
+    let held: Vec<bool> = plan.iter().filter(|(sc, _)| *sc == keys).map(|(_, o)| matches!(o, HotkeyOwner::App)).collect();
+    assert_eq!(held, vec![true]);
+}
+
+#[test]
+fn only_the_newest_launcher_request_builds_the_window() {
+    let requests = LaunchRequests::new();
+    let first = requests.next();
+    assert!(requests.is_latest(first));
+    let second = requests.next();
+    assert!(!requests.is_latest(first) && requests.is_latest(second));
+}

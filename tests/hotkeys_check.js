@@ -159,6 +159,8 @@ async function main() {
     ctx.off = [off];
     check("with " + off + " off its combination is free", H.hotkeyOwner(combo), null);
   }
+  ctx.off = ["promptHotkeys"];
+  check("with prompt hotkeys off a stored combination is free", H.hotkeyOwner("Ctrl+1", null, "app"), null);
   ctx.off = [];
   ctx.settings = {};
   check("an unset global hotkey owns nothing", H.hotkeyOwner("Alt+V"), null);

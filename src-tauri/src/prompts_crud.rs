@@ -154,10 +154,7 @@ pub(crate) async fn add_prompt(
         let hotkey = hotkey.unwrap_or_default();
         // The conflict list is only read for a non-empty binding; walking every prompt for none is wasted.
         let others: Vec<&Prompt> = if hotkey.trim().is_empty() { Vec::new() } else { store.prompts.iter().collect() };
-        let rec_stop_hk = active_rec_hotkey(&store.settings.rec_stop_hotkey, "recStopHotkey", &store.settings.ui_flags);
-        let rec_pause_hk = active_rec_hotkey(&store.settings.rec_pause_hotkey, "recPauseHotkey", &store.settings.ui_flags);
-        let voice_hk = active_voice_hotkey(&store.settings.voice_hotkey, &store.settings.ui_flags);
-        let hotkey = sanitize_hotkey(&hotkey, &store.settings.hotkey, voice_hk, rec_stop_hk, rec_pause_hk, &others)?;
+        let hotkey = prompt_hotkey(&hotkey, &store.settings, &others)?;
         let hotkey_paste = if hotkey.is_empty() {
             String::new() // no binding, no action to remember for it
         } else {
@@ -526,10 +523,7 @@ pub(crate) async fn update_prompt(
         let hotkey = match hotkey {
             Some(raw) => {
                 let others: Vec<&Prompt> = if raw.trim().is_empty() { Vec::new() } else { store.prompts.iter().filter(|p| p.id != id).collect() };
-                let rec_stop_hk = active_rec_hotkey(&store.settings.rec_stop_hotkey, "recStopHotkey", &store.settings.ui_flags);
-                let rec_pause_hk = active_rec_hotkey(&store.settings.rec_pause_hotkey, "recPauseHotkey", &store.settings.ui_flags);
-                let voice_hk = active_voice_hotkey(&store.settings.voice_hotkey, &store.settings.ui_flags);
-                Some(sanitize_hotkey(&raw, &store.settings.hotkey, voice_hk, rec_stop_hk, rec_pause_hk, &others)?)
+                Some(prompt_hotkey(&raw, &store.settings, &others)?)
             }
             None => None,
         };
