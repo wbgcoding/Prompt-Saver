@@ -177,8 +177,16 @@
 /* About dialog: logo, name, version, copyright, all centered like a splash,
    then a full-width column of ghost link buttons above a single primary
    Close. Wide enough that the longest locale never wraps a button label. */
-.modal.about-box { max-width: min(32.8571429rem, 92vw); }
-.modal.about-box.licenses-open { width: min(45.7142857rem, 92vw); max-width: min(45.7142857rem, 92vw); }
+.modal.about-box {
+  max-width: min(32.8571429rem, 92vw);
+  transition: transform var(--motion-panel) var(--ease-out), width var(--motion-panel) var(--ease-move), max-width var(--motion-panel) var(--ease-move);
+}
+/* Wide at once, so the list unrolls in its final width; only the way back glides. */
+.modal.about-box.licenses-open {
+  width: min(45.7142857rem, 92vw);
+  max-width: min(45.7142857rem, 92vw);
+  transition-property: transform;
+}
 .about-body { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .about-logo { width: 64px; height: 64px; }
 .about-name { font-size: 1.14285714rem; font-weight: 700; }

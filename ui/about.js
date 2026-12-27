@@ -388,9 +388,15 @@ export function bindAbout() {
     const body = $("about-licenses-body");
     const open = body.classList.contains("hidden");
     $("about-licenses").setAttribute("aria-expanded", String(open));
-    aboutEl.querySelector(".about-box").classList.toggle("licenses-open", open);
-    unroll(body, open);
-    if (!open) return;
+    const box = aboutEl.querySelector(".about-box");
+    if (open) box.classList.add("licenses-open");
+    const folded = unroll(body, open);
+    if (!open) {
+      // Narrower only once the list is rolled up: its text would wrap anew on the way.
+      await folded;
+      if (body.classList.contains("hidden")) box.classList.remove("licenses-open");
+      return;
+    }
     try {
       if (!thirdPartyCache) {
         thirdPartyCache = JSON.parse(await invoke("third_party_notices"));

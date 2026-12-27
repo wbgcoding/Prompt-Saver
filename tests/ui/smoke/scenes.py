@@ -154,6 +154,46 @@ MENUS = r"""
     say(turn() === 'none', 'the gear does not turn back: ' + turn());
 """
 
+LICENSES = r"""
+    await bootReady();
+    const say = (ok, text) => { if (!ok) errs.push('scn05: ' + text); };
+    document.getElementById('gear').click();
+    document.getElementById('about-btn').click();
+    await sleep(300);
+    const head = document.getElementById('about-licenses');
+    const list = document.getElementById('about-licenses-body');
+    const box = list.closest('.about-box');
+    // Virtual time gives no frames: every movement is brought to its end, and told so, by hand.
+    const settle = () => {
+      const all = document.getAnimations();
+      all.forEach((a) => a.finish()); // all of them first: finishing a cancelled one would revive it
+      all.forEach((a) => a.onfinish?.());
+    };
+    const restsAt = async (done) => { for (let i = 0; i < 60 && !done(); i++) { settle(); await sleep(50); } return done(); };
+    const still = () => !box.getAnimations({ subtree: true }).length;
+    const shown = () => getComputedStyle(list).display !== 'none';
+    settle();
+    const narrow = box.offsetWidth;
+    head.click();
+    const wide = box.offsetWidth;
+    say(wide > narrow, 'the dialog is not wide at once as the list opens: ' + narrow + ' to ' + wide);
+    await sleep(20);
+    say(await restsAt(still), 'the opening list never comes to rest');
+    head.click();
+    await sleep(20);
+    say(shown(), 'the list is gone before it rolled up');
+    say(box.offsetWidth === wide, 'the dialog narrows to ' + box.offsetWidth + ' of ' + wide + ' while the list still shows');
+    say(await restsAt(() => !shown() && box.offsetWidth === narrow), 'the closed list leaves the dialog at ' + box.offsetWidth + ' instead of ' + narrow);
+    head.click();
+    await sleep(20);
+    say(await restsAt(still), 'the list opened again never comes to rest');
+    head.click();
+    await sleep(20);
+    head.click();
+    await sleep(20);
+    say(await restsAt(still) && shown() && box.offsetWidth === wide, 'a list opened again on its way does not stay wide: ' + box.offsetWidth);
+"""
+
 
 def run(browser, tmp):
     ar_probe = make_ar_probe(browser, tmp)
@@ -163,5 +203,7 @@ def run(browser, tmp):
                        "index", "1000x780", "", TRAY, motion=True)
     failed += ar_probe("scn04", "menus unroll out of their control and roll back in, the gear turns with the settings",
                        "index", "1000x780", "", MENUS, motion=True)
+    failed += ar_probe("scn05", "the About dialog keeps its width until the license list has rolled up",
+                       "index", "1000x780", "", LICENSES, motion=True)
     return failed + ar_probe("scn02", "large movements: with reduced motion the result is simply there",
                              "index", "1000x780", "", BODY % ("false", "scn02"))
