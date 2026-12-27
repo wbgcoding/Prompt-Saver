@@ -117,7 +117,7 @@ fn an_undecided_result_and_its_parts_are_marked_at_quit_and_session_end() {
 #[test]
 fn the_file_the_open_editor_holds_is_protected_until_it_reports_none() {
     let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let held = std::env::temp_dir().join("ps-editor-held.mp4");
+    let held = std::env::temp_dir().join(format!("ps-editor-held-{}.mp4", std::process::id()));
     set_editor_recording(Some(held.to_string_lossy().to_string()));
     assert!(protected_take_paths().contains(&held) && protected_take_paths().contains(&held.with_extension("mic.wav")));
     set_editor_recording(None);
