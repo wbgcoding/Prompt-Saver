@@ -21,6 +21,12 @@ pub(crate) fn is_shot_stem(s: &str) -> bool {
     s.starts_with("Screenshot-") && s.len() <= 200 && !s.chars().any(|c| c.is_control() || "\\/:*?\"<>|".contains(c)) && !s.ends_with('.') && !s.ends_with(' ')
 }
 
+// Whether another name can help: the name is taken, or a directory holds it (PermissionDenied).
+// A folder that refuses new files, or any other error, stays so for every name.
+pub(crate) fn try_next_shot_name(kind: std::io::ErrorKind, is_dir: bool) -> bool {
+    kind == std::io::ErrorKind::AlreadyExists || (kind == std::io::ErrorKind::PermissionDenied && is_dir)
+}
+
 pub(crate) fn save_screenshot(bytes: &[u8], dir: &std::path::Path, stem: &str, ext: &str) -> String {
     use std::io::Write;
     let _ = fs::create_dir_all(dir);
@@ -38,9 +44,7 @@ pub(crate) fn save_screenshot(bytes: &[u8], dir: &std::path::Path, stem: &str, e
                     String::new()
                 };
             }
-            // Taken, or a directory of that name (PermissionDenied): try the next suffix. Any
-            // other error (missing or unwritable folder) will not change with another name.
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::AlreadyExists | std::io::ErrorKind::PermissionDenied) => continue,
+            Err(e) if try_next_shot_name(e.kind(), path.is_dir()) => continue,
             Err(_) => return String::new(),
         }
     }

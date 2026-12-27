@@ -170,6 +170,15 @@ fn own_screenshot_gate_only_passes_our_files_in_a_save_folder() {
     let _ = fs::remove_dir_all(&nested);
 }
 
+#[test]
+fn a_refusing_folder_ends_the_name_search() {
+    use std::io::ErrorKind::{AlreadyExists, NotFound, PermissionDenied};
+    assert!(try_next_shot_name(AlreadyExists, false));
+    assert!(try_next_shot_name(PermissionDenied, true), "a directory of that name");
+    assert!(!try_next_shot_name(PermissionDenied, false), "no file may be created here");
+    assert!(!try_next_shot_name(NotFound, false));
+}
+
 // ---- a saved file's bytes match the extension it was saved under ----
 
 #[test]
