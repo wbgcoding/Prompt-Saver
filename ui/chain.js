@@ -99,6 +99,13 @@ export function refreshChainUi() {
   renderChainOverview();
 }
 
+// Which confidential steps are locked right now; the strip is redrawn when that changes.
+const lockedSteps = () => chainSel.filter((id) => {
+  const p = prompts.find((x) => x.id === id);
+  return p ? !!p.locked : chainSecret.has(id);
+});
+let drawnLocked = "";
+
 // The chain overview strip: one row per picked step, in pick order, with the
 // placeholders it needs and the reserved names it fills, from chainVarReport()
 // (ui/chainvars.js).
@@ -108,6 +115,8 @@ export function renderChainOverview() {
   bar.classList.toggle("hidden", !(chainMode && chainSel.length > 0));
   if (!(chainMode && chainSel.length > 0)) { bar.innerHTML = ""; return; }
   const report = chainVarReport(chainSel.map((id) => chainRaw.get(id) ?? (prompts.find((x) => x.id === id) || {}).text ?? ""));
+  const locked = new Set(lockedSteps());
+  drawnLocked = [...locked].join();
   bar.innerHTML = "";
   const head = document.createElement("div");
   head.className = "chain-ov-head";
@@ -159,10 +168,14 @@ export function renderChainOverview() {
         badges.append(b);
       }
     };
-    addBadges("chainNeeds", info.needs, "chain-ov-needs");
-    addBadges("chainFills", info.fills, "chain-ov-fills");
+    // Placeholder names come out of the text: a locked confidential step does not show them.
+    const hidden = locked.has(id);
+    if (!hidden) {
+      addBadges("chainNeeds", info.needs, "chain-ov-needs");
+      addBadges("chainFills", info.fills, "chain-ov-fills");
+    }
     row.append(badges);
-    if (info.missing.length) {
+    if (info.missing.length && !hidden) {
       const miss = document.createElement("span");
       miss.className = "chain-ov-missing-note";
       miss.textContent = `${t("chainMissing")} ${info.missing.join(", ")}`;
@@ -218,7 +231,10 @@ export function pruneChain(gone = []) {
   for (const p of prompts) if (p.secret && chainSel.includes(p.id)) chainSecret.add(p.id);
   const known = new Set(prompts.map((p) => p.id));
   const left = chainSel.filter((id) => !gone.includes(id) && (known.has(id) || chainSecret.has(id)));
-  if (left.length === chainSel.length) return;
+  if (left.length === chainSel.length) {
+    if (lockedSteps().join() !== drawnLocked) renderChainOverview();
+    return;
+  }
   const deletedHere = chainSel.some((id) => gone.includes(id));
   for (const id of chainSel) {
     if (!left.includes(id)) { chainTexts.delete(id); chainRaw.delete(id); chainSecret.delete(id); }

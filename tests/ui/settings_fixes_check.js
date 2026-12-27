@@ -229,7 +229,7 @@ later(async () => {
     .map((m) => extractBlock(core, m).replace(/^export /, "")).join("\n") + ";globalThis.go = noticeToast;";
   const shown = [], timers = [], listeners = new Set();
   const document = { hidden: true, addEventListener: (_, f) => listeners.add(f), removeEventListener: (_, f) => listeners.delete(f) };
-  const sb = run(code, { document, hiddenNotices: [], toast: (m) => shown.push(m), TOAST_NOTICE_MS: 1, setTimeout: (f) => timers.push(f) });
+  const sb = run(code, { document, hiddenNotices: [], noticeBusy: false, windowUp: true, toast: (m) => shown.push(m), TOAST_NOTICE_MS: 1, setTimeout: (f) => timers.push(f) });
   const flip = (hidden) => { document.hidden = hidden; [...listeners].forEach((f) => f()); };
   sb.go("one");
   sb.go("two");

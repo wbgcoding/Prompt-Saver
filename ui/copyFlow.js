@@ -1,6 +1,6 @@
 // Copying a prompt: usage log, variable paste, keyboard focus ring and
 // close-on-copy.
-import { $, ctxEl, errToast, flag, gridEl, invoke, KB_FOCUS_FADE_MS, optFlag, prompts, val } from "./core.js";
+import { $, ctxEl, errToast, flag, gridEl, invoke, KB_FOCUS_FADE_MS, optFlag, prompts, t, toast, val } from "./core.js";
 import { COOLDOWN_MS } from "./copyDefaults.js";
 import { copyTextChecked, playCopySound } from "./floatShared.js";
 import { dialogTokens, peekRotatedText, resolveVars, varsWindowPending } from "./promptVars.js";
@@ -83,14 +83,20 @@ export async function peekResolveCommit(p, copyFn, opts) {
 // paste option on); a plain click copies and nothing else, exactly like a prompt
 // without variables.
 export let varsPasteRequested = false;
-// The prompt whose fill-in window is the pending one: only a press on that same prompt is
-// the second half of a double click; another prompt starts its own question.
+// The prompt whose fill-in window was opened here: only a press on that same prompt is the second
+// half of a double click; another prompt, or a window a hotkey or the tray opened, does not take it.
 let varsPendingId = null;
+// The tile answers a copy. One without a tile in the open view (copied from the library, say) gets
+// the plain notice, unless the user is working in another program.
+function tellCopied(el) {
+  if (el) showCopied(el);
+  else if (globalThis.document?.hasFocus()) toast(t("copied"));
+}
 export async function copyTextWithVars(p, el, paste = false) {
   // The placeholder window is already up for an earlier press of this prompt: this one is the
   // second half of a double click. It must not start another question, it only
   // upgrades the pending copy to a paste.
-  if (varsWindowPending && (!varsPendingId || varsPendingId === p.id)) { varsPasteRequested = true; return; }
+  if (varsWindowPending && varsPendingId === p.id) { varsPasteRequested = true; return; }
   varsPasteRequested = false;
   varsPendingId = p.id;
   let pasteAfter = paste;
@@ -110,7 +116,7 @@ export async function copyTextWithVars(p, el, paste = false) {
     if (varsPendingId === p.id) varsPendingId = null;
   }
   if (ok) {
-    showCopied(el);
+    tellCopied(el);
     recordCopy(p.id);
     if (pasteAfter) await autoPasteNow(el);
     maybeCloseOnCopy();
@@ -243,7 +249,7 @@ export async function activateTile(id, paste = flag("autoPaste"), from = null, b
   if (dialogTokens(p, await peekRotatedText(p)).length) {
     await copyTextWithVars(p, el, paste);
   } else if (await copyResolved(p, null, beforeAsk)) {
-    if (el) showCopied(el);
+    tellCopied(el);
     recordCopy(id);
     if (paste) await autoPasteNow(el);
     maybeCloseOnCopy();
@@ -282,6 +288,7 @@ export async function copyOutsideApp(p, paste) {
   if (ok) {
     recordCopy(p.id);
     if (paste) await autoPasteNow(null);
+    maybeCloseOnCopy();
   }
 }
 // Expert opt: hide the window to the tray right after a prompt copy.

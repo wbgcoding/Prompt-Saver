@@ -52,13 +52,15 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
   bumpModalSession();
   dropLateVoice(modal.text);
   // The new prompt takes over the field, which no longer accepts the running session's phrases.
-  if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
+  // A dictation into the composer whose text this dialog takes over ends here as well.
+  if (voiceState !== "idle" && (voiceTargetEl === modal.text || (fromComposer && voiceTargetEl === inputEl))) stopVoice();
   modalOpener = document.activeElement;
   assignVarsRevealed(false);
   assignModalState({
     mode, id, color, image, showImage, copyImage, filePath, pdfPage, iconPath, tags: [...tags], hotkey, hotkeyPaste, targetCell,
-    // Only a dialog that took its text from the composer empties the composer on save.
-    fromComposer,
+    // Only a dialog that took its text from the composer empties the composer on save, and only
+    // while the composer still holds that text: a last dictated phrase may have come in since.
+    fromComposer, composerText: fromComposer ? inputEl.value : "",
     // What the editor opened with. Save compares against it and only sends an image field when the
     // picture really changed, so a save can never clear a stored image just by not having it to hand.
     imageOpened: image,
@@ -242,6 +244,12 @@ function pointAtMissing(focusField) {
   else failToast(t("saveNeedsNameText"));
 }
 
+// With several texts the single text field is hidden: the first entry takes the focus.
+function focusEditorText(rotating) {
+  if (rotating) modal.rotateEntries.querySelector(".rotate-entry-input")?.focus();
+  else focusModalText();
+}
+
 export async function confirmModal() {
   if (!modalState || modalSaving || editorLocked()) return;
   // Saving ends a dictation session targeting this dialog's text field (one of the five stop
@@ -284,10 +292,10 @@ export async function confirmModal() {
       const text = rotationActive() ? (editorTexts().map((s) => s.trim()).find(Boolean) || "") : modal.text.value.trim();
       // Nothing to save yet: keep the dialog (and everything else typed into it)
       // and point at the missing text, like a missing name does.
-      if (!text) { pointAtMissing(() => { if (!rotating) focusModalText(); }); return; }
+      if (!text) { pointAtMissing(() => focusEditorText(rotating)); return; }
       // A recreated confidential entry is sealed by the backend before its first write.
       saved = await invoke("add_prompt", { name, text, color, image, showImage, copyImage, filePath, pdfPage, iconPath, caption, captionSize, font, fontSize, favorite, tags, notes, hotkey, hotkeyPaste, variants, rotateMode, rotateAuto, secret: modalState.reSecret ? true : undefined });
-      if (modalState.fromComposer) {
+      if (modalState.fromComposer && inputEl.value === modalState.composerText) {
         inputEl.value = "";
         autoGrow(inputEl);
         saveBtn.disabled = true;
@@ -299,7 +307,7 @@ export async function confirmModal() {
     } else {
       // Clearing the text is not a save; a prompt that was already empty stays editable.
       if (!values.text.trim() && !(copyImage || filePath) && (modalState.textOpened || "").trim()) {
-        pointAtMissing(() => { if (!rotating) focusModalText(); });
+        pointAtMissing(() => focusEditorText(rotating));
         return;
       }
       saved = await saveEdit(values);
@@ -318,9 +326,12 @@ export async function confirmModal() {
     else if (errStr === "save-failed") failToast(t("persistFailed"));
     else errToast(err);
     // A binding the backend refused was never stored, so the field must not keep
-    // showing it: drop it and name the reason where it was captured.
+    // showing it: the stored one comes back (none for a new prompt) and the reason is named where
+    // it was captured.
     if (HOTKEY_ERRORS[errStr] && hotkey) {
-      setPromptHotkey("");
+      const stored = modalState.mode === "edit" ? modalState.base : null;
+      modalState.hotkeyPaste = stored?.hotkeyPaste || "";
+      setPromptHotkey(stored?.hotkey && stored.hotkey !== hotkey ? stored.hotkey : "");
       showHotkeyError(hotkeyMessage(errStr));
     }
     return;
