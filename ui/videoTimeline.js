@@ -3,7 +3,9 @@ import { noteFfmpeg } from "./videoExport.js";
 import { markedRange } from "./videoOverlays.js";
 import { $, MAX_TRACK_PX, THUMB_PX, VE, WAVE_BUCKET_MAX, ZOOM_MAX_PX_PER_S, ZOOM_MIN_PX_PER_S, clamp, convertFileSrc, fmtTime, frameOf, invoke, t, withShortcut } from "./videoCore.js";
 import { opOf, opsOf, overlayName } from "./videoOps.js";
-import { tick } from "./videoPlayback.js";
+// Nothing is taken from it here; it keeps the order in which these modules, which import each
+// other in a circle, are run.
+import "./videoPlayback.js";
 
 // ---------------------------------------------------------------- timeline maths
 

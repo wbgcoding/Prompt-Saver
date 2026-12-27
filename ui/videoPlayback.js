@@ -105,7 +105,12 @@ export function togglePlay() {
     // Play again from the start of the kept range once the end was reached,
     // instead of sitting on the last frame doing nothing.
     if (VE.playhead >= last.b - 1) seek(segments[0].a);
-    videoEl.play().catch(() => {});
+    // A refused play() may leave the element unpaused without any event. An interrupted one
+    // has a newer call behind it, which must keep running.
+    videoEl.play().catch((err) => {
+      if (err.name !== "AbortError") videoEl.pause();
+      updatePlayButton();
+    });
   } else {
     videoEl.pause();
   }

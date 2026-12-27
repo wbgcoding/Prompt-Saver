@@ -3,7 +3,7 @@ import { updateExportNote } from "./videoExport.js";
 import { renderClipList, renderOverlayList, renderOverlayEditor } from "./videoOverlays.js";
 import { LANG, TXT_READY, onTextsApplied, renderHelp, syncWinButtons, t, withShortcut } from "./videoCore.js";
 import { renderOps } from "./videoOps.js";
-import { renderPlayhead, renderRegions, syncSelectionButtons } from "./videoTimeline.js";
+import { renderPlayhead, renderRegions } from "./videoTimeline.js";
 import { updatePlayButton } from "./videoPlayback.js";
 import { renderScalePresets, renderSpeedSteps, updateCutCount } from "./videoEditPanel.js";
 import { updateAudioLabels, updateVolumeValueText } from "./videoPanels.js";
@@ -34,7 +34,6 @@ function applyI18n() {
   updateVolumeValueText("ve-vol-mic");
   renderPlayhead();
   if (syncWinButtons) syncWinButtons();
-  syncSelectionButtons();
   renderHelp();
 }
 onTextsApplied(applyI18n);
