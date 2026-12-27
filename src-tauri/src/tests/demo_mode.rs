@@ -737,3 +737,76 @@ fn the_demo_state_check_ignores_the_case_and_trailing_separator_of_the_redirect(
     assert!(!same_dir(Path::new("E:\\Tools\\PS\\demo"), Path::new("E:\\Tools\\PS\\demo2")));
     let _ = std::fs::remove_dir_all(&canonical);
 }
+
+// Leaving the demo puts the recorded folder back also when the redirect was moved on while it ran.
+#[test]
+fn demo_off_restores_the_recorded_folder_after_the_redirect_moved_on() {
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-moved-on-{}", brand::SLUG, std::process::id()));
+    let _ = std::fs::remove_dir_all(&canonical);
+    std::fs::create_dir_all(&canonical).unwrap();
+    let real = canonical.join("real-library").to_string_lossy().into_owned();
+    let other = canonical.join("picked-in-the-demo").to_string_lossy().into_owned();
+    std::fs::write(canonical.join("datapath"), &real).unwrap();
+    apply_demo_launch(&canonical, DemoLaunch::On, None, "en").unwrap();
+    std::fs::write(canonical.join("datapath"), &other).unwrap();
+
+    apply_demo_launch(&canonical, DemoLaunch::Off, None, "en").unwrap();
+    assert_eq!(std::fs::read_to_string(canonical.join("datapath")).unwrap(), real);
+    assert!(!canonical.join(DEMO_POINTER_BACKUP).exists(), "a used record must not restore a second time");
+    let _ = std::fs::remove_dir_all(&canonical);
+}
+
+#[test]
+fn a_change_of_the_data_folder_is_refused_while_the_demo_runs() {
+    let canonical = std::env::temp_dir().join(format!("{}-test-demo-no-move-{}", brand::SLUG, std::process::id()));
+    let _ = std::fs::remove_dir_all(&canonical);
+    std::fs::create_dir_all(&canonical).unwrap();
+    assert_eq!(refuse_during_demo(&canonical), Ok(()));
+    flip_pointer_to_demo(&canonical, &canonical.join(DEMO_SUBFOLDER)).unwrap();
+    assert_eq!(refuse_during_demo(&canonical), Err("data-move-demo".to_string()));
+    exit_demo_mode(&canonical).unwrap();
+    assert_eq!(refuse_during_demo(&canonical), Ok(()));
+    let _ = std::fs::remove_dir_all(&canonical);
+}
+
+#[test]
+fn every_way_to_another_data_folder_asks_about_the_demo() {
+    let body = |src: &str, head: &str| -> String {
+        let src = src.replace("\r\n", "\n");
+        let rest = &src[src.find(head).expect("function")..];
+        rest[..rest.find("\n}\n").unwrap()].to_string()
+    };
+    let guard = "refuse_during_demo(&default_data_dir(&app))?";
+    let data = include_str!("../data_cmds.rs");
+    assert!(body(include_str!("../snip_data_move.rs"), "fn set_data_dir(").contains(guard), "the move");
+    assert!(body(data, "fn takeover_apply(").contains(guard), "the takeover");
+    assert!(body(data, "fn takeover_offer(").contains("demo_active(&default_data_dir(&app))"), "no offer in the demo");
+    assert!(include_str!("../../../ui/errors.js").contains("\"data-move-demo\": \"errDataMoveDemo\""), "the refusal has its text");
+}
+
+#[test]
+fn a_data_folder_move_drops_a_leftover_demo_record() {
+    let root = scratch_dir("demo", "leftover-record");
+    let (current, new, canonical) = (root.join("current"), root.join("new"), root.join("canonical"));
+    for dir in [&current, &new, &canonical] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    fs::write(canonical.join(DEMO_POINTER_BACKUP), "an old folder").unwrap();
+    move_store_dir(&current, &new, &canonical, &mut || Ok(()), &mut || {}, &mut || Ok(())).unwrap();
+    assert!(!canonical.join(DEMO_POINTER_BACKUP).exists());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn leaving_the_demo_reports_a_record_it_cannot_remove() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let canonical = scratch_dir("demo", "stuck-record");
+    let record = canonical.join(DEMO_POINTER_BACKUP);
+    fs::write(&record, "").unwrap();
+    // Shared for reading only, so it can be read but not deleted.
+    let held = fs::OpenOptions::new().read(true).share_mode(1).open(&record).unwrap();
+    assert!(exit_demo_mode(&canonical).is_err());
+    drop(held);
+    exit_demo_mode(&canonical).unwrap();
+    let _ = fs::remove_dir_all(&canonical);
+}

@@ -229,6 +229,16 @@ fn every_overlay_id_in_the_main_window_is_an_allowed_error_origin() {
 }
 
 #[test]
+fn forgetting_the_measurements_empties_both_caches() {
+    *STORAGE_CACHE.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(StorageBreakdown { items: Vec::new(), total_bytes: 1, measured_at: 1 });
+    *RETENTION_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some(RetentionOverview { items: Vec::new(), measured_at: 1 });
+    forget_measurements();
+    assert!(STORAGE_CACHE.lock().unwrap_or_else(|e| e.into_inner()).is_none());
+    assert!(RETENTION_CACHE.lock().unwrap_or_else(|e| e.into_inner()).is_none());
+}
+
+#[test]
 fn the_stats_caches_survive_a_poisoned_lock() {
     let src = include_str!("../stats.rs");
     for name in ["STORAGE_CACHE", "RETENTION_CACHE"] {

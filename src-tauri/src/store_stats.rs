@@ -8,6 +8,57 @@ pub(crate) fn copy_log_has_rows(conn: &Connection) -> bool {
         .unwrap_or(true)
 }
 
+// How long the app may go without a start and still purge by age. A bigger gap is more likely a
+// wrong clock than a long break, and what a purge takes does not come back.
+pub(crate) const PURGE_CLOCK_MAX_GAP_SECS: u64 = 30 * 86_400;
+
+// How long the purges stay paused after such a gap, counted by the new clock.
+const PURGE_PAUSE_SECS: u64 = 3 * 86_400;
+// A date this far before the one the gap was seen at means the clock went back.
+const PURGE_CLOCK_BACK_SECS: u64 = 86_400;
+
+fn meta_secs(conn: &Connection, key: &str) -> Option<u64> {
+    conn.query_row("SELECT value FROM meta WHERE key = ?1", params![key], |r| r.get::<_, String>(0)).ok().and_then(|v| v.parse().ok())
+}
+
+// Records this start's time and says whether the age-based purges may run in it: not from the
+// start that lies further past the recorded one than the limit until the pause is over or the
+// clock goes back. `record` is false where this process may not write into the data folder.
+pub(crate) fn purge_clock_check(conn: &Connection, now: u64, record: bool) -> bool {
+    let jumped = meta_secs(conn, "purge_clock").is_some_and(|last| now.saturating_sub(last) > PURGE_CLOCK_MAX_GAP_SECS);
+    let paused_from = if jumped {
+        Some(now)
+    } else {
+        meta_secs(conn, "purge_jump").filter(|seen| now + PURGE_CLOCK_BACK_SECS >= *seen && now.saturating_sub(*seen) < PURGE_PAUSE_SECS)
+    };
+    if record {
+        let write = |key: &str, value: u64| conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)", params![key, value.to_string()]);
+        let paused = match paused_from {
+            Some(seen) => write("purge_jump", seen),
+            None => conn.execute("DELETE FROM meta WHERE key = 'purge_jump'", []),
+        };
+        if let Err(e) = write("purge_clock", now).and(paused) {
+            append_crash_log(&format!("could not record the start time: {e}"));
+        }
+    }
+    paused_from.is_none()
+}
+
+// Set for the rest of the run once a load found such a gap: a later load in the same run sees
+// the time just recorded and must not undo it.
+static AGE_PURGES_PAUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn pause_age_purges_after_clock_jump(conn: &Connection, now: u64, record: bool) {
+    if !purge_clock_check(conn, now, record) {
+        AGE_PURGES_PAUSED.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+// True while the trash, copy history and daily counts must not be purged by age.
+pub(crate) fn age_purges_paused() -> bool {
+    AGE_PURGES_PAUSED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 // Trim the history to the cap (the newest cap rows by rowid, which is insertion order) and the
 // retention window. The cutoff is found by position, so rowid gaps left by deleted entries
 // never make the history keep fewer rows than the cap. Steady state deletes at most one row
@@ -94,7 +145,7 @@ pub(crate) fn db_usage_daily_record(conn: &Connection, id: &str, now: u64, offse
     db_seed_usage_daily_once(conn, offset_secs)?;
     let today = usage_day(now, offset_secs);
     db_usage_daily_add(conn, today, id)?;
-    if USAGE_DAILY_PRUNED_DAY.swap(today, std::sync::atomic::Ordering::Relaxed) != today {
+    if !age_purges_paused() && USAGE_DAILY_PRUNED_DAY.swap(today, std::sync::atomic::Ordering::Relaxed) != today {
         db_usage_daily_prune(conn, today)?;
     }
     Ok(())

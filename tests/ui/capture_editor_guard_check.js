@@ -25,7 +25,7 @@ function press(marker, wrap, sandbox, answer) {
 const rec = (answer) => press('$("rec-modal-yes").addEventListener("click", () => {', (b) => b + ");",
   (calls) => ({
     pendingRecPath: "a.mp4", recTakeKey: "1", recSavedOrAttached: false, recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false,
-    keepRecParts: () => calls.push("parts"), closeRecModal: () => calls.push("close"),
+    keepRecParts: () => calls.push("parts"), closeRecModal: () => calls.push("close"), invoke: async () => {},
   }), answer);
 const ocr = (answer) => press('$("ocr-modal-create").addEventListener("click", () => {', (b) => b + ");",
   (calls) => ({ closeOcrModal: () => calls.push("close") }), answer);

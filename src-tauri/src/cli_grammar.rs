@@ -30,7 +30,7 @@ pub(crate) enum Cmd {
     Import { path: String, confirmed: bool },
     BackupCreate { keep: Option<usize>, json: bool },
     BackupList { json: bool },
-    BackupRestore { name: String, keep: Option<usize>, scope: String, confirmed: bool },
+    BackupRestore { name: String, keep: Option<usize>, scope: String, confirmed: bool, json: bool },
     SweepRecordings { confirmed: bool, json: bool },
     BackfillMediaMeta { confirmed: bool, json: bool },
     SettingsGet { key: String, json: bool },
@@ -473,6 +473,7 @@ pub(super) fn parse_backup(a: &mut Args) -> Result<Parsed, String> {
             let keep = parse_keep(a)?;
             let scope = take_flag_value(a, "--scope")?.unwrap_or_else(|| "all".to_string());
             let confirmed = take_flag(a, "--yes");
+            let json = take_flag(a, "--json");
             let name = a.next_positional().ok_or_else(|| usage_err("missing backup name"))?.to_string();
             reject_extra(a)?;
             if !valid_backup_name(&name) {
@@ -481,7 +482,7 @@ pub(super) fn parse_backup(a: &mut Args) -> Result<Parsed, String> {
             if valid_scope(&scope).is_err() {
                 return Err(usage_err("--scope must be all, data or settings"));
             }
-            Cmd::BackupRestore { name, keep, scope, confirmed }
+            Cmd::BackupRestore { name, keep, scope, confirmed, json }
         }
         other => return Err(usage_err(format!("unknown backup subcommand \"{other}\""))),
     };

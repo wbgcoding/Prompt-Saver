@@ -1265,18 +1265,20 @@ pub(crate) fn sort_prompt_rows(conn: &Connection) -> rusqlite::Result<(usize, Ve
 
 // The staged copy of a backup, ready to go live for `scope`. A backup with nothing in that scope
 // this account can open (another Windows account or installation) is refused. Rows it cannot open
-// are taken out of the copy, so the restored store does not start locked. The backup file itself
-// is never written.
-pub(crate) fn stage_restorable_backup(backup_db: &std::path::Path, dir: &std::path::Path, scope: &str) -> Result<PathBuf, String> {
+// are taken out of the copy, so the restored store does not start locked, and counted: the second
+// value is how many entries the restore leaves out. The backup file itself is never written.
+pub(crate) fn stage_restorable_backup(backup_db: &std::path::Path, dir: &std::path::Path, scope: &str) -> Result<(PathBuf, usize), String> {
     let staged = stage_and_validate_backup(backup_db, dir)?;
-    if let Err(e) = drop_unreadable_rows(&staged, scope) {
-        log_err("backups remove file staged", fs::remove_file(&staged));
-        return Err(e);
+    match drop_unreadable_rows(&staged, scope) {
+        Ok(dropped) => Ok((staged, dropped)),
+        Err(e) => {
+            log_err("backups remove file staged", fs::remove_file(&staged));
+            Err(e)
+        }
     }
-    Ok(staged)
 }
 
-fn drop_unreadable_rows(staged: &std::path::Path, scope: &str) -> Result<(), String> {
+fn drop_unreadable_rows(staged: &std::path::Path, scope: &str) -> Result<usize, String> {
     if db_schema_is_newer(staged) {
         return Err(NEWER_DB_ERROR.to_string());
     }
@@ -1288,16 +1290,20 @@ fn drop_unreadable_rows(staged: &std::path::Path, scope: &str) -> Result<(), Str
     let opens = match scope {
         "settings" => !settings_unreadable,
         "data" => data_opens,
-        _ => data_opens || settings.is_some(),
+        // Entries of which not one opens would replace the library with an empty one.
+        _ => (readable > 0 || unreadable.is_empty()) && (data_opens || settings.is_some()),
     };
     if !opens {
         return Err("backup-other-account".to_string());
     }
+    // A settings restore takes no entries, so it leaves none out.
+    let dropped = if scope == "settings" { 0 } else { unreadable.len() };
     let tx = conn.transaction().map_err(|e| e.to_string())?;
     for (table, rowid) in unreadable {
         tx.execute(&format!("DELETE FROM {table} WHERE rowid = ?1"), [rowid]).map_err(|e| e.to_string())?;
     }
-    tx.commit().map_err(|e| e.to_string())
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(dropped)
 }
 
 // The live settings row, or None when absent or unreadable (an unreadable row has no vault
@@ -1625,7 +1631,7 @@ pub(crate) fn set_aside_restored_leftovers(dir: &Path, scope: &str) {
 // Everything a restore does except the relaunch. The command line and the receiver call this,
 // answer their caller, and only then restart: a restart inside the call drops the connection
 // before any answer is written, and a script would read a working restore as a failure.
-pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: String, keep: usize, scope: String) -> Result<(), String> {
+pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: String, keep: usize, scope: String) -> Result<usize, String> {
     if !valid_backup_name(&name) {
         return Err("bad-name".into());
     }
@@ -1641,11 +1647,13 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
     let Some(backup_db) = backup_db_file(&backups_dir(&app).join(&name)) else {
         return Err("missing".into());
     };
+    let dropped;
     {
         let mut store = lock(&state);
         let dir = data_dir(&app);
         // Before anything is written: a refused backup leaves the store and the backup list as they are.
-        let staged = stage_restorable_backup(&backup_db, &dir, &scope)?;
+        let (staged, dropped_rows) = stage_restorable_backup(&backup_db, &dir, &scope)?;
+        dropped = dropped_rows;
         let ocr_was_on = ocr_index_flag_on(&store);
         let gfs = gfs_from_settings(&store.settings);
         // The safety snapshot is the fallback if the restore goes wrong, so it must carry the
@@ -1699,5 +1707,5 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
         // released.
         DEMO_TRANSITION_LOCKED.store(true, Ordering::Relaxed);
     }
-    Ok(())
+    Ok(dropped)
 }

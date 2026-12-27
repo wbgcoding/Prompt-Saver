@@ -126,9 +126,11 @@ fn pending_result_file_survives_the_sweep_even_when_old() {
         fs::write(f, b"video").unwrap();
         backdate(f, STALE_TEMP_FILE_AGE + Duration::from_secs(60));
     }
-    set_pending_recording(Some(shown.to_string_lossy().to_string()));
+    let serial = crate::tests::take_keep::SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    show_pending_take(&dir, Some(shown.to_string_lossy().to_string()));
     let protected = protected_take_paths();
-    set_pending_recording(None);
+    show_pending_take(&dir, None);
+    drop(serial);
     assert!(protected_take_paths().iter().all(|p| p != &shown), "closing the dialog releases the file");
     let empty = std::collections::HashSet::new();
     let (count, _) = sweep_stale_recordings_in(&dir, &empty, &protected, Duration::from_secs(60), None);

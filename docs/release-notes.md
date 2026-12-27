@@ -6,6 +6,11 @@
 
 ### Improved
 
+- **Restoring from the command line**: the answer now says how many unreadable entries were left out, and a backup of which no entry opens is refused.
+- **Restoring a backup**: if its content cannot be checked beforehand, the question now says so.
+- **Taking over your library**: if the attachment paths cannot be updated, a message now says that the files still lie in the old folder and that you must keep it.
+- **Taking over your library**: the window, tray and hotkeys keep responding while large attachments are copied.
+- **Data folder**: taking over or moving your library can be tried again after a failure; the attachments the failed try had copied are removed, so they no longer block the next one.
 - **Long passwords**: a password over the limit of 128 bytes is now refused with a message that names the limit, instead of "enter a password" or being cut off unnoticed in the backup password fields. A full backup made in demo mode no longer carries the folder path of the sample files.
 - **Key display in recordings**: importing settings or restoring a backup can no longer switch it on or widen it to every key, so a file cannot make typed passwords show up in your videos.
 - **Media manager**: "Delete forever" no longer damages a recording that is still open, a folder that cannot be reached is reported instead of looking empty, a failed background job now says so, and the file dialog lists every picture and video type that drag and drop takes.
@@ -25,6 +30,7 @@
 - **Calmer retention settings**: "Retention" on the backups page is now one table that shows for each kind of data how much it holds, how long it is kept and a button to clean up now. Explanations show as tooltips.
 - **Copy history**: the sort field now stands at the end of the filter row, so the list starts one line higher.
 - **Search everything**: chips under the field limit the search to one kind, for example only settings.
+- **Help and command line guide**: checked line by line against the app and corrected in about 80 places. `settings get` now says when a setting was never changed, and the similarity threshold shows whether or not the hint on saving is on.
 
 ### Fixed
 
@@ -37,6 +43,21 @@
 - **Sound and picture stay together** in exported videos, also when one track is shorter or starts later than the other.
 - **10-bit and full-color videos**, for example from a phone, now export and convert to a format that common players can show.
 - **Pictures on a video**: an animated GIF or APNG keeps playing for as long as it shows, and a phone photo stands upright in the exported video.
+- **Saving a recording to another drive**: the original is removed only after the copy is written out, so a power cut or a pulled drive cannot leave you with neither.
+- **Copies of a database with unreadable prompts**: a wrong system clock no longer deletes them by age, and the newest one is always kept.
+- **Recordings of a prompt that cannot be read**: the start no longer moves such a recording away from its prompt.
+- **Recordings in an unsaved prompt**: a crash or power cut while the prompt editor holds a new recording no longer loses it. The next start moves it into your recordings folder.
+- **Backups page**: the clean-up table is measured again each time you open it, so it no longer shows old numbers or "nothing to clean" until the next start.
+- **Backup settings**: when a change cannot be saved, the field shows the stored value again instead of the new one.
+- **Moving the data folder**: a picture attached while the copy still runs comes along to the new folder.
+- **Uninstall**: your own ffmpeg.exe or ffprobe.exe in the install folder is left alone.
+- **Folder sync**: a file of your own whose name ends in ".deleted" is no longer removed from the sync folder after 30 days.
+- **Voice models folder**: opening the model list no longer deletes unfinished downloads of other programs when the folder is one you also use for other things.
+- **Demo mode**: the data folder can no longer be changed while the demo runs, which could leave your own library hidden. Leaving the demo also brings it back if that has already happened.
+- **"Delete all data"** now also removes old copies of the library that a restore or an earlier problem had left in the data folder, and the usage counters.
+- **A wrong date** on the PC no longer empties the trash: when a start lies more than 30 days after the one before, nothing is removed by age for the next three days, neither from the trash nor from the copy history or the daily counts, and discarded recordings and saved editing steps stay too.
+- **Taking over the installed library** now brings its attachments and recordings along, and its shortcuts, tray menu and floating buttons work right away.
+- **Finished recordings stay**: a take that is still on its way to another drive, or still waiting for your decision, is no longer lost when you quit or sign out and shows up in the recordings folder at the next start. The same holds after a crash or a power cut while the result window is open, and for a recording attached in an editor you had not saved; a discarded one stays discarded. The automatic cleanup no longer removes a recording that a backup still refers to or that is open in the editor.
 - **Unreadable prompts**: if some prompts cannot be read, a banner now says so and leads to the backups, saving and exporting name that reason, and a failed settings write is tried again instead of being lost.
 - **Restoring a backup from another Windows account or installation** is now refused with a clear message instead of leaving an empty library; a backup that can be read in part restores the rest and says before how many entries would be missing.
 - **Help and tooltips**: the texts on backups, the introduction, the Markdown preview, the statistics, the shortcut display and the copy history now say what really happens, and the expert menu names the switch for the library button in the top bar.

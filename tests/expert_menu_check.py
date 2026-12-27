@@ -121,7 +121,6 @@ DEPENDENCIES = {
     "chainSeparator": "chainPrompts",
     "snipDefaultColor": "screenshot",
     "dupImportCheck": "dupFinder",
-    "similarThreshold": "similarHint",
     "clipMinChars": "clipWatcher",
     "clipInboxMax": "clipWatcher",
     # Backups + statistics (rendered outside the expert menu, gate still required)

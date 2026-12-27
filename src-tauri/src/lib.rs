@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{IconMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -775,6 +775,8 @@ pub fn run() {
             media_files::save_recording_parts,
             media_files::discard_recording_parts,
             prompts::set_pending_recording,
+            prompts::release_recording_take,
+            prompts::set_editor_recording,
             media_files::copy_recording_to_clipboard,
             media_files::clip_export_path,
             media_files::default_recording_dir,
@@ -803,10 +805,12 @@ pub fn run() {
                 // A recording part save that is still copying across drives finishes first
                 // (bounded), so the exit never leaves its parts in staging.
                 wait_for_part_saves(REC_PARTS_QUIT_WAIT);
+                wait_for_take_moves(REC_PARTS_QUIT_WAIT);
                 // Windows may end the session through another window of the app before the main
                 // window hears of it: a take still running is closed here.
                 #[cfg(windows)]
                 sessionend::finish_recording(app);
+                keep_undecided_takes(&data_dir(app).join("recordings"));
                 camera::settle_on_exit(app);
                 // One last single attempt at prompt or trash rows the database still owes, ahead of
                 // the settings so the library is the first thing to land.

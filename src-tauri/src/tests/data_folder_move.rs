@@ -409,6 +409,47 @@ fn a_backup_that_could_not_be_copied_keeps_the_old_folder() {
 }
 
 #[test]
+fn a_file_attached_while_the_library_moves_comes_along() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = scratch_dir("move", "late-file");
+    let (old, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
+    touch(&old.join("data.db"));
+    touch(&old.join("files/a.png"));
+    std::fs::create_dir_all(&pointer).unwrap();
+    // The live store is told about its new folder after the copy, so this file came too late for it.
+    let mut attach = || {
+        std::fs::write(old.join("files/late.png"), b"late").unwrap();
+        std::fs::write(old.join("files/a.png"), b"written to its end").unwrap();
+    };
+    let moved = move_store_dir(&old, &new, &pointer, &mut || Ok(()), &mut attach, &mut || Ok(()));
+    assert_eq!(moved, Ok(false));
+    assert_eq!(std::fs::read(new.join("files/late.png")).ok().as_deref(), Some(&b"late"[..]));
+    assert_eq!(std::fs::read(new.join("files/a.png")).ok().as_deref(), Some(&b"written to its end"[..]));
+    assert_eq!(old_folder_offered(), Some(old.clone()), "nothing is left behind, so the old folder may go");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_late_file_that_cannot_be_copied_keeps_the_old_folder() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = scratch_dir("move", "late-held");
+    let (old, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
+    touch(&old.join("data.db"));
+    touch(&old.join("files/a.png"));
+    std::fs::create_dir_all(&pointer).unwrap();
+    let mut held = None;
+    let mut attach = || {
+        std::fs::write(old.join("files/late.png"), b"late").unwrap();
+        held = Some(hold_open(&old.join("files/late.png"), 0));
+    };
+    let moved = move_store_dir(&old, &new, &pointer, &mut || Ok(()), &mut attach, &mut || Ok(()));
+    drop(held);
+    assert_eq!(moved, Ok(false), "the library itself still moves");
+    assert_eq!(old_folder_offered(), None, "the only copy of that file is in the old folder");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn a_move_stops_at_leftover_files_of_another_library() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let sealed = format!("{ENC_PREFIX}other");

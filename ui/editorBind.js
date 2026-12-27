@@ -17,7 +17,7 @@ import { attachSelectPicker } from "./selectpop.js";
 import { attachColorDot } from "./colorDot.js";
 import { modalSession, mdEditing, assignMdEditing, assignVarsRevealed } from "./editorKernel.js";
 import { updateCaptionPreview } from "./editorFields.js";
-import { openModal, closeModal, confirmDiscardIfDirty, confirmDiscardOrProceed, startCreate, confirmModal, trackFilePreview } from "./editorSession.js";
+import { openModal, closeModal, confirmDiscardIfDirty, confirmDiscardOrProceed, startCreate, confirmModal, trackFilePreview, reportEditorFile } from "./editorSession.js";
 import { onModalSecretToggle } from "./editorVault.js";
 import { bindEditorLock } from "./editorLock.js";
 import { updateLenCounter, scheduleLenCounter, scheduleMdPreview, syncMdUi, syncVarsUi, setNotesOpen, fitEditorTextHeight, scheduleFitText } from "./editorMd.js";
@@ -32,6 +32,8 @@ const HISTORY_WAIT = 60;
 
 export function bindEditor() {
   bindEditorLock();
+  // A reload drops the editor without closing it.
+  window.addEventListener("pagehide", () => reportEditorFile(""));
   inputEl.addEventListener("input", () => {
     autoGrow(inputEl);
     saveBtn.disabled = !inputEl.value.trim();
@@ -373,6 +375,7 @@ export function bindEditor() {
     const path = await withDialog(() => invoke("pick_file_path"));
     if (!path || !modalState || session !== modalSession) return;
     modalState.filePath = path;
+    reportEditorFile(path, true);
     modalState.pdfPage = 0; // a different file starts back at its own first page
     const kind = mediaKind(path);
     const req = ++previewReq;

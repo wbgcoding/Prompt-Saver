@@ -15,6 +15,47 @@ pub(crate) fn clear_prompt_placements(settings: &mut Settings) {
     settings.video_prefs.clear();
     settings.rotate_pos.clear();
     settings.rotate_bag.clear();
+    settings.usage.clear();
+    settings.last_used.clear();
+}
+
+// Removes the old copies of the library from the data folder: every side file of the store, and
+// a leftover prompts.json or settings.json of the app's, which the next start would read back.
+// The settings one only goes once the current settings are saved. False when something stays.
+pub(crate) fn remove_store_copies(dir: &Path, settings_saved: bool) -> bool {
+    let Ok(rd) = std::fs::read_dir(dir) else { return false };
+    let mut ok = true;
+    for e in rd.flatten() {
+        if !e.file_type().is_ok_and(|t| t.is_file()) {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        let fallback = match name.to_ascii_lowercase().as_str() {
+            "prompts.json" => true,
+            "settings.json" => settings_saved,
+            _ => false,
+        };
+        let remove = if fallback {
+            // Another program's file of that name stays.
+            match crate::fallback_file(&e.path()) {
+                crate::FallbackFile::Own => true,
+                crate::FallbackFile::Unread => {
+                    ok = false;
+                    false
+                }
+                _ => false,
+            }
+        } else {
+            crate::snip::is_store_side_file(&name)
+        };
+        if remove {
+            if let Err(err) = std::fs::remove_file(e.path()) {
+                ok = false;
+                append_crash_log(&format!("delete_all_data: could not remove {name}: {err}"));
+            }
+        }
+    }
+    ok
 }
 
 // Empties the library and the trash in memory. With prompt sync on, the files in the folder are
@@ -53,7 +94,7 @@ const SCRUB_TRY_WAIT_MS: u64 = 1_000;
 
 // This marker in the data folder stands for a repack that is owed; the next start finishes one
 // that a quit, a crash or a busy file cut short.
-const SCRUB_PENDING_FILE: &str = "scrub.pending";
+pub(crate) const SCRUB_PENDING_FILE: &str = "scrub.pending";
 
 // After a wipe the deleted rows still sit in SQLite's free pages and in the write-ahead log.
 // Repacks the file, then folds the log back and truncates it, so the old bytes are overwritten.
@@ -173,6 +214,7 @@ pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Res
         }
     }
     let mut incomplete = false;
+    let settings_saved;
     // Owed before the first row goes: a quit anywhere in here must not leave the old text behind.
     mark_scrub_pending(&data_dir(&app));
     {
@@ -180,7 +222,8 @@ pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Res
         wipe_store_prompts(&mut store);
         // Settings first: the owed delete markers are on disk before the rows go, and no view or
         // folder there keeps naming a deleted id.
-        if !save_settings_paired(&app, &store.settings) {
+        settings_saved = save_settings_paired(&app, &store.settings);
+        if !settings_saved {
             incomplete = true;
         }
         if !save_prompts(&app, &store) {
@@ -211,7 +254,9 @@ pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Res
     // With the lock dropped: every picture and attachment the deleted prompts named is an orphan
     // now (the sweep re-checks the live store and keeps pending captures), and the freed
     // database pages and the log must not keep the old rows.
-    remove_locked_backup(&data_dir(&app));
+    if !remove_store_copies(&data_dir(&app), settings_saved) {
+        incomplete = true;
+    }
     let sweep_app = app.clone();
     let swept = tauri::async_runtime::spawn_blocking(move || {
         sweep_all_files(&sweep_app);
@@ -320,7 +365,7 @@ pub(crate) fn takeover_store_empty(store: &Store) -> bool {
 pub(crate) fn takeover_offer(app: AppHandle, state: State<Db>) -> Option<TakeoverOffer> {
     // Adopting copies a database over the folder another machine has open: not offered at all.
     // Quiet, since an offer is not a refused action.
-    if !is_portable() || data_dir_write_blocked_quiet() {
+    if !is_portable() || data_dir_write_blocked_quiet() || demo_active(&default_data_dir(&app)) {
         return None;
     }
     {
@@ -341,42 +386,93 @@ pub(crate) fn takeover_offer(app: AppHandle, state: State<Db>) -> Option<Takeove
 // original stays untouched) and reloads it; either way, `remember` decides whether
 // this exact old location is settled for future launches or asked about again --
 // closing the dialog without ticking "do not ask again" must leave nothing decided.
+// Answers with the old folder when the adopted rows still name the files in it.
 #[tauri::command(async)]
-pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, remember: bool) -> Result<(), String> {
+pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, remember: bool) -> Result<Option<String>, String> {
     if data_dir_write_blocked(&app) {
         return Err("readonly".to_string());
     }
+    if adopt {
+        refuse_during_demo(&default_data_dir(&app))?;
+    }
+    // Shares the claim of a data folder move: the two never run at once, and no recording starts
+    // into the folder while files are copied in.
+    let _busy = match adopt {
+        true if crate::snip::DATA_MOVE_BUSY.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() => {
+            return Err("data-move-busy".to_string());
+        }
+        true => Some(crate::snip::DataMoveGuard),
+        false => None,
+    };
     let dir = data_dir(&app);
     let src = appdata_store_dir(&app, &dir);
+    let mut kept = None;
     if adopt {
         let src = src.clone().ok_or("no-source")?;
-        // One lock from the empty-library check to the swap: the offer was made on an empty store,
-        // and a prompt added in between would be replaced by the adopted database and lost.
+        if !takeover_store_empty(&lock(&state)) {
+            return Err("this library already has prompts".to_string());
+        }
+        // Attachments and recordings first: a copy that fails there leaves this library as it was.
+        // A large library takes minutes, so the store stays unlocked for the window, tray and
+        // hotkey handlers, and saves are refused as during a data folder move.
+        let gate = DataMoveWriteGate;
+        DATA_MOVE_IN_PROGRESS.store(true, Ordering::SeqCst);
+        let media = copy_media_subdirs(&src, &dir)?;
+        // One lock from the second empty-library check to the swap: a prompt added in between would
+        // be replaced by the adopted database and lost.
         let mut store = lock(&state);
+        drop(gate);
         if !takeover_store_empty(&store) {
+            remove_placed_media(&media);
             return Err("this library already has prompts".to_string());
         }
         let mut landed = false;
         // The installed app may be running in the tray and writing to this store.
         wait_for_closes(CLOSE_WAIT); // the copy replaces data.db, which a connection still closing holds
         let copied = copy_live_store_files(&src, &dir, &mut landed);
+        let swapped = copied.is_ok() || landed;
+        if !swapped {
+            remove_placed_media(&media);
+        }
         // Whatever arrived is the store on disk now, while the one in memory (and its row
         // bookkeeping) still describes the empty one it replaced, so the next save would delete
         // every adopted row as gone. The source in %APPDATA% is untouched either way; reload from
         // what landed, also when the copy failed halfway. The freshly copied database supersedes
         // whatever the empty one wrote, so its write-ahead files must not survive into the new one.
-        if copied.is_ok() || landed {
+        if swapped {
             let _ = fs::remove_file(dir.join("data.db-wal"));
             let _ = fs::remove_file(dir.join("data.db-shm"));
             // Loaded under the guard, so without the sweeps that lock the store again.
             let fresh = load_store_without_sweeps(&app);
             end_session_if_vault_changed(&store.settings, &fresh.settings);
             *store = fresh;
+            // The rows still name the installed app's folders, which its uninstall empties.
+            if let Err(e) = rebase_live_store_media(&app, &mut store, &src, &dir) {
+                append_crash_log(&format!("takeover: attachment paths not updated ({e})"));
+                kept = Some(src.to_string_lossy().to_string());
+            }
             mirror_minimize_to_tray(&store.settings);
         }
         drop(store);
         crate::search_index::warm_up_in_background(&app);
-        copied?;
+        // Also after a partial copy: the adopted prompts are live then, with their hotkeys, tray
+        // entries, floating buttons and saved editor work.
+        if swapped {
+            // Saved editor work follows the rows: it stays while they name the old folder.
+            if let Some(c) = db_conn(&app).filter(|_| kept.is_none()) {
+                if let Err(e) = rebase_edit_state(&c, &src, &dir) {
+                    append_crash_log(&format!("takeover: saved editor state not updated ({e})"));
+                }
+            }
+            crate::apply_capture_tools_state(&app);
+            crate::store::refresh_after_store_swap(&app);
+        }
+        if let Err(e) = copied {
+            if kept.is_none() {
+                return Err(e);
+            }
+            append_crash_log(&format!("takeover: not everything was copied ({e})"));
+        }
         // An adopted store must bring its backup history along too (as set_data_dir does), or the
         // Backup panel shows 0 snapshots.
         let src_backups = src.join("backups");
@@ -386,12 +482,12 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
             }
         }
     }
-    if remember {
+    if remember && kept.is_none() {
         if let Some(src) = src {
             let mut store = lock(&state);
             takeover_record_decision(&mut store.settings.ui_texts, &src, adopt, remember);
             save_settings(&app, &store.settings);
         }
     }
-    Ok(())
+    Ok(kept)
 }

@@ -33,17 +33,44 @@ fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
 // along: a file already there with the same content is kept, one with other content stops the
 // copy with AlreadyExists and is named.
 pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    copy_dir_placing(src, dst, &mut Vec::new())
+}
+
+// `placed` collects what this run created, folders before their content.
+fn copy_dir_placing(src: &Path, dst: &Path, placed: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    let new_folder = !dst.is_dir();
+    fs::create_dir_all(dst)?;
+    if new_folder {
+        placed.push(dst.to_path_buf());
+    }
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let target = dst.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir_placing(&entry.path(), &target, placed)?;
+        } else if !target.exists() {
+            // Whole or not at all: a cut-off copy would read as other content and stop every retry.
+            copy_file_atomic(&entry.path(), &target)?;
+            placed.push(target);
+        } else if !(target.is_file() && same_content(&entry.path(), &target)?) {
+            let message = format!("{} is already there with other content", target.display());
+            return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, message));
+        }
+    }
+    Ok(())
+}
+
+// Second pass over a folder already copied: brings along what was added or finished while the first
+// pass ran, by name and size only, so it stays quick for a large library.
+fn copy_late_files(src: &Path, dst: &Path) -> std::io::Result<()> {
     fs::create_dir_all(dst)?;
     for entry in fs::read_dir(src)? {
         let entry = entry?;
         let target = dst.join(entry.file_name());
         if entry.file_type()?.is_dir() {
-            copy_dir_all(&entry.path(), &target)?;
-        } else if !target.exists() {
-            fs::copy(entry.path(), &target)?;
-        } else if !(target.is_file() && same_content(&entry.path(), &target)?) {
-            let message = format!("{} is already there with other content", target.display());
-            return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, message));
+            copy_late_files(&entry.path(), &target)?;
+        } else if fs::metadata(&target).map(|m| m.len()).ok() != Some(entry.metadata()?.len()) {
+            copy_file_atomic(&entry.path(), &target)?;
         }
     }
     Ok(())
@@ -73,11 +100,28 @@ fn copy_file_atomic(from: &Path, to: &Path) -> std::io::Result<()> {
     name.push(".copying");
     let tmp = to.with_file_name(name);
     let _ = fs::remove_file(&tmp);
-    let placed = fs::copy(from, &tmp).and_then(|_| fs::rename(&tmp, to));
+    // Flushed before the rename: the old folder may be cleaned up right after, so the name must
+    // never stand for content still on its way to the disk.
+    let placed = fs::copy(from, &tmp).and_then(|_| flush_to_disk(&tmp)).and_then(|_| fs::rename(&tmp, to));
     if placed.is_err() {
         let _ = fs::remove_file(&tmp);
     }
     placed
+}
+
+// Flushing needs write access, which a copy of a read-only file does not give.
+fn flush_to_disk(path: &Path) -> std::io::Result<()> {
+    let perms = fs::metadata(path)?.permissions();
+    if perms.readonly() {
+        let mut writable = perms.clone();
+        writable.set_readonly(false);
+        fs::set_permissions(path, writable)?;
+    }
+    let synced = fs::OpenOptions::new().write(true).open(path).and_then(|f| f.sync_all());
+    if perms.readonly() {
+        fs::set_permissions(path, perms)?;
+    }
+    synced
 }
 
 // Which store files go along, settled before anything is written. A foreign prompts.json or
@@ -198,6 +242,53 @@ pub(crate) fn data_dir_cleanup_allowed(dir: &Path, last_old: Option<&Path>, live
 // Subfolders of the data folder that hold files stored rows refer to by absolute path:
 // attachments (files/) and raw recordings not saved elsewhere yet (recordings/).
 const MEDIA_SUBDIRS: [&str; 2] = ["files", "recordings"];
+
+// Attachments and recordings of `current` into `new`, for a folder move and for adopting another
+// library. In place before the store goes live, so a failure leaves the store in use as it was.
+// Returns what it placed, for a caller whose later step fails; a failure here takes it back itself:
+// a file caught while still growing would stop every retry as other content.
+pub(crate) fn copy_media_subdirs(current: &Path, new: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut placed = Vec::new();
+    for sub in MEDIA_SUBDIRS {
+        let from = current.join(sub);
+        if !from.is_dir() {
+            continue;
+        }
+        // Copying a directory into its own descendant would recurse forever, and a later
+        // cleanup of the old folder would delete the new one along with it.
+        if path_is_inside_dir(new, &from) {
+            remove_placed_media(&placed);
+            return Err(format!("the new folder lies inside {sub}/, which has to be copied"));
+        }
+        if let Err(e) = copy_dir_placing(&from, &new.join(sub), &mut placed) {
+            remove_placed_media(&placed);
+            return Err(format!("copy {sub}/: {e}"));
+        }
+    }
+    Ok(placed)
+}
+
+// Takes back what copy_media_subdirs placed; a folder goes only once it is empty.
+pub(crate) fn remove_placed_media(placed: &[PathBuf]) {
+    for path in placed.iter().rev() {
+        let _ = if path.is_dir() { fs::remove_dir(path) } else { fs::remove_file(path) };
+    }
+}
+
+// Points what the live store names below `old` at the same files in `new`, and saves it.
+pub(crate) fn rebase_live_store_media(app: &AppHandle, store: &mut Store, old: &Path, new: &Path) -> Result<(), String> {
+    if store.prompts_locked {
+        return Err("the stored prompts are unreadable and cannot be rewritten".to_string());
+    }
+    let changed = rebase_store_media(&mut store.prompts, &mut store.trash, &mut store.settings, old, new);
+    if (changed.prompts && !save_prompts(app, store))
+        || (changed.trash && !save_trash(app, store))
+        || (changed.settings && !save_settings(app, &store.settings))
+    {
+        return Err("the updated paths could not be saved".to_string());
+    }
+    Ok(())
+}
 
 // A path split into its components for comparison: either separator, no empty or "." parts, and
 // a leading verbatim marker dropped. Case is kept; callers compare it folded, like Windows does.
@@ -349,6 +440,7 @@ pub(crate) fn move_store_dir(
     let adopted = new.join("data.db").exists();
     let mut all_copied = true;
     let mut placed = Vec::new();
+    let mut media = Vec::new();
     if !adopted {
         // Checked before the large folders are copied; the store copy below checks again.
         store_files_to_copy(current, new).map_err(|e| format!("copy store: {e}"))?;
@@ -356,18 +448,7 @@ pub(crate) fn move_store_dir(
         // by absolute path and the cleanup deletes the old copies. Copying them before the store
         // also means a failure leaves no data.db behind that a retry would take for a library
         // to adopt.
-        for sub in MEDIA_SUBDIRS {
-            let from = current.join(sub);
-            if !from.is_dir() {
-                continue;
-            }
-            // Copying a directory into its own descendant would recurse forever, and the
-            // cleanup would delete the new folder along with it.
-            if path_is_inside_dir(new, &from) {
-                return Err(format!("the new folder lies inside {sub}/, which has to be copied"));
-            }
-            copy_dir_all(&from, &new.join(sub)).map_err(|e| format!("copy {sub}/: {e}"))?;
-        }
+        media = copy_media_subdirs(current, new)?;
         // Bring the local backup history along, or the Backup panel shows no snapshots at the new
         // location while the old backups/ folder is offered for deletion. A copy that fails does not
         // stop the move, but then the old folder keeps the only copy and is not offered. Another file
@@ -377,6 +458,7 @@ pub(crate) fn move_store_dir(
         if old_backups.is_dir() {
             if let Err(e) = copy_dir_all(&old_backups, &new.join("backups")) {
                 if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    remove_placed_media(&media);
                     return Err(format!("copy backups/: {e}"));
                 }
                 append_crash_log(&format!("data dir move: could not copy backups/, old folder kept ({e})"));
@@ -393,7 +475,10 @@ pub(crate) fn move_store_dir(
                 all_copied = false;
             }
         }
-        placed = copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
+        placed = copy_store_files_or_undo(current, new).map_err(|e| {
+            remove_placed_media(&media);
+            format!("copy store: {}", e)
+        })?;
     }
     rebind();
     // Point future launches at the new folder (pointer lives in the canonical dir).
@@ -403,7 +488,28 @@ pub(crate) fn move_store_dir(
         // The app stays in the old folder: the copy would be adopted by a retry in place of
         // whatever is changed until then.
         remove_placed(new, &placed);
+        remove_placed_media(&media);
         return Err(e.to_string());
+    }
+    // A record left over from a demo would send a later `--demo-off` back to the folder of then.
+    if let Err(e) = fs::remove_file(pointer_dir.join(DEMO_POINTER_BACKUP)) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            append_crash_log(&format!("data dir move: old demo record not removed ({e})"));
+        }
+    }
+    // The app went on running during the copy: a picture attached in that time lies only in the old
+    // folder. From here on every new file goes to the new one.
+    if !adopted {
+        for sub in MEDIA_SUBDIRS {
+            let from = current.join(sub);
+            if !from.is_dir() {
+                continue;
+            }
+            if let Err(e) = copy_late_files(&from, &new.join(sub)) {
+                append_crash_log(&format!("data dir move: late files in {sub}/ not copied, old folder kept ({e})"));
+                all_copied = false;
+            }
+        }
     }
     // Everything the move consists of has landed, so the folder we came from is now
     // a redundant copy: and the only one delete_data_dir is allowed to clean. An adopted
@@ -429,6 +535,7 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
     if trimmed.is_empty() {
         return Err("empty path".to_string());
     }
+    refuse_during_demo(&default_data_dir(&app))?;
     // One move at a time: a second pick while the first still copies would race it on the same files.
     // Claimed before the capture check: a take that starts now announces itself first and looks for
     // this claim second, so one of the two sides always sees the other.
@@ -445,7 +552,8 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
         return Err("data-move-recording".to_string());
     }
     // A video still being processed lands in the folder being left, after the copy.
-    if bg_ops_running_count() > 0 || video_jobs_running() > 0 {
+    // So does a recording on its way to another drive.
+    if bg_ops_running_count() > 0 || video_jobs_running() > 0 || take_moves_running() > 0 {
         return Err("data-move-jobs".to_string());
     }
     if !consume_granted_dir(Path::new(trimmed), "data") {
@@ -464,7 +572,7 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
 }
 
 // Clears DATA_MOVE_IN_PROGRESS when move_store_dir ends, whichever way it ends.
-struct DataMoveWriteGate;
+pub(crate) struct DataMoveWriteGate;
 
 impl Drop for DataMoveWriteGate {
     fn drop(&mut self) {
@@ -523,20 +631,7 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
     let mut rebind = || lock(&state).forget_written_rows();
     // After the pointer write data_dir() answers with the new folder, so these saves land there.
     let mut rebase = || -> Result<(), String> {
-        {
-            let mut guard = lock(&state);
-            let store = &mut *guard;
-            if store.prompts_locked {
-                return Err("the stored prompts are unreadable and cannot be rewritten".to_string());
-            }
-            let changed = rebase_store_media(&mut store.prompts, &mut store.trash, &mut store.settings, &current, &new);
-            if (changed.prompts && !save_prompts(app, store))
-                || (changed.trash && !save_trash(app, store))
-                || (changed.settings && !save_settings(app, &store.settings))
-            {
-                return Err("the updated paths could not be saved".to_string());
-            }
-        }
+        rebase_live_store_media(app, &mut lock(&state), &current, &new)?;
         // Saved editor work names its source file too. Losing it only costs the saved edits, so a
         // failure here does not keep the old folder.
         if let Some(c) = db_conn(app) {
@@ -553,6 +648,8 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
         // really in the new folder. Saves stay refused while it is read, as for a takeover reload.
         swap_in_fresh_store(&state, || load_store(app));
         crate::search_index::warm_up_in_background(app);
+        crate::apply_capture_tools_state(app);
+        crate::store::refresh_after_store_swap(app);
     }
     // Re-run the lock decision for the folder just entered, like a fresh load_store(), so a
     // move into or out of a folder someone else holds takes effect at once.
@@ -560,9 +657,36 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
     Ok(old)
 }
 
+// Copies and leftovers the app makes of its store files: locked and pre-restore copies, files it
+// set aside, staging files of a restore, takeover or move, and atomic-write temps. One list for
+// the folder clean-up and the data wipe; a name it does not match may be the user's.
+pub(crate) fn is_store_side_file(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if lower == "data.db.locked.bak" || lower.strip_prefix("data.db.locked.").and_then(|r| r.strip_suffix(".bak")).is_some_and(digits) {
+        return true;
+    }
+    if lower == "data.db.adopting" || lower == "data.db.adopting-journal" {
+        return true;
+    }
+    // A staged restore: the fixed name of older builds or the one with an id, and its companions.
+    if let Some(rest) = lower.strip_prefix(crate::backups::STAGED_RESTORE_PREFIX) {
+        let rest = ["-wal", "-shm", "-journal"].iter().find_map(|s| rest.strip_suffix(s)).unwrap_or(rest);
+        return rest.is_empty()
+            || rest.strip_prefix("-p").and_then(|id| id.split_once('_')).is_some_and(|(a, b)| digits(a) && digits(b));
+    }
+    STORE_FILES.iter().any(|store| {
+        let Some(rest) = lower.strip_prefix(store) else { return false };
+        rest == ".tmp"
+            || rest == ".copying"
+            || (rest.starts_with(".tmp-") && is_atomic_temp_name(name))
+            || (*store != "data.db" && [".pre-restore-", ".unreadable-"].iter().any(|p| rest.strip_prefix(p).is_some_and(digits)))
+    })
+}
+
 // Whether a file name is something the app itself wrote into its data folder: the store
-// files, their atomic-write leftovers, the locked-database copies, the export journal, the
-// folder lock, the redirect pointer and vault backups. Anything else is the user's.
+// files and their side files, the export journal, the folder lock, an owed repack, the redirect
+// pointer and vault backups. Anything else is the user's.
 pub(crate) fn is_app_data_file(name: &str, keep_pointer: bool) -> bool {
     let lower = name.to_lowercase();
     if lower == "datapath" {
@@ -571,19 +695,11 @@ pub(crate) fn is_app_data_file(name: &str, keep_pointer: bool) -> bool {
     if lower.ends_with(".psb") {
         return true;
     }
-    let known = ["data.db", "data.db-wal", "data.db-shm", "prompts.json", "settings.json", "export-staging.txt", DATA_DIR_LOCK_FILE];
-    if known.iter().any(|k| lower == *k) || crate::store::is_takeover_marker_name(&lower) {
-        return true;
-    }
-    if lower == "data.db.locked.bak" || (lower.starts_with("data.db.locked.") && lower.ends_with(".bak")) {
-        return true;
-    }
-    for k in ["data.db", "prompts.json", "settings.json"] {
-        if lower == format!("{k}.tmp") || (is_atomic_temp_name(name) && lower.starts_with(&format!("{k}.tmp-"))) {
-            return true;
-        }
-    }
-    false
+    let known = [
+        "data.db", "data.db-wal", "data.db-shm", "prompts.json", "settings.json", "export-staging.txt", DATA_DIR_LOCK_FILE,
+        crate::data_cmds::SCRUB_PENDING_FILE,
+    ];
+    known.iter().any(|k| lower == *k) || crate::store::is_takeover_marker_name(&lower) || is_store_side_file(name)
 }
 
 // Removes what the app created inside a data folder and nothing else: the store files and

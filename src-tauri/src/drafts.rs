@@ -606,7 +606,9 @@ pub(crate) fn sweep_edit_state_tick(app: &AppHandle) {
     // "Path missing" is judged on this machine; in a folder another machine owns that would
     // delete the owner's saved editor states.
     let Some(conn) = db_conn_write(app) else { return };
-    sweep_edit_state_conn(&conn, |p| std::path::Path::new(p).exists(), edit_state_keep_days(app));
+    // After a jump of the clock no row expires by age (0 days); rows of gone files still go.
+    let keep = if age_purges_paused() { 0.0 } else { edit_state_keep_days(app) };
+    sweep_edit_state_conn(&conn, |p| std::path::Path::new(p).exists(), keep);
 }
 
 // The edit-states row's on-demand trigger: runs the same rule as the periodic tick, so a

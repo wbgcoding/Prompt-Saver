@@ -37,10 +37,11 @@ pub(crate) fn locked_backups(dir: &Path) -> Vec<(u64, PathBuf)> {
     out
 }
 
-// Drops the copies past the newest two or older than 90 days.
-pub(crate) fn prune_locked_backups(dir: &Path, now: u64) {
+// Drops the copies past the newest two and, `by_age`, those older than 90 days. The newest one
+// stays whatever the clock says.
+pub(crate) fn prune_locked_backups(dir: &Path, now: u64, by_age: bool) {
     for (i, (ts, path)) in locked_backups(dir).into_iter().enumerate() {
-        if i >= LOCKED_BAK_KEEP || now.saturating_sub(ts) > LOCKED_BAK_MAX_AGE_SECS {
+        if i >= LOCKED_BAK_KEEP || (by_age && i > 0 && now.saturating_sub(ts) > LOCKED_BAK_MAX_AGE_SECS) {
             log_err("store_load remove file path", fs::remove_file(path));
         }
     }
@@ -60,14 +61,7 @@ pub(crate) fn keep_locked_backup(dir: &Path, now: u64, conn: Option<&Connection>
             log_err("store_load copy db", fs::copy(dir.join("data.db"), &dest));
         }
     }
-    prune_locked_backups(dir, now);
-}
-
-// Removes every locked copy: the data wipe only.
-pub(crate) fn remove_locked_backup(dir: &Path) {
-    for (_, path) in locked_backups(dir) {
-        log_err("store_load remove file path", fs::remove_file(path));
-    }
+    prune_locked_backups(dir, now, false);
 }
 
 // The write a load defers until the data-folder lock is resolved (see load_store_inner).
@@ -501,10 +495,6 @@ fn load_store_inner(app: &AppHandle) -> Store {
         if may_write {
             if store_locked {
                 keep_locked_backup(&dir, crate::copy::now_secs(), Some(&conn));
-            } else {
-                // The copies may be the only pre-lock rows, so they stay for a while; the newest
-                // two and 90 days cap what they keep of rows purged since.
-                prune_locked_backups(&dir, crate::copy::now_secs());
             }
         }
         let startup_failures = apply_startup_writes(&dir, &mut conn, &store.written, startup, may_write);
@@ -512,11 +502,18 @@ fn load_store_inner(app: &AppHandle) -> Store {
             let _ = app.emit(event, kind);
         });
         owe_refused_startup_settings(&startup_failures, &SETTINGS_DELAY);
+        if startup_sweeps_allowed() {
+            pause_age_purges_after_clock_jump(&conn, crate::copy::now_secs(), may_write);
+        }
         if may_write {
+            // The copies may be the only pre-lock rows, so they stay for a while; the newest two
+            // and 90 days cap what they keep of rows purged since. After the clock check, which
+            // holds the age limit back.
+            prune_locked_backups(&dir, crate::copy::now_secs(), startup_sweeps_allowed() && !age_purges_paused());
             // Enforce the cap + retention window on the table at startup (e.g. after
             // the cap was lowered, or right after a large legacy import).
             let (cap, cutoff) = history_cap_and_cutoff(&store.settings);
-            let _ = db_trim_copy(&conn, cap, cutoff);
+            let _ = db_trim_copy(&conn, cap, cutoff.filter(|_| !age_purges_paused()));
         }
         // An existing install never sees the first-run tour; the tour's own Finish/Skip would never
         // write the flag for a store discovered this way.

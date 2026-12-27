@@ -97,8 +97,8 @@ pub(crate) fn restore_trashed_core(store: &mut Store, id: &str, save: impl FnOnc
 
 // Places the restored prompt in the active view via the same first_free_cell scan
 // add_prompt uses: if the view is full, the prompt still comes back (reachable through the
-// library) without a grid cell, never a hard failure or a dropped prompt. Floating, folder
-// membership and hotkey were let go at delete time and are not reconstructed.
+// library) without a grid cell, never a hard failure or a dropped prompt. Floating and folder
+// membership were let go at delete time and are not reconstructed; the hotkey comes back if free.
 #[tauri::command]
 pub(crate) async fn restore_prompt(app: AppHandle, state: State<'_, Db>, id: String) -> Result<RestoredPrompt, String> {
     let (restored, settings) = {
@@ -537,7 +537,7 @@ pub(crate) fn stale_trash_ids(trash: &[Prompt], max_age: u64, now: u64) -> Vec<S
 // on a timer, so a long-idle app does not surprise-purge something the user only just
 // noticed in the trash.
 pub(crate) fn sweep_trash(app: &AppHandle, store: &mut Store) {
-    if !startup_sweeps_allowed() {
+    if !startup_sweeps_allowed() || age_purges_paused() {
         return;
     }
     let Some(max_age) = trash_retention_secs(&store.settings) else {

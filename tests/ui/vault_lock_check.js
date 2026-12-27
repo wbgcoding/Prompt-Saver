@@ -161,7 +161,7 @@ function editorWorld(state, extra = {}) {
       compareConfidential: () => false, editorLocked: () => !!sb.modalState?.covered, modalSnapshot: () => "same",
       stopVoice() {}, dropLateVoice() {}, closeColorPop() {}, closeColorDotPop() {}, closeTagSuggest() {}, commitTagInput() {},
       assignMdLastText() {}, updateCaptionPreview() {}, updateLenCounter() {}, clearHistory: () => log.push("history"), setFace() {},
-      shrinkTo() {}, tileOnShow() {}, dialogBox() {}, bumpModalSession() {}, disarmDraftAutosave() {}, discardEditorDraft() {},
+      shrinkTo() {}, tileOnShow() {}, dialogBox() {}, bumpModalSession() {}, disarmDraftAutosave() {}, discardEditorDraft() {}, reportEditorFile() {},
       assignModalState: (v) => { log.push("closed"); sb.modalState = v; }, assignModalInitial() {},
       document: { body: {}, activeElement: null }, $: () => node(), ...extra,
     });

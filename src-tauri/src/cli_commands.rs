@@ -673,7 +673,7 @@ pub(crate) fn cmd_backup_list(store: &Store, dir: &Path, json: bool) -> Outcome 
 // live path reuses the production restore_backup command end to end, including its app
 // restart. This is the standalone half: the same safety snapshot, staging and swap, minus
 // anything that needs a running app.
-pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, scope: &str, store: &Store) -> Result<(), String> {
+pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, scope: &str, store: &Store) -> Result<usize, String> {
     let settings = &store.settings;
     let target = dir.join("data.db");
     if crate::db_schema_is_newer(&target) {
@@ -683,7 +683,7 @@ pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, sco
     let backup_db = backup_db_file(&backups_root.join(name)).ok_or_else(|| "missing".to_string())?;
     let gfs = gfs_from_settings(settings);
     // Before the safety snapshot: a refused backup leaves the store and the backup list as they are.
-    let staged = stage_restorable_backup(&backup_db, dir, scope)?;
+    let (staged, dropped) = stage_restorable_backup(&backup_db, dir, scope)?;
     if let Err(e) = crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name, !store.prompts_locked) {
         let _ = std::fs::remove_file(&staged);
         return Err(format!("safety-snapshot-failed: {e}"));
@@ -712,7 +712,19 @@ pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, sco
     if scope != "data" {
         clear_ocr_text_after_restore(dir, settings.ui_flags.get("ocrIndex").copied().unwrap_or(false))?;
     }
-    Ok(())
+    Ok(dropped)
+}
+
+// What `backup restore` prints, for both callers.
+pub(crate) fn restore_answer(name: &str, dropped: usize, json: bool) -> String {
+    if json {
+        return format!("{}\n", serde_json::json!({ "ok": true, "dropped": dropped }));
+    }
+    let mut out = format!("restored backup {name}\n");
+    if dropped > 0 {
+        out.push_str(&format!("entries left out, not readable with this Windows account: {dropped}\n"));
+    }
+    out
 }
 
 // Erases the picture text in the restored data when the index was on before and the restored
@@ -762,7 +774,7 @@ pub(super) fn cmd_settings_get(store: &Store, key: &str, json: bool) -> Outcome 
             } else if let Some(v) = s.ui_texts.get(key) {
                 serde_json::Value::String(v.clone())
             } else {
-                return Outcome::err(2, format!("no setting named \"{key}\"\n"));
+                return Outcome::err(2, format!("no stored value for \"{key}\": the setting is unknown or was never changed from its default\n"));
             }
         }
     };

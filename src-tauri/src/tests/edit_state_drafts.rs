@@ -443,3 +443,11 @@ fn a_save_still_running_when_the_draft_is_discarded_leaves_no_row() {
     let body = &body[..body.find("edit_state_write_unless_discarded(").expect("the command writes through the check")];
     assert!(body.find("edit_state_discard_count(").unwrap() < body.find("spawn_blocking").unwrap());
 }
+
+#[test]
+fn the_scheduled_edit_state_sweep_expires_nothing_by_age_after_a_clock_jump() {
+    let src = include_str!("../drafts.rs").replace("\r\n", "\n");
+    let rest = &src[src.find("pub(crate) fn sweep_edit_state_tick(").expect("the scheduled sweep")..];
+    let body = &rest[..rest.find("\n}\n").unwrap()];
+    assert!(body.contains("if age_purges_paused() { 0.0 } else { edit_state_keep_days(app) }"));
+}

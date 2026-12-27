@@ -7,7 +7,7 @@ export const HELP_DE = [
     title: "Schnellstart",
     whatItIs: "Einen Prompt als Kachel speichern, die Kachel anklicken, um ihn zu kopieren, und überall einfügen.",
     howTo: [
-      "Text ins Feld unten tippen oder einfügen und Enter (oder „Speichern“) drücken: es wird eine Kachel.",
+      "Text ins Feld unten tippen oder einfügen, Strg+Enter (oder „Speichern“) drücken und einen Namen vergeben: es wird eine Kachel.",
       "Eine Kachel anklicken kopiert ihren Text; dann in einer beliebigen App einfügen.",
       "Rechtsklick auf eine Kachel: umbenennen, umfärben oder löschen.",
       "Eine Kachel ziehen verschiebt sie; auf einem Ansichts-Tab oben abgelegt wird sie dort einsortiert.",
@@ -50,14 +50,14 @@ export const HELP_DE = [
     whatItIs: "Das Einstellungsfenster enthält die alltäglichen Entscheidungen; alles Optionale liegt im Expertenmenü, das sich im selben Fenster öffnet.",
     howTo: [
       "Auf das Zahnrad in der oberen Leiste klicken, um es zu öffnen.",
-      "Aussehen: Design, Sprache, Größe der Oberfläche, Schriftart und Größe der Kacheln und Kurzinfos.",
-      "Verhalten: immer im Vordergrund, beim Schließen im Hintergrund weiterlaufen, alle Tastenkürzel, mit Windows starten und im Hintergrund starten.",
+      "Aussehen: Design, Sprache, Größe der Oberfläche, Schriftart und Größe der Kacheln, alle Tastenkürzel und Kurzinfos.",
+      "Verhalten: immer im Vordergrund, beim Schließen im Hintergrund weiterlaufen, mit Windows starten und im Hintergrund starten.",
       "Daten: Import, Export, die Sicherungen und die Nutzungsstatistik.",
       "System: das Info-Fenster, die Update-Suche und automatische Updates.",
       "Eine portable Kopie beendet sich beim Schließen immer, statt im Hintergrund weiterzulaufen.",
     ],
     whatHappens:
-      "Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. Zurücksetzen stellt jede Einstellung auf die Vorgabe zurück und behält die Kacheln; „Alle Daten löschen“ entfernt Prompts, Verlauf und Papierkorb und fragt vorher nach; die Einstellungen bleiben.",
+      "Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. „Einstellungen zurücksetzen“ stellt die Einstellungen auf die Vorgabe zurück und behält die Kacheln. Längere Aufbewahrungszeiten, größere Grenzen für Verlauf und Sicherungen, eigene Farbdesigns, Sprachmodelle und der Sync-Ordner bleiben. „Alle Daten löschen“ entfernt Prompts, Verlauf und Papierkorb und fragt vorher nach; die Einstellungen bleiben.",
     settings: [],
   },
   {
@@ -86,7 +86,7 @@ export const HELP_DE = [
       "Die Rastergröße per Rechtsklick auf einen Ansichts-Tab oder eine freie Stelle im Raster unter Rastergröße ändern.",
     ],
     whatHappens:
-      "Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Die Standardgröße von 20x20 ist nur ein Startwert; die Limit-Einstellung im Expertenmenü hebt sie auf bis zu 50x50 an.",
+      "Eine Kachel behält ihre Zelle, bis sie bewegt wird; das Raster ordnet sich nie selbst neu. Das Verkleinern löscht keine außerhalb liegenden Kacheln; sie bleiben zugewiesen und erscheinen beim Vergrößern wieder. Ein Raster kann standardmäßig bis zu 20x20 groß sein; „Maximale Rastergröße“ im Expertenmenü hebt diese Grenze auf bis zu 50x50 an.",
     settings: ["Schnelle Rastergrößen-Steuerung, Rasterrahmen, maximale Rastergröße: Expertenmenü → Funktionen → Ansichten und Schnellraster"],
   },
   {
@@ -101,7 +101,7 @@ export const HELP_DE = [
       "Ziehen und Ablegen: eine Datei oder ein Bild direkt auf das Raster ziehen.",
     ],
     whatHappens: "Die angehängte Datei, der Screenshot oder die Farbe wird zum Inhalt der Kachel; ein späteres Kopieren liefert diese Datei, dieses Bild oder diese Farbe, nie Text. Ein Anhang aus reinem Text, Markdown, JSON oder CSV zeigt seine ersten Zeilen direkt im Editor unter der Dateizeile, immer als reiner Text.",
-    settings: ["Dateianhang, Kopie einer angehängten Datei behalten und mit der Kachel löschen, Textvorschau für Anhänge, Einfügen, Ziehen und Ablegen: Expertenmenü → Funktionen → Anhänge und Eingabe", "Screenshot-Werkzeug: Expertenmenü → Aufnehmen → Screenshot", "Farbpipette: Expertenmenü → Aufnehmen → Farbpipette"],
+    settings: ["Dateianhang, Kopie einer angehängten Datei behalten und mit der Kachel löschen, Textvorschau für Anhänge: Expertenmenü → Funktionen → Anhänge und Eingabe", "Screenshot-Werkzeug: Expertenmenü → Aufnehmen → Screenshot", "Farbpipette: Expertenmenü → Aufnehmen → Farbpipette"],
   },
   {
     section: "basics",
@@ -112,8 +112,8 @@ export const HELP_DE = [
       "Markdown-Vorschau, Syntax-Hervorhebung, Versionen oder private Notizen im Expertenmenü anpassen.",
     ],
     whatHappens:
-      "Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; der Button daneben behält sie als neue Kachel. Private Notizen werden nie mit dem Text kopiert oder exportiert. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einem vertraulichen Prompt). Ein Text mit Markdown legt beim Kopieren zusätzlich die gerenderte Fassung ab, für Word oder eine Mail-App; ein Textfeld bekommt weiter den Markdown-Text, ein vertraulicher Prompt nur Text.",
-    settings: ["Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen, Textfeld in dicktengleicher Schrift, Live-Längenzähler, Verwerfen bestätigen, Entwurf automatisch sichern und wie oft: Expertenmenü → Funktionen → Editor", "Hinweis auf ähnliche Prompts beim Speichern: Expertenmenü → System & Daten → Daten & Wartung"],
+      "Die Versionen speichern jede Änderung bis zur Obergrenze im Expertenmenü (Standard 20); die ältesten fallen zuerst weg, alle, wenn die Kachel den Papierkorb verlässt. Wiederherstellen holt eine zurück; per Rechtsklick auf eine Version behält „Als neuen Eintrag anlegen“ sie als eigene Kachel. Private Notizen werden nie mit dem Text kopiert; eine Exportdatei enthält sie aber. Der offene Text wird alle paar Sekunden als Entwurf gespeichert; schließt sich das Fenster oder die App zuvor, bietet der nächste Start ihn einmal wieder an (nie bei einem vertraulichen Prompt). Ein Text mit Markdown legt beim Kopieren zusätzlich die gerenderte Fassung ab, für Word oder eine Mail-App; ein Textfeld bekommt weiter den Markdown-Text, ein vertraulicher Prompt nur Text.",
+    settings: ["Markdown-Vorschau, Syntax-Hervorhebung, Versionen und wie viele je Prompt, private Notizen, Textfeld in dicktengleicher Schrift, Live-Längenzähler: Expertenmenü → Funktionen → Editor", "Hinweis auf ähnliche Prompts beim Speichern: Expertenmenü → System & Daten → Daten & Wartung"],
   },
   {
     section: "basics",
@@ -125,7 +125,7 @@ export const HELP_DE = [
       "„Nur geänderte“ einschalten, um nur das zu sehen, was an den Standardwerten angepasst wurde.",
     ],
     whatHappens:
-      "Eine standardmäßig deaktivierte Funktion trägt ein kleines Punkt-Badge an ihrer Beschriftung, mit einer erklärenden Kurzinfo. Zurücksetzen funktioniert auf drei Ebenen: das eigene Rückgängig-Symbol eines Werts, das Zurücksetzen-Symbol einer ganzen Gruppe in ihrer Überschrift, oder alles auf einmal über die allgemeine Zurücksetzen-Aktion. Die Suche findet auch Einstellungen außerhalb des Expertenmenüs, etwa im Einstellungsfenster oder auf der Seite der Sicherungen, mit einem Hinweis, wo sie liegen; ein Klick öffnet diese Stelle.",
+      "Eine standardmäßig deaktivierte Funktion trägt ein kleines Punkt-Badge an ihrer Beschriftung, mit der Kurzinfo, dass sie standardmäßig aus ist. Zurücksetzen funktioniert auf drei Ebenen: das eigene Rückgängig-Symbol eines Werts, das Zurücksetzen-Symbol einer ganzen Gruppe in ihrer Überschrift, oder alles auf einmal über die allgemeine Zurücksetzen-Aktion. Die Suche findet auch Einstellungen außerhalb des Expertenmenüs, etwa im Einstellungsfenster oder auf der Seite der Sicherungen, mit einem Hinweis, wo sie liegen; ein Klick öffnet diese Stelle.",
     settings: [],
   },
   {
@@ -137,7 +137,7 @@ export const HELP_DE = [
       "Tab springt wie gewohnt weiterhin durch Buttons und Felder überall sonst in der App.",
     ],
     whatHappens: "Der Fokusring blendet sich kurz nach Fokusverlust des Fensters aus, damit er nicht auf einer Kachel verweilt, sobald eine andere App genutzt wird.",
-    settings: ["Tastaturnavigation, Ausblend-Verzögerung: Expertenmenü → System & Daten → System"],
+    settings: [],
   },
   {
     id: "commonQuestions",
@@ -159,7 +159,7 @@ export const HELP_DE = [
     howTo: [
       "Einmaliger Klick auf eine Kachel kopiert sie.",
       "Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).",
-      "Alt-Ziehen einer Kachel auf ein anderes Fenster legt ihren Text direkt dort ab.",
+      "Ist „Prompt in eine andere App ziehen“ eingeschaltet (standardmäßig aus), legt Alt-Ziehen einer Kachel auf ein anderes Fenster ihren Text direkt dort ab.",
     ],
     whatHappens:
       "Eine Kette fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet sie, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.",
@@ -175,13 +175,13 @@ export const HELP_DE = [
     howTo: [
       "{?PlatzhalterName} irgendwo in den Text eintippen.",
       "Oder unter dem Textfeld auf „Platzhalter einfügen“ klicken: das öffnet den Platzhalterbereich.",
-      "Für einen sich selbst ausfüllenden Wert einen dynamischen Chip unter dem Textfeld anklicken statt zu tippen.",
+      "Für einen sich selbst ausfüllenden Wert unter dem Textfeld den Chip eines automatischen Platzhalters anklicken statt zu tippen.",
       "Klick auf die Kachel zum Kopieren: das Ausfüll-Popup öffnet sich automatisch.",
       "Pro Platzhalter einen Wert eingeben, bei Auswahl-Platzhaltern einen wählen, dann bestätigen.",
     ],
     whatHappens:
-      "Nur der ausgefüllte Text erreicht die Zwischenablage; das rohe {?...}-Markup wird nie kopiert. Ein dynamischer Platzhalter (Datum, Uhrzeit, Zwischenablage, UUID) wird mit einem @ davor geschrieben, {?@date}, und füllt sich ganz ohne Popup selbst aus. Das Popup kann sich den zuletzt eingetippten Wert eines Platzhalters merken und ihn wieder anbieten. Prompts mit der älteren Schreibweise {#{Name}#} werden automatisch umgeschrieben.",
-    settings: ["Dynamische Platzhalter, Auswahl-Platzhalter, Auswahl merken, eingetippte Werte merken, Datums- und Zeitformat: Expertenmenü → Funktionen → Platzhalter"],
+      "Nur der ausgefüllte Text erreicht die Zwischenablage; das rohe {?...}-Markup wird nie kopiert. Ein automatischer Platzhalter (Datum, Uhrzeit, Zwischenablage, UUID) wird mit einem @ davor geschrieben, {?@date}, und füllt sich ganz ohne Popup selbst aus. Das Popup kann sich den zuletzt eingetippten Wert eines Platzhalters merken und ihn wieder anbieten. Prompts mit der älteren Schreibweise {#{Name}#} werden automatisch umgeschrieben.",
+    settings: ["Automatische Platzhalter, Auswahl-Platzhalter, Letzte Auswahl merken, Platzhalter-Werte merken, Datums- und Zeitformat: Expertenmenü → Funktionen → Platzhalter"],
     sketches: ["placeholderAnatomy"],
   },
   {
@@ -189,7 +189,7 @@ export const HELP_DE = [
     section: "features",
     title: "Tastenkürzel",
     whatItIs:
-      "Zwei unabhängige Arten von Tastenkürzeln: eine globale Kombination, die den schnellen Launcher öffnet, und eine Kombination pro Kachel.",
+      "Tastenkürzel wirken aus jeder App: eines öffnet den Schnellstarter, jede Kachel kann ein eigenes haben, und auch Spracheingabe und Bildschirmaufnahme (beenden, pausieren) haben welche.",
     howTo: [
       "Das globale Tastenkürzel in Einstellungen → Tastenkürzel, Zeile „Schnellstarter“, festlegen (Standard: Strg+Alt+P).",
       "Einer Kachel im Editor ein eigenes Tastenkürzel geben.",
@@ -204,7 +204,7 @@ export const HELP_DE = [
     settings: [
       "Globales Tastenkürzel, alle Tastenkürzel: Einstellungen → Tastenkürzel",
       "Eigene Tastenkürzel pro Kachel, Einfügen nach Kopieren: Expertenmenü → Funktionen → Kopieren",
-      "Tastenkürzel-Abzeichen: Expertenmenü → Kacheln → Kacheln",
+      "Tastenkürzel-Symbol: Expertenmenü → Kacheln → Kacheln",
     ],
   },
   {
@@ -222,7 +222,7 @@ export const HELP_DE = [
     ],
     whatHappens:
       "Ein Badge wie „2/5“ zählt auf einer Raster-Kachel, einem Schwebeknopf und einem Mitglied eines Desktop-Ordners hoch. Im Reihenfolge-Modus zeigt es die Position, im Zufallsmodus die Ziehungen im aktuellen Durchlauf und beginnt wieder bei 1, sobald jeder Text einmal drankam. Der Zählerstand übersteht Neustarts und vollständige Sicherungen. Mit „Beim Einfügen rotieren“ wechselt eine Kachel auch bei jedem echten Einfügen zum nächsten Text, nicht nur beim Kopieren.",
-    settings: ["Rotation, Standard „Der Reihe nach“ oder „Zufällig“, Badge, maximale Rotationstexte, beim Einfügen rotieren: Expertenmenü → Funktionen → Rotation. Der Schalter pro Kachel steht im Editor unter „Erweiterte Optionen“."],
+    settings: ["Rotation, Standard „Der Reihe nach“ oder „Zufällig“, Badge, beim Einfügen rotieren: Expertenmenü → Funktionen → Rotation. Der Schalter pro Kachel steht im Editor unter „Erweiterte Optionen“."],
   },
   {
     section: "features",
@@ -233,7 +233,7 @@ export const HELP_DE = [
       "Den Schwebeknopf ziehen, um ihn zu bewegen; Rechtsklick für Größe, Bearbeiten oder Entfernen.",
     ],
     whatHappens: "Positionen bleiben nach Neustarts erhalten. Ein Schwebeknopf, dessen gespeicherter Bildschirm nicht mehr angeschlossen ist, öffnet sich auf dem Hauptbildschirm, als geparkt markiert, und springt von selbst zurück, sobald dieser Bildschirm wieder da ist. Eine Aktion im Expertenmenü holt alle schwebenden Fenster auf einmal auf den Hauptbildschirm.",
-    settings: ["Schwebeknöpfe: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner", "Lange geparkte Schwebeknöpfe ausblenden, alle zurückholen: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner"],
+    settings: ["Schwebeknöpfe, Deckkraft und Schriftgröße der Schwebeknöpfe, alle schwebenden Fenster zurückholen: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner"],
   },
   {
     id: "folders",
@@ -246,7 +246,7 @@ export const HELP_DE = [
       "Ein Mitglied wieder herausziehen, um es freizugeben.",
     ],
     whatHappens:
-      "Ohne Umschalt tauschen zwei Kacheln nur den Platz; auf einem vorhandenen Ordner abgelegt, kommt eine Kachel ohne Taste hinein. Ein Ordner liegt dort, wo er angelegt wurde, im Raster oder auf dem Desktop. Ein Desktop-Ordner zeigt bis zu vier Vorschauen seiner Mitglieder und eine Anzahl. Ein Raster-Ordner zeigt seine Mitglieder als kleine Karten, mit Namen, wo Platz ist, und eine Zähl-Plakette in der Ecke. Das Herausziehen eines Mitglieds gibt es frei, und der Ordner löst sich auf, sobald nur noch eines übrig ist. Eine Kachel gehört immer nur zu einem Raster-Ordner gleichzeitig.",
+      "Ohne Umschalt tauschen zwei Kacheln nur den Platz; auf einem vorhandenen Ordner abgelegt, kommt eine Kachel ohne Taste hinein. Ein Ordner liegt dort, wo er angelegt wurde, im Raster oder auf dem Desktop. Ein Desktop-Ordner zeigt bis zu vier Vorschauen seiner Mitglieder; die Kurzinfo nennt die ersten beiden und die Gesamtzahl. Ein Raster-Ordner zeigt seine Mitglieder als kleine Karten, mit Namen, wo Platz ist, und eine Zähl-Plakette in der Ecke. Das Herausziehen eines Mitglieds gibt es frei, und der Ordner löst sich auf, sobald nur noch eines übrig ist. Eine Kachel gehört immer nur zu einem Raster-Ordner gleichzeitig.",
     settings: ["Ordner: Expertenmenü → Funktionen → Schwebeknöpfe & Ordner"],
     sketches: ["folderTypes"],
   },
@@ -260,9 +260,9 @@ export const HELP_DE = [
   },
   {
     section: "features",
-    title: "Schneller Launcher",
+    title: "Schnellstarter",
     whatItIs:
-      "Der schnelle Launcher ist ein kleines, immer im Vordergrund liegendes Popup, das beim Tippen Name und Text jeder Kachel durchsucht: ein einfacher Text-Treffer, kein unscharfer Abgleich. Ein Treffer im Namen steht über einem Treffer im Text, aber ein Tippfehler findet nichts.",
+      "Der Schnellstarter ist ein kleines, immer im Vordergrund liegendes Popup, das beim Tippen Name und Text jeder Kachel durchsucht: ein einfacher Text-Treffer, kein unscharfer Abgleich. Ein Treffer im Namen steht über einem Treffer im Text, aber ein Tippfehler findet nichts.",
     howTo: ["Strg+Alt+P, oder das konfigurierte Tastenkürzel, von überall drücken.", "Tippen zum Suchen, dann Klick oder Enter auf einem Ergebnis zum Kopieren."],
     whatHappens: "Der Launcher schließt sich direkt nach dem Kopieren selbst, sodass er nie auf dem Bildschirm bleibt. Eine Zeile unten nennt die Tasten.",
     settings: [],
@@ -275,7 +275,7 @@ export const HELP_DE = [
     howTo: [
       "Klick auf Plus neben den Ansichts-Tabs fügt eine Ansicht hinzu.",
       "Rechtsklick auf einen Tab zum Umbenennen, Größenändern, Umfärben oder Löschen.",
-      "Einen Tab mit „weiter nach links“ oder „weiter nach rechts“ aus seinem Menü verschieben, oder ihn auf einen anderen Tab ziehen.",
+      "Einen Tab mit „Weiter nach links“ oder „Weiter nach rechts“ aus seinem Menü verschieben, oder ihn auf einen anderen Tab ziehen.",
     ],
     whatHappens: "Eine Kachel sitzt normalerweise in genau einer Ansicht (wird sie woanders abgelegt, wandert sie dorthin), außer „Prompt in mehreren Ansichten“ ist aktiv. Das Löschen einer Ansicht löscht nicht die dort platzierten Kacheln; eine auch anderswo gezeigte Kachel funktioniert dort weiter.",
     settings: ["Mehrere Ansichten, Kachel in mehreren Ansichten, Ziehen auf einen Ansichts-Tab, höchste Zahl an Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster"],
@@ -291,26 +291,27 @@ export const HELP_DE = [
       "Erneut klicken, ESC drücken, oder speichern/schließen, um zu stoppen.",
     ],
     whatHappens:
-      "Eine neue Installation erkennt Sprache mit einem lokalen Whisper-Modell, es verlässt also keine Aufnahme deinen PC. Die Online-Spracherkennung von Microsoft wird genutzt, wenn du sie wählst, oder auf einem PC ohne AVX2: Deine Sprachaufnahme geht dann an Microsoft, während du sprichst. Sie startet erst nach deiner Einwilligung im Zustimmungsdialog; dabei wird auch die Online-Spracherkennung in Windows eingeschaltet. Das Ausschalten von „Online-Erkennung erlauben“ zieht die Zustimmung zurück. Gesprochene Wörter wie „Komma“ oder „neue Zeile“ werden zu Satzzeichen; „wörtlich“ vor einem Wort tippt es stattdessen. Das lokale Whisper-Modell erkennt die unter „Sprache der Spracheingabe“ gewählte Sprache, bei der automatischen Einstellung die Sprache der App. Der Text landet in der Zwischenablage, wird eingefügt oder geht in die Eingabeleiste; die Kurzinfo des Infobereich-Symbols zeigt dabei „Aufnahme läuft…“. Im Expertenmenü unter Spracheingabe wählt „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, und der Online-Spracherkennung von Microsoft. Eine neue Installation startet mit Whisper (ein PC ohne AVX2 startet online, eine ältere Installation behält ihre Wahl): Der erste Klick auf das Mikrofon öffnet die Modellverwaltung mit markiertem Modell für deinen PC. „Whisper-Modelle…“ öffnet sie jederzeit: Sie fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. „Speicherort ändern…“ verschiebt alle Modelldateien in einen Ordner deiner Wahl, auch auf ein anderes Laufwerk; dabei wird kopiert, geprüft und erst dann der alte Ort geleert, bei einem Fehler bleibt alles beim Alten. Solange ein Download oder eine Spracheingabe läuft, geht das nicht. „Standard wiederherstellen“ holt die Modelle zurück. Neben Base, Small und Groß (Turbo) gibt es größere: Groß (Turbo) mit 8 Bit und in voller Genauigkeit sowie Groß v3 kompakt und in voller Genauigkeit (3,1 GB). Jedes zeigt seinen genauen Dateinamen und einen Link „Downloadseite“ zu seiner Seite bei Hugging Face. Ein Modell, das mehr Arbeitsspeicher braucht als dein PC hat, lässt sich laden, aber nicht verwenden, und nennt den Bedarf. Sie braucht einen Prozessor mit AVX2. „Grafikkarte nutzen“ kann Whisper mit einer geeigneten Karte beschleunigen. Kann sie das Modell nicht ausführen, läuft die Erkennung auf dem Prozessor weiter. „Modell geladen lassen“ legt fest, wie lange das Modell nach der Spracheingabe im Speicher bleibt (standardmäßig 60 Minuten), für Grafikkarte und Prozessor. „Modell beim App-Start laden“ lädt es nach dem Start im Hintergrund, damit die erste Spracheingabe nicht warten muss.",
-    settings: ["Spracheingabe, Erkennungs-Engine, Whisper-Modelle, Grafikkarte, Modell geladen lassen, Modell beim App-Start laden, Mikrofon, Satzzeichen-Befehle, automatische Großschreibung, Stille-Auto-Stopp, Einfügeposition, globales Tastenkürzel: Expertenmenü → Funktionen → Spracheingabe"],
+      "Eine neue Installation erkennt Sprache mit einem lokalen Whisper-Modell, es verlässt also keine Aufnahme deinen PC. Die Online-Spracherkennung von Microsoft wird genutzt, wenn du sie wählst, oder auf einem PC ohne AVX2: Deine Sprachaufnahme geht dann an Microsoft, während du sprichst. Sie startet erst nach deiner Einwilligung im Zustimmungsdialog; dabei wird auch die Online-Spracherkennung in Windows eingeschaltet. Das Ausschalten von „Online-Erkennung erlauben“ zieht die Zustimmung zurück. Gesprochene Wörter wie „Komma“ oder „neue Zeile“ werden zu Satzzeichen; „wörtlich“ vor einem Wort tippt es stattdessen. Whisper setzt Satzzeichen selbst, deshalb zählt so ein Wort dort nur, wenn du es allein zwischen zwei Pausen sagst. Das lokale Whisper-Modell erkennt die unter „Sprache der Spracheingabe“ gewählte Sprache, bei der automatischen Einstellung die Sprache der App. Mit dem globalen Tastenkürzel landet der Text in der Zwischenablage, wird eingefügt oder geht in die Eingabeleiste, je nach „Ziel des Tastenkürzels für die Spracheingabe“. Die Kurzinfo des Infobereich-Symbols zeigt während der Spracheingabe „Aufnahme läuft…“. Im Expertenmenü unter Spracheingabe wählt „Erkennung“ zwischen einem lokalen Whisper-Modell, das komplett auf deinem PC läuft, und der Online-Spracherkennung von Microsoft. Eine neue Installation startet mit Whisper (ein PC ohne AVX2 startet online, eine ältere Installation behält ihre Wahl): Der erste Klick auf das Mikrofon öffnet die Modellverwaltung mit markiertem Modell für deinen PC. „Whisper-Modelle…“ öffnet sie jederzeit: Sie fragt einmal vor dem Download nach und lässt dich zwischen geladenen Modellen wechseln oder eines löschen. „Speicherort ändern…“ verschiebt alle Modelldateien in einen Ordner deiner Wahl, auch auf ein anderes Laufwerk; dabei wird kopiert, geprüft und erst dann der alte Ort geleert, bei einem Fehler bleibt alles beim Alten. Solange ein Download oder eine Spracheingabe läuft, geht das nicht. „Standard wiederherstellen“ holt die Modelle zurück. Neben Basis, Klein und Groß (Turbo) gibt es größere: Groß (Turbo) mit 8 Bit und in voller Genauigkeit sowie Groß v3 kompakt und in voller Genauigkeit (3,1 GB). Jedes zeigt seinen genauen Dateinamen und einen Link „Downloadseite“ zu seiner Seite bei Hugging Face. Ein Modell, das mehr Arbeitsspeicher braucht als dein PC hat, lässt sich laden, aber nicht verwenden, und nennt den Bedarf. Sie braucht einen Prozessor mit AVX2. „Grafikkarte nutzen“ kann Whisper mit einer geeigneten Karte beschleunigen. Kann sie das Modell nicht ausführen, läuft die Erkennung auf dem Prozessor weiter. „Modell geladen lassen“ legt fest, wie lange das Modell nach der Spracheingabe im Speicher bleibt (standardmäßig 60 Minuten), für Grafikkarte und Prozessor. „Modell beim App-Start laden“ lädt es nach dem Start im Hintergrund, damit die erste Spracheingabe nicht warten muss.",
+    settings: ["Spracheingabe, Erkennungs-Engine, Mikrofon, Satzzeichen-Befehle, automatische Großschreibung, Stille-Auto-Stopp, Einfügeposition, globales Tastenkürzel: Expertenmenü → Funktionen → Spracheingabe", "Whisper-Modelle, Grafikkarte, Modell geladen lassen, Modell beim App-Start laden: Expertenmenü → Funktionen → Whisper (lokal)"],
   },
   {
     section: "features",
     title: "Sprachpakete",
-    whatItIs: "Texterkennung und Spracheingabe verwenden dieselben Windows-Sprachpakete und denselben Installationsdialog.",
+    whatItIs: "Texterkennung und Windows-Spracherkennung verwenden Windows' eigene Sprachpakete und denselben Installationsdialog. Jede braucht ihr eigenes Paket; das lokale Whisper-Modell braucht keines.",
     howTo: [
-      "Eine Sprache im Dropdown für die Erkennungssprache auswählen; fehlt das Paket, öffnet sich der Installationsdialog automatisch.",
+      "Die Sprache im Expertenmenü unter „Sprache der Texterkennung“ oder „Sprache der Spracheingabe“ wählen; die Listen zeigen die Pakete.",
+      "Ohne installiertes Paket bietet die Texterkennung den Installationsdialog in einer Meldung an, die Windows-Spracherkennung öffnet ihn direkt.",
       "Zum Installieren eines Pakets sind Administratorrechte erforderlich: Windows fragt einmal über den eigenen Bestätigungsdialog danach.",
       "„Sprachen der Texterkennung verwalten…“ oder „Windows-Sprachpakete verwalten…“ unter dem Sprach-Dropdown im Expertenmenü öffnet diesen Dialog erneut.",
     ],
     whatHappens:
-      "Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und kennzeichnet es, ohne sofort zur Neuinstallation aufzufordern. Mit „Abbrechen“ im Hinweis lässt sich der Hinweis vorübergehend ausblenden; die Überwachung kann auch vollständig deaktiviert werden.",
+      "Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und kennzeichnet es, ohne sofort zur Neuinstallation aufzufordern. Mit „Später“ im Hinweis schiebst du ihn um eine Woche auf.",
     settings: [],
   },
   {
     section: "capture",
     title: "Screenshot-Werkzeug",
-    whatItIs: "Das Screenshot-Werkzeug erfasst einen Teil oder den gesamten Bildschirm direkt in eine neue Kachel.",
+    whatItIs: "Das Screenshot-Werkzeug erfasst einen Teil oder den gesamten Bildschirm, bereit zum Einfügen, Markieren oder Speichern als Datei oder Kachel.",
     howTo: [
       "Auf das Kamerasymbol klicken.",
       "Einen Bereich ziehen oder ein Fenster anklicken, um es ganz zu erfassen.",
@@ -328,7 +329,7 @@ export const HELP_DE = [
     whatItIs: "Öffnet sich direkt nach einer Aufnahme, bevor der Screenshot gespeichert wird: zum Zuschneiden, Markieren und Beschriften, bevor daraus eine Kachel wird.",
     howTo: [
       "Einen Screenshot aufnehmen; der Editor öffnet sich automatisch über der Aufnahme.",
-      "Ein Werkzeug aus der Symbolleiste wählen: Zuschneiden, Stift, Marker, Linie, Pfeil, Rechteck, Ellipse, Text, Schrittnummer, Verpixeln, Fokusbereich oder Hand.",
+      "Ein Werkzeug aus der Symbolleiste wählen: Zuschneiden, Stift, Marker, Linie, Pfeil, Rechteck, Ellipse, Text, Schritt-Nummer, Verpixeln, Fokusbereich oder Hand.",
       "Ziehe die Ränder oder Ecken des Rahmens, um zuzuschneiden.",
       "Rechtsklick auf ein Rechteck, eine Ellipse, Linie, einen Pfeil oder eine verpixelte Fläche dupliziert oder löscht es; ein Fokusbereich lässt sich nur löschen.",
       "Pfeiltasten verschieben die gewählte Form, Strg+Pfeil ändert ihre Größe, Umschalt macht größere Schritte, ESC hebt die Auswahl auf.",
@@ -338,8 +339,8 @@ export const HELP_DE = [
       "„Kopieren und schließen“ (auch ESC) legt das Ergebnis in die Zwischenablage; bei ungespeicherten Änderungen fragt der Editor vorher.",
     ],
     whatHappens:
-      "Jede Bearbeitung ist ein Rückgängig-Schritt, die Höchstzahl ist separat einstellbar; Duplizieren, Löschen, Größe ändern und eine Folge von Pfeiltasten-Schritten zählen je als ein Schritt. Beim Verpixeln wird immer der ursprüngliche Screenshot verwendet, nie eine bearbeitete Ebene; frühere Markierungen werden so nicht verschmiert. Das Einrasten richtet eine Form beim Ziehen am Bildrand, an der Mitte und an anderen Formen aus, mit dünner Hilfslinie; mit gehaltener Alt-Taste wird frei gezogen.",
-    settings: ["Screenshot-Editor, Standardwerkzeug, Einrasten an Kanten, Hintergrund für Text, Standardfarbe: Expertenmenü → Aufnehmen → Screenshot-Editor. Der Editor merkt sich die zuletzt benutzte Größe jedes Werkzeugs. Er öffnet auch mit dem zuletzt benutzten Werkzeug, außer es ist ein festes Standardwerkzeug eingestellt.", "Mausrad in Zahlenfeldern: Expertenmenü → Aufnehmen → Beide Editoren"],
+      "Jede Bearbeitung ist ein Rückgängig-Schritt, bis zu 50 Stück; Duplizieren, Löschen, Größe ändern und eine Folge von Pfeiltasten-Schritten zählen je als ein Schritt. Beim Verpixeln wird immer der ursprüngliche Screenshot verwendet, nie eine bearbeitete Ebene; frühere Markierungen werden so nicht verschmiert. Das Einrasten richtet eine Form beim Ziehen am Bildrand, an der Mitte und an anderen Formen aus, mit dünner Hilfslinie; mit gehaltener Alt-Taste wird frei gezogen.",
+    settings: ["Screenshot-Editor, Standardwerkzeug, Einrasten an Kanten, Texthintergrund, Standardfarbe: Expertenmenü → Aufnehmen → Screenshot-Editor. Der Editor merkt sich die zuletzt benutzte Größe jedes Werkzeugs. Er öffnet auch mit dem zuletzt benutzten Werkzeug, außer es ist ein festes Standardwerkzeug eingestellt.", "Mausrad in Zahlenfeldern: Expertenmenü → Aufnehmen → Beide Editoren"],
   },
   {
     section: "capture",
@@ -351,8 +352,8 @@ export const HELP_DE = [
       "Wie gewohnt bearbeiten; beim Speichern wird nach dem Ziel gefragt.",
     ],
     whatHappens:
-      "Der Inhalt der Datei entscheidet, welcher Editor sich öffnet, nicht ihre Endung: ein Video mit einer Bild-Endung öffnet trotzdem den Video-Editor. Der Editor arbeitet immer auf einer Kopie, das Original wird also nie verändert; der Speichern-Dialog startet im Ordner der Ausgangsdatei. Eine Datei über der eingestellten Größe wird abgelehnt, bevor sie geladen wird.",
-    settings: ["Größte zu öffnende Datei: Expertenmenü → Aufnehmen → Beide Editoren"],
+      "Der Inhalt der Datei entscheidet, welcher Editor sich öffnet, nicht ihre Endung: ein Video mit einer Bild-Endung öffnet trotzdem den Video-Editor. Der Editor arbeitet immer auf einer Kopie, das Original wird also nie verändert; der Speichern-Dialog startet im Ordner der Ausgangsdatei. Eine Datei über 2 GB wird abgelehnt, bevor sie geladen wird.",
+    settings: [],
   },
   {
     section: "capture",
@@ -370,9 +371,9 @@ export const HELP_DE = [
       "Rechtsklick auf den Aufnahme-Button: Aufnahme starten oder beenden, oder mit „Aufnahmen verwalten…“ Aufnahmen abspielen, exportieren oder löschen.",
     ],
     whatHappens:
-      "Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Ein abgezogenes Mikrofon beendet nur seine eigene Spur. „Video-Editor“ öffnet den Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet die Aufnahmenverwaltung: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.",
+      "Aufgenommen wird immer MP4 (H.264); die Qualitätsstufen Klein, Hoch und Verlustfrei tauschen Dateigröße gegen Bildschärfe. Ein Format-Feld kann das Ergebnis danach in WebM, AVI oder GIF umwandeln (GIF: höchstens 30 Sekunden, kein Ton). Jedes Format außer MP4 sowie Verlustfrei braucht ffmpeg. Bei Bedarf bietet dir die App den Download an. Systemton und Mikrofon landen in getrennten Spuren; die Mikrofonspur bleibt stumm, bis du sie im Video-Editor dazunimmst. Steht das Mikrofon auf Automatisch, folgt die Aufnahme dem Windows-Standardgerät; ein selbst gewähltes Mikrofon beendet beim Abziehen nur seine eigene Spur. „Video-Editor“ öffnet den Editor; wer den Dialog ohne Speichern oder Kopieren schließt, verwirft den Clip. Die Leiste lässt sich überallhin ziehen, folgt dann nicht mehr dem Fenster und ist nie Teil des Videos. Schließt sich das aufgenommene Fenster, stoppt die Aufnahme und behält, was sie hat. „Aufnahmen verwalten…“ öffnet die Aufnahmenverwaltung: eine Vorschau-Kachel pro Aufnahme, Sortierung, Filter und Namenssuche. Ein Klick zeigt die Aufnahme groß und spielbar, mit Buttons zum Bearbeiten, Kopieren, Exportieren und Löschen. Gelöschte Dateien warten eine Zeit lang unter „Kürzlich verworfen“. Nicht verwendete Aufnahmen werden standardmäßig nach 90 Tagen gelöscht (0 behält sie für immer). Die optionale Tastenanzeige zeichnet Tastennamen und Zeiten auf, auch getippte Buchstaben, und lässt ein Passwortfeld nur aus, wenn Windows es meldet; bei vertraulichen Eingaben „Nur Tastenkürzel“ einschalten.",
     settings: [
-      "Bildschirmaufnahme, Countdown, Bitrate, Qualität, Format, Aufnahmeordner: Expertenmenü → Aufnehmen → Bildschirmaufnahme",
+      "Bildschirmaufnahme, Countdown, Bitrate, Qualität, Format, Aufnahmeordner und Aufräumen: Expertenmenü → Aufnehmen → Bildschirmaufnahme",
       "Mauszeiger, Tonquellen und -gerät, Stopp-/Pause-Tastenkürzel, Einträge im Infobereich-Menü, Tastenanzeige, Rahmen um einen aufgenommenen Bereich und seine Farbe: Expertenmenü → Aufnehmen → Während der Aufnahme",
     ],
   },
@@ -386,7 +387,7 @@ export const HELP_DE = [
       "Im eigenen Fenster die Vorschau prüfen, Tonquelle, Auflösung und Ordner wählen, dann Start.",
     ],
     whatHappens:
-      "Das Kamerafenster oder sein Statuspunkt in der Aufnahmeleiste bleibt die ganze Zeit sichtbar, die Kamera läuft also nie unbemerkt. Die Kamera landet in einer eigenen Datei und wird nie in eine Bildschirmaufnahme eingebrannt. Während einer Bildschirmaufnahme gestartet, teilen beide einen Startpunkt, und der Video-Editor öffnet dann die Bildschirmaufnahme mit der Kamera als verschiebbarer Überlagerung darüber.",
+      "Das Kamerafenster bleibt während der ganzen Aufnahme offen und im Vordergrund, die Kamera läuft also nie unbemerkt. Die Kamera landet in einer eigenen Datei und wird nie in eine Bildschirmaufnahme eingebrannt. Während einer Bildschirmaufnahme gestartet, merkt sich die Kamera, wann sie dazukam. Stoppe zuerst die Bildschirmaufnahme und dann die Kamera: Der Video-Editor öffnet dann die Bildschirmaufnahme mit der Kamera als verschiebbarer Überlagerung darüber. In der anderen Reihenfolge öffnet sich das Kameravideo allein.",
     settings: ["Kameraaufnahme, Standardkamera, Auflösung, Bildrate: Expertenmenü → Aufnehmen → Kameraaufnahme"],
   },
   {
@@ -397,11 +398,11 @@ export const HELP_DE = [
       "Bei einer frischen Aufnahme: im Ergebnisdialog auf Video-Editor klicken.",
       "Bei einem gespeicherten Video-Prompt: rechtsklicken und „Video bearbeiten“ wählen.",
       "Zuschneiden, Kürzen, Geschwindigkeit ändern, Ein- und Ausblenden sowie die Größe ändern, per Maßen, Prozentwert oder Schnellauswahl.",
-      "Bild-, Standbild-, Text-, Verpixelungs- oder Fokusbereich-Overlays auf der Zeitleiste hinzufügen.",
+      "Bild-, Rahmen-, Text-, Verpixelungs- oder Fokusbereich-Overlays auf der Zeitleiste hinzufügen.",
       "Exportieren: Bei reinem Kürzen greift ein verlustfreier Schnellpfad, sonst wird der Clip einmal neu kodiert.",
     ],
     whatHappens:
-      "Bis zum Export wird nichts verarbeitet: Die Live-Vorschau spielt die Bearbeitungen direkt ab. Die Vorschau zoomt mit dem Mausrad bis 8× und lässt sich durch Ziehen verschieben (mittlere Taste immer, linke, sobald hineingezoomt ist), um ein kleines Overlay genau zu platzieren. Das Exportziel ist ein Eingabefeld: den Pfad eintippen, oder „Exportieren nach…“ wählen, um nur den Ordner zu wechseln; nach einem Export verschiebt „Speichern unter…“ das Video an einen anderen Ort. „Kopieren“ daneben verzichtet auf einen Namen: Es exportiert in eine temporäre Kopie (nach einer Stunde und beim nächsten Start entfernt) und legt sie in die Zwischenablage. GIF hat nie Ton und ist in der Auflösung begrenzt. „Video hinzufügen“ legt einen weiteren Clip als Überlagerung darüber, und die Überlagerung „Tasten“ macht aus den während einer Aufnahme gedrückten Tasten ein Tastaturbild. Zuschnitt und Überlagerungen rasten beim Ziehen an Bildkanten, Mitte und anderen Überlagerungen ein; mit gehaltener Alt-Taste wird frei gezogen. Unfertige Schnitte werden gemerkt: Das erneute Öffnen derselben Aufnahme bietet das Weitermachen an. Eine vorhandene Datei wird nie ersetzt, der Export nimmt den nächsten freien Namen.",
+      "Bis zum Export wird nichts verarbeitet: Die Live-Vorschau spielt die Bearbeitungen direkt ab. Die Vorschau zoomt mit dem Mausrad bis 8× und lässt sich durch Ziehen verschieben (mittlere Taste immer, linke, sobald hineingezoomt ist), um ein kleines Overlay genau zu platzieren. Das Exportziel ist ein Eingabefeld: den Pfad eintippen, oder „Exportieren nach…“ wählen, um nur den Ordner zu wechseln; nach einem Export verschiebt „Speichern unter…“ das Video an einen anderen Ort. „Kopieren“ daneben verzichtet auf einen Namen: Es exportiert in eine temporäre Kopie (nach einer Stunde entfernt, während die App läuft oder bei einem späteren Start) und legt sie in die Zwischenablage. GIF hat nie Ton und ist in der Auflösung begrenzt. „Video hinzufügen“ legt einen weiteren Clip als Überlagerung darüber, und die Überlagerung „Tasten“ macht aus den während einer Aufnahme gedrückten Tasten ein Tastaturbild. Zuschnitt und Überlagerungen rasten beim Ziehen an Bildkanten, Mitte und anderen Überlagerungen ein; mit gehaltener Alt-Taste wird frei gezogen. Unfertige Schnitte werden gemerkt: Das erneute Öffnen derselben Aufnahme bietet das Weitermachen an. Eine vorhandene Datei wird nie ersetzt, der Export nimmt den nächsten freien Namen.",
     settings: ["Video-Editor, Einrasten an Kanten: Expertenmenü → Aufnehmen → Video-Editor", "Unfertige Video-Bearbeitungen merken, und wie viele Tage: Expertenmenü → Aufnehmen → Beide Editoren"],
     sketches: ["editorTimeline"],
   },
@@ -412,10 +413,10 @@ export const HELP_DE = [
     whatItIs: "Liest mit der geräteeigenen Erkennung von Windows Text aus einem Screenshot oder einer Bilddatei. Das läuft vollständig offline und nichts verlässt das Gerät.",
     howTo: [
       "Ein Klick auf den Texterkennungs-Button {icon:ocr} liest einen Screenshot, ein Rechtsklick eine Bilddatei oder das Bild in der Zwischenablage.",
-      "Das Ergebnis prüfen und anschließend kopieren oder direkt einfügen.",
+      "Das Ergebnis prüfen und anschließend kopieren oder „Als Prompt anlegen“ wählen.",
     ],
     whatHappens:
-      "Die Erkennung läuft vollständig auf dem Gerät über die eigene Erkennungs-Engine von Windows. Der Ergebnisdialog kann den Text automatisch kopieren und getrennte Zeilen wieder zu Absätzen verbinden; beides lässt sich separat ein- und ausschalten. Fehlt ein Sprachpaket, öffnet sich derselbe Dialog wie bei der Spracheingabe; siehe „Sprachpakete“.",
+      "Die Erkennung läuft vollständig auf dem Gerät über die eigene Erkennungs-Engine von Windows. Der Ergebnisdialog kann den Text automatisch kopieren und getrennte Zeilen wieder zu Absätzen verbinden; beides lässt sich separat ein- und ausschalten. Fehlt ein Sprachpaket, bietet eine Meldung einen Button zum selben Dialog wie bei der Spracheingabe; siehe „Sprachpakete“.",
     settings: ["Texterkennung, Ergebnis automatisch kopieren, Zeilen verbinden, Erkennungssprache: Expertenmenü → Aufnehmen → Texterkennung"],
   },
   {
@@ -438,7 +439,7 @@ export const HELP_DE = [
     title: "Kachel-Verhalten & -Aussehen",
     whatItIs: "Diese Einstellungen regeln, wie eine Kachel auf die Maus reagiert und wie sie aussieht.",
     howTo: [
-      "Rechtsklick auf eine Kachel für ihr Menü: Bearbeiten, Anheften, Verbergen, Löschen und mehr.",
+      "Rechtsklick auf eine Kachel für ihr Menü: Bearbeiten, Schwebeknopf anzeigen, in dieser Ansicht ausblenden, Löschen und mehr.",
       "Zwei schnelle Rechtsklicks auf eine Kachel öffnen direkt ihren Editor.",
       "Strg+Klick auf eine Kachel wählt sie aus; solange du auswählst, zeigt jede Kachel ihr Kästchen.",
       "Eine Kachel auf eine beliebige Rasterzelle ziehen; auf einer besetzten Zelle loslassen, um zu tauschen.",
@@ -457,11 +458,11 @@ export const HELP_DE = [
     title: "Medien",
     whatItIs: "Diese Einstellungen betreffen Kacheln, die ein Video oder Bild tragen.",
     howTo: [
-      "Ein Video oder Bild an eine Kachel anhängen: Dateianhang, Screenshot, Einfügen oder Ziehen und Ablegen.",
+      "Ein Video oder Bild an eine Kachel anhängen: Dateianhang, Einfügen oder Ziehen und Ablegen.",
       "Wiedergabe und privatsphärefreundliche Optiken im Expertenmenü anpassen.",
     ],
     whatHappens: "Video-Einstellungen (Autoplay, Stumm, Schleife, Lautstärke) gelten für jede Video-Kachel; Unschärfe ändert nur das Aussehen, nie den kopierten Inhalt. Bibliothek und Kopierverlauf zeigen außerdem die Länge eines Videos auf dem Vorschaubild sowie Auflösung und Dateigröße in der Kurzhilfe; das Hauptraster zeigt keins von beidem.",
-    settings: ["Video-Steuerung, Autoplay und Schleife, Stumm: Expertenmenü → Kacheln → Medien", "Akzentrahmen und abgerundete Ecken um Medien: Expertenmenü → Kacheln → Medien", "Dauer/Auflösung/Größe in Bibliothek und Kopierverlauf: Expertenmenü → Kacheln → Medien"],
+    settings: ["Video-Steuerung, Autoplay und Schleife, Stumm, Standard-Videolautstärke: Expertenmenü → Kacheln → Medien", "Medien bis zum Überfahren weichzeichnen: Expertenmenü → System & Daten → Datenschutz", "Akzentrahmen und abgerundete Ecken um Medien: Expertenmenü → Kacheln → Medien", "Dauer/Auflösung/Größe in Bibliothek und Kopierverlauf: Expertenmenü → Kacheln → Medien"],
   },
   {
     section: "tiles",
@@ -474,10 +475,10 @@ export const HELP_DE = [
   {
     section: "tiles",
     title: "Kurzinfos",
-    whatItIs: "Das Überfahren einer Kachel mit der Maus zeigt ihren vollständigen Text, ihre Länge und eine eventuelle private Notiz.",
+    whatItIs: "Das Überfahren einer Kachel mit der Maus zeigt die ersten 600 Zeichen ihres Textes, ihre Länge und eine eventuelle private Notiz.",
     howTo: ["Über eine Kachel fahren und einen Moment warten."],
-    whatHappens: "Die Kurzinfo blendet sich nach ihrem Timeout automatisch aus, selbst wenn die Maus stehen bleibt.",
-    settings: [],
+    whatHappens: "Die Kurzinfo blendet sich nach 15 Sekunden selbst aus, auch wenn die Maus stehen bleibt.",
+    settings: ["Kurzinfos beim Überfahren anzeigen: Einstellungen → Aussehen", "Notiz in der Kachel-Kurzinfo: Expertenmenü, Gruppe „Editor“ unter „Funktionen“"],
   },
   {
     id: "appearanceThemes",
@@ -488,7 +489,8 @@ export const HELP_DE = [
     whatHappens: "\"System\" folgt live der Hell-/Dunkel-Einstellung des Betriebssystems. Ein benutzerdefiniertes Design wird separat gespeichert; das integrierte, auf dem es basierte, bleibt unangetastet.",
     settings: [
       "Design-Wahl: Einstellungen",
-      "Design-Editor: Expertenmenü → Aussehen → Visuell",
+      "Design-Editor: Einstellungen → Design → „Eigenes Design…“",
+      "Eigene Designs ein oder aus: Expertenmenü → Aussehen → Visuell",
       "Milchige Dialoge, versteckte Scrollbalken: Expertenmenü → Aussehen → Visuell",
     ],
     tip: "Ist „Eigene Designs“ ausgeschaltet, verschwindet auch der Eintrag „Eigenes Design…“ aus der Design-Auswahl.",
@@ -498,7 +500,7 @@ export const HELP_DE = [
     title: "Design-Editor",
     whatItIs: "Der Design-Editor ändert Akzentfarbe und Hintergrund eines beliebigen integrierten Designs und speichert das Ergebnis als neues Design.",
     howTo: [
-      "Den Design-Editor öffnen: Expertenmenü → Aussehen → Visuell.",
+      "Die Einstellungen öffnen und in der Design-Auswahl „Eigenes Design…“ wählen.",
       "„Eigene Designs“ muss an sein.",
       "Ein Basis-Design wählen, Akzent und Hintergrund ändern und unter neuem Namen speichern.",
     ],
@@ -510,7 +512,7 @@ export const HELP_DE = [
     title: "Skalierung & Zoom",
     whatItIs: "Eine Größeneinstellung skaliert die ganze Oberfläche.",
     howTo: ["Einstellungen öffnen und die Größe der Oberfläche finden.", "Eine größere oder kleinere Stufe wählen."],
-    whatHappens: "Hauptfenster, Dialoge und die anderen Fenster werden gemeinsam größer oder kleiner.",
+    whatHappens: "Hauptfenster und Dialoge werden gemeinsam größer oder kleiner. Die kleinen eigenen Fenster, etwa Schwebeknöpfe und der Schnellstarter, behalten ihre Größe.",
     settings: ["Größe der Oberfläche: Einstellungen"],
   },
   {
@@ -522,8 +524,9 @@ export const HELP_DE = [
       "Klick auf den Bibliothek-Button {icon:library} in der Werkzeugleiste öffnet sie.",
       "Tippen zum Suchen, oder die Liste mit dem Typfilter eingrenzen.",
       "Klick auf eine Zeile zum Kopieren.",
-      "Das Häkchen „Nach dem Kopieren schließen“ unten entscheidet, ob Kopieren die Bibliothek schließt.",
-      "Das Menü zum Bearbeiten, auf das Raster Ziehen, Taggen oder Löschen nutzen.",
+      "Das Häkchen „Nach dem Kopieren schließen“ neben dem Suchfeld entscheidet, ob Kopieren die Bibliothek schließt.",
+      "Per Rechtsklick eine Zeile bearbeiten, duplizieren oder löschen, oder die Zeile auf das Raster ziehen.",
+      "Tags vergibst du im Editor, oder für mehrere Zeilen über „Auswählen“.",
       "Eine Suche mit dem Lesezeichen-Button im Feld anheften; sie bleibt dann oben in den letzten Suchen.",
       "Zwei Zeilen auswählen und in der Auswahlleiste „Vergleichen“ klicken, um beide nebeneinander mit markierten Unterschieden zu sehen.",
     ],
@@ -588,11 +591,11 @@ export const HELP_DE = [
     section: "system",
     title: "System",
     whatItIs: "System-Einstellungen betreffen das Verhalten der ganzen App, nicht einer einzelnen Kachel.",
-    howTo: ["Die System-Gruppe des Expertenmenüs für Tastaturnavigation, Daten-Ordner, Fortschritt am Taskleistensymbol und den Download der Video-Werkzeuge öffnen."],
+    howTo: ["Die System-Gruppe des Expertenmenüs für Daten-Ordner, Fortschritt am Taskleistensymbol und den Download der Video-Werkzeuge öffnen."],
     whatHappens:
-      "Die Update-Suche unter Einstellungen → System installiert nie etwas, ohne vorher zu fragen. Ein Wechsel des Daten-Ordners verschiebt die bestehende Datenbank dorthin. Lange Aufgaben können das Taskleistensymbol als Fortschrittsbalken füllen und die Restzeit schätzen.",
+      "Die Update-Suche unter Einstellungen → System installiert nie etwas, ohne vorher zu fragen. Ein Wechsel des Daten-Ordners verschiebt die bestehende Datenbank dorthin. Lange Aufgaben können das Taskleistensymbol als Fortschrittsbalken füllen; Videoexport und Download der Video-Werkzeuge zeigen auch die Restzeit.",
     settings: [
-      "Tastaturnavigation, Daten-Ordner, Fortschritt am Taskleistensymbol, Download der Video-Werkzeuge: Expertenmenü → System & Daten → System",
+      "Daten-Ordner, Fortschritt am Taskleistensymbol, Download der Video-Werkzeuge: Expertenmenü → System & Daten → System",
     ],
   },
   {
@@ -619,7 +622,7 @@ export const HELP_DE = [
     whatHappens:
       "Ist „Screenshots von {app} erlauben“ ausgeschaltet, ist das Fenster für Screenshot- und Aufnahme-Apps unsichtbar, auch für die eigenen. Bleibt eine Aufnahme also leer, zuerst diesen Schalter prüfen. Ein einzelner Prompt kann außerdem als vertraulich markiert werden; siehe „Vertrauliche Prompts“.",
     settings: [
-      "Screenshots von {app} erlauben, Medien unscharf machen: Expertenmenü → System & Daten → Datenschutz",
+      "Screenshots von {app} erlauben, Medien bis zum Überfahren weichzeichnen: Expertenmenü → System & Daten → Datenschutz",
       "Einen Prompt als vertraulich markieren, Sperr-Zeit des Tresors: Expertenmenü → System & Daten → Datenschutz",
     ],
   },
@@ -632,10 +635,11 @@ export const HELP_DE = [
       "Vertrauliche Prompts im Expertenmenü einschalten.",
       "Im Editor einer Kachel \"Vertraulich\" anhaken und speichern.",
       "Beim ersten Mal ein Tresor-Passwort festlegen und die angebotene Wiederherstellungsdatei speichern.",
-      "Danach das Passwort einmal pro Sitzung eingeben, um diese Prompts zu sehen oder zu kopieren.",
+      "Danach das Passwort eingeben, um diese Prompts zu sehen oder zu kopieren.",
+      "Nach 15 Minuten werden sie wieder gesperrt (einstellbar, 0 lässt sie bis zum Beenden offen).",
     ],
     whatHappens:
-      "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit auf der Seite „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ auf der Seite „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.",
+      "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit auf der Seite „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ auf der Seite „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein JSON-Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden; CSV und TXT lassen sie immer weg. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.",
     settings: ["Vertrauliche Prompts, Sperre nach wie vielen Minuten: Expertenmenü → System & Daten → Datenschutz"],
     tip: "Das Tresor-Passwort sicher notieren, bevor etwas als vertraulich markiert wird.",
   },
@@ -647,6 +651,7 @@ export const HELP_DE = [
       "Beim ersten Start auf die Frage nach Updates mit Ja antworten, für eine Benachrichtigung bei neuer Version.",
       "Die App prüft einmal täglich; „Automatisch nach Updates suchen“ in den Einstellungen ausschalten, um die automatischen Prüfungen zu beenden.",
       "Ein angebotenes Update annehmen, um es mit einem Klick herunterzuladen und zu installieren.",
+      "Die portable Version und eine Installation für alle Benutzer unter einem Standardkonto öffnen stattdessen die Release-Seite.",
     ],
     whatHappens:
       "Beim ersten Start fragt die App, ob sie nach Updates suchen darf; bis zur Antwort geht sie nie online. Die Update-Prüfung und, falls diese Laufzeit fehlt, ein Download des Microsoft-WebView2-Installers beim ersten Start sind der einzige Netzwerkverkehr, den die App von sich aus startet. Ein heruntergeladenes Update wird vor der Ausführung anhand einer veröffentlichten Prüfsumme verifiziert. Eine fehlende oder falsche Prüfsumme blockiert die Installation. Die installierte und die portable Version bieten dir den einmaligen Download von ffmpeg an, sobald eine Videofunktion es braucht. Der Download startet erst, wenn du zustimmst. Das Fenster Über, neben „Updates suchen“ in den Einstellungen, zeigt Version, Änderungsgeschichte und jeden mitgelieferten Open-Source-Bestandteil mit Lizenz.",
@@ -677,20 +682,20 @@ export const HELP_DE = [
       "Die App einmal mit --demo-off starten, um zu den eigenen Daten zurückzukehren.",
     ],
     whatHappens:
-      "Die Beispiel-Bibliothek wird jedes Mal frisch erzeugt und deckt die meisten Funktionen ab. Sie enthält Kacheln mit und ohne Bild, einen Platzhalter, Tags, einen Favoriten, zwei Ansichten, einen Ordner, einen Anhang und ein Video. Die eigenen Daten werden währenddessen nie geöffnet oder geändert. Was im Demo-Modus geändert wurde, wird beim Beenden verworfen. Im Fenster gibt es dafür keinen Schalter, und solange eine andere Instanz der App läuft, wird der Start abgelehnt.",
+      "Die Beispiel-Bibliothek wird jedes Mal frisch erzeugt und deckt die meisten Funktionen ab. Sie enthält Kacheln mit und ohne Bild, einen Platzhalter, Tags, einen Favoriten, zwei Ansichten, einen Ordner, einen Anhang und, falls ffmpeg vorhanden ist, ein Video. Die eigenen Daten werden währenddessen nie geöffnet oder geändert. Was im Demo-Modus geändert wurde, wird beim Beenden verworfen. Im Fenster gibt es dafür keinen Schalter, und solange eine andere Instanz der App läuft, wird der Start abgelehnt.",
     settings: [],
   },
   {
     section: "data",
     title: "Wo die Daten liegen",
     whatItIs:
-      "Alles liegt in einer einzigen lokalen SQLite-Datenbank plus ihrer kleinen Begleitdatei.",
+      "Bibliothek und Einstellungen liegen in einer lokalen SQLite-Datenbank plus ihrer kleinen Begleitdatei; angehängte Dateien, Aufnahmen und Sicherungen liegen in Ordnern daneben.",
     howTo: [
       "Installiert: der Daten-Ordner liegt unter AppData, im Expertenmenü einsehbar und änderbar.",
       "Portabel: der Daten-Ordner liegt direkt neben der exe, sodass alles auf einen USB-Stick passt.",
     ],
     whatHappens:
-      "Ein Wechsel von portabel zu installiert, oder zurück, wird automatisch erkannt und als einmalige Migration angeboten: bestehende Daten werden nie stillschweigend zurückgelassen. Zeigt der Daten-Ordner auf einen Cloud-synchronisierten Ordner, erscheint einmal eine Warnung, und eine kleine Sperrdatei hält dann fest, welcher PC die Datenbank nutzt. Ein anderer PC, der eine frische Sperre findet, öffnet alles nur lesend und zeigt das in einem Banner; eine Sperre, die länger niemand erneuert hat, wird übernommen.",
+      "Eine portable Version mit leerer Bibliothek, die eine installierte findet, bietet an, deren Daten zu kopieren; die installierten Daten bleiben, wo sie sind. Umgekehrt wird nichts erkannt: nutze dafür „Sicherung exportieren“ und „Sicherung importieren“ auf der Seite „Sicherungen“. Zeigt der Daten-Ordner auf einen Cloud-synchronisierten Ordner, erscheint eine Warnung, bei jedem Start erneut, solange er dort bleibt, und eine kleine Sperrdatei hält dann fest, welcher PC die Datenbank nutzt. Ein anderer PC, der eine frische Sperre findet, öffnet alles nur lesend und zeigt das in einem Banner; eine Sperre, die länger niemand erneuert hat, wird übernommen.",
     settings: ["Daten-Ordner: Expertenmenü → System & Daten → System"],
   },
   {
@@ -701,12 +706,13 @@ export const HELP_DE = [
     howTo: [
       "„Sicherungen“ in den Einstellungen öffnen.",
       "Automatische Sicherungen unter „Zeitplan“ einstellen und unter „Sicherungen behalten“ die Anzahl festlegen, oder manuell eine erstellen.",
-      "Der Überblick zeigt neueste und nächste Sicherung, Anzahl und Größe, dazu Erstellen, Ordner öffnen, in Datei speichern und aus Datei importieren.",
+      "Der Überblick zeigt neueste und nächste Sicherung, Anzahl und Größe.",
+      "Dort stehen auch „Jetzt sichern“, „Im Explorer öffnen“, „Sicherung exportieren“ und „Sicherung importieren“.",
       "Aus der Liste im Bereich „Sicherungen“ wiederherstellen und dabei nur Daten, nur Einstellungen oder beides wählen.",
       "Unter „Windows-Konto“ speichert „Für anderen PC sichern“ eine passwortgeschützte Datei für eine Windows-Neuinstallation oder einen anderen PC.",
     ],
     whatHappens:
-      "Aufbewahrungsstufen (täglich, wöchentlich, monatlich, jährlich) dünnen ältere Snapshots automatisch aus. Dieselbe Seite enthält einen Speicherüberblick, was auf der Festplatte wie viel Platz belegt. Je eine Zeile pro Art aufbewahrter Daten (Papierkorb, Kopierverlauf, Kopien aus anderen Apps, Aufnahmen, temporäre Exporte, Bearbeitungsstände) zeigt Größe und Aufbewahrung. Die Aufbewahrung lässt sich direkt dort ändern, ein Button räumt sofort auf. Jeder Snapshot kann seinen Inhalt zeigen: Anzahlen, die jüngste Änderung, die erstellende Version und jede enthaltene Kachel, durchsuchbar und sortierbar. Wiederhergestellt wird immer der ganze Snapshot. Eine lange Sicherungsliste klappt nach Monaten zusammen; ein offener Monat zeigt seine drei neuesten Snapshots, ein Button zeigt die übrigen. Deine Daten sind an dein Windows-Konto gebunden: Nach einer Windows-Neuinstallation oder auf einem anderen PC lässt sich nur eine exportierte Sicherung öffnen; ohne Sicherungspasswort wird zuerst eines abgefragt.",
+      "Aufbewahrungsstufen (täglich, wöchentlich, monatlich, jährlich) dünnen ältere Snapshots automatisch aus. Dieselbe Seite enthält einen Speicherüberblick, was auf der Festplatte wie viel Platz belegt. Je eine Zeile pro Art aufbewahrter Daten (Papierkorb, Kopierverlauf, Kopien aus anderen Apps, Aufnahmen, temporäre Exporte, Bearbeitungsstände) zeigt Größe und Aufbewahrung. Die Aufbewahrung lässt sich direkt dort ändern, ein Button räumt sofort auf. Jeder Snapshot kann seinen Inhalt zeigen: Anzahlen, die jüngste Änderung, die erstellende Version und jede enthaltene Kachel, durchsuchbar und sortierbar. Einzelne Kacheln lassen sich nicht gezielt wiederherstellen, nur alle Daten, alle Einstellungen oder beides. Eine lange Sicherungsliste klappt nach Monaten zusammen; ein offener Monat zeigt seine drei neuesten Snapshots, ein Button zeigt die übrigen. Deine Daten sind an dein Windows-Konto gebunden: Nach einer Windows-Neuinstallation oder auf einem anderen PC lässt sich nur eine exportierte Sicherung öffnen; ohne Sicherungspasswort wird zuerst eines abgefragt.",
     settings: [
       "Intervall, Aufbewahrungsstufen, Passwort, Wiederherstellungsumfang: Sicherungen (eine Seite der Einstellungen)",
     ],
@@ -715,18 +721,18 @@ export const HELP_DE = [
     id: "importExport",
     section: "data",
     title: "Import & Export",
-    whatItIs: "Einfacher CSV-, TXT- oder JSON-Export deckt nur den Text ab; eine vollständige Sicherungsdatei deckt alles ab.",
+    whatItIs: "Ein CSV-, TXT- oder JSON-Export enthält nur die Prompts; eine vollständige Sicherungsdatei enthält auch Einstellungen und Layout.",
     howTo: [
       "In den Einstellungen unter Daten auf Importieren oder Exportieren klicken.",
-      "Ein Format aus der Auswahl neben dem Export-Button wählen (JSON behält am meisten); ein CSV- oder JSON-Import zeigt zuerst Name und Duplikat-Status je Eintrag.",
+      "„Exportieren…“ öffnet den Speichern-Dialog, dort wählst du das Format als Dateityp (JSON behält am meisten).",
+      "Ein Import aus einer Datei zeigt zuerst je Eintrag den Namen und ob du ihn schon hast.",
       "Eine vollständige Sicherung wird unter „Sicherungen“ wiederhergestellt.",
       "Zum tatsächlichen Import bestätigen, oder abbrechen, wodurch sich nichts ändert.",
       "„Importieren“ → „Aus Ordner…“ in den Einstellungen macht aus einem Ordner mit .md- oder .txt-Dateien Kacheln, eine pro Datei.",
       "Vorher zeigt eine Vorschau jede Datei mit einem Häkchen.",
     ],
-    whatHappens: "CSV und TXT transportieren nur Text; JSON trägt zusätzlich die vollen Rotationstexte einer Kachel mit Rotation, Tags, Notiz, Tastenkürzel und Farbe, die in den anderen beiden nicht sauber Platz finden. Bilder, Dateien, Layout und Einstellungen benötigen weiterhin das vollständige Sicherungsformat. Der Import entscheidet anhand des Dateiinhalts zwischen CSV und JSON, nie anhand der Endung. Ein Ordner-Import liest nur: Nichts wird verschoben oder gelöscht. Der Dateiname wird zum Namen, jeder Unterordner zum Tag, und eine unlesbare Datei erscheint ausgegraut mit dem Grund.",
+    whatHappens: "CSV, TXT und JSON enthalten je Prompt Name, Rotationstexte, Tags, Notiz, Farbe und Bild; eine angehängte Datei steht nur als Pfad darin. Nur JSON behält auch Favoriten und vertrauliche Prompts. Tastenkürzel, Layout und Einstellungen stecken in keinem der drei; dafür brauchst du eine vollständige Sicherung. Der Import erkennt das Format an der Dateiendung. Ein Ordner-Import liest nur: Nichts wird verschoben oder gelöscht. Der Dateiname wird zum Namen, jeder Unterordner zum Tag, und eine unlesbare Datei erscheint ausgegraut mit dem Grund.",
     settings: [
-      "Import und Export ein- oder ausschalten: Expertenmenü → System & Daten → Daten & Wartung",
       "Tiefe und Dateigrenze des Ordner-Imports: Expertenmenü → System & Daten → Daten & Wartung",
     ],
   },
@@ -754,7 +760,7 @@ export const HELP_DE = [
       "Eine Kachel dort wiederherstellen oder sie durch die Aufbewahrungsdauer automatisch löschen lassen.",
     ],
     whatHappens:
-      "Die Aufbewahrungsdauer wird in Tagen festgelegt; null bedeutet für immer behalten. Das Wiederherstellen setzt die Kachel in die erste freie Zelle der aktiven Ansicht, nicht zwingend in die ursprüngliche Ansicht oder Zelle. Schwebeknopf, Ordner-Mitgliedschaft und Tastenkürzel von vorher kommen nicht zurück; die müssen neu eingerichtet werden.",
+      "Die Aufbewahrungsdauer wird in Tagen festgelegt; null bedeutet für immer behalten. Das Wiederherstellen setzt die Kachel in die erste freie Zelle der aktiven Ansicht, nicht zwingend in die ursprüngliche Ansicht oder Zelle. Auch ihr Tastenkürzel kommt zurück, sofern die Kombination inzwischen nicht anderweitig belegt ist. Schwebeknopf und Ordner-Mitgliedschaft kommen nicht zurück; die richtest du neu ein.",
     settings: ["Papierkorb-Aufbewahrung: Expertenmenü → System & Daten → Daten & Wartung"],
   },
   {
@@ -766,8 +772,8 @@ export const HELP_DE = [
       "In der erscheinenden Meldung auf Rückgängig klicken.",
     ],
     whatHappens:
-      "Nur die letzte Aktion lässt sich zurücknehmen; eine neuere ersetzt sie, und der Button verschwindet mit der Meldung. Steht die Rückgängig-Zeit auf Aus, fragen das Löschen einer Ansicht und das Zusammenführen von Tags vorher nach.",
-    settings: ["Rückgängig-Button, wie lange die Meldung bleibt: Expertenmenü → System & Daten → Daten & Wartung"],
+      "Nur die letzte Aktion lässt sich zurücknehmen; eine neuere ersetzt sie, und der Button verschwindet nach ein paar Sekunden mit der Meldung.",
+    settings: [],
   },
   {
     section: "data",
@@ -779,7 +785,7 @@ export const HELP_DE = [
       "Eine Kachel behalten, oder das Paar als kein Duplikat markieren, damit es nicht erneut markiert wird.",
     ],
     whatHappens:
-      "Der Abgleich vergleicht den Haupttext jeder Kachel (oder ihren Namen, falls sie keinen Text hat) nach Ähnlichkeit, nicht nach exakter Übereinstimmung; der Schwellenwert steuert, wie nah als nah genug gilt. Eine Kachel mit Rotation wird nur nach ihrem ersten Text verglichen. Der einzige Zugang ist der Button „Duplikate finden“ in der Bibliothek; das Expertenmenü enthält nur den Schalter und die Schwelle.",
+      "Der Abgleich vergleicht den Haupttext jeder Kachel (oder ihren Namen, falls sie keinen Text hat) nach Ähnlichkeit, nicht nach exakter Übereinstimmung; der Schwellenwert steuert, wie nah als nah genug gilt. Eine Kachel mit Rotation wird nur nach ihrem ersten Text verglichen. Der einzige Zugang ist der Button „Duplikate finden“ in der Bibliothek; das Expertenmenü enthält den Schalter, die Prüfung nach einem Import und die Schwelle.",
     settings: ["Duplikat-Finder, Ähnlichkeitsschwelle: Expertenmenü → System & Daten → Daten & Wartung"],
   },
   {
@@ -806,10 +812,9 @@ export const HELP_DE = [
       "Von dort den Papierkorb öffnen, nur die Einstellungen exportieren oder importieren, oder „Letzte Meldungen“ öffnen.",
     ],
     whatHappens:
-      "„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen kann die App zuerst eine Sicherung anlegen.",
+      "„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll.",
     settings: [
-      "Papierkorb-Aufbewahrung, letzte Meldungen, Einstellungen exportieren und importieren, Rückgängig-Button: Expertenmenü → System & Daten → Daten & Wartung",
-      "Vor einem Zurücksetzen oder Alles-Löschen eine Sicherung anlegen: Expertenmenü → System & Daten → Daten & Wartung",
+      "Papierkorb-Aufbewahrung, letzte Meldungen, Einstellungen exportieren und importieren: Expertenmenü → System & Daten → Daten & Wartung",
     ],
   },
 ];

@@ -58,7 +58,15 @@ export function retStepper({ key, min, max, step = 1, bigStep, label, hintId, sa
   if (hintId) input.setAttribute("aria-describedby", hintId);
   // An emptied field means "back to the default", like every other number row.
   input.addEventListener("change", () => { if (input.value.trim() === "") input.value = String(def); });
-  const write = latestWins(async (v) => { await save(v); syncRowReset("values", key); });
+  const write = latestWins(async (v) => {
+    // A refused save shows the stored value again, unless a newer one is already in the field.
+    if ((await save(v)) === false && Number(input.value) === v) {
+      input.value = String(val(key));
+      input.numFieldRefresh?.();
+      onValue?.(val(key));
+    }
+    syncRowReset("values", key);
+  });
   const field = numberField({
     input, min, max, step, bigStep,
     wheelEnabled: () => flag("numFieldWheel"),

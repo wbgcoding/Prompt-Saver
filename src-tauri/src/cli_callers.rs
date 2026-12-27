@@ -162,15 +162,15 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         return 3;
     }
 
-    if let Cmd::BackupRestore { name, keep, scope, confirmed } = &cmd {
+    if let Cmd::BackupRestore { name, keep, scope, confirmed, json } = &cmd {
         if !confirmed {
             errln(format_args!("refused: {}. Pass --yes to actually do it.", dry_run_description(&cmd)));
             return 4;
         }
         let keep = keep.unwrap_or_else(|| default_keep(&store.settings));
         return match restore_backup_standalone(&dir, name, keep, scope, &store) {
-            Ok(()) => {
-                outln(format_args!("restored backup {name}"));
+            Ok(dropped) => {
+                out(format_args!("{}", restore_answer(name, dropped, *json)));
                 0
             }
             Err(e) => {
@@ -372,7 +372,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
     // Backup restore reuses the real, tested restore end to end (safety snapshot, staged swap)
     // instead of a second implementation that would have to fake what only a running app can do;
     // the relaunch is left to the caller (see run_in_process_deferred).
-    if let Cmd::BackupRestore { name, keep, scope, confirmed } = &cmd {
+    if let Cmd::BackupRestore { name, keep, scope, confirmed, json } = &cmd {
         if !confirmed {
             return (4, String::new(), format!("refused: {}. Pass --yes to actually do it.\n", dry_run_description(&cmd)));
         }
@@ -386,9 +386,9 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
         .await
         .unwrap_or_else(|e| Err(e.to_string()));
         return match outcome {
-            Ok(()) => {
+            Ok(dropped) => {
                 *restart = true;
-                (0, format!("restored backup {name}\n"), String::new())
+                (0, restore_answer(name, dropped, *json), String::new())
             }
             Err(e) => {
                 let code = if e == "missing" { 2 } else { 3 };

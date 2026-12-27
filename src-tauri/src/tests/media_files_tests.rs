@@ -525,9 +525,9 @@ fn recording_saves_move_off_the_runtime() {
     let body = fn_body(&src, "async fn save_recording_as(");
     let focus = body.find("win.set_focus()").expect("the dialog hands focus back");
     let last = body.rfind("spawn_blocking").expect("a blocking worker");
-    let moved = body.find("move_tracked_export_output(").expect("save_recording_as moves the file");
+    let moved = body.find("move_take_with_sidecars(").expect("save_recording_as moves the file");
     assert!(focus < last, "the move has its own worker after the dialog one");
-    assert!(last < moved, "move_tracked_export_output must run on that worker");
+    assert!(last < moved, "the move must run on that worker");
 }
 
 #[test]

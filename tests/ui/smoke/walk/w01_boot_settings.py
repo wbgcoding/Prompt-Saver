@@ -314,7 +314,12 @@ SECTION = """\
         }
         const hitsEl = document.querySelector('#help-body .help-hits');
         if (!hitsEl || !/[0-9]/.test(hitsEl.textContent)) out.errors.push('the help search shows no hit counter');
-        if (filtered.length > 1 && !filtered[0].classList.contains('collapsed')) {
+        // Words that stand in the title or overview: those articles start folded.
+        search.value = 'grid tile';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(200);
+        const inHead = groups();
+        if (inHead.length < 2 || !inHead.some((g) => g.classList.contains('collapsed'))) {
           out.errors.push('help search results with more than one hit are not collapsed by default');
         }
         // 998: a word that only the tip contains is marked there, and the article opens.

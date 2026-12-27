@@ -62,10 +62,11 @@ pub(crate) fn sweep_stale_recordings(
     // A read-only instance judges "unreferenced" against a store that may be stale and must not
     // delete files in the folder another machine owns.
     let staging = data_dir(app).join("recordings");
-    if data_dir_write_blocked_quiet() || plan.held_back || plan.saves_into(&staging) {
+    // After a jump of the clock no file's age can be trusted.
+    if data_dir_write_blocked_quiet() || plan.held_back || age_purges_paused() || plan.saves_into(&staging) {
         return (0, 0);
     }
-    sweep_stale_recordings_in(&staging, &plan.referenced, &[], broken_grace, plan.retention)
+    sweep_stale_recordings_sparing(&staging, &plan.referenced, &[], broken_grace, plan.retention, || plan.snapshot_refs(&data_dir(app)))
 }
 
 // Split out from sweep_stale_recordings so it is testable against a plain tempdir. Three
@@ -76,6 +77,7 @@ pub(crate) fn sweep_stale_recordings(
 // unconditionally, since deleting a file mid-capture or under an open editor is far worse.
 // Retention only touches unreferenced files: a recording attached to a saved prompt is
 // never a candidate.
+#[cfg(test)]
 pub(crate) fn sweep_stale_recordings_in(
     dir: &Path,
     referenced: &std::collections::HashSet<String>,
@@ -83,10 +85,33 @@ pub(crate) fn sweep_stale_recordings_in(
     broken_grace: Duration,
     retention_age: Option<Duration>,
 ) -> (u32, u64) {
+    sweep_stale_recordings_sparing(dir, referenced, protected, broken_grace, retention_age, SnapshotRefs::default)
+}
+
+// The sweep that also spares what the retained snapshots name: they hold the database only, so a
+// restored prompt finds its recording again only if the file stayed. `snapshots` is read when
+// there is something to delete, and follows the attachment sweep where it cannot be read.
+pub(crate) fn sweep_stale_recordings_sparing(
+    dir: &Path,
+    referenced: &std::collections::HashSet<String>,
+    protected: &[PathBuf],
+    broken_grace: Duration,
+    retention_age: Option<Duration>,
+    snapshots: impl FnOnce() -> SnapshotRefs,
+) -> (u32, u64) {
     let Ok(entries) = fs::read_dir(dir) else { return (0, 0) };
     let norm = pending_key;
-    let mut count = 0u32;
-    let mut bytes = 0u64;
+    // A "<name>.mic.wav" sidecar is referenced whenever its recording is (the mp4 may be
+    // attached while the editor has not yet merged the two tracks). A "<name>.cam.json" sidecar
+    // follows the same rule for its video (webm or mp4), or it would age out while the
+    // recording is still attached.
+    let named_in = |set: &std::collections::HashSet<String>, path: &Path| {
+        set.contains(&norm(&path.to_string_lossy()))
+            || mic_sidecar_video_path(path).is_some_and(|v| set.contains(&norm(&v.to_string_lossy())))
+            || keys_sidecar_video_path(path).is_some_and(|v| set.contains(&norm(&v.to_string_lossy())))
+            || camera::sidecar_video_path(path).is_some_and(|v| set.contains(&norm(&v.to_string_lossy())))
+    };
+    let mut candidates: Vec<(PathBuf, u64)> = Vec::new();
     for e in entries.flatten() {
         let path = e.path();
         if !is_app_recording_name(&e.file_name().to_string_lossy()) {
@@ -95,25 +120,40 @@ pub(crate) fn sweep_stale_recordings_in(
         if !path.is_file() || protected.iter().any(|p| p == &path) || camera::is_kept_abandoned(&path) || is_kept_by_marker(&path) {
             continue;
         }
-        // A "<name>.mic.wav" sidecar is referenced whenever its recording is (the mp4 may be
-        // attached while the editor has not yet merged the two tracks). A "<name>.cam.json" sidecar
-        // follows the same rule for its video (webm or mp4), or it would age out while the
-        // recording is still attached.
-        let is_referenced = referenced.contains(&norm(&path.to_string_lossy()))
-            || mic_sidecar_video_path(&path).is_some_and(|v| referenced.contains(&norm(&v.to_string_lossy())))
-            || keys_sidecar_video_path(&path).is_some_and(|v| referenced.contains(&norm(&v.to_string_lossy())))
-            || camera::sidecar_video_path(&path).is_some_and(|v| referenced.contains(&norm(&v.to_string_lossy())));
+        let is_referenced = named_in(referenced, &path);
         let Ok(meta) = e.metadata() else { continue };
         let age = meta.modified().ok().and_then(|t| SystemTime::now().duration_since(t).ok());
         let stale_undecided = !is_referenced && age.is_some_and(|a| a >= STALE_TEMP_FILE_AGE);
         let broken = !is_referenced && age.is_some_and(|a| a >= broken_grace) && recording_is_broken(&path);
         let aged_out = !is_referenced && retention_age.is_some_and(|r| age.is_some_and(|a| a >= r));
         if stale_undecided || broken || aged_out {
-            let size = meta.len();
-            if fs::remove_file(&path).is_ok() {
-                count += 1;
-                bytes += size;
+            candidates.push((path, meta.len()));
+        }
+    }
+    if candidates.is_empty() {
+        return (0, 0);
+    }
+    let snap = snapshots();
+    if snap.all_unknown {
+        return (0, 0);
+    }
+    let mut count = 0u32;
+    let mut bytes = 0u64;
+    for (path, size) in candidates {
+        if named_in(&snap.files, &path) {
+            continue;
+        }
+        if let Some(cut) = snap.unreadable_after {
+            // The earlier of created/modified: a copy keeps its source's modified time.
+            let meta = fs::metadata(&path).ok();
+            let born = meta.as_ref().and_then(|m| [m.created().ok(), m.modified().ok()].into_iter().flatten().min());
+            if born.is_none_or(|t| t < cut) {
+                continue;
             }
+        }
+        if fs::remove_file(&path).is_ok() {
+            count += 1;
+            bytes += size;
         }
     }
     (count, bytes)
@@ -197,6 +237,8 @@ pub(crate) struct RecordingSweepPlan {
     save_dir: PathBuf,
     // Nothing may be deleted: the store was not read completely.
     held_back: bool,
+    // The backup folder from the settings.
+    backup_choice: String,
 }
 
 struct DiscardSweep {
@@ -235,7 +277,14 @@ impl RecordingSweepPlan {
             discard: DiscardSweep::of(&store.settings),
             save_dir: recording_dir(&store.settings.ui_texts.get("recordingDir").cloned().unwrap_or_default()),
             held_back: store.prompts_locked,
+            backup_choice: store.settings.ui_texts.get("backupDir").cloned().unwrap_or_default(),
         }
+    }
+
+    // What the retained snapshots of the data folder `dir` name. With unreadable settings the
+    // chosen backup folder is unknown.
+    fn snapshot_refs(&self, dir: &Path) -> SnapshotRefs {
+        retained_snapshot_refs(dir, (!SETTINGS_LOCKED.load(Ordering::Relaxed)).then_some(self.backup_choice.as_str()))
     }
 
     // For the running app, where an unreadable settings row does not lock the prompts but leaves
@@ -253,14 +302,15 @@ impl RecordingSweepPlan {
     // The recording folder inside `dir` and the discard trash, in one total. `protected` is what a
     // running app is using right now (empty for a run with no app).
     pub(crate) fn run(&self, dir: &Path, protected: &[PathBuf]) -> (u32, u64) {
-        if self.held_back {
+        // Everything here goes by age, so not after a jump of the clock. "Clean up now" still does it.
+        if self.held_back || age_purges_paused() {
             return (0, 0);
         }
         let staging = dir.join("recordings");
         let (mut count, mut bytes) = if self.saves_into(&staging) {
             (0, 0)
         } else {
-            sweep_stale_recordings_in(&staging, &self.referenced, protected, recording_broken_grace(), self.retention)
+            sweep_stale_recordings_sparing(&staging, &self.referenced, protected, recording_broken_grace(), self.retention, || self.snapshot_refs(dir))
         };
         let (c, b) = self.discard.as_ref().map_or((0, 0), DiscardSweep::run);
         count += c;
@@ -394,14 +444,101 @@ pub(crate) fn protected_take_paths() -> Vec<PathBuf> {
     if let Some(p) = REC_RESULT_PENDING.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         push_recording_with_sidecars(&mut out, p);
     }
+    if let Some(p) = EDITOR_FILE.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        push_recording_with_sidecars(&mut out, p);
+    }
     out
+}
+
+// The file the open prompt editor holds: a recording attached there is referenced by no prompt
+// until the save.
+static EDITOR_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+// The editor reports its attached file on open and on every change, and null when it closes.
+// `discarded` says it is done with the earlier file, saved or not.
+#[tauri::command(async)]
+pub(crate) fn set_editor_recording(app: AppHandle, state: State<'_, Db>, path: Option<String>, discarded: Option<bool>) {
+    let named = orphan_referenced_set(&lock(&state));
+    editor_holds(&data_dir(&app).join("recordings"), path, discarded.unwrap_or(false), &named);
+}
+
+// A capture the editor holds carries the keep marker, so it outlasts a crash; one a saved prompt
+// names needs none.
+pub(crate) fn editor_holds(staging: &Path, path: Option<String>, discarded: bool, named: &std::collections::HashSet<String>) {
+    let next = path.filter(|p| !p.is_empty()).map(PathBuf::from);
+    // Held across the marker work, so a release arriving meanwhile cannot undo it.
+    let mut held = EDITOR_FILE.lock().unwrap_or_else(|e| e.into_inner());
+    let before = std::mem::replace(&mut *held, next.clone());
+    if let Some(before) = before.filter(|b| discarded && Some(b) != next.as_ref()) {
+        for file in undecided_take_files(staging, Some(before), &[]) {
+            if keep_marker_path(&file).is_file() {
+                log_err("keep marker of a discarded file", fs::remove_file(keep_marker_path(&file)));
+            }
+        }
+    }
+    let mut files = undecided_take_files(staging, next, &[]);
+    files.retain(|f| !named.contains(&pending_key(&f.to_string_lossy())));
+    mark_takes_for_keep(&files);
+}
+
+// Of the file the result dialog shows and the parts it decides on, those still in the capture
+// folder.
+pub(crate) fn undecided_take_files(staging: &Path, shown: impl IntoIterator<Item = PathBuf>, parts: &[RecordingPartInfo]) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = shown.into_iter().chain(parts.iter().map(|p| PathBuf::from(&p.path))).collect();
+    // The folder first: it is judged on the text for a network path, so no host is contacted.
+    files.retain(|f| f.parent().is_some_and(|d| path_matches_configured_dir(d, staging)) && f.is_file());
+    files
+}
+
+// At a quit or a session end nothing offers an undecided take again, and the stale sweep would
+// delete it: it gets the keep marker, so the next start moves it into the recordings folder.
+pub(crate) fn keep_undecided_takes(staging: &Path) -> usize {
+    let shown = REC_RESULT_PENDING.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let mut parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    parts.extend(REC_PARTS_SAVING.lock().unwrap_or_else(|e| e.into_inner()).iter().cloned());
+    // A take attached in a prompt editor that was never saved counts as undecided too.
+    let editor = EDITOR_FILE.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    mark_takes_for_keep(&undecided_take_files(staging, shown.into_iter().chain(editor), &parts))
 }
 
 // The result dialog reports the file it shows on open and after every change
 // of that path (conversion, move), and null when it closes.
-#[tauri::command]
-pub(crate) fn set_pending_recording(path: Option<String>) {
-    *REC_RESULT_PENDING.lock().unwrap_or_else(|e| e.into_inner()) = path.filter(|p| !p.is_empty()).map(PathBuf::from);
+#[tauri::command(async)]
+pub(crate) fn set_pending_recording(app: AppHandle, path: Option<String>) {
+    show_pending_take(&data_dir(&app).join("recordings"), path);
+}
+
+// The shown take and the parts waiting with it are marked at once, so a crash or power loss with
+// the dialog open loses none of them. null never removes a marker: the window also sends it when
+// it unloads at a quit.
+pub(crate) fn show_pending_take(staging: &Path, path: Option<String>) {
+    let shown = path.filter(|p| !p.is_empty()).map(PathBuf::from);
+    let before = std::mem::replace(&mut *REC_RESULT_PENDING.lock().unwrap_or_else(|e| e.into_inner()), shown.clone());
+    let Some(shown) = shown else { return };
+    // A converted copy took the raw file's place.
+    if let Some(before) = before.filter(|b| *b != shown && b.with_extension("") == shown.with_extension("")) {
+        log_err("keep marker of a converted take", fs::remove_file(keep_marker_path(&before)));
+    }
+    let parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    mark_takes_for_keep(&undecided_take_files(staging, Some(shown), &parts));
+}
+
+// The dialog decided against keeping these files where they are (discard, or attach to a new
+// prompt): their markers go.
+#[tauri::command(async)]
+pub(crate) fn release_recording_take(app: AppHandle, path: String, take: Option<String>) {
+    release_take(&data_dir(&app).join("recordings"), &path, take.as_deref());
+}
+
+pub(crate) fn release_take(staging: &Path, path: &str, take: Option<&str>) {
+    let mut parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    parts.retain(|p| Some(p.take.as_str()) == take);
+    let files = undecided_take_files(staging, Some(PathBuf::from(path)), &parts);
+    // The editor may have taken the file over before this release arrived.
+    let held = EDITOR_FILE.lock().unwrap_or_else(|e| e.into_inner());
+    for file in files.iter().filter(|f| held.as_ref() != Some(*f)) {
+        log_err("keep marker of a released take", fs::remove_file(keep_marker_path(file)));
+    }
 }
 
 #[cfg(windows)]

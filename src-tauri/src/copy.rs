@@ -722,7 +722,7 @@ pub(crate) async fn record_copy(app: AppHandle, state: State<'_, Db>, id: String
     }
     // An insert failure is logged, not reported as success: otherwise the entry would be
     // silently missing from the journal.
-    if let Err(e) = db_append_copy(&conn, &entry, cap, cutoff) {
+    if let Err(e) = db_append_copy(&conn, &entry, cap, cutoff.filter(|_| !age_purges_paused())) {
         append_crash_log(&format!("copy history append failed: {e}"));
         return Err("history-failed".into());
     }

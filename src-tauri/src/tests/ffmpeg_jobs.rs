@@ -765,7 +765,7 @@ fn start_up_sweeps_the_recording_folder_off_the_ui_thread() {
     assert!(referenced < startup.find("std::thread::spawn").unwrap(), "the referenced set is read before the thread starts");
     let sweep = source!("../prompts_rec_sweep.rs");
     let body = &sweep[sweep.find("pub(crate) fn sweep_stale_recordings(").unwrap()..];
-    assert!(body.find("data_dir_write_blocked_quiet()").is_some_and(|g| g < body.find("sweep_stale_recordings_in(").unwrap()), "read-only guard kept");
+    assert!(body.find("data_dir_write_blocked_quiet()").is_some_and(|g| g < body.find("sweep_stale_recordings_sparing(").unwrap()), "read-only guard kept");
     assert!(sweep.contains("#[tauri::command(async)]\npub(crate) fn take_recording_sweep_notice"), "the notice ask may wait for the sweep");
 }
 

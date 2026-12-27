@@ -483,7 +483,14 @@ pub(crate) fn copy_then_remove(src: &std::path::Path, dst: &std::path::Path) -> 
     temp_name.push(dst.file_name().unwrap_or_default());
     temp_name.push(".moving");
     let temp = dst.with_file_name(temp_name);
-    if let Err(e) = fs::copy(src, &temp).and_then(|_| fs::rename(&temp, dst)) {
+    // A take leaving the capture folder keeps a marker until it has arrived: after a kill or a
+    // power loss the next start finishes the move instead of sweeping the original.
+    // The marker names the destination, so sidecars still to be moved can follow.
+    let staged = is_staged_take(src);
+    if staged {
+        log_err("media_files write keep marker", fs::write(keep_marker_path(src), dst.to_string_lossy().as_bytes()));
+    }
+    if let Err(e) = fs::copy(src, &temp).and_then(|_| flush_to_disk(&temp)).and_then(|_| fs::rename(&temp, dst)) {
         let _ = fs::remove_file(&temp);
         return Err(e);
     }
@@ -491,7 +498,131 @@ pub(crate) fn copy_then_remove(src: &std::path::Path, dst: &std::path::Path) -> 
         let _ = fs::remove_file(dst);
         return Err(e);
     }
+    if staged {
+        drop_keep_marker(src);
+    }
     Ok(())
+}
+
+// The original goes right after the copy, so the copy has to be on the drive by then, not only in
+// the write-back cache. Flushing needs write access, which a read-only source's copy lacks.
+#[allow(clippy::permissions_set_readonly_false)]
+fn flush_to_disk(file: &Path) -> std::io::Result<()> {
+    let permissions = fs::metadata(file)?.permissions();
+    let readonly = permissions.readonly();
+    if readonly {
+        let mut writable = permissions.clone();
+        writable.set_readonly(false);
+        fs::set_permissions(file, writable)?;
+    }
+    let flushed = fs::OpenOptions::new().write(true).open(file).and_then(|f| f.sync_all());
+    if readonly {
+        fs::set_permissions(file, permissions)?;
+    }
+    flushed
+}
+
+fn sidecar_left(take: &Path) -> bool {
+    ["mic.wav", KEYS_SIDECAR_EXT, CAM_SIDECAR_EXT].iter().any(|e| sidecar_path(take, e).is_file())
+}
+
+// The marker stays only while the video has left and a sidecar still has to follow it.
+pub(crate) fn drop_keep_marker(take: &Path) {
+    if take.is_file() || !sidecar_left(take) {
+        let _ = fs::remove_file(keep_marker_path(take));
+    }
+}
+
+// Moves a take and then its sidecars. A take leaving the capture folder with sidecars is marked
+// first, naming the destination: after a kill in between, the next start moves the rest.
+pub(crate) fn move_take_with_sidecars(
+    src: &Path,
+    dst: &Path,
+    mover: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let staged = is_staged_take(src);
+    if staged && sidecar_left(src) {
+        log_err("media_files write keep marker", fs::write(keep_marker_path(src), dst.to_string_lossy().as_bytes()));
+    }
+    mover(src, dst)?;
+    move_mic_sidecar_alongside(src, dst);
+    if staged {
+        drop_keep_marker(src);
+    }
+    Ok(())
+}
+
+// A recorded video still in a capture folder, where a keep marker means something.
+fn is_staged_take(path: &std::path::Path) -> bool {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    let video = path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["mp4", "webm", "gif"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+    video && name.starts_with("rec-") && path.parent().and_then(|d| d.file_name()).is_some_and(|d| d.eq_ignore_ascii_case("recordings"))
+}
+
+// Start-up: a copy to another drive that was cut short left its hidden partial file and, for a
+// video, the empty file that had claimed the name. Both go; the original was never removed. A
+// partial file another process still writes is left alone.
+pub(crate) fn remove_cut_off_copies(dir: &Path) -> u32 {
+    let Ok(entries) = fs::read_dir(dir) else { return 0 };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let temp = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(target) = name.strip_prefix('.').and_then(|n| n.strip_suffix(".moving")).filter(|n| n.starts_with("rec-")) else { continue };
+        if !temp.is_file() || !is_unused_file(&temp) || fs::remove_file(&temp).is_err() {
+            continue;
+        }
+        removed += 1;
+        let target = dir.join(target);
+        if fs::metadata(&target).is_ok_and(|m| m.is_file() && m.len() == 0) {
+            log_err("media_files remove empty target", fs::remove_file(&target));
+        }
+    }
+    removed
+}
+
+// Whether nobody else has the file open.
+fn is_unused_file(path: &Path) -> bool {
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 0);
+    options.open(path).is_ok()
+}
+
+// Saves of a finished take under way (Save, Copy, Save as, the earlier parts). Across drives each
+// is a full copy, so a quit asks first and the exit waits for them.
+static TAKE_MOVES: AtomicUsize = AtomicUsize::new(0);
+
+pub(crate) struct TakeMove;
+
+impl TakeMove {
+    pub(crate) fn begin() -> Self {
+        TAKE_MOVES.fetch_add(1, Ordering::SeqCst);
+        TakeMove
+    }
+}
+
+impl Drop for TakeMove {
+    fn drop(&mut self) {
+        TAKE_MOVES.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+pub(crate) fn take_moves_running() -> usize {
+    TAKE_MOVES.load(Ordering::SeqCst)
+}
+
+// True when no take is being moved, or the moves finished within `limit`.
+pub(crate) fn wait_for_take_moves(limit: std::time::Duration) -> bool {
+    let start = std::time::Instant::now();
+    while take_moves_running() > 0 {
+        if start.elapsed() >= limit {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    true
 }
 
 // Save/Save As/Copy relocate the video, so its mic sidecar (a dual-audio capture not yet
@@ -562,11 +693,10 @@ fn place_in_dir_with(
     // The name is claimed up front, so a second move at the same moment takes the next free one
     // instead of replacing this file.
     let dest = reserve_unique_dest_path(dir, stem, ext)?;
-    if let Err(e) = mover(src, &dest) {
+    if let Err(e) = move_take_with_sidecars(src, &dest, mover) {
         let _ = fs::remove_file(&dest);
         return Err(e);
     }
-    move_mic_sidecar_alongside(src, &dest);
     Ok(dest)
 }
 
@@ -593,10 +723,13 @@ pub(crate) fn is_kept_by_marker(path: &Path) -> bool {
     if keep_marker_take(path).is_some() || keep_marker_path(path).is_file() {
         return true;
     }
-    let owner = mic_sidecar_video_path(path)
-        .or_else(|| keys_sidecar_video_path(path))
-        .or_else(|| crate::camera::sidecar_video_path(path));
-    owner.is_some_and(|v| keep_marker_path(&v).is_file())
+    // A sidecar is matched by name, not by its video on disk: that may have moved already.
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    ["mic.wav", KEYS_SIDECAR_EXT, CAM_SIDECAR_EXT].iter().any(|ext| {
+        name.strip_suffix(ext).and_then(|s| s.strip_suffix('.')).is_some_and(|stem| {
+            VIDEO_FORMATS.iter().any(|v| keep_marker_path(&path.with_file_name(format!("{stem}.{v}"))).is_file())
+        })
+    })
 }
 
 // Post-capture "Save as..." for a recording already in the recordings folder (raw or
@@ -639,9 +772,10 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
         Some(p) => {
             // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
             let (move_src, move_dest) = (src.clone(), p.clone());
+            let held = TakeMove::begin();
             tauri::async_runtime::spawn_blocking(move || {
-                move_tracked_export_output(&move_src, &move_dest).map_err(|e| e.to_string())?;
-                move_mic_sidecar_alongside(&move_src, &move_dest);
+                let _held = held;
+                move_take_with_sidecars(&move_src, &move_dest, move_tracked_export_output).map_err(|e| e.to_string())?;
                 Ok::<(), String>(())
             })
             .await
@@ -789,12 +923,12 @@ pub(crate) fn save_take_at_session_end(take: &RecordingStoppedPayload, allowed: 
     for (i, file) in files.enumerate() {
         let src = Path::new(file);
         if !src.is_file() || !is_own_recording_source(allowed, src) {
-            let _ = fs::remove_file(keep_marker_path(src));
+            drop_keep_marker(src);
             continue;
         }
         let placed = match place_in_dir_with(src, dest, |from, to| fs::rename(from, to)) {
             Ok(placed) => {
-                let _ = fs::remove_file(keep_marker_path(src));
+                drop_keep_marker(src);
                 placed
             }
             Err(e) => {
@@ -825,6 +959,11 @@ pub(crate) fn session_end_keep_paths(take: &Path, parts: &[RecordingPartInfo]) -
 pub(crate) fn mark_takes_for_keep(files: &[PathBuf]) -> usize {
     let mut written = 0;
     for file in files {
+        // An existing marker may name where a move is taking the file.
+        if keep_marker_path(file).is_file() {
+            written += 1;
+            continue;
+        }
         match fs::write(keep_marker_path(file), b"") {
             Ok(()) => written += 1,
             Err(e) => append_crash_log(&format!("session end: keep marker not written: {e}")),
@@ -833,21 +972,71 @@ pub(crate) fn mark_takes_for_keep(files: &[PathBuf]) -> usize {
     written
 }
 
-// Start-up counterpart: every take a session end left marked moves into the recordings folder
-// now (a marker whose take is gone is just removed). Returns how many takes were moved.
+// A marked take that a prompt has meanwhile attached stays where that prompt looks for it.
+pub(crate) fn unmark_attached_takes(staging: &Path, attached: &std::collections::HashSet<String>) {
+    let Ok(entries) = fs::read_dir(staging) else { return };
+    for entry in entries.flatten() {
+        let marker = entry.path();
+        if keep_marker_take(&marker).is_some_and(|take| take.is_file() && attached.contains(&pending_key(&take.to_string_lossy()))) {
+            log_err("media_files remove keep marker", fs::remove_file(&marker));
+        }
+    }
+}
+
+// The start-up pass over the marked takes. While a prompt cannot be read, its file is unknown:
+// every marker waits, so no take moves away from the prompt that names it.
+pub(crate) fn settle_marked_takes(staging: &Path, dest: &Path, attached: &std::collections::HashSet<String>, prompts_unreadable: bool) -> u32 {
+    if prompts_unreadable {
+        return 0;
+    }
+    unmark_attached_takes(staging, attached);
+    rescue_marked_takes(staging, dest)
+}
+
+// Start-up counterpart: every marked take moves into the recordings folder now, and the sidecars
+// of a take whose video already arrived follow it. A take the open window holds is left alone, one
+// that was on its way into the discard folder is not brought back. Returns how many takes moved.
 pub(crate) fn rescue_marked_takes(staging: &Path, dest: &Path) -> u32 {
     let Ok(entries) = fs::read_dir(staging) else { return 0 };
     let mut moved = 0;
+    let held = protected_take_paths();
     for entry in entries.flatten() {
         let marker = entry.path();
         let Some(take) = keep_marker_take(&marker) else { continue };
+        if held.contains(&take) {
+            continue;
+        }
+        let noted = fs::read_to_string(&marker).ok().filter(|s| !s.is_empty()).map(PathBuf::from);
+        let noted_len = noted.as_ref().and_then(|d| fs::metadata(d).ok()).filter(|m| m.is_file()).map(|m| m.len());
         if !take.is_file() {
+            if let Some(target) = &noted {
+                if noted_len.is_some_and(|len| len > 0) {
+                    move_mic_sidecar_alongside(&take, target);
+                    drop_keep_marker(&take);
+                    continue;
+                }
+                // The drive is not there right now: try again at a later start.
+                if !target.parent().is_some_and(Path::is_dir) && sidecar_left(&take) {
+                    continue;
+                }
+            }
             let _ = fs::remove_file(&marker);
             continue;
         }
+        if let Some(target) = &noted {
+            if target.parent().and_then(Path::file_name) == Some(std::ffi::OsStr::new(crate::stats::DISCARD_SUBDIR)) {
+                let _ = fs::remove_file(&marker);
+                continue;
+            }
+            // The empty file that had claimed the name for a move that never happened.
+            let claim = target.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("rec-"));
+            if claim && noted_len == Some(0) {
+                let _ = fs::remove_file(target);
+            }
+        }
         match place_in_dir(&take, dest) {
             Ok(_) => {
-                let _ = fs::remove_file(&marker);
+                drop_keep_marker(&take);
                 moved += 1;
             }
             Err(e) => append_crash_log(&format!("start-up: a kept recording could not be moved: {e}")),
@@ -869,9 +1058,11 @@ pub(crate) async fn save_recording_parts(app: AppHandle, state: State<'_, Db>, b
     } else {
         recording_dir(&custom)
     };
+    let held = TakeMove::begin();
     // A part can be many gigabytes and the move copies across drives: the list is taken out so
     // the lock is not held for that, and the worker thread does the copying.
     tauri::async_runtime::spawn_blocking(move || {
+        let _held = held;
         // A part still being cropped in the background is only moved once that crop ended.
         wait_for_interim_crops(&REC_INTERIM_CROPS, REC_INTERIM_CROP_WAIT);
         with_parts_outside_lock_for(&REC_RESULT_PARTS, Some(&take), |parts| place_recording_parts(parts, &allowed, &dest))
@@ -1031,7 +1222,11 @@ pub(crate) async fn save_recording_now(app: AppHandle, state: State<'_, Db>, src
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
-    let dest = tauri::async_runtime::spawn_blocking(move || place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string()))
+    let held = TakeMove::begin();
+    let dest = tauri::async_runtime::spawn_blocking(move || {
+        let _held = held;
+        place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string())
+    })
         .await
         .map_err(|e| e.to_string())??;
     Ok(dest.to_string_lossy().to_string())
@@ -1065,7 +1260,11 @@ pub(crate) async fn copy_recording_to_clipboard(app: AppHandle, state: State<'_,
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
-    let dest = tauri::async_runtime::spawn_blocking(move || place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string()))
+    let held = TakeMove::begin();
+    let dest = tauri::async_runtime::spawn_blocking(move || {
+        let _held = held;
+        place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string())
+    })
         .await
         .map_err(|e| e.to_string())??;
     let dest_str = dest.to_string_lossy().to_string();
@@ -1182,6 +1381,8 @@ pub(crate) fn discard_recording_file_in(allowed: &[PathBuf], recording_root: &Pa
     if !in_allowed || !path.is_file() {
         return None;
     }
+    // A discarded take must not come back at the next start.
+    let _ = fs::remove_file(keep_marker_path(path));
     let trash = discard_trash_dir(recording_root);
     fs::create_dir_all(&trash).ok()?;
     // The trash is shared by every folder a take can come from, so a name already in it is
@@ -1191,6 +1392,7 @@ pub(crate) fn discard_recording_file_in(allowed: &[PathBuf], recording_root: &Pa
     let dest = reserve_unique_dest_path(&trash, stem, ext).ok()?;
     if move_file(path, &dest).is_err() {
         let _ = fs::remove_file(&dest);
+        let _ = fs::remove_file(keep_marker_path(path));
         return None;
     }
     // A move keeps the last-write time, and the holding-area sweep ages a file by it: stamp the
@@ -1222,6 +1424,7 @@ pub(crate) fn discard_recording_file_in(allowed: &[PathBuf], recording_root: &Pa
     if cam_sidecar.is_file() {
         let _ = move_file(&cam_sidecar, &sidecar_path(&dest, CAM_SIDECAR_EXT));
     }
+    let _ = fs::remove_file(keep_marker_path(path));
     Some(dest)
 }
 
@@ -1230,6 +1433,7 @@ pub(crate) fn discard_recording_file_in(allowed: &[PathBuf], recording_root: &Pa
 pub(crate) fn discard_or_remove_take(path: &std::path::Path, recording_root: &Path) {
     let moved = path.parent().and_then(|dir| discard_recording_file_in(&[dir.to_path_buf()], recording_root, path)).is_some();
     if !moved {
+        let _ = fs::remove_file(keep_marker_path(path));
         let _ = fs::remove_file(path);
         // A video that could not be removed stays a take: its sidecars stay with it.
         if !path.exists() {
