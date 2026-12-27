@@ -31,7 +31,7 @@ async function restoreQuestion(contents) {
 async function adoption(kept) {
   const shown = { dialogs: [], toasts: 0, reloaded: false };
   const stubs = {
-    invoke: async (cmd) => (cmd === "takeover_offer" ? { path: "p", size: 1, prompts: 1 } : cmd === "takeover_apply" ? kept : "new"),
+    invoke: async (cmd) => (cmd === "takeover_offer" ? { path: "p", size: 1, prompts: 1 } : cmd === "takeover_apply" ? (kept && { path: kept, backupsOnly: false }) : "new"),
     t: (key) => `${key} {path}`,
     LANG: "en",
     fmtBytes: () => "1 B",

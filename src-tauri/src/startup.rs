@@ -170,10 +170,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
             "data-dir-lock",
             Duration::from_secs(DATA_DIR_LOCK_REFRESH_SECS),
             Duration::from_secs(DATA_DIR_LOCK_REFRESH_SECS),
-            move || {
-                if refresh_data_dir_lock(&data_dir(&h)) {
-                    reload_after_takeover(&h);
+            move || match refresh_data_dir_lock(&data_dir(&h)) {
+                LockTick::Takeover => reload_after_takeover(&h),
+                LockTick::Changed => {
+                    let _ = h.emit("data-dir-lock-changed", ());
                 }
+                LockTick::Unchanged => {}
             },
         );
     }
@@ -357,7 +359,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // A read-only instance never writes into the folder another machine owns.
     if !DATA_DIR_READONLY.load(Ordering::Relaxed) {
         // A quit or crash mid-pack leaves raw copies and folders without a snapshot.
-        cleanup_incomplete_backups(&backups_dir(&handle), Duration::from_secs(60));
+        cleanup_incomplete_backups(&backups_dir(&handle), Duration::from_secs(60), backup_owner_id(&data_dir(&handle)).as_deref());
         remove_stale_staged_restores(&data_dir(&handle), Duration::from_secs(60));
         // Temp files of an interrupted atomic write, in the data folder and in the markdown sync
         // folder (which other computers would otherwise get).

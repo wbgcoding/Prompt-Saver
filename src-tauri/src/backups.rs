@@ -60,6 +60,8 @@ pub(crate) struct BackupContents {
 #[derive(Serialize)]
 pub(crate) struct BackupInfo {
     pub(crate) name: String,
+    // Made by another library that uses the same backup folder.
+    pub(crate) foreign: bool,
     pub(crate) size: u64,
     // How many prompts the snapshot holds. Written next to the snapshot when it is made (exact
     // and free to read back); a backup from an older build has no note, so its count is read from
@@ -276,15 +278,22 @@ pub(crate) struct SnapshotMove {
 
 // Carries every snapshot folder of `old` into `new`. A rename, or a copy then delete when the
 // drives differ. A snapshot whose name already exists in `new` stays in `old` untouched, as
-// does one that could not be copied; nothing else in `old` is touched.
-pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path) -> SnapshotMove {
+// does one that could not be copied; nothing else in `old` is touched. Only the snapshots of the
+// library `owner` go along, and one still being packed counts as left: the next round fetches it.
+pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path, owner: Option<&str>) -> SnapshotMove {
     let mut out = SnapshotMove::default();
     let Ok(entries) = fs::read_dir(old) else { return out };
     log_err("backups create dir all new", fs::create_dir_all(new));
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let src = entry.path();
+        if !is_own_snapshot(&src, owner) {
+            continue;
+        }
         if !is_snapshot_dir(&entry) {
+            if valid_backup_name(&name) && stamp_secs(&name).is_some() && src.join("data.db.tmp").exists() {
+                out.left += 1;
+            }
             continue;
         }
         let dest = new.join(&name);
@@ -322,6 +331,8 @@ pub(crate) struct BackupDirStatus {
     path: String,
     custom: bool,
     same_drive: bool,
+    // The chosen folder while it is out of reach; `path` is the stand-in then.
+    unreachable: Option<String>,
 }
 
 // What the backup page shows next to the folder row: the folder in use, whether it is a
@@ -330,8 +341,14 @@ pub(crate) struct BackupDirStatus {
 pub(crate) fn backup_dir_status(app: AppHandle) -> BackupDirStatus {
     let data = data_dir(&app);
     let dir = backups_dir(&app);
-    let custom = !path_matches_configured_dir(&dir, &data.join("backups"));
-    BackupDirStatus { path: dir.to_string_lossy().into_owned(), custom, same_drive: custom && same_drive(&data, &dir) }
+    let unreachable = unreachable_backup_dir(&data, &backup_dir_choice());
+    let elsewhere = !path_matches_configured_dir(&dir, &data.join("backups"));
+    BackupDirStatus {
+        path: dir.to_string_lossy().into_owned(),
+        custom: elsewhere || unreachable.is_some(),
+        same_drive: elsewhere && same_drive(&data, &dir),
+        unreachable,
+    }
 }
 
 // Dedicated setter for the snapshot folder, like the capture folder setters: the page's
@@ -349,6 +366,14 @@ pub(crate) async fn set_backup_dir(app: AppHandle, dir: String) -> Result<Snapsh
         if !same && !backup_dir_change_allowed(&old, &new) {
             return Err("backup-dir-inside".to_string());
         }
+        // Listed before the choice changes: a quit during the move leaves the rest to the next
+        // round, and the attachments named by the snapshots over there stay protected.
+        let away = unreachable_backup_dir(&data, &backup_dir_choice()).map(std::path::PathBuf::from);
+        for dir in away.iter().chain((!same).then_some(&old)) {
+            if !set_earlier_backup_dir(&data, dir, true) {
+                return Err("save-failed".to_string());
+            }
+        }
         {
             let state = app.state::<Db>();
             let mut store = lock(&state);
@@ -364,11 +389,12 @@ pub(crate) async fn set_backup_dir(app: AppHandle, dir: String) -> Result<Snapsh
                     Some(v) => store.settings.ui_texts.insert("backupDir".to_string(), v),
                     None => store.settings.ui_texts.remove("backupDir"),
                 };
+                // Still the current folder: the next round drops it from the list by itself.
                 return Err("save-failed".to_string());
             }
             remember_backup_dir_choice(&store.settings);
         }
-        Ok(if same { SnapshotMove::default() } else { move_snapshots(&old, &new) })
+        Ok(if same { SnapshotMove::default() } else { move_snapshots_listed(&data, &old, &new) })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -394,7 +420,13 @@ pub(crate) fn valid_backup_name(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_digit() || c == '-' || c == '_')
 }
 pub(crate) fn list_backups_impl(app: &AppHandle) -> Vec<BackupInfo> {
-    list_backups_impl_at(&backups_dir(app))
+    let owner = backup_owner_id(&data_dir(app));
+    let dir = backups_dir(app);
+    let mut list = list_backups_impl_at(&dir);
+    for item in &mut list {
+        item.foreign = !is_own_snapshot(&dir.join(&item.name), owner.as_deref());
+    }
+    list
 }
 
 // Split out of list_backups_impl() for the command line's headless path, which has a folder
@@ -413,7 +445,7 @@ pub(crate) fn list_backups_impl_at(dir: &std::path::Path) -> Vec<BackupInfo> {
                 .unwrap_or(0);
             let prompts = backup_prompt_count(&e.path());
             let items = backup_prompt_names(&e.path());
-            BackupInfo { name, size, prompts, items }
+            BackupInfo { name, size, prompts, items, foreign: false }
         })
         .collect();
     out.sort_by(|a, b| b.name.cmp(&a.name)); // newest first (stamp sorts chronologically)
@@ -533,16 +565,19 @@ pub(crate) fn backup_order_key(name: &str) -> (&str, u32) {
 // the retention says: the one just packed, and the one a restore is about to read (its safety
 // snapshot is taken first). A snapshot stamped later than the clock reads (the clock was set
 // back) takes no keep place and is left alone, or each new backup would push out the one
-// before it.
+// before it. In a folder several libraries share only the snapshots of one count: the one the first
+// name in `exempt` belongs to.
 pub(crate) fn rotate_backups_at(dir: &std::path::Path, keep: usize, gfs: Option<GfsConfig>, exempt: &[&str]) {
     let now = stamp_secs(&local_stamp()).unwrap_or(i64::MAX);
+    let owner = exempt.first().and_then(|name| fs::read_to_string(dir.join(name).join(BACKUP_OWNER_FILE)).ok());
+    let owner = owner.as_deref().map(str::trim);
     // Only folders holding a snapshot count: one still being packed (or left half-made by a
     // quit) must neither use up a slot nor push a good one out.
     let mut names: Vec<String> = fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
-        .filter(is_snapshot_dir)
+        .filter(|e| is_snapshot_dir(e) && is_own_snapshot(&e.path(), owner))
         .map(|e| e.file_name().to_string_lossy().to_string())
         .filter(|name| stamp_secs(name).is_some_and(|stamp| stamp <= now))
         .collect();
@@ -609,8 +644,22 @@ pub(crate) fn snapshot_file_refs(backups: &std::path::Path, data: &std::path::Pa
             continue;
         };
         let folder = entry.path();
-        let Some(db) = folder.is_dir().then(|| backup_db_file(&folder)).flatten() else { continue };
-        let Ok(meta) = fs::metadata(&db) else { continue };
+        let db = match probe_snapshot(&folder, &|p| p.try_exists()) {
+            SnapshotProbe::Packed(db) => db,
+            SnapshotProbe::None => continue,
+            // It may name any attachment: a backup being packed, or a drive that dropped.
+            SnapshotProbe::Unknown => {
+                out.all_unknown = true;
+                continue;
+            }
+        };
+        let meta = match fs::metadata(&db) {
+            Ok(meta) => meta,
+            Err(e) => {
+                out.all_unknown |= e.kind() != std::io::ErrorKind::NotFound;
+                continue;
+            }
+        };
         let stamp = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
         seen.push(db.clone());
         let cached = {
@@ -657,8 +706,12 @@ pub(crate) fn retained_snapshot_refs(data: &std::path::Path, chosen: Option<&str
         return unknown();
     }
     let mut refs = snapshot_file_refs(&own, data);
-    if current != own {
-        let more = snapshot_file_refs(&current, data);
+    let earlier = earlier_backup_dirs(data);
+    // An earlier folder still holds snapshots; out of reach, what they name is unknown.
+    refs.all_unknown |= earlier.iter().any(|dir| !dir.is_dir());
+    let elsewhere = (current != own).then_some(current);
+    for dir in elsewhere.into_iter().chain(earlier) {
+        let more = snapshot_file_refs(&dir, data);
         refs.files.extend(more.files);
         refs.unreadable_after = refs.unreadable_after.max(more.unreadable_after);
         refs.all_unknown |= more.all_unknown;
@@ -708,6 +761,8 @@ pub(crate) fn auto_backup_tick(app: &AppHandle) {
     if data_dir_write_blocked_quiet() {
         return;
     }
+    // Off the store lock: snapshots may cross drives here.
+    gather_snapshots(&data_dir(app), &backups_dir(app));
     // The lock is held across the point-in-time copy, like the manual "backup now" command, so no
     // write races with the VACUUM read.
     let state = app.state::<Db>();
@@ -750,14 +805,15 @@ pub(crate) fn is_backup_stray(name: &str) -> bool {
 // Everything a snapshot folder holds before its database copy is complete: the stray temp files
 // and the small side files written next to them.
 fn is_own_backup_entry(name: &str) -> bool {
-    is_backup_stray(name) || [BACKUP_COUNT_FILE, BACKUP_NAMES_FILE, BACKUP_VERSION_FILE].contains(&name)
+    is_backup_stray(name) || [BACKUP_COUNT_FILE, BACKUP_NAMES_FILE, BACKUP_VERSION_FILE, BACKUP_OWNER_FILE].contains(&name)
 }
 
 // Start-up sweep of what a quit or crash mid-pack leaves behind: the raw copy, the
 // half-written archive, and folders that never got a snapshot. Anything newer than `min_age`
 // may belong to a running backup and is left alone, and a folder that holds a snapshot is
-// never removed (only its stray temp files).
-pub(crate) fn cleanup_incomplete_backups(root: &std::path::Path, min_age: Duration) {
+// never removed (only its stray temp files). What another library left in a shared folder is its
+// own to clean: it may be packing there right now.
+pub(crate) fn cleanup_incomplete_backups(root: &std::path::Path, min_age: Duration, owner: Option<&str>) {
     let old_enough = |p: &std::path::Path| {
         fs::metadata(p)
             .and_then(|m| m.modified())
@@ -770,7 +826,7 @@ pub(crate) fn cleanup_incomplete_backups(root: &std::path::Path, min_age: Durati
         // Only stamp-named folders are ours; an all-digit folder the user keeps in the chosen
         // backup folder ("2024") is never swept.
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !folder.is_dir() || !valid_backup_name(&name) || stamp_secs(&name).is_none() {
+        if !folder.is_dir() || !valid_backup_name(&name) || stamp_secs(&name).is_none() || !is_own_snapshot(&folder, owner) {
             continue;
         }
         if backup_db_file(&folder).is_some() {
@@ -950,6 +1006,7 @@ pub(crate) fn backup_snapshot(dir: &std::path::Path, root: &std::path::Path) -> 
             Err(e) => return Err(e.to_string()),
         }
     }
+    mark_snapshot(&folder, ensure_backup_owner_id(dir).as_deref());
     let tmp = folder.join("data.db.tmp");
     log_err("backups remove file tmp", fs::remove_file(&tmp));
     // As with the packed-copy failure below: a folder was already claimed, so any failure before
@@ -1038,16 +1095,14 @@ pub(crate) fn stamp_secs(name: &str) -> Option<i64> {
     Some(days_from_civil(y, mo, da) * 86_400 + h * 3_600 + mi * 60 + s)
 }
 
-// Seconds since the newest snapshot, or None when there is none yet.
+// Seconds since this library's newest snapshot, or None when there is none yet. Those in the data
+// folder count too: they are made there while the chosen folder is out of reach.
 pub(crate) fn newest_backup_age(app: &AppHandle) -> Option<u64> {
     let now = stamp_secs(&local_stamp())?;
-    let stamps: Vec<i64> = fs::read_dir(backups_dir(app))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(is_snapshot_dir)
-        .filter_map(|e| stamp_secs(&e.file_name().to_string_lossy()))
-        .collect();
+    let data = data_dir(app);
+    let owner = backup_owner_id(&data);
+    let mut stamps = own_snapshot_stamps(&backups_dir(app), owner.as_deref());
+    stamps.extend(own_snapshot_stamps(&data.join("backups"), owner.as_deref()));
     newest_stamp_age(now, &stamps)
 }
 
@@ -1326,15 +1381,15 @@ pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::pat
     if db_schema_is_newer(staged) {
         return Err(NEWER_DB_ERROR.to_string());
     }
-    let local = match Connection::open(target) {
-        Ok(conn) => read_settings_row(&conn, "main"),
-        Err(_) => None,
-    };
+    let ours = Connection::open(target).ok();
+    let local = ours.as_ref().and_then(|conn| read_settings_row(conn, "main"));
     // No settings on this machine yet: the snapshot still must not bring the denied switches or
     // its autostart registration along, so it gets a fresh install's values.
     let local = local.unwrap_or_default();
     let conn = Connection::open(staged).map_err(|e| e.to_string())?;
     migrate_db(&conn).map_err(|e| e.to_string())?;
+    keep_backup_places(ours.as_ref(), &conn).map_err(|e| e.to_string())?;
+    drop(ours);
     // A backup's settings row this account cannot open would lock the restored store: this
     // machine's settings stay instead.
     let restored = if read_db_settings(&conn).2 { Some(local.clone()) } else { read_settings_row(&conn, "main") };
@@ -1649,8 +1704,13 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
     }
     valid_scope(&scope)?;
     // The relaunch that follows a restore would cut a running take short.
-    if update_blocker(recording_active(&app), REC_STARTING.load(Ordering::SeqCst), 0, false).is_some() {
+    let recording = recording_active(&app) || crate::camera::take_running(&app);
+    if update_blocker(recording, REC_STARTING.load(Ordering::SeqCst), 0, false).is_some() {
         return Err("restore-recording-active".into());
+    }
+    // So would an export or a conversion.
+    if bg_ops_running_count() + take_moves_running() > 0 {
+        return Err("restore-jobs-running".into());
     }
     // A store another machine holds locked is not ours to overwrite.
     if data_dir_write_blocked(&app) {

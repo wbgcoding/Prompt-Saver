@@ -108,7 +108,7 @@ fn a_takeover_over_a_newer_database_claims_no_lock() {
     drop(conn);
     write_data_dir_lock(&path, &DataDirLockInfo { host: local_host_name(), pid: 1, seen: now_secs(), id: "crashed-run".to_string(), beat: 0 });
 
-    assert!(!refresh_data_dir_lock(&dir), "no takeover of a folder this version must not write");
+    assert_eq!(refresh_data_dir_lock(&dir), LockTick::Changed, "no takeover of a folder this version must not write, but the window hears of it");
     assert!(newer_database() && DATA_DIR_READONLY.load(Ordering::Relaxed));
     assert!(!DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed));
     assert_eq!(read_data_dir_lock(&path).unwrap().id, "crashed-run", "the lock file is left exactly as it was");

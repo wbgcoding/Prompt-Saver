@@ -158,10 +158,10 @@ pub(crate) fn db_conn(app: &AppHandle) -> Option<Connection> {
     if DEMO_TRANSITION_LOCKED.load(Ordering::Relaxed) || DATA_MOVE_IN_PROGRESS.load(Ordering::SeqCst) {
         return None;
     }
-    let conn = db_conn_at(&data_dir(app))?;
-    // db_conn_at hands out a read-only connection only for a database newer than this app. Every
-    // writer here then fails on its own, and the first sighting raises the same read-only state a
-    // foreign lock does so the window can say why.
+    let conn = open_db_in(&data_dir(app), DATA_DIR_READONLY.load(Ordering::Relaxed))?;
+    // A newer database opens read-only even without a foreign lock. Every writer here then fails on
+    // its own, and the first sighting raises the same read-only state a foreign lock does so the
+    // window can say why.
     if !newer_database() && connection_is_newer(&conn) {
         mark_newer_database();
         let _ = app.emit("data-dir-lock-changed", ());
@@ -205,6 +205,32 @@ pub(crate) fn open_db_readonly(path: &Path) -> rusqlite::Result<Connection> {
     Ok(conn)
 }
 
+// The database of a folder this process may or may not write. While another machine owns it the
+// file is only read: no migration, no journal change and no checkpoint on close.
+pub(crate) fn open_db_in(dir: &Path, read_only: bool) -> Option<Connection> {
+    if read_only {
+        return open_db_readonly(&dir.join("data.db")).ok();
+    }
+    db_conn_at(dir)
+}
+
+// The shared index of WAL mode does not work over a network file system, so a database on a share
+// or a mapped network drive uses the rollback journal.
+pub(crate) fn journal_mode_for(on_network: bool) -> &'static str {
+    if on_network { "delete" } else { "wal" }
+}
+
+pub(crate) fn is_network_folder(dir: &Path) -> bool {
+    let raw = dir.to_string_lossy().replace('\\', "/");
+    let local = raw.strip_prefix("//?/").filter(|rest| !rest.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("unc/")));
+    let raw = local.unwrap_or(&raw);
+    if raw.starts_with("//") {
+        return true;
+    }
+    let letter = raw.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) && raw.as_bytes().get(1) == Some(&b':');
+    letter && !crate::ffmpeg::is_local_absolute_path(&format!("{}/", &raw[..2]))
+}
+
 pub(crate) fn db_conn_at(dir: &Path) -> Option<Connection> {
     let path = dir.join("data.db");
     // A writable connection can checkpoint a newer database when it closes, even without DML.
@@ -216,10 +242,18 @@ pub(crate) fn db_conn_at(dir: &Path) -> Option<Connection> {
     let conn = Connection::open(&path).ok()?;
     conn.busy_timeout(Duration::from_secs(3)).ok()?;
     migrate_db(&conn).ok()?;
-    // WAL mode persists per file and cannot be enabled inside the migration transaction.
+    // The mode persists per file and cannot be changed inside the migration transaction.
     let journal: String = conn.pragma_query_value(None, "journal_mode", |row| row.get(0)).ok()?;
-    if journal != "wal" {
-        conn.pragma_update(None, "journal_mode", "WAL").ok()?;
+    let on_network = is_network_folder(dir);
+    let wanted = journal_mode_for(on_network);
+    if on_network && journal == "wal" {
+        // Leaving WAL needs the file alone. Another open connection only puts it off to the next
+        // opening, so nothing waits for it here.
+        conn.busy_timeout(Duration::ZERO).ok()?;
+        let _ = conn.pragma_update(None, "journal_mode", wanted);
+        conn.busy_timeout(Duration::from_secs(3)).ok()?;
+    } else if !on_network && journal != wanted {
+        conn.pragma_update(None, "journal_mode", wanted).ok()?;
     }
     writable_connection(conn)
 }

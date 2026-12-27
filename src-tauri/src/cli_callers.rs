@@ -44,7 +44,9 @@ pub(crate) fn load_store_headless(dir: &Path) -> Store {
 }
 
 pub(super) fn load_store_headless_checked(dir: &Path) -> (Store, StoreHealth) {
-    if let Some(conn) = db_conn_at(dir) {
+    // A folder another machine holds is only read: opening it for writing would migrate its file.
+    let foreign = crate::read_data_dir_lock(&crate::data_dir_lock_path(dir)).is_some_and(|l| l.host != crate::local_host_name());
+    if let Some(conn) = crate::open_db_in(dir, foreign) {
         let mut written = WrittenRows::new();
         let (mut prompts, settings_opt, _needs_mig, prompt_fails, settings_unreadable) = db_load(&conn, &mut written);
         let (trash, trash_fails, _) = db_load_trash(&conn, &mut written);
@@ -146,10 +148,10 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         errln(format_args!("{}", crate::newer_db_message()));
         return 3;
     }
-    let (store, health) = load_store_headless_checked(&dir);
-    // Only a command that writes claims the folder. A read claimed it too and left a lock naming a
-    // process that was gone a moment later, which held the app's next start read-only on this
-    // machine until the stale limit ran out. A claim this run made is given back when it ends.
+    // Only a command that writes claims the folder, and before it opens the database. A read claimed
+    // it too and left a lock naming a process that was gone a moment later, which held the app's
+    // next start read-only on this machine until the stale limit ran out. A claim this run made is
+    // given back when it ends.
     let _lock_release = writes_data_folder(&cmd).then(|| {
         acquire_data_dir_lock(&dir);
         OwnedLockRelease(dir.clone())
@@ -161,6 +163,7 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         errln(format_args!("the data folder is locked by another machine right now\n"));
         return 3;
     }
+    let (store, health) = load_store_headless_checked(&dir);
 
     if let Cmd::BackupRestore { name, keep, scope, confirmed, json } = &cmd {
         if !confirmed {

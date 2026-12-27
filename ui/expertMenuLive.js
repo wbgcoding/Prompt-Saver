@@ -240,8 +240,8 @@ export function renderPersistBanner() {
 
 // ---- Data folder lock -----------------------------------------------------
 // Whether another machine's fresh lock on the data folder makes this process read-only, and
-// which machine. Decided once at load (or right after set_data_dir points at a new folder);
-// nothing changes it mid-session, so a poll at those two moments is enough.
+// which machine. Asked at load and after set_data_dir points at a new folder; a change in
+// between (a takeover after a long sleep) arrives as "data-dir-lock-changed".
 const writableDataDirStatus = { readOnly: false, otherHost: null, unreachableDir: null, newerDatabase: false };
 export let dataDirLockStatus = writableDataDirStatus;
 export async function refreshDataDirLock() {

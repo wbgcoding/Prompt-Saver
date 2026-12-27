@@ -57,6 +57,7 @@ export const ERROR_MSG_KEYS = {
   "{f} in the target folder is a different file": "errDataMoveForeign",
   "backup-dir-inside": "errBackupDirInside",
   "restore-recording-active": "errRestoreRecordingActive",
+  "restore-jobs-running": "errRestoreJobsRunning",
   "jobs-running": "errUpdateJobsRunning",
   "editor-open": "errUpdateEditorOpen",
   "unsaved-changes": "errUpdateUnsaved",
