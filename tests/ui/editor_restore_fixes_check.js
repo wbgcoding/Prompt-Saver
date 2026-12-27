@@ -35,7 +35,7 @@ async function checkPreviewOrder() {
     const state = { filePath: "a.pdf", mode: "edit", image: "" };
     let next = "";
     const sb = {
-      modal, modalState: state, modalSession: 1, PDF_EXT: /\.pdf$/, mediaKind: () => "", withDialog: (fn) => fn(), syncModalImageUi() {}, trackFilePreview() {},
+      modal, modalState: state, modalSession: 1, PDF_EXT: /\.pdf$/, mediaKind: () => "", withDialog: (fn) => fn(), syncModalImageUi() {}, trackFilePreview() {}, reportEditorFile() {},
       invoke: async () => next, loadFilePreview: (p) => new Promise((r) => waiting.push(() => r("preview of " + p))),
     };
     run("let previewReq = 0, pdfPageReq = 0;\n" + extractBlock(src, 'modal.replaceFile.addEventListener("click", async () => {') + ");\n"

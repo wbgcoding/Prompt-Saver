@@ -29,6 +29,7 @@ pub(crate) use rec_sweep::{
     take_recording_sweep_notice, __cmd__take_recording_sweep_notice, __tauri_command_name_take_recording_sweep_notice,
     sweep_discarded_recordings_now, __cmd__sweep_discarded_recordings_now, __tauri_command_name_sweep_discarded_recordings_now,
     set_pending_recording, __cmd__set_pending_recording, __tauri_command_name_set_pending_recording,
+    set_editor_recording, __cmd__set_editor_recording, __tauri_command_name_set_editor_recording,
 };
 
 #[path = "prompts_examples.rs"]

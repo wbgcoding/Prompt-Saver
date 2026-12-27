@@ -37,6 +37,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         let staging = data_dir(&handle).join("recordings");
         let rescue_to = recording_dir(&store.settings.ui_texts.get("recordingDir").cloned().unwrap_or_default());
         let h = handle.clone();
+        let attached = orphan_referenced_set(&store);
         STARTUP_SWEEP_RUNNING.store(true, Ordering::SeqCst);
         std::thread::spawn(move || {
             let (count, bytes) = sweep_stale_recordings(&h, &plan, recording_broken_grace());
@@ -47,6 +48,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
             STARTUP_SWEEP_RUNNING.store(false, Ordering::SeqCst);
             // After the flag: moving a take across drives can take long, and nothing waits on it.
             if !data_dir_write_blocked_quiet() {
+                // Before the rescue, so a cut-off copy does not hold the take's name.
+                let cut_off: u32 = [&staging, &rescue_to, &discard_trash_dir(&rescue_to)].iter().map(|d| remove_cut_off_copies(d)).sum();
+                if cut_off > 0 {
+                    append_crash_log(&format!("start-up: removed {cut_off} cut-off copy file(s)"));
+                }
+                unmark_attached_takes(&staging, &attached);
                 let moved = rescue_marked_takes(&staging, &rescue_to);
                 if moved > 0 {
                     append_crash_log(&format!("start-up: moved {moved} recording(s) kept at the last session end"));
