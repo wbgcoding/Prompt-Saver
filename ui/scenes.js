@@ -2,7 +2,7 @@
 // editor and going back, the colours of a new theme fading in, and the tiles rising once at start.
 // Same rules as motion.js: the action itself never waits, every run can be interrupted, and
 // without motion the result is simply there.
-import { durationMs, motionOn } from "./motion.js";
+import { durationMs, finishFold, motionOn } from "./motion.js";
 
 const cssToken = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
 const toPx = (n) => `${n}px`;
@@ -201,6 +201,7 @@ export function redrawPage(page, box, draw) {
 export async function pushContent(page, dir, change, { inside = false, also = [], box: dialog = null } = {}) {
   const frame = inside ? page : page.parentElement;
   if (!dir || !motionOn()) {
+    finishFold();
     if (frame) endPush(frame);
     endSize(dialog);
     return change();
@@ -208,6 +209,7 @@ export async function pushContent(page, dir, change, { inside = false, also = []
   const start = offsetNow(frame);
   const was = sizeOf(dialog);
   const tall = page.clientHeight;
+  finishFold();
   endPush(frame);
   endSize(dialog);
   const old = [...page.childNodes];
@@ -258,6 +260,7 @@ export async function pushContent(page, dir, change, { inside = false, also = []
 // for what the new page still has to fetch.
 export function pushPages(frame, leaving, entering, dir, change, content = null) {
   if (!dir || !motionOn() || !leaving.offsetWidth) {
+    finishFold();
     endPush(frame);
     endSize(frame);
     const size = sizeOf(frame);
@@ -268,6 +271,7 @@ export function pushPages(frame, leaving, entering, dir, change, content = null)
   const start = offsetNow(frame);
   const was = sizeOf(frame);
   const tall = frame.clientHeight;
+  finishFold();
   endPush(frame);
   endSize(frame);
   const wide = frame.clientWidth;

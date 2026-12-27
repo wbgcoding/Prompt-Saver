@@ -221,6 +221,7 @@ globalThis.getComputedStyle = (el) => ({
   clipPath: shownCut(el),
   getPropertyValue: (k) => ({ "--motion-panel": "220ms", "--ease-out": "ease-out", "--ease-in": "ease-in" })[k] || "",
 });
+const realStyle = globalThis.getComputedStyle;
 const last = (el) => el.runs.at(-1);
 // The two ends of the visible way; the third frame only rests at the goal.
 const way = (el) => last(el).frames.slice(0, 2);
@@ -684,6 +685,26 @@ for (const [label, set, reset] of [
   resized();
   check("height: a new width starts over", dialog.style.minHeight, "min(200px, 90vh)");
   globalThis.ResizeObserver = before;
+}
+
+// A page or tab change measures and moves the same box, so a fold on the way is done first.
+{
+  globalThis.getComputedStyle = realStyle;
+  progress = 0;
+  finish();
+  const { pushContent, pushPages } = await import(pathToFileURL(path.join(root, "scenes.js")).href);
+  const frame = node();
+  for (const [label, change] of [
+    ["tab change", () => pushContent({ parentElement: frame }, 0, () => {})],
+    ["page change", () => pushPages(frame, node(), node(), 0, () => {})],
+  ]) {
+    const el = panel();
+    unroll(el, false);
+    await tick();
+    const run = last(el);
+    change();
+    check(`${label}: a fold on the way is finished`, [run.playState, el.inline.display], ["idle", undefined]);
+  }
 }
 
 if (problems.length) {

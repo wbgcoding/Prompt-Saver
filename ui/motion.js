@@ -99,6 +99,11 @@ function arrive() {
   halt().items.forEach((item) => item.resolve());
 }
 
+// For a movement that measures or moves the same box: a fold on the way is done first.
+export function finishFold() {
+  if (folding) arrive();
+}
+
 // An element that is set without motion leaves the run; what else moves there is done at once.
 function forget(el) {
   batched?.items.delete(el);
