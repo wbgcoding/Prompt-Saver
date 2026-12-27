@@ -448,22 +448,22 @@ export function bindGridMenus() {
     } else if (act === "rotateAutoMenu") {
       await toggleRotateAutoDirect(id);
     } else if (act === "archive") {
-      const p = prompts.find((x) => x.id === id);
-      if (!p) return;
+      if (!prompts.some((x) => x.id === id)) return;
       const tag = await ensureArchiveTagName();
       const key = tagKey(tag);
-      const already = (p.tags || []).some((x) => tagKey(x) === key);
+      // Looked up each time: a refresh replaces the prompt objects while a command is awaited.
+      const promptNow = () => prompts.find((x) => x.id === id);
+      const already = (promptNow()?.tags || []).some((x) => tagKey(x) === key);
       try {
         assignSettings(await writeState(() => invoke("batch_prompts", {
           ids: [id], action: already ? "tag-remove" : "tag-add",
           color: null, favorite: null, viewId: null, tag,
         })));
       } catch (e) { errToast(e); return; }
-      // The list may have been fetched anew while the write ran.
-      const now = prompts.find((x) => x.id === id);
-      if (now) {
-        const rest = (now.tags || []).filter((x) => tagKey(x) !== key);
-        now.tags = already ? rest : [...rest, tag];
+      const p = promptNow();
+      if (p) {
+        const others = (p.tags || []).filter((x) => tagKey(x) !== key);
+        p.tags = already ? others : [...others, tag];
       }
       invalidateLibrarySearch();
       await renderGrid(true);

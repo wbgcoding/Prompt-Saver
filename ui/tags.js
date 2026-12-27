@@ -3,7 +3,7 @@ import { $, assignSettings, errToast, flag, hideRestoringFocus, ICON_EDIT, ICON_
 import { placePopover } from "./popover.js";
 import { invalidateLibrarySearch, libDeadTags, libTags, renderLibrary } from "./library.js";
 import { retagPins } from "./recentSearches.js";
-import { renderGrid } from "./views.js";
+import { renderGrid, writeState } from "./views.js";
 import { confirmDialog } from "./dialog.js";
 import { flipRows } from "./motion.js";
 
@@ -345,7 +345,7 @@ export async function mergeTagWithUndo(from, into, refresh) {
   const intoIds = prompts.filter((p) => hasTag(p, intoKey)).map((p) => p.id);
   // Merging the archive tag hands its role to the target; the undo has to take that back.
   const archive = tagKey(txt("archiveTag")) === fromKey ? txt("archiveTag") : "";
-  try { assignSettings(await invoke("rename_tag", { old: from, new: into })); }
+  try { assignSettings(await writeState(() => invoke("rename_tag", { old: from, new: into }))); }
   catch (err) { errToast(err); return; }
   const undoPins = retagPins(from, into);
   await refresh();
@@ -362,11 +362,11 @@ export async function undoTagMerge(from, into, fromIds, intoIds, refresh, archiv
   try {
     if (archive) await invoke("set_ui_text", { key: "archiveTag", value: archive });
     if (fromIds.length) {
-      assignSettings(await invoke("batch_prompts", { ids: fromIds, action: "tag-add", tag: from, color: null, favorite: null, viewId: null }));
+      assignSettings(await writeState(() => invoke("batch_prompts", { ids: fromIds, action: "tag-add", tag: from, color: null, favorite: null, viewId: null })));
       const intoSet = new Set(intoIds);
       const onlyMerged = fromIds.filter((id) => !intoSet.has(id));
       if (onlyMerged.length) {
-        assignSettings(await invoke("batch_prompts", { ids: onlyMerged, action: "tag-remove", tag: into, color: null, favorite: null, viewId: null }));
+        assignSettings(await writeState(() => invoke("batch_prompts", { ids: onlyMerged, action: "tag-remove", tag: into, color: null, favorite: null, viewId: null })));
       }
     }
   } catch (err) { errToast(err); }
@@ -392,7 +392,7 @@ export async function restoreDeletedTag(name, ids) {
   const idset = new Set(ids);
   if (ids.length) {
     try {
-      assignSettings(await invoke("batch_prompts", { ids, action: "tag-add", tag: name, color: null, favorite: null, viewId: null }));
+      assignSettings(await writeState(() => invoke("batch_prompts", { ids, action: "tag-add", tag: name, color: null, favorite: null, viewId: null })));
     } catch (err) { errToast(err); return; }
     const key = tagKey(name);
     for (const p of prompts) {
@@ -472,7 +472,7 @@ export function renderTagManager() {
       // purpose, so it runs at once and the undo toast covers a slip.
       const existing = tagKey(nextTrimmed) === tagKey(name) ? null : allTags().find((n2) => tagKey(n2) === tagKey(nextTrimmed));
       if (existing) { await mergeTagWithUndo(name, existing, refresh); return; }
-      try { assignSettings(await invoke("rename_tag", { old: name, new: nextTrimmed })); }
+      try { assignSettings(await writeState(() => invoke("rename_tag", { old: name, new: nextTrimmed }))); }
       catch (err) { errToast(err); return; }
       retagPins(name, nextTrimmed);
       await refresh();
@@ -504,7 +504,7 @@ export function renderTagManager() {
       if (!ok) return;
       const key = tagKey(name);
       const hadIds = prompts.filter((p) => (p.tags || []).some((x) => tagKey(x) === key)).map((p) => p.id);
-      try { assignSettings(await invoke("delete_tag", { name })); }
+      try { assignSettings(await writeState(() => invoke("delete_tag", { name }))); }
       catch (err) { errToast(err); return; }
       libTags.delete(key);
       for (const p of prompts) p.tags = (p.tags || []).filter((x) => tagKey(x) !== key);

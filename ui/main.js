@@ -4,12 +4,12 @@ import EN from "./i18n/en.js";
 import { FOLDER_SVG, trapTabWithin, blockNativeContextMenu } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, markWindowUp, modal, prompts, setStatusText, settings, settingsEl, stateFlag, failToast, t, toast, wireColorPop, whenWindowUp } from "./core.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, drag, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, markWindowUp, modal, prompts, setStatusText, settings, settingsEl, stateFlag, failToast, t, toast, wireColorPop, whenWindowUp } from "./core.js";
 import { glide } from "./motion.js";
 import { prepareRise } from "./scenes.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, updateExamplesBanner, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
 import { bindCopyFlow, onPromptHotkey, redrawKbFocus, wireCopyFlow } from "./copyFlow.js";
-import { applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
+import { cancelTileDrag, applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
 import { bindWindowChrome, closeLightbox, closeShortcutsModal, hideTileTip, wireClearButtons, wireLightbox, wireTooltips, wireWindowControls } from "./windowChrome.js";
 import { bindHelpView } from "./helpView.js";
 import { bindLibrary, dropFromLibSelection, hideLibrary, isArchived, libSelected, markLibrarySearchStale, renderLibrary } from "./library.js";
@@ -224,6 +224,7 @@ function bind() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (drag?.moved) { cancelTileDrag(); return; }
     if (editorOwnsKeys()) return; // the editor owns Escape while open
     // tourKeydown owns Escape while the tour is the topmost thing, same bow-out as the Tab trap above.
     if (!$("tour-modal").classList.contains("hidden") && $("confirm-modal").classList.contains("hidden")) return;

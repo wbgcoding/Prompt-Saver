@@ -140,6 +140,21 @@ fn a_refused_new_folder_save_leaves_the_existing_folders_untouched() {
     assert!(!settings.tile_folders.iter().find(|f| f.id == "old").map(|f| f.members.contains(&"a".to_string())).unwrap_or(false));
 }
 
+// One prompt named twice is one member: no folder, and the tile keeps its cell.
+#[test]
+fn a_folder_of_one_prompt_named_twice_is_refused() {
+    let mut settings = Settings { views: vec![test_view("v")], ..Settings::default() };
+    let ids = vec!["a".to_string()];
+    let key = grid_key(settings.views[0].cols, settings.views[0].rows);
+    settings.views[0].members = ids.clone();
+    settings.views[0].layouts.entry(key.clone()).or_default().insert("a".to_string(), [1, 1]);
+    let members = vec!["a".to_string(), "a".to_string()];
+    let saved = apply_tile_folder_save(&mut settings, &ids, "", String::new(), String::new(), "v".to_string(), [1, 1], members);
+    assert!(saved.is_err());
+    assert!(settings.tile_folders.is_empty());
+    assert_eq!(settings.views[0].layouts[&key].get("a"), Some(&[1, 1]));
+}
+
 // A prompt pulled out of another view's folder is a tile of that view again, on a free cell.
 #[test]
 fn a_prompt_pulled_out_of_another_views_folder_gets_a_cell_there() {

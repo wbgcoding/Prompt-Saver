@@ -16,7 +16,7 @@ import { tileTimeLines } from "./journal.js";
 import { prettyAccel, promptHotkeysOn } from "./hotkeys.js";
 import { recordToolUsage } from "./management.js";
 import { openModal } from "./editor.js";
-import { armFolderDrop, disarmFolder, dropIntoFolder, endMemberDragLayers, folderById, folderMiniCard, foldersOfView, openTileFolderPop, saveFolder, showMemberImage } from "./gridFolders.js";
+import { armFolderDrop, disarmFolder, dropIntoFolder, endMemberDragLayers, folderById, folderMiniCard, foldersOfView, openTileFolderPop, saveFolder, showMemberImage, takeOutOfFolder } from "./gridFolders.js";
 import { openTileCtx } from "./gridMenus.js";
 
 // Auto-fit cache per (text, cell size); cleared on font changes.
@@ -255,9 +255,9 @@ export function primeRotateState(p) {
 export const imgCache = new Map(); // id -> data URL; insertion order = least recently used first
 export const imgCacheRev = new Map(); // id -> the image_rev the cached data URL belongs to
 export const imgPending = new Set(); // ids with a prompt_image call already in flight
-// Several screens' worth of image tiles: enough that scrolling the library or hopping between
-// views never refetches, low enough that the cache stays a few tens of MB even with
-// full-size screenshots.
+// Pictures kept beyond those of the view on screen, which are never dropped: several screens'
+// worth, enough that scrolling the library or hopping between views rarely refetches, low enough
+// that the cache stays a few tens of MB even with full-size screenshots.
 export const IMG_CACHE_MAX = 80;
 
 // True for both shapes a prompt arrives in: the slim one from get_state and the
@@ -315,10 +315,12 @@ export function imageOf(p) {
         // would be asked for again on every render.
         imgCache.set(id, data || "");
         imgCacheRev.set(id, rev);
-        while (imgCache.size > IMG_CACHE_MAX) {
-          const oldest = imgCache.keys().next().value;
-          imgCache.delete(oldest);
-          imgCacheRev.delete(oldest);
+        // Dropping a picture the view draws would ask for it again on every redraw.
+        const onScreen = new Set(activeView()?.members);
+        const spare = [...imgCache.keys()].filter((k) => !onScreen.has(k));
+        for (const old of spare.slice(0, Math.max(0, spare.length - IMG_CACHE_MAX))) {
+          imgCache.delete(old);
+          imgCacheRev.delete(old);
         }
         if (data) scheduleImagePaint();
       })
@@ -814,6 +816,11 @@ export async function placeTile(id, col, row, held) {
   // with, so that drop is refused.
   const onFolder = gridEl.querySelector(`.cell[data-col="${col}"][data-row="${row}"] > .folder-tile`);
   const folderThere = onFolder ? folderById(onFolder.dataset.folderId) : null;
+  // A member of a folder on this view has no tile: placing it takes it out of the folder.
+  if (foldersOfView(activeView().id).some((f) => (f.members || []).includes(id))) {
+    held?.put();
+    return folderThere ? false : takeOutOfFolder(id, [col, row]);
+  }
   if (folderThere) {
     const from = layoutOf(activeView())[id];
     if (!from) return false;
@@ -869,6 +876,25 @@ export async function placeTile(id, col, row, held) {
 }
 
 let dragPoint = null; // the last pointer position of a tile drag, for the Shift key handlers
+
+// Ends a running drag without a drop: Escape, or the system taking the pointer away.
+export function cancelTileDrag() {
+  if (drag) {
+    drag.el.classList.remove("dragging");
+    drag.ghost?.remove();
+    resumeDragVideos(drag.el);
+    clearViewDropHover();
+  }
+  assignDrag(null);
+  disarmFolder();
+  if (memberDrag) {
+    memberDrag.el.classList.remove("dragging");
+    memberDrag.ghost?.remove();
+  }
+  assignMemberDrag(null);
+  endMemberDragLayers();
+  endDragVisuals();
+}
 
 export function wireTiles() {
   window.addEventListener("resize", () => {
@@ -1040,23 +1066,7 @@ export function wireTiles() {
       { put, from: fromLibrary ? undefined : at });
     put(); // a refused folder write leaves the tile where it was
   });
-  window.addEventListener("pointercancel", () => {
-    if (drag) {
-      drag.el.classList.remove("dragging");
-      drag.ghost?.remove();
-      resumeDragVideos(drag.el);
-      clearViewDropHover();
-    }
-    assignDrag(null);
-    disarmFolder();
-    if (memberDrag) {
-      memberDrag.el.classList.remove("dragging");
-      memberDrag.ghost?.remove();
-    }
-    assignMemberDrag(null);
-    endMemberDragLayers();
-    endDragVisuals();
-  });
+  window.addEventListener("pointercancel", cancelTileDrag);
   // Double-click an empty cell to create a prompt right there. `.cell` has no children while
   // nothing occupies it (renderGrid appends a tile or folder tile only to a filled one).
   gridEl.addEventListener("dblclick", (e) => {

@@ -55,6 +55,15 @@
 - **JSON import**: a prompt that has only a picture or an attached file is no longer left out.
 - **Moving the data folder**: the move is refused while any prompt is still being saved, so no prompt keeps pointing into the old folder.
 - **Confidential prompts**: a changed note or caption is no longer dropped while the vault is locked. The app asks for the password or says why it cannot save.
+- **Syncing**: a prompt you just archived, deleted, restored or retagged no longer jumps back when changes from another PC arrive at the same moment.
+- **Picture tiles**: a view with more than 80 picture tiles no longer loads some of them again on every redraw.
+- **Duplicate finder**: comparing three or more prompts now shows all their texts, and its usage count counts each opening once.
+- **Views**: duplicating a view now shows the new view even when its grid size cannot be set.
+- **Video tiles**: an autoplaying video now goes on after you switch to another view and back.
+- **Grid folders**: an open folder now follows changes made from its menu or by sync, instead of showing the old members.
+- **Dragging**: Escape now ends the drag of a tile, a grid folder or a library row, instead of the release still moving it.
+- **Grid folders**: releasing a member over its own open folder now leaves it inside, instead of moving it to the cell underneath.
+- **Grid folders**: dragging a prompt that sits in a folder from the library onto the grid now takes it out and places it, instead of nothing happening.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Text recognition**: a frame around a single line of text now reads it, instead of answering that no text was found.
 - **Language pack notice**: "Later" now brings the notice back after a week, instead of hiding that update for good.
