@@ -1800,7 +1800,7 @@ async function originalViewCheck() {
     even: (v) => v, clamp: (v) => v, snapRect: (r) => r, rectFor: (op) => op.rect,
     $: () => ({ classList: { contains: (c) => classes.has(c) } }),
     overlayAt: () => ({ id: "a" }), toSource: () => ({}), videoBox: () => ({ scale: 1 }), selectOverlay() {},
-    beginRectDrag: () => calls.push("drag"), pushReplacing: () => calls.push("nudge"),
+    beginRectDrag: () => calls.push("drag"), pushReplacing: () => calls.push("nudge"), commitPendingField() {},
   });
   vm.runInContext("const rectsEqual = " + src.split("const rectsEqual = ")[1].split("\n")[0], sb);
   vm.runInContext(extractBlock("grabOverlayAt", "function grabOverlayAt(e) {"), sb);
@@ -1822,7 +1822,7 @@ async function rectButtonCheck() {
   const el = (id) => ({ addEventListener: (n, fn) => { handlers[id] = fn; }, setPointerCapture() {}, classList: { add() {} } });
   const sb = vm.createContext({
     VE: { w: 1920, previewZoom: 2, panPx: { x: 0, y: 0 }, drag: null, ops: [{ id: "a", tool: "frame" }] },
-    emptyPress: null, $: el, opOf: () => null, grabOverlayAt: () => false, beginRectDrag: () => calls.push("rect"),
+    emptyPress: null, $: el, opOf: () => null, grabOverlayAt: () => false, beginRectDrag: () => calls.push("rect"), commitPendingField() {},
   });
   vm.runInContext(extractBlock("stage press", '$("ve-stage").addEventListener("pointerdown", (e) => {') + ")", sb);
   vm.runInContext(extractBlock("rect press", '$("ve-rects").addEventListener("pointerdown", (e) => {') + ")", sb);

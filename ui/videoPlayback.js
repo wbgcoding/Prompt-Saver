@@ -1,7 +1,7 @@
 // Video editor: playback and timeline input.
 import { videoBox, renderOverlayLive } from "./videoPreview.js";
 import { $, MIN_CLIP_MS, VE, clamp, t, toast, videoEl } from "./videoCore.js";
-import { opOf, pushReplacing, selectOp, selectOverlay } from "./videoOps.js";
+import { commitPendingField, opOf, pushReplacing, selectOp, selectOverlay } from "./videoOps.js";
 import { barEls, barOps, keptSegments, msToPx, nextKept, pxToMs, renderPlayhead, renderRegions, setTimeValue, setZoom, speedRate, trackWidth } from "./videoTimeline.js";
 import { setTrim } from "./videoEditPanel.js";
 import { popIcon } from "./motion.js";
@@ -172,6 +172,11 @@ regionsEl.addEventListener("pointerdown", (e) => {
   const handle = e.target.closest(".ve-handle");
   // A press the page did not start as a real pointer (a synthetic one) has nothing to capture.
   try { regionsEl.setPointerCapture(e.pointerId); } catch { /* the move and up events still reach the track */ }
+  const barEl = e.target.closest(".ve-cut, .ve-ovbar");
+  let barOp = barEl && barOps.get(barEl);
+  const grip = barOp && e.target.closest(".ve-bar-edge");
+  // Read the pressed elements first: confirming a field redraws the bars.
+  commitPendingField();
   const ms = timelineMs(e.clientX);
   const trackLeft = $("ve-track").getBoundingClientRect().left;
   if (handle) {
@@ -183,10 +188,12 @@ regionsEl.addEventListener("pointerdown", (e) => {
     startDragAutoscroll(e.clientX);
     return;
   }
-  const barEl = e.target.closest(".ve-cut, .ve-ovbar");
-  const barOp = barEl && barOps.get(barEl);
   if (barOp) {
-    const grip = e.target.closest(".ve-bar-edge");
+    if (barOp.tool === "overlay") {
+      const id = barOp.id;
+      barOp = VE.ops.find((o) => o.id === id);
+      if (!barOp) return;
+    }
     if (grip) {
       if (barOp.tool === "overlay") selectOverlay(barOp.id);
       const a = Math.min(barOp.startMs, barOp.endMs), b = Math.max(barOp.startMs, barOp.endMs);
@@ -265,7 +272,9 @@ function endTimelineDrag() {
     // A press on an edge that did not move it is no edit: no undo step, no dirty mark.
     if (drag.live.startMs === a && drag.live.endMs === b) return;
     const match = op.tool === "overlay" ? (o) => o.id === op.id : (o) => o === op;
-    pushReplacing(match, { ...op, startMs: drag.live.startMs, endMs: drag.live.endMs }, { keepEditor: true });
+    // An overlay may have been changed while the edge was held.
+    const cur = op.tool === "overlay" ? VE.ops.find(match) || op : op;
+    pushReplacing(match, { ...cur, startMs: drag.live.startMs, endMs: drag.live.endMs }, { keepEditor: true });
     return;
   }
   if (drag.kind === "select") {

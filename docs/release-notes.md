@@ -4,6 +4,7 @@
 
 - **Frame counter and waveform**: the editor's counter names the frame on screen and never passes the last one, and quick zooming no longer leaves a coarse waveform.
 - **Play button**: a video that cannot be played no longer leaves the button on "Pause".
+- **Typed overlay text**: text or times typed into an overlay field are no longer lost when you drag the overlay on the timeline or on the picture without leaving the field first.
 - **Camera picture in the editor**: a camera take that arrives while its recording is still loading is no longer lost.
 - **Camera window**: microphone and resolution are locked as soon as Start is clicked, and Pause works only while the take is running, so the clock stays right.
 - **Missing video in a restored edit**: total length, export note and preview now leave it out at once.

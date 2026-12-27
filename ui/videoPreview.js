@@ -5,7 +5,7 @@ import { snapMove } from "./snap.js";
 import { keysPreviewModel } from "./videoKeys.js";
 import { haloInward, shapeRadius, typographicApostrophe, videoOverlayWindowOutMs } from "./videoGraph.js";
 import { clamp, convertFileSrc, even, FONT_CSS, NUM_FIELD_BIG_STEP, RECT_MIN_PX, t, VE, videoEl } from "./videoCore.js";
-import { opOf, opsOf, overlayStack, pushReplacing, selectOverlay } from "./videoOps.js";
+import { commitPendingField, opOf, opsOf, overlayStack, pushReplacing, selectOverlay } from "./videoOps.js";
 import { outMs } from "./videoTimeline.js";
 import { pushCrop } from "./videoPanels.js";
 
@@ -159,6 +159,7 @@ export function overlayAt(point, tol) {
 function grabOverlayAt(e) {
   // The original view hides the overlays; what cannot be seen cannot be moved.
   if ($("ve-overlay-live").classList.contains("hidden")) return false;
+  commitPendingField();
   const hit = overlayAt(toSource(e.clientX, e.clientY), HIT_SLACK_PX / videoBox().scale);
   if (!hit) return false;
   if (VE.selOv !== hit.id) selectOverlay(hit.id);
@@ -659,9 +660,10 @@ $("ve-rects").addEventListener("pointerdown", (e) => {
   const rectEl = e.target.closest(".ve-rect");
   if (!rectEl) return;
   const id = rectEl.dataset.op;
+  const handle = e.target.dataset.handle || null;
+  commitPendingField();
   const op = id === "crop" ? opOf("crop") : VE.ops.find((o) => o.id === id);
   if (!op) return;
-  const handle = e.target.dataset.handle || null;
   // The crop box spans most of the picture: an overlay showing inside it wins over moving the box.
   if (op.tool === "crop" && !handle && grabOverlayAt(e)) return;
   e.preventDefault();

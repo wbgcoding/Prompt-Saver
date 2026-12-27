@@ -202,6 +202,13 @@ export function isUncommitted(el) {
   return false;
 }
 
+// A press on the timeline or the picture rebuilds the editor panel before the browser takes the
+// focus off a field, so typed text is confirmed first: losing the focus reports the change.
+export function commitPendingField() {
+  const el = document.activeElement;
+  if (el && uncommittedFields.has(el)) el.blur();
+}
+
 export function syncOverlayFields() {
   const fields = VE.ovFields;
   if (!fields) return;
