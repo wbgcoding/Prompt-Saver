@@ -392,3 +392,59 @@ fn confidential_agreed_entries_are_cleaned_by_load_export_and_the_switch() {
     let unlock = include_str!("../vault_unlock.rs");
     assert!(unlock.contains("sync_remove_forgotten(") && unlock.contains("save_settings(&app, &st.settings)"));
 }
+
+// Only the exact bytes the library agreed on are removed.
+#[test]
+fn a_forgotten_file_edited_outside_since_is_not_removed() {
+    use super::md_sync_common::{sync_tmp_dir, write_ours};
+    let dir = sync_tmp_dir("forgotten-edit");
+    let path = dir.join("p1.md");
+    write_ours(&dir, "p1.md", "as agreed");
+    let agreed = sync_hash(&std::fs::read(&path).unwrap());
+    write_ours(&dir, "p1.md", "edited outside");
+    sync_remove_forgotten(&dir, &[("p1".to_string(), (agreed, 0))]);
+    assert!(std::fs::read_to_string(&path).is_ok_and(|t| t.contains("edited outside")), "the outside edit was deleted");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// A write over an older file, with another program saving `late` right before the replace.
+fn write_with_late_save(dir: &Path, p: &Prompt, late: &[u8]) -> usize {
+    super::md_sync_common::write_ours(dir, "p1.md", "older");
+    sync_write_dir_hooked(
+        dir,
+        std::slice::from_ref(p),
+        &Settings::default(),
+        &|_| false,
+        None,
+        true,
+        &|_, _, _| {},
+        &|file| std::fs::write(file, late).unwrap(),
+    )
+}
+
+#[test]
+fn a_save_that_lands_right_before_the_replace_is_kept_as_a_copy() {
+    let dir = super::md_sync_common::sync_tmp_dir("late-save");
+    let p = super::md_sync_common::sync_test_prompt();
+    assert_eq!(write_with_late_save(&dir, &p, b"late save"), 0);
+    let late: Vec<Vec<u8>> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains("-late"))
+        .map(|e| std::fs::read(e.path()).unwrap())
+        .collect();
+    assert_eq!(late, vec![b"late save".to_vec()], "the save made meanwhile is gone");
+    let written = prompt_to_md(&p, &sync_placement_for(&p, &Settings::default()));
+    assert_eq!(std::fs::read_to_string(dir.join("p1.md")).unwrap(), written);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_file_that_grew_past_the_cap_before_the_replace_is_left_alone() {
+    let dir = super::md_sync_common::sync_tmp_dir("late-large");
+    let p = super::md_sync_common::sync_test_prompt();
+    let large = vec![b'x'; MAX_SYNC_MD_BYTES as usize + 1];
+    assert_eq!(write_with_late_save(&dir, &p, &large), 1, "the write is tried again");
+    assert_eq!(std::fs::metadata(dir.join("p1.md")).unwrap().len(), large.len() as u64);
+    let _ = std::fs::remove_dir_all(&dir);
+}

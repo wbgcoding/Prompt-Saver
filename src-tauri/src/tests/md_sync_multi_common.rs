@@ -191,12 +191,9 @@ impl SyncInst {
 
     // The user restores a prompt from the trash.
     pub(super) fn restore(&self, id: &str) {
-        let mut s = self.lock();
-        let pos = s.trash.iter().position(|p| p.id == id).unwrap_or_else(|| panic!("{}: no trashed prompt {id}", self.name));
-        let mut p = s.trash.remove(pos);
-        p.trashed_at = 0;
-        s.prompts.push(p);
-        drop(s);
+        // Inside `run`: the note to take the delete marker back carries this instance's clock.
+        self.run(|| restore_trashed_core(&mut self.lock(), id, |_| true))
+            .unwrap_or_else(|e| panic!("{}: no restore of {id}: {e}", self.name));
         self.dirty.store(true, Ordering::SeqCst);
     }
 
