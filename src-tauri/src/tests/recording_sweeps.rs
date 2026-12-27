@@ -519,3 +519,11 @@ fn the_recording_sweep_spares_what_a_kept_backup_names() {
     assert!(take.exists() && mic.exists(), "the backup names the take, and its microphone track goes with it");
     let _ = fs::remove_dir_all(&data);
 }
+
+#[test]
+fn the_scheduled_discard_cleanup_stands_still_after_a_clock_jump() {
+    let src = include_str!("../prompts_rec_sweep.rs").replace("\r\n", "\n");
+    let rest = &src[src.find("pub(crate) fn run(&self, dir: &Path").expect("the combined sweep")..];
+    let body = &rest[..rest.find("\n    }\n").unwrap()];
+    assert!(body.contains("self.discard.as_ref().filter(|_| !age_purges_paused())"));
+}

@@ -417,3 +417,11 @@ fn a_backup_snapshot_that_cannot_be_queried_is_not_counted_as_clean() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(counts, (0, 1));
 }
+
+#[test]
+fn the_scheduled_edit_state_sweep_expires_nothing_by_age_after_a_clock_jump() {
+    let src = include_str!("../drafts.rs").replace("\r\n", "\n");
+    let rest = &src[src.find("pub(crate) fn sweep_edit_state_tick(").expect("the scheduled sweep")..];
+    let body = &rest[..rest.find("\n}\n").unwrap()];
+    assert!(body.contains("if age_purges_paused() { 0.0 } else { edit_state_keep_days(app) }"));
+}

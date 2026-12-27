@@ -310,7 +310,9 @@ impl RecordingSweepPlan {
         } else {
             sweep_stale_recordings_sparing(&staging, &self.referenced, protected, recording_broken_grace(), self.retention, || self.snapshot_refs(dir))
         };
-        let (c, b) = self.discard.as_ref().map_or((0, 0), DiscardSweep::run);
+        // By age alone, so not after a jump of the clock. "Clean up now" still does it.
+        let discard = self.discard.as_ref().filter(|_| !age_purges_paused());
+        let (c, b) = discard.map_or((0, 0), DiscardSweep::run);
         count += c;
         bytes += b;
         (count, bytes)
