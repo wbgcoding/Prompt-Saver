@@ -239,6 +239,26 @@ console.log(`languages: ${langs.length}, keys per language: ${en.size}`);
   }
 }
 
+// Wording that must stay true to what the app does, and one spelling per language.
+const banned = (lang, keys, re, why) => {
+  for (const k of keys || Object.keys(I18N[lang])) if (re.test(String(I18N[lang][k]))) problems.push(`${lang}: '${k}' ${why}`);
+};
+const cropKeys = ["recCropNoticeMsg", "flagRecCropNotice", "tipRecCropNotice"];
+banned("en", cropKeys, /cut off/i, "says part of the picture is lost");
+banned("de", cropKeys, /fehlt|abgeschnitten/i, "says part of the picture is lost");
+if (!/backup/i.test(I18N.en.deleteDataTip)) problems.push("en: deleteDataTip does not name the safety backup");
+if (!/Sicherung/.test(I18N.de.deleteDataTip)) problems.push("de: deleteDataTip does not name the safety backup");
+banned("en", ["secretRenewMsg"], /new password/i, "promises a new password");
+banned("de", ["secretRenewMsg"], /neue Passwort/, "promises a new password");
+// One item must not read "1 prompts": these counts stand behind a colon instead.
+const counts = ["helpHits", "batchTagAddDone", "batchDeleteDone", "exportDone", "batchArchiveDone", "secretExportMsg", "secretExportSkipMsg", "tagMergeTargetMsg", "backupFolderMoved", "backupFolderLeft"];
+banned("en", counts, /\{n\}\)?\s+(confidential\s+)?(prompts|results|backups)/i, "needs a singular");
+banned("pt", null, /ficheiro|(^|[^\p{L}])definições|aceder|^A \p{L}+[aei]r /u, "is European Portuguese");
+banned("ro", null, /Folosiți|Alegeți|Apăsați|\bdosar/, "breaks address or folder wording");
+banned("tr", Object.keys(I18N.tr).filter((k) => k !== "flagVoicePunct" && k !== "flagBarToggles"), /komut/i, "calls a prompt a command");
+for (const lang of ["zh", "ja"]) banned(lang, null, /[\u3040-\u30ff\u3400-\u9fff][,:?!;][\u3040-\u30ff\u3400-\u9fff]/, "has a half-width mark between CJK characters");
+for (const lang of LANGS) banned(lang, null, /Prompt[ -]Saver/, "spells the product name instead of {app}");
+
 for (const p of problems) console.log("FAIL", p);
 console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
 process.exit(problems.length ? 1 : 0);

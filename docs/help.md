@@ -59,7 +59,7 @@ The settings window holds the everyday choices; everything optional lives in the
 5. System: the About window, the update check and automatic updates.
 6. A portable copy always quits when closed instead of going to the background.
 
-Every change applies at once, with no save button. "Automatic" as the language follows Windows and falls back to English. "Reset settings" puts the settings back to their defaults and keeps the tiles; longer keep times, larger history and backup limits, your own color themes, speech models and the sync folder stay. "Delete all data" removes prompts, history and trash and asks first; settings stay.
+Every change applies at once, with no save button. "Automatic" as the language follows Windows and falls back to English. "Reset settings" puts the settings back to their defaults and keeps the tiles; longer keep times, larger history and backup limits, your own color themes, speech models and the sync folder stay. "Delete all data" removes prompts, history and trash and asks first; settings stay. A safety backup is made before, so the library stays in the backup folder until you delete it there.
 
 ### Introduction tour
 
@@ -703,7 +703,7 @@ A confidential prompt keeps its text encrypted with a vault password that only y
 4. Later, enter the password to view or copy those prompts.
 5. They lock again after 15 minutes (adjustable, 0 keeps them open until you quit).
 
-The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: "Unlock with recovery file" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. "Renew vault key" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. A JSON export containing confidential prompts asks whether to keep them encrypted or leave them out; CSV and TXT always leave them out. They are never written to the sync folder and never get an editor draft.
+The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: "Unlock with recovery file" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. "Renew vault key" in the backup manager seals everything again with a new key and recovery file, so only your password (a new one if the old one was too short) and the new file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. A JSON export containing confidential prompts asks whether to keep them encrypted or leave them out; CSV and TXT always leave them out. They are never written to the sync folder and never get an editor draft.
 
 **Settings**
 
@@ -869,7 +869,7 @@ Data maintenance gathers housekeeping tools in the expert menu.
 1. Open Expert menu → System & data → Data & maintenance.
 2. From there, open the trash, export or import the settings alone, or open "Recent messages".
 
-"Recent messages" keeps a short list of error messages that flashed by, with time and place; copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on.
+"Recent messages" keeps a short list of error messages that flashed by, with time and place; copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on. After deleting everything, the library stays in the backup folder until you delete it there.
 
 **Settings**
 
@@ -930,7 +930,7 @@ Das Einstellungsfenster enthält die alltäglichen Entscheidungen; alles Optiona
 5. System: das Info-Fenster, die Update-Suche und automatische Updates.
 6. Eine portable Kopie beendet sich beim Schließen immer, statt im Hintergrund weiterzulaufen.
 
-Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. „Einstellungen zurücksetzen“ stellt die Einstellungen auf die Vorgabe zurück und behält die Kacheln. Längere Aufbewahrungszeiten, größere Grenzen für Verlauf und Sicherungen, eigene Farbdesigns, Sprachmodelle und der Sync-Ordner bleiben. „Alle Daten löschen“ entfernt Prompts, Verlauf und Papierkorb und fragt vorher nach; die Einstellungen bleiben.
+Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. „Einstellungen zurücksetzen“ stellt die Einstellungen auf die Vorgabe zurück und behält die Kacheln. Längere Aufbewahrungszeiten, größere Grenzen für Verlauf und Sicherungen, eigene Farbdesigns, Sprachmodelle und der Sync-Ordner bleiben. „Alle Daten löschen“ entfernt Prompts, Verlauf und Papierkorb und fragt vorher nach; die Einstellungen bleiben. Vorher wird eine Sicherung angelegt, die Bibliothek bleibt also im Sicherungsordner, bis du sie dort löschst.
 
 #### Einführung
 
@@ -1577,7 +1577,7 @@ Ein vertraulicher Prompt hält seinen Text verschlüsselt, mit einem Tresor-Pass
 4. Danach das Passwort eingeben, um diese Prompts zu sehen oder zu kopieren.
 5. Nach 15 Minuten werden sie wieder gesperrt (einstellbar, 0 lässt sie bis zum Beenden offen).
 
-Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit auf der Seite „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ auf der Seite „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein JSON-Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden; CSV und TXT lassen sie immer weg. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.
+Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit auf der Seite „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ auf der Seite „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch dein Passwort (ein neues, falls das alte zu kurz war) und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein JSON-Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden; CSV und TXT lassen sie immer weg. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.
 
 **Einstellungen**
 
@@ -1746,7 +1746,7 @@ Die Datenwartung bündelt Wartungswerkzeuge im Expertenmenü.
 1. Im Expertenmenü unter System & Daten die Gruppe Daten & Wartung öffnen.
 2. Von dort den Papierkorb öffnen, nur die Einstellungen exportieren oder importieren, oder „Letzte Meldungen“ öffnen.
 
-„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll.
+„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll. Nach dem Löschen aller Daten bleibt die Bibliothek im Sicherungsordner, bis du sie dort löschst.
 
 **Einstellungen**
 

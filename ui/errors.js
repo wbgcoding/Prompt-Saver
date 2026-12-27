@@ -47,6 +47,7 @@ export const ERROR_MSG_KEYS = {
   "admin-update-manual": "errUpdateAdminManual",
   "recording-active": "errUpdateRecordingActive",
   "source-not-allowed": "errSourceNotAllowed",
+  "source-not-picked": "errSourceNotPicked",
   "editor-busy": "errVideoEditorBusy",
   "data-move-recording": "errDataMoveRecording",
   "data-move-busy": "errDataMoveBusy",

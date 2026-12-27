@@ -202,5 +202,5 @@ fn export_video_vets_media_files_before_building_graphs() {
     assert!(gate < body.find("validated_graphs(").unwrap(), "the vet runs before the graphs are built");
     let measured = body.find("measure_sections(").expect("the section files are measured");
     assert!(gate < measured && measured < body.find("validated_graphs(").unwrap(), "after the vet, before the graphs");
-    assert!(body[gate..].contains("\"source-not-allowed\""), "a refusal uses the error the page maps");
+    assert!(body[gate..].contains("\"source-not-picked\""), "a refusal uses the error the page maps");
 }

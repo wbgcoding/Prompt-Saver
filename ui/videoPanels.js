@@ -533,7 +533,7 @@ function stopExport() {
 $("ve-export-cancel").addEventListener("click", stopExport);
 $("ve-export-saveas").addEventListener("click", async () => {
   if (!VE.lastExport) return;
-  const moved = await invoke("save_recording_as", { srcPath: VE.lastExport }).catch((err) => { toast(String(err).includes("source-not-allowed") ? t("veMoveNotAllowed") : errMessageLogged(err, t, "video")); return null; });
+  const moved = await invoke("save_recording_as", { srcPath: VE.lastExport }).catch((err) => { toast(/source-not-(allowed|picked)/.test(String(err)) ? t("veMoveNotAllowed") : errMessageLogged(err, t, "video")); return null; });
   if (moved) {
     VE.lastExport = moved;
     $("ve-export-status").textContent = t("veExportDone").replace("{path}", () => moved);

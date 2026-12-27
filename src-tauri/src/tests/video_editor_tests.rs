@@ -369,7 +369,7 @@ fn opening_the_editor_vets_the_source_by_text_first_and_off_the_async_worker() {
     assert_eq!(vet(&rec, Some(r"\\host\share\cam.webm")), Err("source-not-allowed"));
     assert_eq!(vet(&rec, Some("//host/share/cam.webm")), Err("source-not-allowed"));
     // A file the app does not know is refused; a recording that vanished is simply not found.
-    assert_eq!(vet(&foreign, None), Err("source-not-allowed"));
+    assert_eq!(vet(&foreign, None), Err("source-not-picked"));
     assert_eq!(vet(&rec_dir.join("rec-gone.mp4"), None), Err("recording file not found"));
     // An own recording passes; an overlay that no longer exists is dropped, not an error.
     assert_eq!(vet(&rec, None), Ok(String::new()));

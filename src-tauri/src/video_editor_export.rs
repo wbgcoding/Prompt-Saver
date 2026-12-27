@@ -82,7 +82,7 @@ pub(crate) fn vet_editor_open(
         return Err("source-not-allowed");
     }
     if !export_source_is_allowed(allowed_dirs, own_dirs, temp_root, editor_sources, src) {
-        return Err(if src.exists() { "source-not-allowed" } else { "recording file not found" });
+        return Err(if src.exists() { "source-not-picked" } else { "recording file not found" });
     }
     if !src.is_file() {
         return Err("recording file not found");
@@ -152,7 +152,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
         .await
         .map_err(|e| e.to_string())?;
         if !trusted {
-            return Err("source-not-allowed".to_string());
+            return Err("source-not-picked".to_string());
         }
     }
     let src = PathBuf::from(&req.src_path);
@@ -162,7 +162,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     let editor_sources = open_editor_source_paths(&app);
     let own_temp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
     if !export_source_is_allowed(&recording_source_dirs(&app, &state), &own_dirs, &own_temp_dir, &editor_sources, &src) {
-        return Err("source-not-allowed".to_string());
+        return Err("source-not-picked".to_string());
     }
     let dst = PathBuf::from(&req.dest_path);
     // The file name is checked again here rather than trusted from the frontend's matching

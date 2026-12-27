@@ -57,7 +57,7 @@ export const HELP_EN = [
       "A portable copy always quits when closed instead of going to the background.",
     ],
     whatHappens:
-      "Every change applies at once, with no save button. \"Automatic\" as the language follows Windows and falls back to English. \"Reset settings\" puts the settings back to their defaults and keeps the tiles; longer keep times, larger history and backup limits, your own color themes, speech models and the sync folder stay. \"Delete all data\" removes prompts, history and trash and asks first; settings stay.",
+      "Every change applies at once, with no save button. \"Automatic\" as the language follows Windows and falls back to English. \"Reset settings\" puts the settings back to their defaults and keeps the tiles; longer keep times, larger history and backup limits, your own color themes, speech models and the sync folder stay. \"Delete all data\" removes prompts, history and trash and asks first; settings stay. A safety backup is made before, so the library stays in the backup folder until you delete it there.",
     settings: [],
   },
   {
@@ -629,7 +629,7 @@ export const HELP_EN = [
       "They lock again after 15 minutes (adjustable, 0 keeps them open until you quit).",
     ],
     whatHappens:
-      "The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: \"Unlock with recovery file\" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. \"Renew vault key\" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. A JSON export containing confidential prompts asks whether to keep them encrypted or leave them out; CSV and TXT always leave them out. They are never written to the sync folder and never get an editor draft.",
+      "The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: \"Unlock with recovery file\" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. \"Renew vault key\" in the backup manager seals everything again with a new key and recovery file, so only your password (a new one if the old one was too short) and the new file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. A JSON export containing confidential prompts asks whether to keep them encrypted or leave them out; CSV and TXT always leave them out. They are never written to the sync folder and never get an editor draft.",
     settings: ["Confidential prompts, lock after how many minutes: Expert menu → System & data → Privacy"],
     tip: "Write the vault password down somewhere safe before marking anything confidential.",
   },
@@ -798,7 +798,7 @@ export const HELP_EN = [
       "From there, open the trash, export or import the settings alone, or open \"Recent messages\".",
     ],
     whatHappens:
-      "\"Recent messages\" keeps a short list of error messages that flashed by, with time and place; copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on.",
+      "\"Recent messages\" keeps a short list of error messages that flashed by, with time and place; copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on. After deleting everything, the library stays in the backup folder until you delete it there.",
     settings: [
       "Trash retention, recent messages, settings export and import: Expert menu → System & data → Data & maintenance",
     ],

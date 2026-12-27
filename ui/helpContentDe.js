@@ -57,7 +57,7 @@ export const HELP_DE = [
       "Eine portable Kopie beendet sich beim Schließen immer, statt im Hintergrund weiterzulaufen.",
     ],
     whatHappens:
-      "Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. „Einstellungen zurücksetzen“ stellt die Einstellungen auf die Vorgabe zurück und behält die Kacheln. Längere Aufbewahrungszeiten, größere Grenzen für Verlauf und Sicherungen, eigene Farbdesigns, Sprachmodelle und der Sync-Ordner bleiben. „Alle Daten löschen“ entfernt Prompts, Verlauf und Papierkorb und fragt vorher nach; die Einstellungen bleiben.",
+      "Jede Änderung gilt sofort, ohne Speichern-Button. „Automatisch“ als Sprache folgt Windows und fällt auf Englisch zurück. „Einstellungen zurücksetzen“ stellt die Einstellungen auf die Vorgabe zurück und behält die Kacheln. Längere Aufbewahrungszeiten, größere Grenzen für Verlauf und Sicherungen, eigene Farbdesigns, Sprachmodelle und der Sync-Ordner bleiben. „Alle Daten löschen“ entfernt Prompts, Verlauf und Papierkorb und fragt vorher nach; die Einstellungen bleiben. Vorher wird eine Sicherung angelegt, die Bibliothek bleibt also im Sicherungsordner, bis du sie dort löschst.",
     settings: [],
   },
   {
@@ -639,7 +639,7 @@ export const HELP_DE = [
       "Nach 15 Minuten werden sie wieder gesperrt (einstellbar, 0 lässt sie bis zum Beenden offen).",
     ],
     whatHappens:
-      "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit auf der Seite „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ auf der Seite „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein JSON-Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden; CSV und TXT lassen sie immer weg. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.",
+      "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit auf der Seite „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ auf der Seite „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch dein Passwort (ein neues, falls das alte zu kurz war) und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein JSON-Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden; CSV und TXT lassen sie immer weg. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.",
     settings: ["Vertrauliche Prompts, Sperre nach wie vielen Minuten: Expertenmenü → System & Daten → Datenschutz"],
     tip: "Das Tresor-Passwort sicher notieren, bevor etwas als vertraulich markiert wird.",
   },
@@ -812,7 +812,7 @@ export const HELP_DE = [
       "Von dort den Papierkorb öffnen, nur die Einstellungen exportieren oder importieren, oder „Letzte Meldungen“ öffnen.",
     ],
     whatHappens:
-      "„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll.",
+      "„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll. Nach dem Löschen aller Daten bleibt die Bibliothek im Sicherungsordner, bis du sie dort löschst.",
     settings: [
       "Papierkorb-Aufbewahrung, letzte Meldungen, Einstellungen exportieren und importieren: Expertenmenü → System & Daten → Daten & Wartung",
     ],

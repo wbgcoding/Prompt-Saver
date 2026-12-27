@@ -10,6 +10,12 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Resized window recordings**: the notice now says the picture is shown smaller, not that part of it is cut off.
+- **Delete all data**: the tooltip and the help say that a safety backup is made first and stays in the backup folder.
+- **Refused files**: a file on this PC that cannot be used is no longer reported as lying on another computer.
+- **Counts**: messages about a single item no longer read like several.
+- **Texts**: wrong or misleading wording about vault renewal, reset, stored media, odd video sizes and saving a video as a tile is corrected.
+- **Translations**: Portuguese, Turkish, Polish, Chinese, Japanese, Romanian, Spanish, French and Italian wording is fixed.
 - **Recording and sleep**: if the PC sleeps during a recording, the time asleep is left out instead of filling memory and freezing the picture.
 - **Recording**: if the graphics driver stops delivering pictures, the recording ends with a message instead of going on with a frozen picture.
 - **Window recordings**: a black margin that could not be cut off right away is now cut later, also when several recordings wait for your decision.
