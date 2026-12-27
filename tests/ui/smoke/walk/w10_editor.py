@@ -815,7 +815,9 @@ SECTION = """\
         dot388.click();
         await sleep(100);
         // Scrolling the dialog behind it would leave the palette hanging beside nothing.
+        dot388.style.translate = '0 -30px';  // the dialog may have nothing to scroll at this size
         document.querySelector('#modal .modal').dispatchEvent(new Event('scroll'));
+        dot388.style.translate = '';
         await sleep(80);
         if (!pop388.classList.contains('hidden')) out.errors.push('388: scrolling the dialog left the palette open');
         dot388.click();
