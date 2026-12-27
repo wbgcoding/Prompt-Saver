@@ -71,8 +71,7 @@ jobs:
         working-directory: src-tauri
 
       - name: Frontend syntax
-        run: |
-          Get-ChildItem ui -Filter *.js | ForEach-Object { node --check $_.FullName }
+        run: node tests/ui_syntax_check.js
 
       - name: Source hygiene
         run: python tests/source_hygiene.py
@@ -103,6 +102,21 @@ jobs:
             if ($LASTEXITCODE -ne 0) { Write-Host "FAILED: $s"; $failed = $true }
           }
           if ($failed) { exit 1 }
+
+      - name: Help page up to date
+        run: node tools/gen_help_md.js --check
+
+      - name: Source hygiene gate
+        run: python tests/source_hygiene_check.py
+
+      - name: Test runner
+        run: python tests/run_all_check.py
+
+      - name: VM helper
+        run: python tests/cdp_check.py
+
+      - name: Smoke harness
+        run: python tests/smoke_harness_check.py
 
       - name: Expert menu
         run: python tests/expert_menu_check.py

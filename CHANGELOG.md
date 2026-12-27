@@ -143,6 +143,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Names in the expert menu**: a click on the name of a switch now toggles it. Before, nothing happened or a changed switch jumped back to its default, and a click on the backup interval name reset it.
 - **Your own color themes** show in every window, also on floating buttons, folders, the quick launcher, the tray menu and the video editor, without switching "Own themes" off and on first.
 - **Theme editor**: dragging a color no longer flickers, and when Windows switches between light and dark while the editor is open, the preview stays and Cancel returns to the new look.
+- **Demo mode in German** calls its sample screen recording "Bildschirmaufnahme", like the rest of the app.
 
 <!-- release-notes:end -->
 
