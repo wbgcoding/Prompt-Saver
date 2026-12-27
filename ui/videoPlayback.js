@@ -154,7 +154,7 @@ function startDragAutoscroll(clientX) {
   if (!dragTimer) dragTimer = setTimeout(dragAutoscroll, AUTOSCROLL_TICK_MS);
 }
 
-function stopDragAutoscroll() {
+export function stopDragAutoscroll() {
   if (dragTimer) clearTimeout(dragTimer);
   dragTimer = 0;
 }
