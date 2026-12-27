@@ -878,3 +878,31 @@ fn multi_a_folder_that_returns_while_the_app_runs_does_not_bring_deletes_back() 
         assert_eq!(off_deletes(&rig.a), 0);
     }
 }
+
+#[test]
+fn multi_a_file_edited_after_the_purge_is_kept_as_a_copy() {
+    for start_while_off in [false, true] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Old", "text");
+        let plain = rig.a.add("Plain", "plain text");
+        rig.settle();
+        switch_feature(&rig.a, false);
+        for id in [&id, &plain] {
+            rig.a.delete(id);
+            purge_from_trash(&rig.a, id);
+        }
+        let file = leftover_of(&rig, &id);
+        let edited = fs::read_to_string(&file).unwrap().replace("text", "written in the folder");
+        fs::write(&file, edited).unwrap();
+        rig.a.restart();
+        if start_while_off {
+            rig.a.start(&rig.dir);
+        }
+        switch_feature(&rig.a, true);
+        rig.a.activate(&rig.dir);
+        let texts: Vec<String> = fs::read_dir(&rig.dir).unwrap().flatten().filter_map(|e| fs::read_to_string(e.path()).ok()).collect();
+        let held = texts.iter().any(|t| t.contains("written in the folder")) || rig.a.texts().iter().any(|t| t.contains("written in the folder"));
+        assert!(held, "the edit is gone (started while off: {start_while_off})");
+        assert!(!texts.iter().any(|t| t.contains("plain text")), "an untouched file left a copy");
+    }
+}

@@ -92,12 +92,17 @@ pub(crate) fn sync_seed_owed(dir: &Path, prompts: &[Prompt], trash: &[Prompt], s
         let Some(stamp) = sync_stamp_of(&path) else { return };
         let Some(bytes) = read_file_capped(&path, MAX_SYNC_MD_BYTES).ok() else { return };
         let hash = sync_hash(&bytes);
-        let Some(content) = sync_decode_text(bytes) else { return };
+        let Some(content) = sync_decode_text(bytes.clone()) else { return };
         let ours = parse_frontmatter(&content).is_some_and(|(fields, _)| md_is_ours(&fields));
         // A file still as last agreed was edited nowhere, so a row that differs from it is this
         // machine's own later edit.
-        let untouched = settings.sync_agreed.get(id).is_some_and(|&(file, _)| file == hash);
+        let agreed = settings.sync_agreed.get(id).map(|&(file, _)| file);
+        let untouched = agreed == Some(hash);
         if !ours || (!untouched && row.is_some_and(|row| sync_file_differs_from_row(row, &content, prompts))) {
+            return;
+        }
+        // Edited since, and no row here takes the edit: a copy keeps it when the file goes.
+        if row.is_none() && !untouched && agreed.is_some() && sync_keep_conflict_copy(dir, id, &bytes).is_none() {
             return;
         }
         sync_known_note(&path);
@@ -109,7 +114,7 @@ pub(crate) fn sync_seed_owed(dir: &Path, prompts: &[Prompt], trash: &[Prompt], s
     }
     // A purged prompt has no row to compare the file with. Only an owed mark counts: a prompt
     // that was purged while its marker was still owed. A file somebody edited meanwhile is swept
-    // along with a marker, and the other machine finds it in its trash.
+    // along with a marker, and a copy of it stays beside the marker.
     let gone = |id: &String| {
         sync_safe_id(id) && !prompts.iter().any(|p| &p.id == id) && !trash.iter().any(|p| &p.id == id)
     };
