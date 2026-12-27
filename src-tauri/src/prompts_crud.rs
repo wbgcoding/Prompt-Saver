@@ -208,6 +208,9 @@ pub(crate) async fn add_prompt(
         // After the pair landed: an early return above drops the staged copies uncommitted, which
         // removes them again.
         staged_copies.commit();
+                if staged_copies.copy_failed {
+                    let _ = app.emit("attach-copy-failed", ());
+                }
         // The same file picked again clears the mark an import left on that path.
         if crate::asset_scope::trust_picked_paths(&mut store.settings, &[prompt.file_path.as_str(), prompt.icon_path.as_str()]) {
             save_settings(&app, &store.settings);
@@ -644,6 +647,9 @@ pub(crate) async fn update_prompt(
                     return Err(save_refusal(&store));
                 }
                 staged_copies.commit();
+                if staged_copies.copy_failed {
+                    let _ = app.emit("attach-copy-failed", ());
+                }
                 // A file the user picked again is theirs now: the mark an import left on its path goes.
                 if crate::asset_scope::trust_picked_paths(&mut store.settings, &[clone.file_path.as_str(), clone.icon_path.as_str()]) {
                     save_settings(&app, &store.settings);

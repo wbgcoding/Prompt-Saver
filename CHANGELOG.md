@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Attached files**: when the copy of an attached file cannot be made, the app now says so instead of saving in silence.
 - **JSON import**: a prompt that has only a picture or an attached file is no longer left out.
 - **Moving the data folder**: the move is refused while any prompt is still being saved, so no prompt keeps pointing into the old folder.
 - **Confidential prompts**: a changed note or caption is no longer dropped while the vault is locked. The app asks for the password or says why it cannot save.

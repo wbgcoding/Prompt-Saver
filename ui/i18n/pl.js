@@ -1565,6 +1565,7 @@ export default {
     backupDone: "Utworzono kopię zapasową",
     autoBackupFailed: "Automatyczna kopia zapasowa nie powiodła się",
     persistFailed: "Nie udało się zapisać zmiany. Sprawdź dostępne miejsce na dysku i czy aplikacja może zapisywać w swoim folderze danych, a następnie spróbuj ponownie.",
+    attachCopyFailed: "Nie udało się skopiować załączonego pliku. Prompt wskazuje na oryginał, który musi pozostać na swoim miejscu.",
     persistBannerWrite: "Nie udało się zapisać zmian w bazie danych, więc istnieją tylko w tej sesji. Dysk może być pełny albo folder danych zablokowany przez inny program. Zwolnij miejsce lub zamknij ten program, a następna zmiana spróbuje ponownie.",
     persistBannerOpen: "Nie udało się otworzyć bazy danych, więc biblioteka nie jest wyświetlana i nic nie można zapisać. Zamknij inne programy, które mogą używać folderu danych, lub zwolnij miejsce na dysku, a następnie uruchom {app} ponownie.",
     persistQuitTitle: "Niezapisane zmiany",

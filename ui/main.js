@@ -311,6 +311,8 @@ function bind() {
   // because the loss would otherwise only show at the next start. A failed SETTINGS write adds
   // the told-once dialog and the privacy-group row (a state: every setting changed for the rest
   // of this session fails the same way). Prompts and trash add a toast per failed write.
+  // The prompt was saved, but with the path of the original instead of a copy of it.
+  listen("attach-copy-failed", () => failToast(t("attachCopyFailed")));
   listen("persist-failed", (e) => {
     persistFailureAdd(e.payload);
     if (e.payload === "settings") {

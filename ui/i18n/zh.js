@@ -1565,6 +1565,7 @@ export default {
     backupDone: "备份已创建",
     autoBackupFailed: "自动备份失败",
     persistFailed: "无法保存你的更改。请检查可用磁盘空间，并确认本应用可写入其数据文件夹，然后重试。",
+    attachCopyFailed: "无法复制附加的文件。提示词指向原文件，请勿移动该文件。",
     persistBannerWrite: "更改无法保存到数据库，因此只保留在本次会话中。可能是磁盘已满，或数据文件夹被其他程序锁定。请释放空间或关闭该程序，下一次更改时会自动重试。",
     persistBannerOpen: "无法打开数据库，因此不会显示你的提示词库，也无法保存任何内容。请关闭可能正在使用数据文件夹的其他程序，或释放磁盘空间，然后重新启动 {app}。",
     persistQuitTitle: "有未保存的更改",

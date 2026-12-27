@@ -413,3 +413,17 @@ fn a_running_save_with_nothing_staged_keeps_the_move_gate_open() {
     assert_eq!(close_gate_unless_saving(&gate), Ok(()));
     assert!(gate.load(std::sync::atomic::Ordering::SeqCst));
 }
+
+#[test]
+fn a_copy_that_cannot_be_made_keeps_the_original_and_says_so() {
+    let base = staging_test_dir("nocopy");
+    let orig = base.join("orig.txt");
+    fs::write(&orig, b"data").unwrap();
+    let blocker = base.join("blocker");
+    fs::write(&blocker, b"a file where the folder should be").unwrap();
+    let mut staged = StagedCopies::new();
+    let kept = staged.stage(&blocker.join("files"), &orig.to_string_lossy());
+    assert_eq!(kept, orig.to_string_lossy());
+    assert!(staged.copy_failed);
+    let _ = fs::remove_dir_all(&base);
+}

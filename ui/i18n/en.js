@@ -1572,6 +1572,7 @@ export default {
     backupDone: "Backup created",
     autoBackupFailed: "Automatic backup failed",
     persistFailed: "Your change could not be saved. Check available disk space and that the app can write to its data folder, then try again.",
+    attachCopyFailed: "The attached file could not be copied. The prompt points at the original, which has to stay where it is.",
     persistBannerWrite: "Changes could not be saved to the database, so they only exist in this session. The disk may be full or the data folder locked by another program. Free up space or close that program, and the next change tries again.",
     persistBannerOpen: "The database could not be opened, so your library is not shown and nothing can be saved. Close other programs that may use the data folder or free up disk space, then restart {app}.",
     persistQuitTitle: "Unsaved changes",

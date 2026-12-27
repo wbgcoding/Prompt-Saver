@@ -1565,6 +1565,7 @@ export default {
     backupDone: "Yedek oluşturuldu",
     autoBackupFailed: "Otomatik yedekleme başarısız oldu",
     persistFailed: "Değişikliğiniz kaydedilemedi. Kullanılabilir disk alanını ve uygulamanın veri klasörüne yazabildiğini kontrol edip yeniden deneyin.",
+    attachCopyFailed: "Ekli dosya kopyalanamadı. İstem özgün dosyayı gösteriyor, bu yüzden o dosya yerinde kalmalı.",
     persistBannerWrite: "Değişiklikler veritabanına kaydedilemedi, bu yüzden yalnızca bu oturumda var. Disk dolu olabilir veya veri klasörü başka bir program tarafından kilitlenmiş olabilir. Yer açın ya da o programı kapatın, bir sonraki değişiklik yeniden dener.",
     persistBannerOpen: "Veritabanı açılamadı, bu yüzden kütüphaneniz gösterilmiyor ve hiçbir şey kaydedilemiyor. Veri klasörünü kullanabilecek diğer programları kapatın veya disk alanı açın, ardından {app} uygulamasını yeniden başlatın.",
     persistQuitTitle: "Kaydedilmemiş değişiklikler",

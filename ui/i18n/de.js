@@ -1572,6 +1572,7 @@ export default {
     backupDone: "Sicherung erstellt",
     autoBackupFailed: "Automatische Sicherung fehlgeschlagen",
     persistFailed: "Deine Änderung konnte nicht gespeichert werden. Überprüfe den verfügbaren Speicherplatz und ob die App in ihren Datenordner schreiben kann, und versuche es dann erneut.",
+    attachCopyFailed: "Die angehängte Datei konnte nicht kopiert werden. Der Prompt verweist auf das Original, lass die Datei also dort liegen.",
     persistBannerWrite: "Änderungen konnten nicht in der Datenbank gespeichert werden und existieren nur in dieser Sitzung. Vielleicht ist die Festplatte voll oder der Datenordner von einem anderen Programm gesperrt. Schaffe Platz oder schließe dieses Programm, dann versucht die nächste Änderung es erneut.",
     persistBannerOpen: "Die Datenbank konnte nicht geöffnet werden, deshalb wird deine Bibliothek nicht angezeigt und nichts kann gespeichert werden. Schließe andere Programme, die den Datenordner nutzen könnten, oder schaffe Speicherplatz und starte {app} dann neu.",
     persistQuitTitle: "Nicht gespeicherte Änderungen",

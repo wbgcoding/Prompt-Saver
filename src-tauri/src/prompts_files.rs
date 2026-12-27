@@ -62,11 +62,13 @@ pub(crate) fn prompt_save_running() -> bool {
 pub(crate) struct StagedCopies {
     pub(crate) paths: Vec<String>,
     pub(crate) committed: bool,
+    // A copy that was asked for could not be made; the window is told after the save.
+    pub(crate) copy_failed: bool,
 }
 
 impl StagedCopies {
     pub(crate) fn new() -> Self {
-        StagedCopies { paths: Vec::new(), committed: false }
+        StagedCopies { paths: Vec::new(), committed: false, copy_failed: false }
     }
     pub(crate) fn commit(&mut self) {
         self.committed = true;
@@ -94,10 +96,19 @@ impl Drop for StagedCopies {
     }
 }
 
+// The original path stays in use, so the reference survives; the failure is logged and remembered.
+fn keep_original(path: &str, staged: Option<&mut StagedCopies>, error: std::io::Error) -> String {
+    log_err::<()>("prompts_files copy attachment", Err(error));
+    if let Some(st) = staged {
+        st.copy_failed = true;
+    }
+    path.to_string()
+}
+
 // Copy an attached file into <data>/files so the prompt keeps working even if the
 // original is moved or deleted. Returns the stored path, or the original unchanged
 // on any problem or if it is already inside the store (never loses the reference).
-pub(crate) fn store_attached_file_in(files_dir: &std::path::Path, path: &str, staged: Option<&mut StagedCopies>) -> String {
+pub(crate) fn store_attached_file_in(files_dir: &std::path::Path, path: &str, mut staged: Option<&mut StagedCopies>) -> String {
     if path.is_empty() {
         return String::new();
     }
@@ -105,8 +116,8 @@ pub(crate) fn store_attached_file_in(files_dir: &std::path::Path, path: &str, st
     if path_is_inside(path, files_dir) || !src.is_file() {
         return path.to_string();
     }
-    if fs::create_dir_all(files_dir).is_err() {
-        return path.to_string();
+    if let Err(e) = fs::create_dir_all(files_dir) {
+        return keep_original(path, staged, e);
     }
     let name = src
         .file_name()
@@ -115,7 +126,7 @@ pub(crate) fn store_attached_file_in(files_dir: &std::path::Path, path: &str, st
     let dest = files_dir.join(format!("{}_{}", gen_id(), name));
     let dest_str = dest.to_string_lossy().to_string();
     // Registered BEFORE the copy so a sweep can never see the file unprotected.
-    if let Some(st) = staged {
+    if let Some(st) = staged.as_deref_mut() {
         PENDING_ATTACHMENTS
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -125,9 +136,9 @@ pub(crate) fn store_attached_file_in(files_dir: &std::path::Path, path: &str, st
     }
     match fs::copy(src, &dest) {
         Ok(_) => dest_str,
-        Err(_) => {
+        Err(e) => {
             log_err("prompts_files remove file dest", fs::remove_file(&dest));
-            path.to_string()
+            keep_original(path, staged, e)
         }
     }
 }
