@@ -46,12 +46,31 @@ const drop = {
 vm.createContext(drop);
 vm.runInContext(src.slice(upStart, upEnd) + "\n});", drop);
 
+// "Take out" in the member menu: the call carries no page screen coordinates either.
+let took = null;
+const out = {
+  folderId: "f1", FOLDER_BOX: 86, state: { scale: 1 }, window: { screenX: 2220, screenY: 0 },
+  memberMenu: { dataset: { id: "p1" }, classList: { add() {} } },
+  iconEl: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 86, bottom: 97 }) },
+  document: { getElementById: () => ({ addEventListener: (_t, f) => { out.handler = f; } }) },
+  closePopover: async () => {},
+  invoke: (cmd, args) => { took = { cmd, args }; return Promise.resolve(); },
+};
+vm.createContext(out);
+const outAt = src.indexOf('document.getElementById("mm-out").addEventListener("click", async () => {');
+vm.runInContext(src.slice(outAt, src.indexOf("\n});", outAt)) + "\n});", out);
+const tookOut = out.handler().then(() => {
+  if (!took || took.args.below !== true || "x" in took.args || "y" in took.args) {
+    problems.push("the menu's take-out must leave the spot to the backend: " + JSON.stringify(took));
+  }
+});
+
 const finished = require("../finish_guard.js")();
 drop.handler({ clientX: 300, clientY: 300, screenX: 900, screenY: 900 }).then(() => {
   if (!sent || sent.cmd !== "remove_folder_member" || "x" in sent.args || "y" in sent.args) {
     problems.push("a dragged-out member must leave the drop point to the backend: " + JSON.stringify(sent));
   }
-  report();
+  return tookOut.then(report);
 });
 // The smallest folder (86x97 window, grid under the icon): the member menu uses the whole window.
 function placeMemberMenu(winW, winH, x, y) {

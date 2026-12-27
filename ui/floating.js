@@ -639,7 +639,7 @@ function showCopied(notice) {
   pill.classList.add("copied");
   clearTimeout(copiedTimer);
   copiedTimer = setTimeout(() => pill.classList.remove("copied"), COPIED_MS);
-  if (copyPrefs.copySoundOn) playCopySound(copyPrefs.copySoundVolume);
+  if (!notice && copyPrefs.copySoundOn) playCopySound(copyPrefs.copySoundVolume);
 }
 
 // ---- Right-click menu ----
@@ -1207,6 +1207,9 @@ listen("settings-changed", () => {
   armRelock(); // the lock timeout may just have been shortened
   refreshParkedBadge(invoke, promptId, parkedBadge);
 });
+
+// Dragging a parked pill ends the parking; the backend says so.
+listen("parked-changed", () => refreshParkedBadge(invoke, promptId, parkedBadge));
 
 // Moving onto a monitor with a different DPI can leave a stale frame:
 // re-apply the size so the window repaints at the new scale factor.

@@ -143,7 +143,9 @@ pub(super) fn keep_moved_spot(app: &AppHandle, id: &str, is_folder: bool, at: (i
     let stored = app.try_state::<Db>().and_then(|state| spot_screen(&state, id, is_folder));
     // A new resolution also changes the screen's id. With a mouse button down it is the user moving
     // the window, so the spot counts although the stored screen is no longer there.
-    let placed_by_hand = float_parked(app, id) || mouse_button_down();
+    // The arrow keys move it with no button down and say so beforehand.
+    let nudged = nudged_by_hand(&if is_folder { folder_label(id) } else { flabel(id) });
+    let placed_by_hand = nudged || float_parked(app, id) || mouse_button_down();
     keeps_moved_spot(at, stored.as_deref(), placed_by_hand, &screen_snapshot(app))
 }
 

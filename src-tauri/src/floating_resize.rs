@@ -171,7 +171,9 @@ pub(crate) async fn set_float_bounds(
             let (x, y) = if nudge.unwrap_or(false) {
                 let dpi = win.scale_factor().unwrap_or(1.0);
                 let to = (x * dpi, y * dpi);
-                let (cx, cy) = window_rect(&win).map_or(to, |cur| nudge_spot(&work_rects(&app), cur, to));
+                let cur = window_rect(&win);
+                let (cx, cy) = cur.map_or(to, |cur| nudge_spot(&work_rects(&app), cur, to));
+                announce_nudge(&flabel(&id), cur, (cx, cy));
                 (cx / dpi, cy / dpi)
             } else if clamp.unwrap_or(false) {
                 let dpi = win.scale_factor().unwrap_or(1.0);
