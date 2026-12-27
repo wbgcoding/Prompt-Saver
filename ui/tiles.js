@@ -23,48 +23,52 @@ import { openTileCtx } from "./gridMenus.js";
 export const fitCache = new Map();
 export const FIT_QUANT = 8; // measurement-box bucket size (see fitAllTiles)
 
-// All fitting is measured inside one off-screen ruler pinned to 0/0, so the result never
-// depends on a tile's own (sub)pixel position, cell or DPI.
-export let ruler = null;
-export function getRuler() {
-  if (!ruler) {
-    ruler = document.createElement("span");
-    ruler.className = "tile-name fit tile-ruler";
-    document.body.appendChild(ruler);
-  }
-  return ruler;
-}
-
-// Largest font size where the text fits the shared measurement box, wrapped or (oneLine) on a
-// single line.
-function measureFit(name, maxW, maxH, oneLine) {
-  const key = `${oneLine ? "1|" : ""}${name.textContent}|${name.style.fontFamily}|${maxW}x${maxH}`;
-  let size = fitCache.get(key);
-  if (size == null) {
-    const r = getRuler();
-    r.style.fontFamily = name.style.fontFamily;
-    r.style.whiteSpace = oneLine ? "nowrap" : "";
-    r.textContent = name.textContent;
-    r.style.width = `${maxW}px`;
-    // scrollWidth exceeds maxW only when a single unbreakable word overflows (or, on one line,
-    // when the whole text is wider than the box).
-    const fits = (s) => {
-      r.style.fontSize = `${s}px`;
-      return r.scrollHeight <= maxH && r.scrollWidth <= maxW;
-    };
-    let lo = 8;
-    let hi = Math.max(8, Math.min(96, maxH));
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2);
-      if (fits(mid)) lo = mid;
-      else hi = mid - 1;
+// Largest font size where each name fits the shared measurement box, wrapped or (oneLine) on a
+// single line: answers with a lookup by name and mode. Measured in off-screen rulers pinned to
+// 0/0, so the result never depends on a tile's own (sub)pixel position, cell or DPI. The searches
+// of all names go in step: every ruler gets its next size before any is read, so a step costs one
+// layout.
+function fitSizes(names, maxW, maxH, modes) {
+  const keyOf = (name, oneLine) =>
+    `${oneLine ? "1|" : ""}${name.textContent}|${name.style.fontFamily}|${maxW}x${maxH}`;
+  const sizes = new Map();
+  const searches = new Map();
+  for (const name of names) {
+    for (const oneLine of modes) {
+      const key = keyOf(name, oneLine);
+      if (sizes.has(key) || searches.has(key)) continue;
+      const known = fitCache.get(key);
+      if (known != null) { sizes.set(key, known); continue; }
+      const r = document.createElement("span");
+      r.className = "tile-name fit tile-ruler";
+      r.style.fontFamily = name.style.fontFamily;
+      r.style.whiteSpace = oneLine ? "nowrap" : "";
+      r.style.width = `${maxW}px`;
+      r.textContent = name.textContent;
+      searches.set(key, { r, lo: 8, hi: Math.max(8, Math.min(96, maxH)) });
     }
-    r.style.whiteSpace = "";
-    size = lo;
-    if (fitCache.size > 1000) fitCache.clear();
-    fitCache.set(key, size);
   }
-  return size;
+  document.body.append(...[...searches.values()].map((s) => s.r));
+  let open = [...searches.values()];
+  while ((open = open.filter((s) => s.lo < s.hi)).length) {
+    for (const s of open) {
+      s.mid = Math.ceil((s.lo + s.hi) / 2);
+      s.r.style.fontSize = `${s.mid}px`;
+    }
+    for (const s of open) {
+      // scrollWidth exceeds maxW only when a single unbreakable word overflows (or, on one line,
+      // when the whole text is wider than the box).
+      if (s.r.scrollHeight <= maxH && s.r.scrollWidth <= maxW) s.lo = s.mid;
+      else s.hi = s.mid - 1;
+    }
+  }
+  for (const [key, s] of searches) {
+    s.r.remove();
+    if (fitCache.size > 1000) fitCache.clear();
+    fitCache.set(key, s.lo);
+    sizes.set(key, s.lo);
+  }
+  return (name, oneLine) => sizes.get(keyOf(name, oneLine));
 }
 
 // Largest font size where the wrapped text fits the shared measurement box.
@@ -74,7 +78,7 @@ export function fitTileText(tile, maxW, maxH) {
   if (!name) return;
   name.classList.add("fit");
   name.classList.remove("fit-one-line");
-  name.style.fontSize = `${measureFit(name, maxW, maxH, false)}px`;
+  name.style.fontSize = `${fitSizes([name], maxW, maxH, [false])(name, false)}px`;
 }
 
 // A one-line size must keep at least this share of the wrapping size to win.
@@ -92,17 +96,14 @@ export function fitTilesShared(tiles, maxW, maxH) {
     if (name) names.push(name);
   }
   if (!names.length) return;
-  let wrapMax = 0;
-  let oneLine = Infinity;
-  for (const name of names) {
-    name.classList.add("fit");
-    wrapMax = Math.max(wrapMax, measureFit(name, maxW, maxH, false));
-    oneLine = Math.min(oneLine, measureFit(name, maxW, maxH, true));
-  }
+  const sizeFor = fitSizes(names, maxW, maxH, [false, true]);
+  const wrapMax = Math.max(...names.map((name) => sizeFor(name, false)));
+  const oneLine = Math.min(...names.map((name) => sizeFor(name, true)));
   const single = oneLine >= ONE_LINE_SHARE * wrapMax;
   for (const name of names) {
+    name.classList.add("fit");
     name.classList.toggle("fit-one-line", single);
-    name.style.fontSize = `${single ? oneLine : measureFit(name, maxW, maxH, false)}px`;
+    name.style.fontSize = `${single ? oneLine : sizeFor(name, false)}px`;
   }
 }
 
@@ -805,8 +806,9 @@ export function moveTileDom(id, col, row) {
 
 // Place a tile at [col,row]; swaps with the occupant. Renders from local
 // state immediately; when the backend refuses a write the stored state is read back and redrawn,
-// and the result is false.
-export async function placeTile(id, col, row) {
+// and the result is false. "held" is the drag picture of a tile carried here: put() takes it away
+// in the step that moves the tile, and the tile glides on from where it was shown ("from").
+export async function placeTile(id, col, row, held) {
   // A grid folder is not part of the layout: a tile dropped on its cell takes the cell and the
   // folder moves to the cell the tile leaves. A tile with no cell yet leaves nothing to swap
   // with, so that drop is refused.
@@ -855,8 +857,8 @@ export async function placeTile(id, col, row) {
   if (!(view.members || []).includes(id)) (view.members ||= []).push(id);
   writes.push(invoke("set_layout", { viewId: view.id, cols: view.cols, rows: view.rows, layout }));
   const settled = writeState(() => Promise.allSettled(writes));
-  // The dropped tile lands at once; what it pushed out of the cell glides over.
-  const drawn = flipRows(gridEl, () => moveTileDom(id, col, row), id);
+  // The dropped tile and what it pushed out of the cell glide over.
+  const drawn = flipRows(gridEl, () => { held?.put(); return moveTileDom(id, col, row); }, id, held?.from);
   if (!drawn) await renderGrid(true);
   const failed = (await settled).find((r) => r.status === "rejected");
   if (!failed) return true;
@@ -908,8 +910,9 @@ export function wireTiles() {
       }
       // Live ghost: a clone of the tile follows the cursor.
       const r = drag.el.getBoundingClientRect();
-      drag.offX = drag.startX - r.left;
-      drag.offY = drag.startY - r.top;
+      // Kept within the tile: one still gliding may have left the point that was pressed.
+      drag.offX = Math.min(Math.max(drag.startX - r.left, 0), r.width);
+      drag.offY = Math.min(Math.max(drag.startY - r.top, 0), r.height);
       drag.ghost = drag.el.cloneNode(true);
       drag.ghost.classList.add("drag-ghost");
       drag.ghost.classList.remove("dragging");
@@ -929,8 +932,8 @@ export function wireTiles() {
       });
       document.body.appendChild(drag.ghost);
     }
-    drag.ghost.style.transform =
-      `translate(${e.clientX - drag.offX}px, ${e.clientY - drag.offY}px)`;
+    drag.at = { x: e.clientX - drag.offX, y: e.clientY - drag.offY };
+    drag.ghost.style.transform = `translate(${drag.at.x}px, ${drag.at.y}px)`;
     setHoverCell(cellAt(e.clientX, e.clientY));
     dragPoint = { clientX: e.clientX, clientY: e.clientY };
     armFolderDrop(e); // Hovering the middle of a tile with Shift held offers a folder
@@ -951,12 +954,21 @@ export function wireTiles() {
   window.addEventListener("keyup", onShiftKey);
   window.addEventListener("pointerup", async (e) => {
     if (!drag) return;
-    const { id, moved, el, ghost, folderId, viewTarget, viewTargetTitle } = drag;
+    const { id, moved, el, ghost, at, fromLibrary, folderId, viewTarget, viewTargetTitle } = drag;
+    // Looked up before the first write, while the styles are still those of the drag.
+    const cell = moved ? cellAt(e.clientX, e.clientY) : null;
     assignDrag(null);
-    ghost?.remove();
-    el.classList.remove("dragging");
+    let held = true;
+    // The drag picture goes and the tile is itself again, once.
+    const put = () => {
+      if (!held) return;
+      held = false;
+      ghost?.remove();
+      el.classList.remove("dragging");
+      // A drag begun since then owns these.
+      if (!drag) endDragVisuals();
+    };
     resumeDragVideos(el);
-    endDragVisuals();
     // A tile hovering a view tab never also reaches the grid below; restore the tab's own title
     // either way.
     if (viewTarget) {
@@ -966,19 +978,23 @@ export function wireTiles() {
     // What an armed centre would swallow, decided before the arm is dropped.
     const armed = folderArm && folderArm.armed ? folderArm.el : null;
     disarmFolder();
+    // A tile bound for a cell stays in the hand until it is moved there; the rest ends here.
+    const taken = cell?.firstElementChild && cell.firstElementChild !== el;
+    const placing = cell && !armed && (folderId ? !taken : !(viewTarget && flag("dragToView")));
+    if (!placing) put();
 
     // A folder tile: a click opens it, a drag moves it to another cell.
     if (folderId) {
       const f = folderById(folderId);
-      if (!f) return;
+      if (!f) { put(); return; }
       if (!moved) { openTileFolderPop(f, el); return; }
-      const cell = cellAt(e.clientX, e.clientY);
       if (!cell) return;
       const target = [Number(cell.dataset.col), Number(cell.dataset.row)];
       // Onto an occupied cell the folder stays put: a folder never swaps a tile away (dropping
       // into it does that).
-      if (cell.firstElementChild && cell.firstElementChild !== el) return;
-      if (await saveFolder(f, { cell: target })) await renderGrid(true);
+      if (taken) return;
+      if (await saveFolder(f, { cell: target })) await flipRows(gridEl, () => { put(); return renderGrid(true); }, folderId, at);
+      put(); // a refused write leaves the folder where it was
       return;
     }
 
@@ -1017,11 +1033,12 @@ export function wireTiles() {
       }
       return;
     }
-    const cell = cellAt(e.clientX, e.clientY);
     if (!cell) return;
     if (armed) { await dropIntoFolder(id, armed, cell); return; }
     // A move is undone by dragging the tile back, so it shows no toast.
-    await placeTile(id, Number(cell.dataset.col), Number(cell.dataset.row));
+    await placeTile(id, Number(cell.dataset.col), Number(cell.dataset.row),
+      { put, from: fromLibrary ? undefined : at });
+    put(); // a refused folder write leaves the tile where it was
   });
   window.addEventListener("pointercancel", () => {
     if (drag) {

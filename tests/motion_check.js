@@ -496,6 +496,12 @@ for (const [label, set, reset] of [
   flipRows(dropped, () => dropped.show(["b", "a"]), "a");
   check("the dropped row lands at once", [from(dropped.row("a")), from(dropped.row("b"))], [[], ["0px 40px"]]);
 
+  const carried = list(["a", "b"]);
+  flipRows(carried, () => carried.show(["b", "a"]), "a", { x: 30, y: 60 });
+  const [lifted, flight] = carried.row("a").runs;
+  check("the carried row sets off where it was held", [flight.frames[0].translate, flight.options.duration], ["30px 20px", 220]);
+  check("the carried row passes above the others", [lifted.frames.map((f) => f.zIndex), carried.row("b").runs.length], [[5, 5], 1]);
+
   const later = list(["a", "b"]);
   const pending = flipRows(later, () => Promise.resolve().then(() => { later.show(["b", "a"]); return "done"; }));
   check("async change: nothing before it happened", from(later.row("a")), []);

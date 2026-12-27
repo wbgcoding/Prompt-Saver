@@ -107,10 +107,10 @@ function forget(el) {
   arrive();
 }
 
-// Notes the picture as shown, a run on the way included, and makes the change.
-function queue(item, change) {
+// Notes the picture as shown, a run on the way included, and makes the change of all these items.
+function queue(added, change) {
   const batch = batched || { start: new Map(), cuts: new Map(), items: new Map() };
-  for (const [node, rect] of rects(partsOf([item, ...(folding?.items.values() || [])]))) {
+  for (const [node, rect] of rects(partsOf([...added, ...(folding?.items.values() || [])]))) {
     if (!batch.start.has(node)) batch.start.set(node, rect);
   }
   if (folding) {
@@ -118,8 +118,10 @@ function queue(item, change) {
     for (const [el, other] of halt().items) batch.items.set(el, other);
   }
   change();
-  batch.items.delete(item.el); // the newest comes last and names the curve
-  batch.items.set(item.el, item);
+  for (const item of added) {
+    batch.items.delete(item.el); // the newest comes last and names the curve
+    batch.items.set(item.el, item);
+  }
   if (batched) return;
   batched = batch;
   queueMicrotask(prepare);
@@ -385,7 +387,7 @@ function prepare() {
     if (item.closing || typeof MutationObserver !== "function") continue;
     const size = sizes.get(item.el);
     const watch = new MutationObserver(() => {
-      if (folding === run && item.el.scrollHeight !== size) queue(item, () => {});
+      if (folding === run && item.el.scrollHeight !== size) queue([item], () => {});
     });
     watch.observe(item.el, { childList: true, subtree: true, characterData: true });
     run.watches.push(watch);
@@ -398,11 +400,10 @@ function prepare() {
   }));
 }
 
-function startFold(item, change) {
-  return new Promise((resolve) => {
-    item.resolve = resolve;
-    queue(item, change);
-  });
+function startFold(items, change) {
+  const ends = items.map((item) => new Promise((resolve) => { item.resolve = resolve; }));
+  queue(items, change);
+  return ends;
 }
 
 const takesTime = (el) => motionOn() && durationMs(getComputedStyle(el).getPropertyValue("--motion-panel")) > 0;
@@ -411,16 +412,28 @@ const takesTime = (el) => motionOn() && durationMs(getComputedStyle(el).getPrope
 // closing element is only kept painted, out of reach, until it has rolled up. "gives" names the
 // parts that get smaller for it and larger again: their lower edge moves along.
 export function unroll(el, open, gives = []) {
-  const display = getComputedStyle(el).display;
-  const seen = display !== "none";
-  const change = () => el.classList.toggle("hidden", !open);
-  // Inside something hidden there is nothing to see, and it must not surface half way later.
-  if (!takesTime(el) || el.parentElement?.closest?.(".hidden") || (!open && !seen)) {
-    forget(el);
-    change();
-    return DONE;
-  }
-  return startFold({ el, open, gives, display: seen ? display : "" }, change);
+  return unrollAll([{ el, open, gives }])[0];
+}
+
+// The same for several elements that open or close with one press. All of them are measured before
+// the first one changes: one that closes higher up would move the others. One promise for each.
+export function unrollAll(list) {
+  const items = [];
+  const ends = list.map(({ el, open, gives = [] }) => {
+    const display = getComputedStyle(el).display;
+    const seen = display !== "none";
+    // Inside something hidden there is nothing to see, and it must not surface half way later.
+    if (!takesTime(el) || el.parentElement?.closest?.(".hidden") || (!open && !seen)) {
+      forget(el);
+      el.classList.toggle("hidden", !open);
+      return DONE;
+    }
+    return items.push({ el, open, gives, display: seen ? display : "" }) - 1;
+  });
+  const runs = items.length ? startFold(items, () => {
+    for (const { el, open } of items) el.classList.toggle("hidden", !open);
+  }) : [];
+  return ends.map((end) => (end === DONE ? DONE : runs[end]));
 }
 
 // For a change that makes a box taller or shorter (a collapsed group, "show more"): it unrolls
@@ -432,7 +445,7 @@ export function unrollBox(el, change) {
     change();
     return DONE;
   }
-  return startFold({ el, box: true }, change);
+  return startFold([{ el, box: true }], change)[0];
 }
 
 // Content that folds near the end of a scrolled list would shorten it past the scroll position
@@ -647,9 +660,9 @@ function rowsInView(container) {
   return seen;
 }
 
-// Sends every row that moved from its old place to its new one. "still" names a row that has to
-// land at once.
-function glideRows(container, before, still) {
+// Sends every row that moved from its old place to its new one. The row "carried" was held by the
+// pointer: it sets off from "from", above the others, or without that lands at once.
+function glideRows(container, before, carried, from) {
   if (typing || !motionOn()) return;
   const css = getComputedStyle(container);
   const duration = durationMs(css.getPropertyValue("--motion-panel"));
@@ -658,15 +671,16 @@ function glideRows(container, before, still) {
   for (const el of container.querySelectorAll("[data-flip]")) flights.get(el)?.cancel();
   const moved = [];
   for (const [key, now] of rowsInView(container)) {
-    const was = before.get(key);
-    if (!was || key === still) continue;
+    const was = key === carried ? from : before.get(key);
+    if (!was) continue;
     const x = was.x - now.x;
     const y = was.y - now.y;
-    if (Math.abs(x) >= 1 || Math.abs(y) >= 1) moved.push({ el: now.el, x, y });
+    if (Math.abs(x) >= 1 || Math.abs(y) >= 1) moved.push({ el: now.el, x, y, lift: key === carried });
   }
   if (moved.length > FLIP_MAX) return;
   const easing = css.getPropertyValue("--ease-move").trim() || "ease";
-  for (const { el, x, y } of moved) {
+  for (const { el, x, y, lift } of moved) {
+    if (lift) el.animate([{ zIndex: 5 }, { zIndex: 5 }], { duration });
     // "add" keeps whatever offset the stylesheet gives the row.
     flights.set(el, el.animate(
       [{ translate: `${x}px ${y}px` }, { translate: "0px 0px" }],
@@ -678,16 +692,16 @@ function glideRows(container, before, still) {
 // Runs a change that reorders, adds or removes the rows of a list (elements with data-flip) and
 // lets those on screen glide to their new place. The change runs at once and its result is
 // handed back, a promise included.
-export function flipRows(container, change, still) {
+export function flipRows(container, change, carried, from) {
   if (!container || typing || !motionOn()) return change();
   const before = rowsInView(container);
   const result = change();
   if (typeof result?.then !== "function") {
-    glideRows(container, before, still);
+    glideRows(container, before, carried, from);
     return result;
   }
   return result.then((value) => {
-    glideRows(container, before, still);
+    glideRows(container, before, carried, from);
     return value;
   });
 }
