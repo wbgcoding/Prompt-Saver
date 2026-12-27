@@ -33,7 +33,7 @@ export function lockOpenViews() {
   commitTagInput(); // a tag still in the input counts as an edit
   // A dictation still running has a phrase to come, which only a covered editor can keep.
   const dictating = voiceState !== "idle" && voiceTargetEl === modal.text;
-  if (modalState.mode === "edit" && !modalSaving && !dictating && modalSnapshot() === modalInitial) { closeModal(); return; }
+  if (modalState.mode === "edit" && !modalState.gone && !modalSaving && !dictating && modalSnapshot() === modalInitial) { closeModal(); return; }
   coverEditor();
 }
 
@@ -79,7 +79,7 @@ function coverEditor() {
   if (!at || at === document.body || modal.root.contains(at)) $("modal-unlock").focus();
 }
 
-async function unlockEditor() {
+export async function unlockEditor() {
   const session = modalSession;
   if (!(await ensureSecretVaultUnlocked())) return;
   const held = modalState?.covered;

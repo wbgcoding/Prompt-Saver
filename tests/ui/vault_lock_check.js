@@ -95,6 +95,45 @@ async function saveWhileLocking() {
   }
 }
 
+// The prompt was deleted elsewhere and the vault locks under the question "save as a new one".
+async function goneWhileLocking() {
+  for (const opens of [true, false]) {
+    const calls = [];
+    const { sb } = editorWorld({ mode: "edit", secret: true, id: "s", rotateEntries: [] }, {
+      modalSession: 1, filePreviewPending: null, pointAtMissing() {}, rotationUiOn: () => false, hasEmptyVarToken: () => false,
+      editorTexts: () => ["x"], rotationActive: () => false, focusModalText() {}, t: (k) => k, errToast() {}, failToast() {},
+      editorValues: () => ({}), modalSaveBase: {}, HOTKEY_ERRORS: {},
+      saveEdit: async () => null, invoke: async (cmd) => { calls.push(cmd); if (cmd === "add_prompt") throw "stop"; return null; },
+      confirmDialog: async () => { sb.lockOpenViews(); return true; },
+      unlockEditor: async () => { if (opens) { sb.modal.text.value = sb.modalState.covered.text; delete sb.modalState.covered; } },
+      ensureSecretVaultUnlocked: async () => opens,
+    });
+    run(GONE, sb);
+    let thrown = "";
+    await sb.askGone().catch((e) => { thrown = String(e.message || e); });
+    check(!thrown, `deleted elsewhere, locked under the question: ${thrown}`);
+    check(!!sb.modalState && !!sb.modalState.covered === !opens, `deleted elsewhere: the editor is ${sb.modalState ? "in the wrong state" : "gone with its text"}`);
+    check((sb.retried || 0) === (opens ? 1 : 0), `deleted elsewhere: saved again ${sb.retried || 0} time(s)`);
+  }
+}
+// The question's branch of confirmModal, its retry counted.
+const GONE = (() => {
+  const src = read("editorSession.js");
+  const at = src.indexOf('if (!saved && modalState.mode === "edit") {');
+  const body = extractBlock(src.slice(at), 'if (!saved && modalState.mode === "edit") {').replace("await confirmModal()", "globalThis.retried = 1");
+  return "const saved = null, filePath = '', copyImage = false;\nglobalThis.askGone = async () => { " + body + " };";
+})();
+
+// A question that closes over a covered editor hands the focus to Unlock: its opener is hidden.
+function questionOverCover() {
+  const done = read("dialog.js").split("opener?.focus?.();")[1].split("onClosed?.();")[0];
+  for (const [what, shown, active, want] of [["covered", {}, "body", 1], ["covered, opener outside", {}, "opener", 0], ["open", null, "opener", 0], ["open, opener gone", null, "body", 0]]) {
+    let focused = 0;
+    run(done, { $: () => ({ offsetParent: shown, focus: () => { focused++; } }), opener: "opener", document: { activeElement: active } });
+    check(focused === want, `question over an editor, ${what}: Unlock focused ${focused} time(s), expected ${want}`);
+  }
+}
+
 function coverFocus() {
   for (const where of ["editor", "nowhere", "dialog on top"]) {
     let focused = 0;
@@ -267,7 +306,7 @@ async function cutAfterCopy() {
 
 const finished = require("../finish_guard.js")();
 (async () => {
-  for (const part of [compareQuestion, saveWhileLocking, coverFocus, oneUnlockQuestion, closeWipes, dictationWhileLocked, restoreAfterLock, cutAfterCopy]) {
+  for (const part of [compareQuestion, saveWhileLocking, goneWhileLocking, questionOverCover, coverFocus, oneUnlockQuestion, closeWipes, dictationWhileLocked, restoreAfterLock, cutAfterCopy]) {
     try { await part(); } catch (e) { check(false, `${part.name}: ${e.message || e}`); }
   }
   finished();
