@@ -53,6 +53,24 @@ for (const line of [...nsi.split("\n").filter((l) => l.includes("${LANG_GERMAN}"
   expect(!/\b(Sie|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihnen)\b/.test(line), `formal German: ${line.slice(0, 90)}`);
 }
 
+// The uninstall page names what stays: a moved data folder and the downloaded tools and models.
+const page = nsi.slice(nsi.indexOf("Function un.PageData\n"), nsi.indexOf("Function un.PageDataLeave"));
+const pointer = nsi.slice(nsi.indexOf("Function un.ReadMovedDataDir"), nsi.indexOf("Function un.PageData\n"));
+expect(page.includes("Call un.ReadMovedDataDir") && page.includes("$(dataDirMoved)"), "the data page does not name a moved data folder");
+expect(pointer.includes('\\datapath.before-demo"') && pointer.includes('\\datapath"') && pointer.includes("MultiByteToWideChar(i 65001"),
+  "the pointer file is not read as the app writes it");
+expect(page.includes("$(dataDirTools)") && page.includes("$LOCALAPPDATA\\${DATAFOLDER}\\ffmpeg.exe") &&
+  page.includes("$LOCALAPPDATA\\${DATAFOLDER}\\whisper\\"), "the data page does not name the downloaded tools and models");
+for (const doc of ["PRIVACY.md", "README.md"]) {
+  const text = read(`../${doc}`).replace(/\s+/g, " ");
+  expect(text.includes("A data folder you moved elsewhere stays either way"), `${doc} is silent about a moved data folder`);
+}
+
+// InstallLocation is stored in quotes and must not reach _?= with them.
+const reads = [...nsi.matchAll(/ReadRegStr (\$\w+) SHCTX "\$\{UNINSTKEY\}" "InstallLocation"\n(.*)\n(.*)\n/g)];
+expect(reads.length === 2 && reads.every((m) => m[2].trim() === `Push ${m[1]}` && m[3].trim() === "Call UnquotePath"),
+  "a read of InstallLocation keeps its quotes");
+
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);

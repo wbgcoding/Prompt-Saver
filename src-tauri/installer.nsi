@@ -327,6 +327,22 @@ Function PageReinstall
     nsDialogs::Show
   ${EndIf}
 FunctionEnd
+; Takes a path from the stack and gives it back without the quotes around it.
+Function UnquotePath
+  Exch $0
+  Push $1
+  StrCpy $1 $0 1
+  ${If} $1 == '"'
+    StrCpy $0 $0 "" 1
+  ${EndIf}
+  StrCpy $1 $0 "" -1
+  ${If} $1 == '"'
+    StrCpy $0 $0 -1
+  ${EndIf}
+  Pop $1
+  Exch $0
+FunctionEnd
+
 Function PageReinstallUpdateSelection
   ${NSD_GetState} $R2 $R1
   ${If} $R1 == ${BST_CHECKED}
@@ -391,6 +407,9 @@ Function PageLeaveReinstall
         ; installer's own target dir; if even that is somehow empty, skip the
         ; automatic uninstall instead of running it blind with no directory.
         ReadRegStr $4 SHCTX "${UNINSTKEY}" "InstallLocation"
+        Push $4
+        Call UnquotePath
+        Pop $4
         ${IfThen} $4 == "" ${|} StrCpy $4 "$INSTDIR" ${|}
       ${EndIf}
       ${If} $4 == ""
@@ -570,6 +589,9 @@ Var DataSizeStr
 Var KeepDataRadio
 Var DeleteDataRadio
 Var DeleteDataState
+Var MovedDirPath
+Var ToolsDirPath
+Var ToolsSizeStr
 UninstPage custom un.PageData un.PageDataLeave
 
 Function un.FormatSizeKB
@@ -591,6 +613,46 @@ Function un.FormatSizeKB
   ${EndIf}
 FunctionEnd
 
+; The folder the "datapath" pointer file names, when it lies outside the one the page measures.
+; While demo mode is on, the pointer to the real folder is the saved one.
+Function un.ReadMovedDataDir
+  StrCpy $MovedDirPath ""
+  StrCpy $1 "$APPDATA\${DATAFOLDER}\datapath.before-demo"
+  ${IfNot} ${FileExists} "$1"
+    StrCpy $1 "$APPDATA\${DATAFOLDER}\datapath"
+  ${EndIf}
+  ClearErrors
+  FileOpen $1 "$1" r
+  ${If} ${Errors}
+    Return
+  ${EndIf}
+  ; The app writes UTF-8, which FileRead would take for the system code page.
+  System::Alloc 4096 ; zeroed, so the text ends where the file does
+  Pop $2
+  System::Call 'kernel32::ReadFile(p r1, p r2, i 4095, *i .r3, p 0)'
+  FileClose $1
+  System::Call 'kernel32::MultiByteToWideChar(i 65001, i 0, p r2, i -1, w .r0, i ${NSIS_MAX_STRLEN})'
+  System::Free $2
+  ${Do}
+    StrCpy $1 $0 1 -1
+    ${If} $1 != " "
+    ${AndIf} $1 != "$\r"
+    ${AndIf} $1 != "$\n"
+    ${AndIf} $1 != "$\t"
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $0 $0 -1
+  ${Loop}
+  ; A folder inside the measured one goes or stays with it.
+  StrCpy $1 "$APPDATA\${DATAFOLDER}\"
+  StrLen $2 $1
+  StrCpy $3 "$0\" $2
+  ${If} $0 != ""
+  ${AndIf} $3 != $1
+    StrCpy $MovedDirPath $0
+  ${EndIf}
+FunctionEnd
+
 Function un.PageData
   ${IfThen} $PassiveMode = 1 ${|} Abort ${|}
   SetShellVarContext current
@@ -601,6 +663,18 @@ Function un.PageData
   ${If} ${FileExists} "$DataDirPath\*.*"
     ${GetSize} "$DataDirPath" "/S=0K" $0 $1 $2
   ${EndIf}
+  Call un.FormatSizeKB
+  StrCpy $DataSizeStr $0
+  Call un.ReadMovedDataDir
+  StrCpy $ToolsSizeStr ""
+  ${If} ${FileExists} "$LOCALAPPDATA\${DATAFOLDER}\ffmpeg.exe"
+  ${OrIf} ${FileExists} "$LOCALAPPDATA\${DATAFOLDER}\whisper\*.*"
+    ${GetSize} "$LOCALAPPDATA\${DATAFOLDER}" "/S=0K" $0 $1 $2
+    Call un.FormatSizeKB
+    StrCpy $ToolsSizeStr $0
+    StrCpy $ToolsDirPath "$LOCALAPPDATA\${DATAFOLDER}"
+  ${EndIf}
+
   ; Back to the install's own context: SHCTX in the uninstall section must
   ; still point at HKLM for an all-users install, or its uninstall entry,
   ; Start menu shortcut and install-location key stay behind.
@@ -611,9 +685,6 @@ Function un.PageData
   !else if "${INSTALLMODE}" == "perMachine"
     SetShellVarContext all
   !endif
-  Call un.FormatSizeKB
-  StrCpy $DataSizeStr $0
-
   !insertmacro MUI_HEADER_TEXT "$(dataDirTitle)" "$(dataDirSubtitle)"
   nsDialogs::Create 1018
   Pop $0
@@ -627,8 +698,18 @@ Function un.PageData
   ; Keep is the standing default; only an explicit choice below changes it.
   SendMessage $KeepDataRadio ${BM_SETCHECK} ${BST_CHECKED} 0
 
-  ${NSD_CreateLabel} 10u 66u -10u 30u "$(dataDirFolderLabel) $DataDirPath ($DataSizeStr)"
+  ${NSD_CreateLabel} 10u 63u -10u 26u "$(dataDirFolderLabel) $DataDirPath ($DataSizeStr)"
   Pop $0
+  StrCpy $1 "91u"
+  ${If} $MovedDirPath != ""
+    ${NSD_CreateLabel} 10u $1 -10u 24u "$(dataDirMoved) $MovedDirPath"
+    Pop $0
+    StrCpy $1 "116u"
+  ${EndIf}
+  ${If} $ToolsSizeStr != ""
+    ${NSD_CreateLabel} 10u $1 -10u 24u "$(dataDirTools) $ToolsDirPath ($ToolsSizeStr)"
+    Pop $0
+  ${EndIf}
 
   nsDialogs::Show
 FunctionEnd
@@ -798,6 +879,30 @@ LangString dataDirQuestion ${LANG_ROMANIAN} "Păstrați prompturile și setăril
 LangString dataDirKeep ${LANG_ROMANIAN} "Păstrează datele mele (recomandat)"
 LangString dataDirDelete ${LANG_ROMANIAN} "Șterge și datele mele"
 LangString dataDirFolderLabel ${LANG_ROMANIAN} "Folder:"
+LangString dataDirMoved ${LANG_ENGLISH} "This data folder was moved and stays; delete it by hand:"
+LangString dataDirMoved ${LANG_GERMAN} "Dieser verschobene Datenordner bleibt, lösche ihn von Hand:"
+LangString dataDirMoved ${LANG_SPANISH} "Esta carpeta de datos movida se conserva; bórrala a mano:"
+LangString dataDirMoved ${LANG_FRENCH} "Ce dossier de données déplacé est conservé ; supprimez-le à la main :"
+LangString dataDirMoved ${LANG_ITALIAN} "Questa cartella dati spostata rimane; eliminala a mano:"
+LangString dataDirMoved ${LANG_PORTUGUESEBR} "Esta pasta de dados movida permanece; apague-a manualmente:"
+LangString dataDirMoved ${LANG_POLISH} "Ten przeniesiony folder danych pozostaje; usuń go ręcznie:"
+LangString dataDirMoved ${LANG_SIMPCHINESE} "已移动的数据文件夹会保留，请手动删除："
+LangString dataDirMoved ${LANG_JAPANESE} "移動したデータフォルダーは残ります。手動で削除してください:"
+LangString dataDirMoved ${LANG_DUTCH} "Deze verplaatste gegevensmap blijft staan; verwijder hem handmatig:"
+LangString dataDirMoved ${LANG_TURKISH} "Taşınan bu veri klasörü kalır; elle silin:"
+LangString dataDirMoved ${LANG_ROMANIAN} "Acest folder de date mutat rămâne; șterge-l manual:"
+LangString dataDirTools ${LANG_ENGLISH} "Downloaded tools and speech models stay unless you delete your data too:"
+LangString dataDirTools ${LANG_GERMAN} "Geladene Werkzeuge und Sprachmodelle bleiben, außer du löschst auch deine Daten:"
+LangString dataDirTools ${LANG_SPANISH} "Las herramientas y los modelos de voz descargados se conservan salvo que borres también tus datos:"
+LangString dataDirTools ${LANG_FRENCH} "Les outils et modèles vocaux téléchargés sont conservés, sauf si vous supprimez aussi vos données :"
+LangString dataDirTools ${LANG_ITALIAN} "Gli strumenti e i modelli vocali scaricati rimangono, a meno che tu non elimini anche i dati:"
+LangString dataDirTools ${LANG_PORTUGUESEBR} "As ferramentas e os modelos de voz baixados permanecem, a menos que você apague também os dados:"
+LangString dataDirTools ${LANG_POLISH} "Pobrane narzędzia i modele mowy pozostają, chyba że usuniesz także swoje dane:"
+LangString dataDirTools ${LANG_SIMPCHINESE} "已下载的工具和语音模型会保留，除非同时删除你的数据："
+LangString dataDirTools ${LANG_JAPANESE} "ダウンロードしたツールと音声モデルは、データも削除しない限り残ります:"
+LangString dataDirTools ${LANG_DUTCH} "Gedownloade hulpmiddelen en spraakmodellen blijven staan, tenzij je ook je gegevens verwijdert:"
+LangString dataDirTools ${LANG_TURKISH} "İndirilen araçlar ve konuşma modelleri, verilerinizi de silmediğiniz sürece kalır:"
+LangString dataDirTools ${LANG_ROMANIAN} "Instrumentele și modelele vocale descărcate rămân dacă nu ștergi și datele:"
 
 ; Shown while the previous version is silently removed: a chosen uninstall or a
 ; WiX install on the reinstall page, an upgrade into another folder during install.
@@ -990,16 +1095,10 @@ Section Install
   ${AndIf} $PortableMode <> 1
     ReadRegStr $OldInstallDir SHCTX "${MANUPRODUCTKEY}" ""
     ${If} $OldInstallDir == ""
-      ; Stored quoted.
       ReadRegStr $OldInstallDir SHCTX "${UNINSTKEY}" "InstallLocation"
-      StrCpy $4 $OldInstallDir 1
-      ${If} $4 == '"'
-        StrCpy $OldInstallDir $OldInstallDir "" 1
-      ${EndIf}
-      StrCpy $4 $OldInstallDir "" -1
-      ${If} $4 == '"'
-        StrCpy $OldInstallDir $OldInstallDir -1
-      ${EndIf}
+      Push $OldInstallDir
+      Call UnquotePath
+      Pop $OldInstallDir
     ${EndIf}
     ; A trailing backslash does not make it another folder.
     StrCpy $4 $OldInstallDir "" -1
