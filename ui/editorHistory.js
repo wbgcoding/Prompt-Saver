@@ -9,6 +9,7 @@ import { isHistoryTabOpen, renderJournal } from "./journal.js";
 import { modalInitial, assignModalInitial, assignMdLastText } from "./editorKernel.js";
 import { SNAP_RESTORED, modalSnapshot } from "./editorFields.js";
 import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
+import { editorLocked } from "./editorLock.js";
 import { updateLenCounter } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
 import { rotationActive, rotationUiOn } from "./editorRotate.js";
@@ -191,7 +192,8 @@ export async function loadHistory(id) {
         invalidateLibrarySearch();
         // The editor may have moved on to a different (or no) prompt while this
         // invoke was in flight: never write a stale restore into the wrong modal.
-        if (modalState?.id !== id) {
+        // Nor into the fields a lock has emptied meanwhile.
+        if (modalState?.id !== id || editorLocked()) {
           toast(t("historyRestored"));
           await renderGrid(true);
           await refreshOpenLibraryViews();

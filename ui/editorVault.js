@@ -30,7 +30,14 @@ function newPasswordInput() {
 // or to unlock it otherwise. Returns false on cancel or a wrong password --
 // the caller must not proceed with anything that needs the key. `offerRecovery: false` leaves
 // out the offer to save a recovery file (the caller asks for one itself).
-export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
+// One question at a time: a second press joins the one already open.
+let unlockPending = null;
+export function ensureSecretVaultUnlocked(opts) {
+  unlockPending ??= unlockVault(opts).finally(() => { unlockPending = null; });
+  return unlockPending;
+}
+
+async function unlockVault({ offerRecovery = true } = {}) {
   const status = await invoke("secret_vault_status").catch(() => null);
   if (!status) return false;
   if (status.unlocked) return true;

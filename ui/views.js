@@ -236,7 +236,8 @@ export async function armVaultRelock() {
     closeGlobalSearch(); // its hits show the text that was just locked
     // A use since the arming may have extended the key: the open views stay while it lives.
     const now = await invoke("secret_vault_status").catch(() => null);
-    if (!now?.unlocked || !now.remaining_secs) lockOpenViews();
+    // No seconds at all means no timeout any more, not an expired one.
+    if (!now?.unlocked || now.remaining_secs === 0) lockOpenViews();
     await renderGrid().catch(() => {});
     if (!libraryEl.classList.contains("hidden")) renderLibrary();
   }, at - Date.now());

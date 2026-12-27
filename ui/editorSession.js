@@ -23,7 +23,7 @@ import { updateSecretToggleUi, ensureSecretVaultUnlocked } from "./editorVault.j
 import { setNotesOpen, focusModalText } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
 import { rotationActive, rotationUiOn } from "./editorRotate.js";
-import { confirmDiscardLocked, editorLocked, resetEditorLock } from "./editorLock.js";
+import { confirmDiscardLocked, editorLocked, resetEditorLock, wipeConfidentialEditor } from "./editorLock.js";
 import { captureSaveBase, editorTexts, editorValues, saveEdit } from "./editorSave.js";
 
 // Whatever had keyboard focus before the editor opened, so closing returns focus there instead
@@ -150,6 +150,7 @@ export function closeModal() {
   closeColorPop();
   closeColorDotPop();
   closeTagSuggest();
+  wipeConfidentialEditor();
   shrinkTo(modalState?.mode === "edit" ? tileOnShow(modalState.id) : null, dialogBox());
   modal.root.classList.add("hidden");
   bumpModalSession(); // a late reply for the closed editor must not write into it
@@ -239,7 +240,7 @@ export async function confirmModal() {
   if (filePreviewPending) {
     const session = modalSession;
     await filePreviewPending.catch(() => {});
-    if (!modalState || modalSaving || session !== modalSession) return;
+    if (!modalState || modalSaving || editorLocked() || session !== modalSession) return;
   }
   // While rotating, the real text lives in rotateEntries, not modal.text.
   const rotating = rotationUiOn();
@@ -253,7 +254,7 @@ export async function confirmModal() {
       danger: false,
     });
     if (!proceed) { if (!rotating) focusModalText(); return; }
-    if (editorLocked()) return; // locked while asking: the fields are empty now
+    if (!modalState || editorLocked()) return; // locked while asking: closed, or the fields are empty now
   }
   // NOTE: Tauri expects camelCase keys for snake_case Rust args.
   const values = editorValues();

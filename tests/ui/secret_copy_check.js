@@ -166,7 +166,7 @@ const finished = require("../finish_guard.js")();
       modal: { root: root(false, [field, box]) }, $: () => root(false, [cell]), errToast() {},
       editorConfidential: () => editor, compareConfidential: () => compare,
       window: { getSelection: () => ({ containsNode: () => false, toString: () => selected }) },
-      document: { execCommand: (c) => deleted.push(c) },
+      document: { activeElement: field, execCommand: (c) => deleted.push(c) },
       invoke: async (cmd, args) => { calls.push({ cmd, ...args }); },
       copyTextChecked: async (invoke, text, extra) => { await invoke("copy_text", { text, ...extra }); },
     });
@@ -175,6 +175,7 @@ const finished = require("../finish_guard.js")();
     check(JSON.stringify(calls) === JSON.stringify([{ cmd: "copy_text", text: "two", secret: true }]), `private copy of the selection, got ${JSON.stringify(calls)}`);
     check(!deleted.length, "a copy deletes nothing");
     fire("cut", field);
+    await tick();
     check(deleted.join() === "delete", "a cut removes the selection through the undoable edit");
     calls.length = 0; editor = false;
     check(!fire("copy", field) && !calls.length, "a plain prompt keeps the ordinary copy");

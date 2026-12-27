@@ -3,7 +3,7 @@
 import { $, closeColorPop, errToast, invoke, modal, modalState, t } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { copyTextChecked } from "./floatShared.js";
-import { dropLateVoice, stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
+import { stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
 import { closeColorDotPop } from "./colorDot.js";
 import { closeTagSuggest, commitTagInput } from "./tags.js";
 import { armVaultRelock } from "./views.js";
@@ -31,7 +31,9 @@ export function lockOpenViews() {
   if (compareConfidential()) closeCompareView();
   if (!editorConfidential() || editorLocked()) return;
   commitTagInput(); // a tag still in the input counts as an edit
-  if (modalState.mode === "edit" && !modalSaving && modalSnapshot() === modalInitial) { closeModal(); return; }
+  // A dictation still running has a phrase to come, which only a covered editor can keep.
+  const dictating = voiceState !== "idle" && voiceTargetEl === modal.text;
+  if (modalState.mode === "edit" && !modalSaving && !dictating && modalSnapshot() === modalInitial) { closeModal(); return; }
   coverEditor();
 }
 
@@ -43,18 +45,9 @@ function setFace(covered) {
 // A newly opened editor never starts behind the face of the one before.
 export const resetEditorLock = () => setFace(false);
 
-function coverEditor() {
-  if (voiceState !== "idle" && modal.root.contains(voiceTargetEl)) stopVoice();
-  dropLateVoice(modal.text);
-  closeColorPop();
-  closeColorDotPop();
-  closeTagSuggest();
-  modalState.covered = {
-    text: modal.text.value, notes: modal.notesText.value, caption: modal.caption.value,
-    entries: modalState.rotateEntries,
-  };
+// Takes the text and everything drawn from it off the page.
+function wipeEditorText() {
   modal.text.value = modal.notesText.value = modal.caption.value = "";
-  modalState.rotateEntries = [];
   modal.rotateEntries.replaceChildren();
   modal.rotateNext.textContent = "";
   modal.mdPreview.replaceChildren();
@@ -62,8 +55,28 @@ function coverEditor() {
   updateCaptionPreview();
   updateLenCounter();
   clearHistory();
+}
+
+// A closed editor stays in the page, hidden.
+export function wipeConfidentialEditor() {
+  if (editorConfidential()) wipeEditorText();
+}
+
+function coverEditor() {
+  if (voiceState !== "idle" && modal.root.contains(voiceTargetEl)) stopVoice();
+  closeColorPop();
+  closeColorDotPop();
+  closeTagSuggest();
+  modalState.covered = {
+    text: modal.text.value, notes: modal.notesText.value, caption: modal.caption.value,
+    entries: modalState.rotateEntries, caret: modal.text.selectionStart,
+  };
+  modalState.rotateEntries = [];
+  wipeEditorText();
   setFace(true);
-  $("modal-unlock").focus();
+  // A dialog on top (password, discard, conflict) keeps its focus.
+  const at = document.activeElement;
+  if (!at || at === document.body || modal.root.contains(at)) $("modal-unlock").focus();
 }
 
 async function unlockEditor() {
@@ -105,9 +118,14 @@ function privateCopy(e) {
   const text = field ? field.value.slice(field.selectionStart, field.selectionEnd) : String(window.getSelection() || "");
   if (!text) return;
   e.preventDefault();
-  // The editing command keeps Ctrl+Z working.
-  if (e.type === "cut" && field && !field.readOnly) document.execCommand("delete");
-  copyTextChecked(invoke, text, { secret: true }).catch((err) => errToast(err));
+  const cut = e.type === "cut" && field && !field.readOnly;
+  const from = field?.selectionStart, to = field?.selectionEnd;
+  copyTextChecked(invoke, text, { secret: true }).then(() => {
+    // Only what reached the clipboard goes, and only while it is still the selection. The
+    // editing command keeps Ctrl+Z working.
+    if (cut && document.activeElement === field && field.selectionStart === from && field.selectionEnd === to
+      && field.value.slice(from, to) === text) document.execCommand("delete");
+  }).catch((err) => errToast(err));
 }
 
 export function bindEditorLock() {

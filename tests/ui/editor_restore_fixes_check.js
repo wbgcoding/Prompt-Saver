@@ -66,7 +66,7 @@ async function checkRestore() {
       document: doc, body, restore, modal, id: "p", v: { id: 7 }, prompts: [{ id: "p" }], modalState: { id: "p", mode: "edit", rotateEntries: [] },
       modalInitial: JSON.stringify(["n", "saved"]), SNAP_RESTORED: { name: 0, text: 1 },
       modalSnapshot: () => JSON.stringify([modal.name.value, modal.text.value]),
-      assignModalInitial(x) { sb.modalInitial = x; }, rebaseSaveBase(p) { sb.saveBase = p.text; }, assignMdLastText() {}, updateLenCounter() {}, invalidateLibrarySearch() {}, rotateState: new Map(),
+      assignModalInitial(x) { sb.modalInitial = x; }, rebaseSaveBase(p) { sb.saveBase = p.text; }, assignMdLastText() {}, updateLenCounter() {}, invalidateLibrarySearch() {}, rotateState: new Map(), editorLocked: () => false,
       syncModalImageUi: (mode, opening) => calls.push("sync:" + !!opening), t: (k) => k, toast() {}, errToast(e) { problems.push(String(e)); }, renderGrid: async () => {},
       confirmDiscardIfDirty: async () => { calls.push("ask"); return answer; },
       invoke: async (cmd) => { calls.push(cmd); return { id: "p", name: "n", text: "old" }; },

@@ -118,6 +118,14 @@ const finished = require("./finish_guard.js")();
     await live(sb)[0].fn();
     check("an extended key leaves the open views alone", sb.locks, 0);
   }
+  // The timeout was set to "never" while an older timer waited: the open vault has no seconds left to count.
+  {
+    const sb = sandbox({ unlocked: true, configured: true, remaining_secs: 5 });
+    await sb.armVaultRelock();
+    sb.status = { unlocked: true, configured: true, remaining_secs: null };
+    await live(sb)[0].fn();
+    check("no timeout any more: the open views stay", sb.locks, 0);
+  }
   {
     const sb = sandbox({ unlocked: false, configured: true, remaining_secs: null });
     sb.shown = true;
@@ -171,7 +179,7 @@ const finished = require("./finish_guard.js")();
 
   // Only a wrong password is reported as one; a failed save or a changed vault says so itself.
   {
-    const marker = "async function ensureSecretVaultUnlocked(";
+    const marker = "async function unlockVault(";
     const start = src.indexOf(marker);
     const body = src.indexOf(") {\n", start) + 2;
     const fn = src.slice(start, body) + extractBlock(src.slice(body, src.indexOf("\n", body + 2)));
@@ -190,7 +198,7 @@ const finished = require("./finish_guard.js")();
       };
       vm.createContext(sb);
       vm.runInContext(fn, sb);
-      check(`${code}: not unlocked`, await sb.ensureSecretVaultUnlocked(), false);
+      check(`${code}: not unlocked`, await sb.unlockVault(), false);
       check(`${code}: message`, said, [code === "wrong-password" ? ["failToast", "secretWrongPassword"] : ["errToast", code]]);
     }
   }
