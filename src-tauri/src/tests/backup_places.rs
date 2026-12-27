@@ -178,3 +178,33 @@ fn a_restore_waits_for_jobs_and_camera_takes() {
         assert!(body.find(guard).is_some_and(|at| at < write), "{guard} is not asked");
     }
 }
+
+// Everything the clean-up cannot read counts as "may still be named".
+#[test]
+fn an_attachment_stays_while_the_backups_naming_it_cannot_be_read() {
+    let data = library("refs");
+    let file = data.join("files").join("p1760000000000000000_0_y.png");
+    touch(&file);
+    let none = std::collections::HashSet::new();
+    let sweep = |chosen: Option<&str>| {
+        sweep_orphan_files_in(&data.join("files"), &none, || Some(Default::default()), || retained_snapshot_refs(&data, chosen))
+    };
+    let away = data.join("usb").to_string_lossy().into_owned();
+    sweep(Some(away.as_str()));
+    assert!(file.exists(), "the chosen folder is away");
+    sweep(None);
+    assert!(file.exists(), "the choice cannot be read");
+
+    let p = Prompt { id: "p".into(), file_path: file.to_string_lossy().into_owned(), ..Default::default() };
+    let conn = db_conn_at(&data).unwrap();
+    conn.execute("INSERT INTO prompts(id, ord, data) VALUES (?1, 0, ?2)", params![p.id, enc_str(&serde_json::to_string(&p).unwrap())]).unwrap();
+    let elsewhere = scratch_dir("bplaces", "refs-elsewhere");
+    backup_pack(backup_snapshot(&data, &elsewhere).unwrap(), &elsewhere, 5, None, true).unwrap();
+    conn.execute("DELETE FROM prompts", []).unwrap();
+    drop(conn);
+    let chosen = elsewhere.to_string_lossy().into_owned();
+    sweep(Some(chosen.as_str()));
+    assert!(file.exists(), "a snapshot in the chosen folder names it");
+    sweep(Some(""));
+    assert!(!file.exists(), "nothing names it once that folder is not the choice");
+}

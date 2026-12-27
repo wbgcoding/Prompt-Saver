@@ -197,7 +197,17 @@ fn a_locked_store_keeps_every_snapshot_and_takes_none_by_itself() {
         assert!(!auto_backup_is_due(allowed, None, 6), "no automatic snapshot of an unreadable store");
     }
     assert!(auto_backup_is_due(backup_rotation_allowed(false, false), None, 6));
-    do_backup_at(&dir, &root, 10, None, false).unwrap();
+    // What the window's "back up now" passes on for such a library.
+    let locked = Store {
+        prompts: Vec::new(),
+        trash: Vec::new(),
+        settings: Settings::default(),
+        prompts_locked: true,
+        search_index: Default::default(),
+        written: Default::default(),
+    };
+    assert!(!rotation_allowed_for(&locked));
+    do_backup_at(&dir, &root, 10, None, rotation_allowed_for(&locked)).unwrap();
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 13);
     // A full disk while packing: nothing is rotated and the half-made folder goes.
     let pending = backup_snapshot(&dir, &root).unwrap();

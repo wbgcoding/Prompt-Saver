@@ -162,23 +162,31 @@ fn a_media_field_is_only_cleared_when_the_file_actually_says_so() {
 
 #[test]
 fn sync_write_all_is_a_no_op_when_the_feature_is_off() {
-    let dir = std::env::temp_dir().join(format!("ps-sync-test-off-{}", gen_id()));
-    let mut settings = Settings::default();
-    settings.ui_texts.insert("syncDir".into(), dir.to_string_lossy().into_owned());
-    // sync_enabled() reads ui_flags, left empty here -> off by default.
-    let store = Store {
-        prompts: vec![sync_test_prompt()],
+    let dir = sync_tmp_dir("off");
+    let prompts = vec![sync_test_prompt()];
+    let db = Mutex::new(Store {
+        prompts: prompts.clone(),
         trash: Vec::new(),
-        settings,
+        settings: Settings::default(),
         prompts_locked: false,
         search_index: Default::default(),
         written: Default::default(),
+    });
+    // The write as the app queues it: whether the folder is still the target is asked at its turn.
+    let write = || {
+        let settings = db.lock().unwrap().settings.clone();
+        sync_write_all_now_core(&dir, &prompts, &settings, &|_| true, &|| sync_target_current_in(&db, &dir, |_| dir.clone()), &|_, _, _| {})
     };
-    // No AppHandle in a unit test, so exercise the same guard sync_write_all()
-    // itself checks first: this is what keeps every non-sync-user's save_prompts
-    // call free of any filesystem work.
-    assert!(!sync_enabled(&store.settings));
-    assert!(!dir.exists());
+    let md_files = || fs::read_dir(&dir).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "md")).count();
+
+    assert!(!sync_target_current_in(&db, &dir, |_| dir.clone()), "off by default");
+    assert_eq!(write(), 0);
+    assert_eq!(md_files(), 0, "nothing is written into a folder the user switched off");
+
+    db.lock().unwrap().settings.ui_flags.insert("promptSync".to_string(), true);
+    assert_eq!(write(), 0);
+    assert!(md_files() > 0, "the same call writes once the feature is on");
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

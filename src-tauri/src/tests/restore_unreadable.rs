@@ -2,6 +2,8 @@ use super::*;
 use super::common::scratch_dir;
 use super::diff_writes_common::numbered_prompts;
 use super::backup_import_common::test_prompt;
+#[cfg(windows)]
+use super::md_sync_multi_common::ReadOnlyFolder;
 use crate::cli::*;
 
 // ---- restoring a backup this account can open only in part, or not at all ----
@@ -168,7 +170,8 @@ fn the_window_restore_checks_the_backup_before_it_writes() {
     let core = &source[source.find("fn restore_backup_core").expect("restore_backup_core")..];
     let at = |needle: &str| core.find(needle).unwrap_or_else(|| panic!("{needle} is gone"));
     let check = at("stage_restorable_backup(");
-    assert!(check < at("flush_settings(") && check < at("do_backup_protecting("));
+    assert!(check < at("flush_settings(") && check < at("snapshot_and_swap("));
+    assert!(include_str!("../cli_commands.rs").contains("snapshot_and_swap("), "both callers share the step");
 }
 
 #[test]
@@ -189,4 +192,50 @@ fn a_backup_without_one_readable_prompt_does_not_replace_the_library() {
     assert_refused(&dir, "all");
     assert_refused(&dir, "data");
     let _ = fs::remove_dir_all(&dir);
+}
+
+// The snapshot folders besides the one being restored.
+fn taken_snapshots(dir: &Path) -> Vec<PathBuf> {
+    fs::read_dir(dir.join("backups"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.file_name().is_some_and(|n| n != NAME))
+        .collect()
+}
+
+#[test]
+fn a_restore_leaves_an_undo_snapshot_of_the_library_it_replaced() {
+    for scope in SCOPES {
+        let (dir, _) = fixture(&format!("undo-{scope}"), 2);
+        restore(&dir, scope).unwrap();
+        let taken = taken_snapshots(&dir);
+        assert_eq!(taken.len(), 1, "{scope}");
+        let unpacked = dir.join("undo.db");
+        gunzip_to(&taken[0].join(BACKUP_DB_GZ), &unpacked).unwrap();
+        let (prompts, settings, ..) = db_load(&Connection::open(&unpacked).unwrap(), &mut WrittenRows::new());
+        assert_eq!(prompts.len(), 1, "{scope}: the old prompts");
+        assert_eq!(settings.unwrap().ui_texts.get("copyFont").map(String::as_str), Some("Live"), "{scope}: the old settings");
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_restore_whose_undo_snapshot_cannot_be_written_changes_nothing() {
+    for scope in SCOPES {
+        let (dir, _) = fixture(&format!("no-undo-{scope}"), 2);
+        let live = fs::read(dir.join("data.db")).unwrap();
+        let list = backup_list(&dir);
+        let refused = {
+            let _denied = ReadOnlyFolder::new(&dir.join("backups"));
+            restore(&dir, scope)
+        };
+        assert!(refused.as_ref().is_err_and(|e| e.starts_with("safety-snapshot-failed")), "{scope}: {refused:?}");
+        assert!(live == fs::read(dir.join("data.db")).unwrap(), "{scope}: the store is untouched");
+        assert!(list == backup_list(&dir), "{scope}: the backup list is untouched");
+        let staged = fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(STAGED_RESTORE_PREFIX));
+        assert!(!staged, "{scope}: no staged copy is left");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

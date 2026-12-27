@@ -246,6 +246,22 @@ pub(crate) fn sync_write_dir_listed(
     full: bool,
     agreed: &SyncAgreedNote,
 ) -> usize {
+    sync_write_dir_hooked(dir, prompts, settings, is_live, listing, full, agreed, &|_| {})
+}
+
+// `before_reread` runs between the first read of a file and the last look before its replace, so a
+// test can save into it there the way another program would.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sync_write_dir_hooked(
+    dir: &Path,
+    prompts: &[Prompt],
+    settings: &Settings,
+    is_live: &dyn Fn(&str) -> bool,
+    listing: Option<&SyncListing>,
+    full: bool,
+    agreed: &SyncAgreedNote,
+    before_reread: &dyn Fn(&Path),
+) -> usize {
     let dir = dir.to_path_buf();
     let mut failed = 0usize;
     let mut wanted: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -332,6 +348,7 @@ pub(crate) fn sync_write_dir_listed(
             // One more look right before the replace: the lock file is only ours, an
             // external editor never honors it, so a save that landed after the first
             // read has to end up in the conflict copy as well, not be overwritten.
+            before_reread(&path);
             let latest = match read_sync_file_capped(&path) {
                 Ok(bytes) => bytes,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),

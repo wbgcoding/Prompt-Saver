@@ -1143,3 +1143,22 @@ fn multi_an_old_copy_that_arrives_after_the_folder_switch_stays_deleted() {
     assert!(kept, "the differing text was not kept beside it");
     let _ = fs::remove_dir_all(&other);
 }
+
+#[test]
+fn multi_a_restore_survives_a_restart_before_the_next_write() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Back again", "text");
+    rig.settle();
+    rig.b.delete(&id);
+    rig.settle();
+    let marker = rig.dir.join(format!("{id}.deleted"));
+    assert!(marker.exists() && rig.a.in_trash(&id));
+    rig.a.restore(&id);
+    // Closed before the queued write ran: the delete marker is still in the folder.
+    rig.a.restart();
+    rig.tick(3);
+    rig.a.start(&rig.dir);
+    rig.settle();
+    assert!(rig.a.get(&id).is_some(), "the restored prompt went back to the trash");
+    assert!(!marker.exists(), "the old delete marker stayed in the folder");
+}

@@ -50,8 +50,11 @@ fn sync_delete_dir_removes_only_the_files_the_app_wrote() {
 fn sync_delete_dir_aborts_whole_on_one_file_the_app_did_not_write() {
     let dir = sync_tmp_dir("del-foreign");
     write_ours(&dir, "p1.md", "one");
+    sync_known_note(&dir.join("p1.md"));
+    sync_seen_record_own_write(&dir.join("p1.md"));
     fs::write(dir.join("my-taxes.txt"), "not yours").unwrap();
     fs::write(dir.join("plain-note.md"), "# just a note\n").unwrap();
+    assert_eq!(sync_dir_scan(&dir).ours.len(), 1, "p1.md is a file a delete would remove");
     let data = sync_tmp_dir("del-foreign-data");
     let err = sync_delete_dir(&dir, &data).expect_err("a stranger's file stops the delete");
     assert!(err.contains("my-taxes.txt"), "the reason names what is in the way: {err}");
@@ -69,8 +72,10 @@ fn sync_delete_dir_keeps_a_file_the_library_never_had() {
     let dir = sync_tmp_dir("del-unknown");
     write_ours(&dir, "p1.md", "one");
     sync_known_note(&dir.join("p1.md"));
+    sync_seen_record_own_write(&dir.join("p1.md"));
     // Another machine's new file: our header, a valid id, never imported here.
     write_ours(&dir, "fresh-from-elsewhere.md", "not in this library yet");
+    assert_eq!(sync_dir_scan(&dir).ours.len(), 1, "p1.md is a file a delete would remove");
     let data = sync_tmp_dir("del-unknown-data");
     let err = sync_delete_dir(&dir, &data).expect_err("an unimported file stops the delete");
     assert!(err.contains("fresh-from-elsewhere.md"), "the file in the way is named: {err}");
@@ -96,8 +101,10 @@ fn sync_delete_dir_is_never_recursive_and_never_the_data_folder() {
     // whatever the settings claim.
     assert!(sync_delete_dir(&data, &data).is_err());
     assert!(data.exists());
-    let err = sync_delete_dir(&data.join("sub"), &data.join("sub").join("deeper")).unwrap_err();
-    assert!(!err.is_empty());
+    let deeper = data.join("sub").join("deeper");
+    fs::create_dir_all(&deeper).unwrap();
+    let err = sync_delete_dir(&data.join("sub"), &deeper).unwrap_err();
+    assert_eq!(err, "this folder holds the app's own data");
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&data);
 }
