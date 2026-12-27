@@ -107,26 +107,16 @@ mod winproc {
     extern "system" {
         pub(super) fn OpenProcess(access: u32, inherit: i32, pid: u32) -> isize;
         pub(super) fn CloseHandle(h: isize) -> i32;
-        pub(super) fn GetLastError() -> u32;
         pub(super) fn GetProcessTimes(h: isize, creation: *mut FileTime, exit: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> i32;
     }
     pub(super) const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
-    pub(super) const ERROR_ACCESS_DENIED: u32 = 5;
 }
 
-// Whether a process with this id exists. A process this user may not open (another account's,
-// or a protected one) exists all the same.
+// Whether a process with this id still runs. One this user may not open (another account's, or
+// a protected one) counts as running; an exited one that someone still holds a handle to does not.
 #[cfg(windows)]
 pub(crate) fn pid_is_alive(pid: u32) -> bool {
-    use winproc::*;
-    unsafe {
-        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        if h == 0 {
-            return GetLastError() == ERROR_ACCESS_DENIED;
-        }
-        CloseHandle(h);
-        true
-    }
+    crate::logging::process_is_running(pid)
 }
 
 // When the process with this id started, as unix nanoseconds. None when it cannot be told.
