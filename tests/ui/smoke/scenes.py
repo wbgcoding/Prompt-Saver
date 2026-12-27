@@ -302,6 +302,107 @@ ROWS = r"""
 """
 
 
+GATES = r"""
+    await bootReady();
+    const { settings } = await import('./core.js');
+    const { jumpToExpertSetting } = await import('./expertMenuControls.js');
+    const MOTION = %s;
+    const say = (ok, text) => { if (!ok) errs.push('%s: ' + text); };
+    const moves = (el) => el.getAnimations({ subtree: true }).some((a) => !(a instanceof CSSTransition));
+    const settle = () => {
+      const all = document.getAnimations();
+      all.forEach((a) => a.finish());
+      all.forEach((a) => a.onfinish?.());
+    };
+    const rests = async () => { for (let i = 0; i < 10; i++) { settle(); await sleep(20); } };
+    const painted = (el) => !!el && el.isConnected && getComputedStyle(el).display !== 'none';
+    const page = document.getElementById('expert-flags');
+    const row = (key) => page.querySelector('[data-setting-row="' + key + '"]');
+    const toggle = (key) => row(key).querySelector('input.switch');
+    const cardOf = (el) => el.closest('.expert-group');
+    const open = async (key) => { jumpToExpertSetting(key, 'flags'); await sleep(400); await rests(); };
+    const on = ['voice', 'voiceAutoStop', 'voicePunct', 'captureTools', 'screenshot', 'snipEditSnap', 'screenRecord', 'recStopHotkey'];
+    settings.ui_flags = { ...(settings.ui_flags || {}), ...Object.fromEntries(on.map((k) => [k, true])) };
+
+    // One switch, one row: what stays is the same element, with its focus, its text and its place.
+    await open('voiceAutoStop');
+    const press = toggle('voiceAutoStop');
+    const secs = row('voiceAutoStopSec');
+    const below = row('voiceMaxMin');
+    say(painted(secs) && painted(below), 'the rows of voice input are missing');
+    press.focus({ preventScroll: true });
+    press.scrollIntoView({ block: 'center', behavior: 'instant' }); // what is out of sight does not move
+    const scrolled = page.scrollTop;
+    const place = () => below.getBoundingClientRect().top;
+    const from = place();
+    press.click();
+    await sleep(30);
+    say(row('voiceAutoStop')?.contains(press) && below.isConnected, 'the switch redraws the rows that stay');
+    say(secs.isConnected === MOTION && painted(secs) === MOTION, 'the leaving row is ' + (MOTION ? 'gone at once' : 'still there'));
+    if (MOTION) say(moves(cardOf(press)) && Math.abs(place() - from) < 3, 'the rows below jump by ' + Math.round(place() - from) + ' px');
+    await rests();
+    say(!row('voiceAutoStopSec') && !moves(page), 'the leaving row stays behind');
+    say(document.activeElement === press, 'the switch loses the focus');
+    say(page.scrollTop === scrolled, 'the page scrolls from ' + scrolled + ' to ' + page.scrollTop);
+    const up = place();
+    say(up < from - 10, 'the rows below do not move up');
+    press.click();
+    await sleep(30);
+    const back = row('voiceAutoStopSec');
+    say(painted(back) && moves(cardOf(back)) === MOTION, 'the row ' + (MOTION ? 'pops in' : 'moves without motion'));
+    if (MOTION) say(Math.abs(place() - up) < 3, 'the rows below jump down by ' + Math.round(place() - up) + ' px');
+    await rests();
+    say(back.previousElementSibling === row('voiceAutoStop') && Math.abs(place() - from) < 1, 'the row comes back at another place');
+
+    // Faster than the fold, both ways round.
+    for (const presses of [2, 3, 4]) {
+      const want = presses %% 2 ? !press.checked : press.checked;
+      for (let i = 0; i < presses; i++) { press.click(); await sleep(30); }
+      await rests();
+      const found = page.querySelectorAll('[data-setting-row="voiceAutoStopSec"]');
+      say(found.length === (want ? 1 : 0) && (!want || painted(found[0])), presses + ' fast presses: ' + found.length + ' rows, switched ' + (want ? 'on' : 'off'));
+      say(press.isConnected && !page.querySelector('.unrolling, .motion-edge'), presses + ' fast presses leave a fold behind');
+    }
+    if (!press.checked) { press.click(); await rests(); }
+
+    // A whole branch goes and comes back in the order of a fresh page.
+    const order = () => [...cardOf(row('voice')).querySelectorAll('[data-setting-row], [data-action]')].filter(painted)
+      .map((el) => el.dataset.settingRow || el.dataset.action).join();
+    const whole = order();
+    toggle('voice').click();
+    await rests();
+    say(!row('voiceInterim') && !row('voiceAutoStop'), 'the branch of a switch stays');
+    toggle('voice').click();
+    await rests();
+    say(order() === whole, 'the branch comes back as ' + order() + ' instead of ' + whole);
+
+    // One switch, two cards.
+    await open('screenshot');
+    const snap = row('snipEditSnap');
+    const delay = row('snipDelayMs');
+    const other = cardOf(snap);
+    say(painted(snap) && painted(delay) && other !== cardOf(delay), 'the rows of two cards are missing');
+    const tops = [cardOf(delay), other].map((el) => el.getBoundingClientRect().top);
+    toggle('screenshot').click();
+    await sleep(30);
+    say(other.isConnected && painted(snap) === MOTION && painted(delay) === MOTION, 'two cards do not fold as one');
+    if (MOTION) say([cardOf(delay), other].every((el, i) => Math.abs(el.getBoundingClientRect().top - tops[i]) < 3), 'one of two cards jumps');
+    await rests();
+    say(!row('snipEditSnap') && !row('snipDelayMs') && !moves(page), 'a row of two cards stays behind');
+
+    // A shortcut field under its switch.
+    await open('recStopHotkey');
+    const field = page.querySelector('[data-action="rec-stop-hotkey-row"]');
+    say(painted(field), 'the shortcut field cannot be told from others');
+    const stop = toggle('recStopHotkey');
+    stop.click();
+    await sleep(30);
+    say(stop.isConnected && painted(field) === MOTION, 'the shortcut field ' + (MOTION ? 'is gone at once' : 'is still there'));
+    await rests();
+    say(!page.querySelector('[data-action="rec-stop-hotkey-row"]'), 'the shortcut field stays');
+"""
+
+
 def run(browser, tmp):
     ar_probe = make_ar_probe(browser, tmp)
     failed = ar_probe("scn01", "large movements: fast changes leave nothing behind and take no press",
@@ -314,5 +415,9 @@ def run(browser, tmp):
                        "index", "1000x780", "", LICENSES, motion=True)
     failed += ar_probe("scn06", "rows that a switch or a choice shows and hides fold both ways",
                        "index", "1000x780", "", ROWS, motion=True)
+    failed += ar_probe("scn07", "a switch in the expert menu folds its rows and leaves the others alone",
+                       "index", "1000x780", "", GATES % ("true", "scn07"), motion=True)
+    failed += ar_probe("scn08", "a switch in the expert menu: with reduced motion the rows are simply there",
+                       "index", "1000x780", "", GATES % ("false", "scn08"))
     return failed + ar_probe("scn02", "large movements: with reduced motion the result is simply there",
                              "index", "1000x780", "", BODY % ("false", "scn02"))

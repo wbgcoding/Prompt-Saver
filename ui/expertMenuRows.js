@@ -9,7 +9,7 @@ import { attachSelectPicker } from "./selectpop.js";
 import { unroll, unrollBox } from "./motion.js";
 import { ffmpegDownloadActive, fmtUnit, fmtUnitName, sizeUnit } from "./floatShared.js";
 import { fillScaleSelect } from "./settingsPanel.js";
-import { renderExpert } from "./expertMenu.js";
+import { foldExpertRows, renderExpert } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, GATING_FLAGS, applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { ensureFfmpegStatusChecked, EXPERT_COLORS, ffmpegAvailable } from "./expertMenuLive.js";
 import { expertOnlyChanged, isRowChanged } from "./expertMenuControls.js";
@@ -201,7 +201,8 @@ export function flagRow(key, after) {
     // this flag's own value.
     // Colour rows are read here, not into GATING_FLAGS: that module and theirs load each other.
     const gatesColor = Object.values(EXPERT_COLORS).some((c) => c.gate === key);
-    if (GATING_FLAGS.has(key) || gatesColor || expertOnlyChanged) renderExpert();
+    if (expertOnlyChanged) renderExpert();
+    else if (GATING_FLAGS.has(key) || gatesColor) foldExpertRows();
     syncRowReset("flags", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
     renderViews();
     // Only these flags change what a tile contains; the rest are body classes,
