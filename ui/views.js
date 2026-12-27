@@ -1021,8 +1021,8 @@ export async function confirmViewModal() {
   await renderGrid(true);
 }
 
-// A new, empty view with the same name, color and grid size as the source. Tile placements
-// are not copied, since a prompt cannot sit in two views at once.
+// A new, empty view with the same name, color and grid size as the source. Its prompts and
+// their places are not copied.
 export async function duplicateView(v) {
   try {
     await writeState(async () => {
@@ -1032,8 +1032,8 @@ export async function duplicateView(v) {
     });
   } catch (err) {
     errToast(err);
-    return;
   }
+  // Also after a refused grid size: the new view already exists and is the active one.
   renderViews();
   await renderGrid(true);
 }

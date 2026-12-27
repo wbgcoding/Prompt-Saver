@@ -362,6 +362,7 @@ export function jumpToPrompt(name) {
 export async function openDupes() {
   rememberOpener($("dupes-modal"));
   $("dupes-modal").classList.remove("hidden");
+  recordToolUsage("duplicate_finder"); // once per opening, not per rescan
   await scanDupes();
 }
 // A found group is a summary card (name list plus score) with a "Compare" button that
@@ -404,7 +405,6 @@ export async function scanDupes(opts = {}) {
   btn.removeAttribute("aria-busy");
   if (dupScanPending) { dupScanPending = false; scanDupes(); return; }
   if (failure) { errToast(failure); body.innerHTML = ""; return; }
-  recordToolUsage("duplicate_finder");
   body.innerHTML = "";
   if (!groups.length) {
     const e = document.createElement("div");
@@ -531,7 +531,7 @@ export function renderCompareView() {
   const body = $("compare-body");
   body.innerHTML = "";
   // Word-diff only makes sense between exactly two entries; a group of three or more
-  // (rare, but pairwise matching can produce one) shows plain text per column instead of
+  // (rare, but pairwise matching can produce one) shows every entry as plain text instead of
   // guessing which column to diff against.
   const entries = ps.map(compareEntryList);
   ps.forEach((p, idx) => {
@@ -592,7 +592,13 @@ export function renderCompareView() {
         textBox.appendChild(block);
       }
     } else {
-      textBox.textContent = p.text;
+      // Every entry: "keep" deletes the other columns, so none of their texts stays unseen.
+      for (const entry of entries[idx]) {
+        const block = document.createElement("div");
+        block.className = "compare-entry";
+        block.textContent = entry;
+        textBox.appendChild(block);
+      }
     }
     col.appendChild(textBox);
     if (dupGroup) {

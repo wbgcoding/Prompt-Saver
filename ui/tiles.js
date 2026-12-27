@@ -255,9 +255,9 @@ export function primeRotateState(p) {
 export const imgCache = new Map(); // id -> data URL; insertion order = least recently used first
 export const imgCacheRev = new Map(); // id -> the image_rev the cached data URL belongs to
 export const imgPending = new Set(); // ids with a prompt_image call already in flight
-// Several screens' worth of image tiles: enough that scrolling the library or hopping between
-// views never refetches, low enough that the cache stays a few tens of MB even with
-// full-size screenshots.
+// Pictures kept beyond those of the view on screen, which are never dropped: several screens'
+// worth, enough that scrolling the library or hopping between views rarely refetches, low enough
+// that the cache stays a few tens of MB even with full-size screenshots.
 export const IMG_CACHE_MAX = 80;
 
 // True for both shapes a prompt arrives in: the slim one from get_state and the
@@ -315,10 +315,12 @@ export function imageOf(p) {
         // would be asked for again on every render.
         imgCache.set(id, data || "");
         imgCacheRev.set(id, rev);
-        while (imgCache.size > IMG_CACHE_MAX) {
-          const oldest = imgCache.keys().next().value;
-          imgCache.delete(oldest);
-          imgCacheRev.delete(oldest);
+        // Dropping a picture the view draws would ask for it again on every redraw.
+        const onScreen = new Set(activeView()?.members);
+        const spare = [...imgCache.keys()].filter((k) => !onScreen.has(k));
+        for (const old of spare.slice(0, Math.max(0, spare.length - IMG_CACHE_MAX))) {
+          imgCache.delete(old);
+          imgCacheRev.delete(old);
         }
         if (data) scheduleImagePaint();
       })

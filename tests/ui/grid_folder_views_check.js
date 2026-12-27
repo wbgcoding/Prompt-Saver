@@ -4,6 +4,7 @@
 const { read, extractBlock, problems, check, pending, later, section, run } = require("./main_window_fixes_lib.js");
 const finished = require("../finish_guard.js")();
 const vm = require("vm");
+const { makeDoc } = require("./mini_dom.js");
 
 const plain = (src, marker) => extractBlock(src, marker).replace(/^export /, "");
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
@@ -208,6 +209,75 @@ section(() => {
     await stale;
     await new Promise((r) => setImmediate(r));
     check(sb.prompts[0].tags.join() === "arch", "an older state answer must not undo the archive tag: " + sb.prompts[0].tags);
+  });
+});
+
+// More pictures on the view than the cache limit: none of them is asked for twice.
+section(() => {
+  later(async () => {
+    const view = { members: Array.from({ length: 100 }, (_, i) => "p" + i) };
+    let calls = 0;
+    const sb = run(plain(read("tiles.js"), "export function imageOf("), {
+      imgCache: new Map(), imgCacheRev: new Map(), imgPending: new Set(), IMG_CACHE_MAX: 80,
+      activeView: () => view, scheduleImagePaint() {}, invoke: async (_, { id }) => { calls++; return "data:" + id; },
+    });
+    const draw = async (ids) => {
+      calls = 0;
+      ids.forEach((id) => sb.imageOf({ id, has_image: true }));
+      await new Promise((r) => setImmediate(r));
+      return calls;
+    };
+    await draw(view.members);
+    check((await draw(view.members)) === 0, `a redraw of 100 picture tiles must not ask again (${calls} calls)`);
+    await draw(Array.from({ length: 100 }, (_, i) => "other" + i));
+    check(sb.imgCache.size === 180, `pictures outside the view stay capped at 80 (cache holds ${sb.imgCache.size})`);
+    check((await draw(view.members)) === 0, "pictures of the view survive other ones being loaded");
+  });
+});
+
+// A group of three in the duplicate finder shows every text of every prompt.
+section(() => {
+  const doc = makeDoc();
+  const els = {};
+  const sb = run("var compareState = { prompts: [{ id: 'a', t: ['A', 'B'] }, { id: 'b', t: ['A'] }, { id: 'c', t: ['A', 'C'] }], dupGroup: null };\n"
+    + plain(read("management.js"), "export function renderCompareView("), {
+    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, flag: () => false, lastEdited: {},
+    compareEntryList: (p) => p.t, splitDiffSides: () => null, takeCompareSide() {}, closeCompareView() {},
+  });
+  sb.renderCompareView();
+  const shown = els["compare-body"].querySelectorAll(".compare-entry").map((e) => e.textContent).join();
+  check(shown === "A,B,A,A,C", "every entry of a group of three must be shown: " + shown);
+});
+
+// One opening of the duplicate finder counts as one use, however often it rescans.
+section(() => {
+  const src = read("management.js");
+  const doc = makeDoc();
+  const els = {};
+  let uses = 0;
+  const sb = run("var dupScanBusy = false, dupScanPending = false;\n" + plain(src, "export async function openDupes(") + "\n" + plain(src, "export async function scanDupes("), {
+    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, val: () => 90, rememberOpener() {},
+    errToast() {}, invoke: async () => [], recordToolUsage: () => { uses++; }, setTimeout,
+  });
+  later(async () => {
+    await sb.openDupes();
+    await sb.scanDupes();
+    await sb.scanDupes();
+    check(uses === 1, `one opening and two rescans must count one use, counted ${uses}`);
+  });
+});
+
+// A duplicated view whose grid size is refused is still shown: it exists and is active.
+section(() => {
+  const log = [];
+  const sb = run(plain(read("views.js"), "export async function duplicateView("), {
+    writeState: (write) => write(), assignSettings() {}, settings: { active_view: "new" }, t: (k) => k,
+    invoke: async (cmd) => { if (cmd === "set_view_grid") throw "locked"; return {}; },
+    errToast: () => log.push("error"), renderViews: () => log.push("tabs"), renderGrid: async () => log.push("grid"),
+  });
+  later(async () => {
+    await sb.duplicateView({ name: "v", color: "", cols: 2, rows: 2 });
+    check(log.join() === "error,tabs,grid", "a half-made copy must be drawn: " + log);
   });
 });
 
