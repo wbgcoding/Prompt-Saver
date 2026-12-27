@@ -94,7 +94,10 @@ pub(crate) fn sync_seed_owed(dir: &Path, prompts: &[Prompt], trash: &[Prompt], s
         let hash = sync_hash(&bytes);
         let Some(content) = sync_decode_text(bytes) else { return };
         let ours = parse_frontmatter(&content).is_some_and(|(fields, _)| md_is_ours(&fields));
-        if !ours || row.is_some_and(|row| sync_file_differs_from_row(row, &content, prompts)) {
+        // A file still as last agreed was edited nowhere, so a row that differs from it is this
+        // machine's own later edit.
+        let untouched = settings.sync_agreed.get(id).is_some_and(|&(file, _)| file == hash);
+        if !ours || (!untouched && row.is_some_and(|row| sync_file_differs_from_row(row, &content, prompts))) {
             return;
         }
         sync_known_note(&path);
@@ -116,6 +119,36 @@ pub(crate) fn sync_seed_owed(dir: &Path, prompts: &[Prompt], trash: &[Prompt], s
     any
 }
 
+// Turns the deletes made while the feature was off into owed delete markers, for the files the
+// folder still holds. Runs before the folder is read, or those files would be imported as new
+// prompts. A folder that is not there keeps the list for a later try.
+fn sync_owe_off_deletes(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
+    let ids = {
+        let s = db.lock().unwrap_or_else(|e| e.into_inner());
+        if s.prompts_locked || !sync_enabled(&s.settings) {
+            return;
+        }
+        s.settings.sync_off_deletes.clone()
+    };
+    // The folder is asked without the store lock: a network share can take long to answer.
+    if ids.is_empty() || !dir.is_dir() {
+        return;
+    }
+    let left: Vec<String> =
+        ids.into_iter().filter(|id| sync_safe_id(id) && dir.join(format!("{id}.md")).is_file()).collect();
+    let mut guard = db.lock().unwrap_or_else(|e| e.into_inner());
+    let store = &mut *guard;
+    // An id that is back in the library (an import brought it) is no delete any more.
+    let live: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
+    for id in left {
+        if !live.contains(id.as_str()) {
+            store.settings.sync_trash_marks.insert(id, 0);
+        }
+    }
+    store.settings.sync_off_deletes.clear();
+    host.save(store, false, true, false);
+}
+
 // Gives this run the first sightings of delete markers an earlier run kept, so the 30 days of a
 // marker are counted across restarts. A time in the future (a clock that was set back) counts as
 // now: a marker never lives shorter than it would have without the memory.
@@ -133,6 +166,7 @@ fn sync_seed_tomb_seen(dir: &Path, settings: &Settings) {
 // the folder once, so a save in the first seconds meets the folder's current text instead of the
 // state the library was closed with. True when a write is due.
 pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
+    sync_owe_off_deletes(db, dir, host);
     let (prompts, trash, settings) = {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
         (sync_slim_prompts(&s.prompts), sync_slim_prompts(&s.trash), s.settings.clone())

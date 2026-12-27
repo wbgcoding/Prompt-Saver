@@ -809,6 +809,7 @@ pub(crate) fn settings_after_reset(old: &Settings) -> Settings {
     // or forgets what was deleted or restored.
     fresh.sync_agreed.clone_from(&old.sync_agreed);
     fresh.sync_trash_marks.clone_from(&old.sync_trash_marks);
+    fresh.sync_off_deletes.clone_from(&old.sync_off_deletes);
     fresh.sync_tomb_seen.clone_from(&old.sync_tomb_seen);
     fresh.sync_restore_owed = old.sync_restore_owed;
     fresh
