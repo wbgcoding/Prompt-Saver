@@ -1045,6 +1045,7 @@ export default {
     searchPh: "İstem ara…",
     searchHistoryPh: "Kopyalama geçmişinde ara…",
     globalSearchBtn: "Tümünde ara",
+    globalSearchScope: "Arama kapsamı",
     gsRecentClearAll: "Tümünü temizle",
     globalSearchPh: "İstemlerde, kopyalama geçmişinde, ayarlarda ve yardımda ara…",
     globalSearchGroupPrompts: "İstemler",

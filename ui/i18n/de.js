@@ -1404,6 +1404,7 @@ export default {
     searchPh: "Prompts durchsuchen…",
     searchHistoryPh: "Kopierverlauf durchsuchen…",
     globalSearchBtn: "Alles durchsuchen",
+    globalSearchScope: "Suchen in",
     gsRecentClearAll: "Alle löschen",
     globalSearchPh: "Prompts, Kopierverlauf, Einstellungen, Hilfe durchsuchen…",
     globalSearchGroupPrompts: "Prompts",

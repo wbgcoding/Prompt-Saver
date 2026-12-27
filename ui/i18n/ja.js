@@ -1045,6 +1045,7 @@ export default {
     searchPh: "プロンプトを検索…",
     searchHistoryPh: "コピー履歴を検索…",
     globalSearchBtn: "すべてを検索",
+    globalSearchScope: "検索対象",
     gsRecentClearAll: "すべて消去",
     globalSearchPh: "プロンプト、コピー履歴、設定、ヘルプを検索…",
     globalSearchGroupPrompts: "プロンプト",

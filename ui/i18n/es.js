@@ -1045,6 +1045,7 @@ export default {
     searchPh: "Buscar prompts…",
     searchHistoryPh: "Buscar en el historial de copias…",
     globalSearchBtn: "Buscar en todo",
+    globalSearchScope: "Buscar en",
     gsRecentClearAll: "Borrar todo",
     globalSearchPh: "Buscar en prompts, historial de copias, ajustes y ayuda…",
     globalSearchGroupPrompts: "Prompts",

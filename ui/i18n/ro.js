@@ -1045,6 +1045,7 @@ export default {
     searchPh: "Caută prompturi…",
     searchHistoryPh: "Caută în istoricul copierilor…",
     globalSearchBtn: "Caută peste tot",
+    globalSearchScope: "Caută în",
     gsRecentClearAll: "Șterge tot",
     globalSearchPh: "Caută în prompturi, istoric copieri, setări și ajutor…",
     globalSearchGroupPrompts: "Prompturi",

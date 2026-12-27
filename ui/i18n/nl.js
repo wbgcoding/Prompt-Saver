@@ -1045,6 +1045,7 @@ export default {
     searchPh: "Prompts zoeken…",
     searchHistoryPh: "Kopieergeschiedenis doorzoeken…",
     globalSearchBtn: "Alles doorzoeken",
+    globalSearchScope: "Zoeken in",
     gsRecentClearAll: "Alles wissen",
     globalSearchPh: "Doorzoek prompts, kopieergeschiedenis, instellingen en hulp…",
     globalSearchGroupPrompts: "Prompts",

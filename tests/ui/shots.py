@@ -205,6 +205,15 @@ ACTS = {
     # Global search with two pinned searches (one with tags) over three recent terms.
     "gs_recent": "const core = await import('./core.js'); core.settings.state = { ...core.settings.state, recentSearches: JSON.stringify(['Invoice', 'Weekly report', 'Beta']), pinnedSearches: JSON.stringify([{ query: 'meeting notes', tags: ['work', 'weekly', 'team'], sort: '' }, { query: 'Budget', tags: [], sort: '' }]) };"
                  "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await sleep(400);",
+    # Global search with hits, over all kinds, inside one kind and with nothing in it.
+    "gs_hits": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await sleep(400);"
+               "const q = $('gs-input'); q.value = 'the'; q.dispatchEvent(new Event('input')); await sleep(400);",
+    "gs_scoped": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await sleep(400);"
+                 "const q = $('gs-input'); q.value = 'the'; q.dispatchEvent(new Event('input')); await sleep(400);"
+                 "document.querySelector('#gs-scopes [data-scope=settings]').click(); await sleep(300);",
+    "gs_none": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await sleep(400);"
+               "const q = $('gs-input'); q.value = 'theme'; q.dispatchEvent(new Event('input')); await sleep(400);"
+               "document.querySelector('#gs-scopes [data-scope=views]').click(); await sleep(300);",
     "tilemenu": TILE_MENU,
     "movefolder": TILE_MENU + "document.querySelector('#ctx [data-act=\"moveTo\"]').click(); await sleep(300);",
     "folderpick": TILE_MENU + "document.querySelector('#ctx [data-act=\"moveTo\"]').click(); await sleep(300);"

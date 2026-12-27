@@ -596,7 +596,8 @@ One search box for tiles, copy history, attachments, views, settings and this he
 
 1. Click the magnifier in the toolbar, or press Ctrl+K.
 2. Type at least two characters; hits appear in groups.
-3. Move with the arrow keys and press Enter, or click a hit.
+3. The chips under the field limit the search to one kind, for example only settings.
+4. Move with the arrow keys and press Enter, or click a hit.
 
 Enter does what fits the hit: it copies a tile or copy history entry, opens an attachment, switches to a view, opens and highlights a setting, or opens the help article. Each group shows a few hits and a "Show … more". With the box empty, recent searches are offered. ESC, a click outside, or the magnifier again closes it.
 
@@ -1471,7 +1472,8 @@ Ein Suchfeld für Kacheln, Kopierverlauf, Anhänge, Ansichten, Einstellungen und
 
 1. Auf die Lupe in der Werkzeugleiste klicken oder Strg+K drücken.
 2. Mindestens zwei Zeichen tippen; die Treffer erscheinen in Gruppen.
-3. Mit den Pfeiltasten wählen und Enter drücken, oder einen Treffer anklicken.
+3. Die Auswahl unter dem Feld beschränkt die Suche auf eine Art, zum Beispiel nur Einstellungen.
+4. Mit den Pfeiltasten wählen und Enter drücken, oder einen Treffer anklicken.
 
 Enter tut, was zum Treffer passt: Es kopiert eine Kachel oder einen Eintrag im Kopierverlauf, öffnet einen Anhang, wechselt in eine Ansicht, öffnet und markiert eine Einstellung oder öffnet den Hilfeartikel. Jede Gruppe zeigt einige Treffer und ein „… weitere anzeigen“. Ist das Feld leer, werden die letzten Suchen angeboten. ESC, ein Klick daneben oder die Lupe schließt es wieder.
 

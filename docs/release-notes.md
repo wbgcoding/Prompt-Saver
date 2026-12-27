@@ -15,6 +15,7 @@
 - **Quick voice settings**: a second right-click on the microphone button closes them again.
 - **Tidier windows**: the backup manager puts each button beside its text and shows long explanations as tooltips, and tooltips that only repeated a label are gone.
 - **Copy history**: the sort field now stands at the end of the filter row, so the list starts one line higher.
+- **Search everything**: chips under the field limit the search to one kind, for example only settings.
 
 ### Fixed
 

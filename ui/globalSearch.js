@@ -28,6 +28,9 @@ export let gsQuery = "";
 export let gsActive = -1; // index into gsFlatRows, the flat list a rendered pass produced
 export let gsExpanded = new Set(); // group keys currently past their "show more"
 let gsRowSeq = 0; // unique ids for the result rows
+let gsScope = "all"; // "all" or a GS_GROUPS key, chosen by the chips under the field
+// Only these scopes list prompts, so only they wait for the search index.
+const gsAsksPrompts = () => ["all", "prompts", "history"].includes(gsScope);
 export let gsFlatRows = []; // [{ el, run }], in on-screen order, across every group
 export let gsHistoryLog = []; // recent_copies, refetched each time the overlay opens
 
@@ -109,7 +112,7 @@ function gsPromptRequest(q) {
     req.byId = new Map(prompts.map((p) => [p.id, p]));
     req.secret = prompts.filter((p) => p.secret);
     req.done = true;
-    if (gsOpen && sameQuery(gsQuery.trim(), req.q)) gsRender(req.keep);
+    if (gsOpen && gsAsksPrompts() && sameQuery(gsQuery.trim(), req.q)) gsRender(req.keep);
   });
   return req;
 }
@@ -439,7 +442,7 @@ const gsHitId = (group, hit) => `${group.key}:${hit.id ?? hit.label}`;
 export function gsRender(keep = null) {
   const keepId = keep === true ? gsFlatRows[gsActive]?.id : keep;
   const q = gsQuery.trim();
-  if (q.length >= 2) {
+  if (q.length >= 2 && gsAsksPrompts()) {
     // The rows of the previous query stay until the answer for this one is in.
     const req = gsPromptRequest(q);
     req.keep = keepId;
@@ -475,13 +478,15 @@ export function gsRender(keep = null) {
     gsSetActive(gsFlatRows.length ? 0 : -1);
     return;
   }
-  const limit = val("searchListMax");
+  // One chosen kind has the list to itself: five times the rows and no heading, the chip names it.
+  const scoped = gsScope !== "all";
+  const limit = val("searchListMax") * (scoped ? 5 : 1);
   let any = false;
-  for (const group of GS_GROUPS) {
+  for (const group of scoped ? GS_GROUPS.filter((g) => g.key === gsScope) : GS_GROUPS) {
     const hits = group.hits(q);
     if (!hits.length) continue;
     any = true;
-    box.appendChild(gsGroupHead(group.headerKey, group.key));
+    if (!scoped) box.appendChild(gsGroupHead(group.headerKey, group.key));
     const expanded = gsExpanded.has(group.key);
     const unloaded = group.unloaded ? group.unloaded(q) : 0;
     const shown = expanded ? hits : hits.slice(0, limit);
@@ -509,10 +514,61 @@ export function gsRender(keep = null) {
   }
   empty.classList.toggle("hidden", any);
   if (!any) empty.textContent = t("globalSearchNoResults");
+  if (!any && scoped) {
+    const run = () => { gsSetScope("all"); $("gs-input").focus(); };
+    const row = gsRow(t("globalSearchBtn"), "", "", run);
+    row.classList.add("gs-more-row");
+    box.appendChild(row);
+    gsFlatRows.push({ el: row, run, id: "all:back" });
+  }
   const at = keepId ? gsFlatRows.findIndex((r) => r.id === keepId) : -1;
   gsSetActive(at >= 0 ? at : gsFlatRows.length ? 0 : -1);
   gsRefreshImageHits();
 }
+function gsShowScope() {
+  for (const chip of $("gs-scopes").children) {
+    const on = chip.dataset.scope === gsScope;
+    chip.classList.toggle("active", on);
+    chip.setAttribute("aria-checked", on ? "true" : "false");
+    chip.tabIndex = on ? 0 : -1;
+  }
+}
+
+function gsSetScope(key) {
+  gsScope = key;
+  gsShowScope();
+  gsExpanded = new Set();
+  $("gs-results").scrollTop = 0;
+  gsRender();
+}
+
+function gsBuildScopes() {
+  const row = $("gs-scopes");
+  for (const [key, label] of [["all", "filterAll"], ...GS_GROUPS.map((g) => [g.key, g.headerKey])]) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "lib-type";
+    chip.setAttribute("role", "radio");
+    chip.dataset.scope = key;
+    chip.dataset.i18n = label;
+    chip.textContent = t(label);
+    chip.addEventListener("click", () => { gsSetScope(key); $("gs-input").focus(); });
+    row.appendChild(chip);
+  }
+  // Left and Right move the choice and the focus along the row.
+  row.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const chips = [...row.children];
+    const at = chips.findIndex((c) => c.dataset.scope === gsScope);
+    const next = chips[(at + (e.key === "ArrowRight" ? 1 : chips.length - 1)) % chips.length];
+    gsSetScope(next.dataset.scope);
+    next.focus();
+  });
+  gsShowScope();
+}
+
 // True from a keystroke until its render ran, so Enter can render first instead of
 // acting on the rows of the previous query.
 let gsRenderPending = false;
@@ -527,6 +583,8 @@ export async function openGlobalSearch() {
   gsOpener = document.activeElement;
   gsQuery = "";
   gsExpanded = new Set();
+  gsScope = "all";
+  gsShowScope();
   gsResetImageHits();
   gsPromptReq = null;
   $("gs-input").value = "";
@@ -560,6 +618,7 @@ export function toggleGlobalSearch() {
 
 export function bindGlobalSearch() {
   const gsEl = $("global-search");
+  gsBuildScopes();
   $("global-search-btn").addEventListener("click", toggleGlobalSearch);
   $("gs-close").addEventListener("click", closeGlobalSearch);
   gsEl.addEventListener("pointerdown", (e) => { if (e.target === gsEl) closeGlobalSearch(); });
@@ -575,7 +634,7 @@ export function bindGlobalSearch() {
       const go = () => { const row = gsFlatRows[gsActive]; if (row) row.run(); };
       const req = gsPromptReq;
       // The answer for the typed query is still on its way: act on its rows, not the old ones.
-      if (gsQuery.trim().length >= 2 && req && !req.done) req.promise.then(() => { if (gsOpen && gsPromptReq === req) go(); });
+      if (gsQuery.trim().length >= 2 && gsAsksPrompts() && req && !req.done) req.promise.then(() => { if (gsOpen && gsPromptReq === req) go(); });
       else go();
     }
   });

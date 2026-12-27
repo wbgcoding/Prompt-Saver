@@ -1045,6 +1045,7 @@ export default {
     searchPh: "搜索提示词…",
     searchHistoryPh: "搜索复制历史…",
     globalSearchBtn: "搜索全部",
+    globalSearchScope: "搜索范围",
     gsRecentClearAll: "清除全部",
     globalSearchPh: "搜索提示词、复制历史、设置和帮助…",
     globalSearchGroupPrompts: "提示词",

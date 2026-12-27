@@ -1045,6 +1045,7 @@ export default {
     searchPh: "Cerca prompt…",
     searchHistoryPh: "Cerca nella cronologia copie…",
     globalSearchBtn: "Cerca ovunque",
+    globalSearchScope: "Cerca in",
     gsRecentClearAll: "Cancella tutto",
     globalSearchPh: "Cerca tra prompt, cronologia copie, impostazioni e guida…",
     globalSearchGroupPrompts: "Prompt",
