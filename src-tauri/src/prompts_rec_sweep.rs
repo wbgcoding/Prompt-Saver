@@ -62,7 +62,8 @@ pub(crate) fn sweep_stale_recordings(
     // A read-only instance judges "unreferenced" against a store that may be stale and must not
     // delete files in the folder another machine owns.
     let staging = data_dir(app).join("recordings");
-    if data_dir_write_blocked_quiet() || plan.held_back || plan.saves_into(&staging) {
+    // After a jump of the clock no file's age can be trusted.
+    if data_dir_write_blocked_quiet() || plan.held_back || age_purges_paused() || plan.saves_into(&staging) {
         return (0, 0);
     }
     sweep_stale_recordings_sparing(&staging, &plan.referenced, &[], broken_grace, plan.retention, || plan.snapshot_refs(&data_dir(app)))
@@ -301,7 +302,8 @@ impl RecordingSweepPlan {
     // The recording folder inside `dir` and the discard trash, in one total. `protected` is what a
     // running app is using right now (empty for a run with no app).
     pub(crate) fn run(&self, dir: &Path, protected: &[PathBuf]) -> (u32, u64) {
-        if self.held_back {
+        // Everything here goes by age, so not after a jump of the clock. "Clean up now" still does it.
+        if self.held_back || age_purges_paused() {
             return (0, 0);
         }
         let staging = dir.join("recordings");
@@ -310,9 +312,7 @@ impl RecordingSweepPlan {
         } else {
             sweep_stale_recordings_sparing(&staging, &self.referenced, protected, recording_broken_grace(), self.retention, || self.snapshot_refs(dir))
         };
-        // By age alone, so not after a jump of the clock. "Clean up now" still does it.
-        let discard = self.discard.as_ref().filter(|_| !age_purges_paused());
-        let (c, b) = discard.map_or((0, 0), DiscardSweep::run);
+        let (c, b) = self.discard.as_ref().map_or((0, 0), DiscardSweep::run);
         count += c;
         bytes += b;
         (count, bytes)

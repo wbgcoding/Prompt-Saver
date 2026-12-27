@@ -525,5 +525,6 @@ fn the_scheduled_discard_cleanup_stands_still_after_a_clock_jump() {
     let src = include_str!("../prompts_rec_sweep.rs").replace("\r\n", "\n");
     let rest = &src[src.find("pub(crate) fn run(&self, dir: &Path").expect("the combined sweep")..];
     let body = &rest[..rest.find("\n    }\n").unwrap()];
-    assert!(body.contains("self.discard.as_ref().filter(|_| !age_purges_paused())"));
+    assert!(body.contains("self.held_back || age_purges_paused()"));
+    assert!(include_str!("../prompts_rec_sweep.rs").contains("plan.held_back || age_purges_paused()"));
 }
