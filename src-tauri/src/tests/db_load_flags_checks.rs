@@ -114,6 +114,21 @@ fn the_uninstaller_removes_the_downloaded_ffmpeg_before_the_folder() {
 }
 
 #[test]
+fn the_installer_deletes_media_tools_only_beside_their_license_file() {
+    let nsi = include_str!("../../installer.nsi");
+    for dir in ["$INSTDIR", "$ToolsKeptIn"] {
+        let proof = format!("${{FileExists}} \"{dir}\\ffmpeg-LICENSE\"");
+        let block = nsi.split_once(&proof).unwrap_or_else(|| panic!("{dir}: no license check")).1;
+        let block = block.split("${EndIf}").next().unwrap();
+        for exe in ["ffmpeg.exe", "ffprobe.exe"] {
+            let delete = format!("Delete \"{dir}\\{exe}\"");
+            assert_eq!(nsi.matches(&delete).count(), 1, "{delete}");
+            assert!(block.contains(&delete), "{delete} runs without the license file beside it");
+        }
+    }
+}
+
+#[test]
 fn every_crate_version_is_pinned_exactly() {
     let toml = include_str!("../../Cargo.toml");
     let mut in_deps = false;

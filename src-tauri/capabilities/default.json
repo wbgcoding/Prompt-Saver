@@ -398,6 +398,8 @@
     "allow-save-recording-parts",
     "allow-discard-recording-parts",
     "allow-set-pending-recording",
+    "allow-set-editor-recording",
+    "allow-release-recording-take",
     "allow-copy-recording-to-clipboard",
     "allow-clip-export-path",
     "allow-copy-file-to-clipboard",

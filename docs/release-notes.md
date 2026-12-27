@@ -28,6 +28,16 @@
 
 ### Fixed
 
+- **Backups page**: the clean-up table is measured again each time you open it, so it no longer shows old numbers or "nothing to clean" until the next start.
+- **Backup settings**: when a change cannot be saved, the field shows the stored value again instead of the new one.
+- **Uninstall**: your own ffmpeg.exe or ffprobe.exe in the install folder is left alone.
+- **Folder sync**: a file of your own whose name ends in ".deleted" is no longer removed from the sync folder after 30 days.
+- **Voice models folder**: opening the model list no longer deletes unfinished downloads of other programs when the folder is one you also use for other things.
+- **Demo mode**: the data folder can no longer be changed while the demo runs, which could leave your own library hidden. Leaving the demo also brings it back if that has already happened.
+- **"Delete all data"** now also removes old copies of the library that a restore or an earlier problem had left in the data folder, and the usage counters.
+- **A wrong date** on the PC no longer empties the trash: when a start lies more than 30 days after the one before, nothing is removed by age that time, neither from the trash nor from the copy history or the daily counts, and discarded recordings and saved editing steps stay too.
+- **Taking over the installed library** now brings its attachments and recordings along, and its shortcuts, tray menu and floating buttons work right away.
+- **Finished recordings stay**: a take that is still on its way to another drive, or still waiting for your decision, is no longer lost when you quit or sign out and shows up in the recordings folder at the next start. The same holds after a crash or a power cut while the result window is open, and for a recording attached in an editor you had not saved; a discarded one stays discarded. The automatic cleanup no longer removes a recording that a backup still refers to or that is open in the editor.
 - **Unreadable prompts**: if some prompts cannot be read, a banner now says so and leads to the backups, saving and exporting name that reason, and a failed settings write is tried again instead of being lost.
 - **Restoring a backup from another Windows account or installation** is now refused with a clear message instead of leaving an empty library; a backup that can be read in part restores the rest and says before how many entries would be missing.
 - **Help and tooltips**: the texts on backups, the introduction, the Markdown preview, the statistics, the shortcut display and the copy history now say what really happens, and the expert menu names the switch for the library button in the top bar.

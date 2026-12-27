@@ -1674,6 +1674,7 @@ export default {
     errDataMoveRecording: "Oprește înregistrarea înainte de a muta folderul de date.",
     errDataMoveBusy: "Folderul de date este deja în curs de mutare.",
     errDataMoveJobs: "Încă rulează sarcini în fundal. Mută folderul de date când s-au terminat.",
+    errDataMoveDemo: "Închide demonstrația înainte de a schimba folderul de date.",
     errToolStart: "Instrumentul video nu a putut fi pornit",
     errFfmpegTimeout: "ffmpeg nu a răspuns la timp. Fișierul se află pe o unitate lentă sau deconectată?",
     errMicMux: "Pista microfonului nu a putut fi adăugată",

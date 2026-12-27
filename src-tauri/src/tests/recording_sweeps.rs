@@ -485,3 +485,46 @@ fn the_staging_folder_chosen_as_save_folder_is_not_swept() {
     assert!(saved.exists());
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A snapshot holds the database only, so the recording it names has to stay on disk.
+#[test]
+fn the_recording_sweep_spares_what_a_kept_backup_names() {
+    let data = scratch_dir("fmt2", "sweep-backup");
+    Connection::open(data.join("data.db"))
+        .unwrap()
+        .execute_batch("CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL);")
+        .unwrap();
+    let root = data.join("backups");
+    let staging = data.join("recordings");
+    fs::create_dir_all(&staging).unwrap();
+    let take = staging.join("rec-kept.mp4");
+    let mic = staging.join("rec-kept.mic.wav");
+    let loose = staging.join("rec-loose.mp4");
+    let old = SystemTime::now() - STALE_TEMP_FILE_AGE - Duration::from_secs(60);
+    for f in [&take, &mic, &loose] {
+        fs::write(f, b"x").unwrap();
+        fs::File::options().write(true).open(f).unwrap().set_modified(old).unwrap();
+    }
+    let p = Prompt { id: "p".into(), file_path: take.to_string_lossy().to_string(), ..Default::default() };
+    Connection::open(data.join("data.db"))
+        .unwrap()
+        .execute("INSERT INTO prompts VALUES (?1, 0, ?2)", rusqlite::params![p.id, serde_json::to_string(&p).unwrap()])
+        .unwrap();
+    let pending = backup_snapshot(&data, &root).unwrap();
+    backup_pack(pending, &root, 5, None, true).unwrap();
+    let mut store = super::data_lock_common::blank_store();
+    store.settings.ui_texts.insert("backupDir".into(), root.to_string_lossy().to_string());
+    RecordingSweepPlan::of(&store).run(&data, &[]);
+    assert!(!loose.exists(), "a take nothing names is still swept");
+    assert!(take.exists() && mic.exists(), "the backup names the take, and its microphone track goes with it");
+    let _ = fs::remove_dir_all(&data);
+}
+
+#[test]
+fn the_scheduled_discard_cleanup_stands_still_after_a_clock_jump() {
+    let src = include_str!("../prompts_rec_sweep.rs").replace("\r\n", "\n");
+    let rest = &src[src.find("pub(crate) fn run(&self, dir: &Path").expect("the combined sweep")..];
+    let body = &rest[..rest.find("\n    }\n").unwrap()];
+    assert!(body.contains("self.held_back || age_purges_paused()"));
+    assert!(include_str!("../prompts_rec_sweep.rs").contains("plan.held_back || age_purges_paused()"));
+}

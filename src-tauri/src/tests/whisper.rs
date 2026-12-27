@@ -738,10 +738,13 @@ fn the_sweep_removes_only_partial_downloads() {
     let m = whisper_model(WHISPER_BASE).unwrap();
     fs::write(dir.join(m.asset.file), b"a").unwrap();
     fs::write(dir.join(format!("{}.part", m.asset.file)), b"b").unwrap();
-    fs::write(dir.join("other.bin.part"), b"c").unwrap();
+    fs::write(dir.join(format!("{}.moving", WHISPER_VAD.file)), b"c").unwrap();
+    // Another program's files in a shared folder.
+    fs::write(dir.join("film.mkv.part"), b"f").unwrap();
+    fs::write(dir.join("notes.moving"), b"n").unwrap();
     fs::write(dir.join(WHISPER_VAD.file), b"v").unwrap();
     assert_eq!(sweep_partial_downloads(&dir), 2);
-    let mut left = vec![m.asset.file.to_string(), WHISPER_VAD.file.to_string()];
+    let mut left = vec![m.asset.file.to_string(), WHISPER_VAD.file.to_string(), "film.mkv.part".to_string(), "notes.moving".to_string()];
     left.sort();
     assert_eq!(parts_in(&dir), left);
     assert_eq!(sweep_partial_downloads(&dir), 0);

@@ -432,11 +432,14 @@ Function PageLeaveReinstall
 FunctionEnd
 
 ; Deletes the ffmpeg files the old uninstaller kept in $ToolsKeptIn, its own leftover
-; uninstall.exe, and the folder once empty.
+; uninstall.exe, and the folder once empty. The license file beside them shows that the
+; tools came from this app; without it they are the user's own.
 Function RemoveKeptTools
-  Delete "$ToolsKeptIn\ffmpeg.exe"
-  Delete "$ToolsKeptIn\ffmpeg-LICENSE"
-  Delete "$ToolsKeptIn\ffprobe.exe"
+  ${If} ${FileExists} "$ToolsKeptIn\ffmpeg-LICENSE"
+    Delete "$ToolsKeptIn\ffmpeg.exe"
+    Delete "$ToolsKeptIn\ffprobe.exe"
+    Delete "$ToolsKeptIn\ffmpeg-LICENSE"
+  ${EndIf}
   ; The old uninstaller ran in place (_?=) and cannot delete itself; its app is gone.
   Delete "$ToolsKeptIn\uninstall.exe"
   RMDir "$ToolsKeptIn"
@@ -1295,11 +1298,13 @@ Section Uninstall
   ; Delete uninstaller
   Delete "$INSTDIR\uninstall.exe"
 
-  ; An older release may have kept media tools beside the app.
+  ; An older release may have kept media tools beside the app. Its license file beside them
+  ; shows they are not the user's own.
   ${If} $KeepTools <> 1
+  ${AndIf} ${FileExists} "$INSTDIR\ffmpeg-LICENSE"
     Delete "$INSTDIR\ffmpeg.exe"
-    Delete "$INSTDIR\ffmpeg-LICENSE"
     Delete "$INSTDIR\ffprobe.exe"
+    Delete "$INSTDIR\ffmpeg-LICENSE"
   ${EndIf}
   RMDir "$INSTDIR"
 

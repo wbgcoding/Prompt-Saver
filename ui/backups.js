@@ -44,23 +44,26 @@ export function parseStamp(name) {
   const dt = new Date(`${d}T${(tm || "00-00-00").split("-").slice(0, 3).join(":")}`);
   return isNaN(dt.getTime()) ? null : dt;
 }
-// Written optimistically; a refused write (read-only data folder) puts the stored value back,
-// so the dialog never shows a setting the backend does not use.
+// Written optimistically; a refused write (read-only data folder) puts the stored value back
+// and answers false, so the control can show it again.
 export async function saveBackupSetting(kind, key, value) {
   const flag = kind === "flag";
   const field = flag ? "ui_flags" : "ui_values";
   const had = Object.prototype.hasOwnProperty.call(settings[field] || {}, key);
   const previous = (settings[field] || {})[key];
   settings[field] = { ...(settings[field] || {}), [key]: value };
+  let saved = true;
   try {
     await (flag ? invoke("set_ui_flag", { key, enabled: value }) : invoke("set_ui_value", { key, value }));
   } catch (e) {
+    saved = false;
     const back = { ...settings[field] };
     if (had) back[key] = previous; else delete back[key];
     settings[field] = back;
     errToast(e);
   }
   if (flag) applyFlags(); else applyValues();
+  return saved;
 }
 // Backups are a page of the settings dialog (reached from the main page, left with the back
 // arrow): the page carries settings, diagnostics and a restore list and needs the room.
@@ -80,7 +83,7 @@ export function openBackups() {
   // The promise lets a caller (settings search) wait until every section is drawn.
   return Promise.all([
     renderStoragePanel($("storage-panel")),
-    renderRetentionPanel($("retention-panel")),
+    remeasuredRetentionPanel($("retention-panel")),
     backups,
   ]);
 }
@@ -293,7 +296,10 @@ function retentionControl(row, hintId, onValue, rerender) {
   sel.addEventListener("change", async () => {
     const v = Number(sel.value);
     onValue(v);
-    await save(v);
+    if (!(await save(v)) && sel.value === String(v)) {
+      sel.value = String(val(row.settingKey));
+      onValue(val(row.settingKey));
+    }
     syncRowReset(row.settingKind, row.settingKey);
   });
   attachSelectPicker(sel);
@@ -305,16 +311,30 @@ function retentionControl(row, hintId, onValue, rerender) {
   return wrap;
 }
 
-export async function renderRetentionPanel(root, force) {
+export async function renderRetentionPanel(root, force, data) {
   const refocus = holdFocus(root);
-  await drawRetentionPanel(root, force);
+  await drawRetentionPanel(root, force, data);
   refocus();
 }
 
-async function drawRetentionPanel(root, force) {
+const measuredText = (data) => t("storageMeasured").replace("{when}", () => new Date(data.measured_at * 1000).toLocaleString(LANG));
+
+// The cached figures show at once. A fresh measurement follows, and the table is drawn again only
+// when they moved, so an open list or a typed value is not thrown away for nothing.
+async function remeasuredRetentionPanel(root) {
+  await renderRetentionPanel(root);
   let data;
-  try { data = await invoke("retention_overview", { force: !!force }); }
+  try { data = await invoke("retention_overview", { force: true }); }
   catch (e) { errToast(e); return; }
+  if (JSON.stringify(data.items) !== root.dataset.figures) return renderRetentionPanel(root, false, data);
+  const measured = root.querySelector(".storage-measured");
+  if (measured) measured.textContent = measuredText(data);
+}
+
+async function drawRetentionPanel(root, force, data) {
+  try { data ||= await invoke("retention_overview", { force: !!force }); }
+  catch (e) { errToast(e); return; }
+  root.dataset.figures = JSON.stringify(data.items);
   const byKey = Object.fromEntries(data.items.map((i) => [i.key, i]));
   root.innerHTML = "";
   const panel = document.createElement("div");
@@ -329,7 +349,7 @@ async function drawRetentionPanel(root, force) {
   introText.textContent = t("retentionIntro");
   const measuredEl = document.createElement("span");
   measuredEl.className = "storage-measured";
-  measuredEl.textContent = t("storageMeasured").replace("{when}", () => new Date(data.measured_at * 1000).toLocaleString(LANG));
+  measuredEl.textContent = measuredText(data);
   intro.append(introText, measuredEl);
 
   const table = document.createElement("div");

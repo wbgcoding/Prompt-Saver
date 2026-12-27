@@ -40,7 +40,8 @@ pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std:
         if entry.file_type()?.is_dir() {
             copy_dir_all(&entry.path(), &target)?;
         } else if !target.exists() {
-            fs::copy(entry.path(), &target)?;
+            // Whole or not at all: a cut-off copy would read as other content and stop every retry.
+            copy_file_atomic(&entry.path(), &target)?;
         } else if !(target.is_file() && same_content(&entry.path(), &target)?) {
             let message = format!("{} is already there with other content", target.display());
             return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, message));
@@ -199,6 +200,39 @@ pub(crate) fn data_dir_cleanup_allowed(dir: &Path, last_old: Option<&Path>, live
 // attachments (files/) and raw recordings not saved elsewhere yet (recordings/).
 const MEDIA_SUBDIRS: [&str; 2] = ["files", "recordings"];
 
+// Attachments and recordings of `current` into `new`, for a folder move and for adopting another
+// library. In place before the store goes live, so a failure leaves the store in use as it was.
+pub(crate) fn copy_media_subdirs(current: &Path, new: &Path) -> Result<(), String> {
+    for sub in MEDIA_SUBDIRS {
+        let from = current.join(sub);
+        if !from.is_dir() {
+            continue;
+        }
+        // Copying a directory into its own descendant would recurse forever, and a later
+        // cleanup of the old folder would delete the new one along with it.
+        if path_is_inside_dir(new, &from) {
+            return Err(format!("the new folder lies inside {sub}/, which has to be copied"));
+        }
+        copy_dir_all(&from, &new.join(sub)).map_err(|e| format!("copy {sub}/: {e}"))?;
+    }
+    Ok(())
+}
+
+// Points what the live store names below `old` at the same files in `new`, and saves it.
+pub(crate) fn rebase_live_store_media(app: &AppHandle, store: &mut Store, old: &Path, new: &Path) -> Result<(), String> {
+    if store.prompts_locked {
+        return Err("the stored prompts are unreadable and cannot be rewritten".to_string());
+    }
+    let changed = rebase_store_media(&mut store.prompts, &mut store.trash, &mut store.settings, old, new);
+    if (changed.prompts && !save_prompts(app, store))
+        || (changed.trash && !save_trash(app, store))
+        || (changed.settings && !save_settings(app, &store.settings))
+    {
+        return Err("the updated paths could not be saved".to_string());
+    }
+    Ok(())
+}
+
 // A path split into its components for comparison: either separator, no empty or "." parts, and
 // a leading verbatim marker dropped. Case is kept; callers compare it folded, like Windows does.
 pub(crate) fn split_path_parts(p: &str) -> Vec<String> {
@@ -356,18 +390,7 @@ pub(crate) fn move_store_dir(
         // by absolute path and the cleanup deletes the old copies. Copying them before the store
         // also means a failure leaves no data.db behind that a retry would take for a library
         // to adopt.
-        for sub in MEDIA_SUBDIRS {
-            let from = current.join(sub);
-            if !from.is_dir() {
-                continue;
-            }
-            // Copying a directory into its own descendant would recurse forever, and the
-            // cleanup would delete the new folder along with it.
-            if path_is_inside_dir(new, &from) {
-                return Err(format!("the new folder lies inside {sub}/, which has to be copied"));
-            }
-            copy_dir_all(&from, &new.join(sub)).map_err(|e| format!("copy {sub}/: {e}"))?;
-        }
+        copy_media_subdirs(current, new)?;
         // Bring the local backup history along, or the Backup panel shows no snapshots at the new
         // location while the old backups/ folder is offered for deletion. A copy that fails does not
         // stop the move, but then the old folder keeps the only copy and is not offered. Another file
@@ -429,6 +452,7 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
     if trimmed.is_empty() {
         return Err("empty path".to_string());
     }
+    refuse_during_demo(&default_data_dir(&app))?;
     // One move at a time: a second pick while the first still copies would race it on the same files.
     // Claimed before the capture check: a take that starts now announces itself first and looks for
     // this claim second, so one of the two sides always sees the other.
@@ -523,20 +547,7 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
     let mut rebind = || lock(&state).forget_written_rows();
     // After the pointer write data_dir() answers with the new folder, so these saves land there.
     let mut rebase = || -> Result<(), String> {
-        {
-            let mut guard = lock(&state);
-            let store = &mut *guard;
-            if store.prompts_locked {
-                return Err("the stored prompts are unreadable and cannot be rewritten".to_string());
-            }
-            let changed = rebase_store_media(&mut store.prompts, &mut store.trash, &mut store.settings, &current, &new);
-            if (changed.prompts && !save_prompts(app, store))
-                || (changed.trash && !save_trash(app, store))
-                || (changed.settings && !save_settings(app, &store.settings))
-            {
-                return Err("the updated paths could not be saved".to_string());
-            }
-        }
+        rebase_live_store_media(app, &mut lock(&state), &current, &new)?;
         // Saved editor work names its source file too. Losing it only costs the saved edits, so a
         // failure here does not keep the old folder.
         if let Some(c) = db_conn(app) {
@@ -553,6 +564,8 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
         // really in the new folder. Saves stay refused while it is read, as for a takeover reload.
         swap_in_fresh_store(&state, || load_store(app));
         crate::search_index::warm_up_in_background(app);
+        crate::apply_capture_tools_state(app);
+        crate::store::refresh_after_store_swap(app);
     }
     // Re-run the lock decision for the folder just entered, like a fresh load_store(), so a
     // move into or out of a folder someone else holds takes effect at once.
@@ -560,9 +573,36 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
     Ok(old)
 }
 
+// Copies and leftovers the app makes of its store files: locked and pre-restore copies, files it
+// set aside, staging files of a restore, takeover or move, and atomic-write temps. One list for
+// the folder clean-up and the data wipe; a name it does not match may be the user's.
+pub(crate) fn is_store_side_file(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if lower == "data.db.locked.bak" || lower.strip_prefix("data.db.locked.").and_then(|r| r.strip_suffix(".bak")).is_some_and(digits) {
+        return true;
+    }
+    if lower == "data.db.adopting" || lower == "data.db.adopting-journal" {
+        return true;
+    }
+    // A staged restore: the fixed name of older builds or the one with an id, and its companions.
+    if let Some(rest) = lower.strip_prefix(crate::backups::STAGED_RESTORE_PREFIX) {
+        let rest = ["-wal", "-shm", "-journal"].iter().find_map(|s| rest.strip_suffix(s)).unwrap_or(rest);
+        return rest.is_empty()
+            || rest.strip_prefix("-p").and_then(|id| id.split_once('_')).is_some_and(|(a, b)| digits(a) && digits(b));
+    }
+    STORE_FILES.iter().any(|store| {
+        let Some(rest) = lower.strip_prefix(store) else { return false };
+        rest == ".tmp"
+            || rest == ".copying"
+            || (rest.starts_with(".tmp-") && is_atomic_temp_name(name))
+            || (*store != "data.db" && [".pre-restore-", ".unreadable-"].iter().any(|p| rest.strip_prefix(p).is_some_and(digits)))
+    })
+}
+
 // Whether a file name is something the app itself wrote into its data folder: the store
-// files, their atomic-write leftovers, the locked-database copies, the export journal, the
-// folder lock, the redirect pointer and vault backups. Anything else is the user's.
+// files and their side files, the export journal, the folder lock, an owed repack, the redirect
+// pointer and vault backups. Anything else is the user's.
 pub(crate) fn is_app_data_file(name: &str, keep_pointer: bool) -> bool {
     let lower = name.to_lowercase();
     if lower == "datapath" {
@@ -571,19 +611,11 @@ pub(crate) fn is_app_data_file(name: &str, keep_pointer: bool) -> bool {
     if lower.ends_with(".psb") {
         return true;
     }
-    let known = ["data.db", "data.db-wal", "data.db-shm", "prompts.json", "settings.json", "export-staging.txt", DATA_DIR_LOCK_FILE];
-    if known.iter().any(|k| lower == *k) || crate::store::is_takeover_marker_name(&lower) {
-        return true;
-    }
-    if lower == "data.db.locked.bak" || (lower.starts_with("data.db.locked.") && lower.ends_with(".bak")) {
-        return true;
-    }
-    for k in ["data.db", "prompts.json", "settings.json"] {
-        if lower == format!("{k}.tmp") || (is_atomic_temp_name(name) && lower.starts_with(&format!("{k}.tmp-"))) {
-            return true;
-        }
-    }
-    false
+    let known = [
+        "data.db", "data.db-wal", "data.db-shm", "prompts.json", "settings.json", "export-staging.txt", DATA_DIR_LOCK_FILE,
+        crate::data_cmds::SCRUB_PENDING_FILE,
+    ];
+    known.iter().any(|k| lower == *k) || crate::store::is_takeover_marker_name(&lower) || is_store_side_file(name)
 }
 
 // Removes what the app created inside a data folder and nothing else: the store files and

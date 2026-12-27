@@ -63,13 +63,6 @@ pub(crate) fn keep_locked_backup(dir: &Path, now: u64, conn: Option<&Connection>
     prune_locked_backups(dir, now);
 }
 
-// Removes every locked copy: the data wipe only.
-pub(crate) fn remove_locked_backup(dir: &Path) {
-    for (_, path) in locked_backups(dir) {
-        log_err("store_load remove file path", fs::remove_file(path));
-    }
-}
-
 // The write a load defers until the data-folder lock is resolved (see load_store_inner).
 #[derive(Default)]
 pub(crate) struct StartupWrites {
@@ -512,11 +505,14 @@ fn load_store_inner(app: &AppHandle) -> Store {
             let _ = app.emit(event, kind);
         });
         owe_refused_startup_settings(&startup_failures, &SETTINGS_DELAY);
+        if startup_sweeps_allowed() {
+            pause_age_purges_after_clock_jump(&conn, crate::copy::now_secs(), may_write);
+        }
         if may_write {
             // Enforce the cap + retention window on the table at startup (e.g. after
             // the cap was lowered, or right after a large legacy import).
             let (cap, cutoff) = history_cap_and_cutoff(&store.settings);
-            let _ = db_trim_copy(&conn, cap, cutoff);
+            let _ = db_trim_copy(&conn, cap, cutoff.filter(|_| !age_purges_paused()));
         }
         // An existing install never sees the first-run tour; the tour's own Finish/Skip would never
         // write the flag for a store discovered this way.

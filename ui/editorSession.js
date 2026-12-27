@@ -38,6 +38,14 @@ function tileOnShow(id) {
   return gridEl.querySelector(`.cell > .tile[data-id="${CSS.escape(String(id))}"]`);
 }
 
+// The recording sweep spares the file the editor holds: until the save no prompt names it.
+let reportedFile = "";
+export function reportEditorFile(path) {
+  if (path === reportedFile) return;
+  reportedFile = path;
+  invoke("set_editor_recording", { path: path || null })?.catch(() => {});
+}
+
 export function openModal({ mode, id, name = "", text = "", color = "", image = "", showImage = false, copyImage = false, filePath = "", pdfPage = 0, iconPath = "", caption = "", captionSize = 0, font = "", fontSize = 0, favorite = false, tags = [], notes = "", hotkey = "", hotkeyPaste = "", variants = [], rotateMode = "", rotateAuto = false, secret = false, draftless = false, locked = false, title, targetCell, fromComposer = false }) {
   bumpModalSession();
   dropLateVoice(modal.text);
@@ -69,6 +77,7 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
     locked: !!locked,
   });
   resetEditorLock();
+  reportEditorFile(filePath);
   modal.title.textContent = title;
   modal.fav.classList.toggle("active", !!favorite);
   modal.fav.setAttribute("aria-pressed", String(!!favorite));
@@ -163,6 +172,7 @@ export function closeModal() {
   // offer back for nothing.
   disarmDraftAutosave();
   if (modalState) discardEditorDraft();
+  reportEditorFile("");
   assignModalState(null);
   assignModalInitial("");
   // A tile the editor was opened from can be gone by the time it closes (deleted mid-edit, or
