@@ -244,7 +244,6 @@ pub(crate) use worker::{
     build_engine, catalog_adapter, pooled_model, release_pool, release_pooled_model, run_worker_if_requested,
     setting_flag_written, setting_text_written,
 };
-#[cfg(test)]
 pub(crate) use worker::settings_epoch;
 #[cfg(test)]
 pub(crate) use worker::{rig_engine, rig_release, rig_select_gpu};
@@ -414,9 +413,9 @@ mod worker {
         dir: &Path,
         abort: Arc<AtomicBool>,
         use_gpu: GpuChoice,
+        epoch: u64,
         progress: &LoadReporter,
     ) -> Result<Box<dyn Transcribe + Send>, String> {
-        let epoch = settings_epoch();
         if !use_gpu.uses_gpu() {
             release_pool();
         }

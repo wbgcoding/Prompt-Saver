@@ -178,6 +178,8 @@ fn start_whisper(
         if !whisper_supported(&system_profile()) {
             return release(VOICE_ERR_CPU);
         }
+        // Before the settings: one changed while the model loads then counts as written since.
+        let epoch = crate::whisper_gpu::settings_epoch();
         let (chosen, ui_lang, flags) = {
             let g = lock(state);
             crate::whisper_custom::sync_from_settings(&g.settings);
@@ -215,6 +217,7 @@ fn start_whisper(
             token,
             model,
             use_gpu,
+            epoch,
             mic_id,
             mic_name,
             lang_tag: lang_tag.clone(),

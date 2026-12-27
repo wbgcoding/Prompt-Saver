@@ -46,6 +46,12 @@ pub(crate) fn resolve<'a>(devices: &'a [MicDevice], id: &str, name: &str) -> Opt
     devices.iter().find(|d| d.name == name).or_else(|| devices.iter().find(|d| plain_name(&d.name) == plain))
 }
 
+// Whether a found device is the chosen one: the same id or exactly the same name. One that matches
+// only without the Windows number may be its twin; it serves this run and the choice stays.
+pub(crate) fn is_the_choice(found: (&str, &str), id: &str, name: &str) -> bool {
+    found.0 == id || found.1 == name
+}
+
 // What the settings say about one choice: the id and the name, both empty for the Windows default.
 pub(crate) fn stored(settings: &Settings, id_key: &str) -> (String, String) {
     let text = |k: &str| settings.ui_texts.get(k).cloned().unwrap_or_default();
@@ -98,7 +104,8 @@ fn refresh_row(app: &tauri::AppHandle, devices: &[MicDevice], id_key: &str) -> O
         name = crate::audio::device_name(&id).unwrap_or_default();
     }
     let found = resolve(devices, &id, &name).map(|d| (d.id.clone(), d.name.clone()));
-    let (new_id, new_name) = found.clone().unwrap_or_else(|| (id.clone(), name));
+    let chosen = found.clone().filter(|(i, n)| is_the_choice((i, n), &id, &name));
+    let (new_id, new_name) = chosen.unwrap_or_else(|| (id.clone(), name));
     let mut store = crate::lock(&state);
     if remember(&mut store.settings, id_key, &id, &new_id, &new_name) {
         crate::save_settings(app, &store.settings);

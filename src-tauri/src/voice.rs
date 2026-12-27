@@ -497,8 +497,19 @@ fn run_session(
         ))
         .map_err(|e| fail("completed-handler", &e))?;
 
+    // A stop that came while everything was set up: the microphone never opens.
+    if let Ok(reason) = stop_rx.try_recv() {
+        if !ended.swap(true, Ordering::SeqCst) {
+            log(&diag.line(None, reason, session_started));
+            emit_end(app, id, token, reason, None, mic.as_deref());
+        }
+        return Ok(());
+    }
     session.StartAsync().and_then(|a| a.join()).map_err(|e| fail("start", &e))?;
-    crate::stop_tone::play_start_sound(app);
+    let stopped_early = stop_rx.try_recv().ok();
+    if stopped_early.is_none() {
+        crate::stop_tone::play_start_sound(app);
+    }
     log("recognition started");
 
     // A stop the thread itself decided on (hard cap / idle watchdog): fires StopAsync, then
@@ -533,6 +544,10 @@ fn run_session(
             std::thread::sleep(Duration::from_millis(50));
         }
     };
+    if let Some(reason) = stopped_early {
+        self_stop(reason);
+        return Ok(());
+    }
     loop {
         if ended.load(Ordering::SeqCst) {
             break;

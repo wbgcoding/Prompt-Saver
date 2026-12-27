@@ -495,6 +495,58 @@ section(() => {
   });
 });
 
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+// 88b. A theme pushed while the tray window reads its theme is the one that stays.
+section(() => {
+  later(async () => {
+    for (const file of ["tray.js", "launcher.js"]) {
+      const painted = [], handlers = {};
+      let answer;
+      const held = new Promise((resolve) => { answer = resolve; });
+      const el = { addEventListener() {}, focus() {}, setAttribute() {}, setSelectionRange() {}, value: "" };
+      const sb = run("let bootDone = false, lateFill = null, maxResults = 0, TXT = {}, prompts = [], usage = {}, lastUsed = {}; let OPENED_AT = 0;\n"
+        + extractBlock(read(file), "async function boot() {") + "\nglobalThis.boot = boot;", {
+        listen: async (name, fn) => { handlers[name] = fn; }, applyFloatTheme: (theme) => painted.push(theme),
+        invoke: (cmd) => (cmd === "current_theme" ? held : cmd === "launcher_items" ? Promise.resolve({ prompts: [] }) : Promise.resolve(null)),
+        searchEl: el, onSearchInput() {}, openMenu() {}, applyPrefill() {}, seedField() {}, render() {}, buildKeysHint() {},
+        resolveLang: () => "en", LANGS: [], compactTexts: () => ({}), MAX_RESULTS_DEFAULT: 8, document: { documentElement: {} }, window: {},
+        requestAnimationFrame: (f) => f(), setTimeout,
+      });
+      const booted = sb.boot();
+      await tick();
+      check(!!handlers["theme-changed"], `${file} listens before it reads`);
+      handlers["theme-changed"]?.({ payload: { theme: "dark", vars: {} } });
+      answer("light");
+      await booted;
+      check(painted.join() === "dark", `${file} keeps the pushed theme, got ${painted}`);
+    }
+  });
+});
+
+// 88c. A cancel while the editor saves or deletes neither closes it nor sends the old colours.
+section(() => {
+  const log = [];
+  const sb = run("let writingTheme = true, themeRestore = { theme: 'old', vars: {} }, themeDraft = {}, themeDraftStart = {};\n"
+    + extractBlock(read("theme.js"), "export function closeThemeEditor(").replace("export ", "")
+    + "\nglobalThis.close = closeThemeEditor; globalThis.done = () => { writingTheme = false; };", {
+    hideRestoringFocus: () => log.push("hide"), $: () => ({}), closeColorPop() {}, cancelThemeBroadcast() {},
+    applyTheme: () => log.push("apply"), broadcastTheme: () => log.push("send"),
+  });
+  sb.close();
+  check(log.length === 0, `nothing happens during the write, got ${log}`);
+  sb.close(false);
+  check(log.join() === "hide", `the write itself closes without a revert, got ${log}`);
+});
+
+// 88d. The settings import writes through the guard and takes the state from the guarded fetch.
+section(() => {
+  const src = read("management.js");
+  const body = src.slice(src.indexOf('EXPERT_ACTIONS["settings-import"]'), src.indexOf('EXPERT_ACTIONS["ocr-index-backfill"]'));
+  check(/await writeState\(\(\) => invoke\("apply_settings_import", \{ path \}\)\);\s*await renderGrid\(\);/.test(body), "import through writeState, then the guarded fetch");
+  check(!/get_state/.test(body), "no fetch of its own");
+});
+
 // 89. The tour help names only the route that exists: the settings dialog has no tour entry.
 section(() => {
   const src = read("helpContentEn.js") + read("helpContentDe.js");

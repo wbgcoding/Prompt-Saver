@@ -798,6 +798,8 @@ pub(crate) struct SessionArgs {
     pub(crate) token: u64,
     pub(crate) model: &'static WhisperModel,
     pub(crate) use_gpu: crate::whisper_gpu::GpuChoice,
+    // settings_epoch() from before `model` and `use_gpu` were read.
+    pub(crate) epoch: u64,
     pub(crate) mic_id: String,
     pub(crate) mic_name: Option<String>,
     pub(crate) lang_tag: String,
@@ -1187,6 +1189,7 @@ pub(crate) mod real {
         dir: &Path,
         abort: Arc<AtomicBool>,
         use_gpu: crate::whisper_gpu::GpuChoice,
+        epoch: u64,
         progress: &LoadReporter,
     ) -> Result<Box<dyn Transcribe + Send>, String> {
         load_if_supported(&system_profile(), || {
@@ -1196,7 +1199,7 @@ pub(crate) mod real {
             if abort.load(Ordering::Relaxed) {
                 return Err(VOICE_ERR_LOAD.to_string());
             }
-            crate::whisper_gpu::build_engine(app, model, dir, abort, use_gpu, progress)
+            crate::whisper_gpu::build_engine(app, model, dir, abort, use_gpu, epoch, progress)
         })
     }
 
@@ -1221,7 +1224,7 @@ pub(crate) mod real {
         // load: the model loads on a helper thread while what is said meanwhile is collected here.
         let (load_tx, load_rx) = mpsc::channel();
         let (load_dir, load_abort) = (dir.clone(), abort.clone());
-        let (app, use_gpu) = (a.app.clone(), a.use_gpu);
+        let (app, use_gpu, epoch) = (a.app.clone(), a.use_gpu, a.epoch);
         // The bar of a load that takes noticeable time; a model already in memory shows nothing.
         let (loading_id, loading_token, loading_app) = (a.id, a.token, a.app.clone());
         let progress = Arc::new(LoadReporter::new(move |stage, pct| {
@@ -1239,7 +1242,7 @@ pub(crate) mod real {
             if abort.load(Ordering::Relaxed) {
                 return Err(VOICE_ERR_LOAD.to_string());
             }
-            let built = load_engine(&app, model, dir, abort.clone(), use_gpu, &load_progress);
+            let built = load_engine(&app, model, dir, abort.clone(), use_gpu, epoch, &load_progress);
             settle_load(&abort, built, release_late_model)
         };
         let load_in_thread = load.clone();
