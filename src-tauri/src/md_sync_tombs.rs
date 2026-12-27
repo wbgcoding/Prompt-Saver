@@ -136,7 +136,17 @@ const SYNC_OFF_DELETES_MAX: usize = 2000;
 pub(crate) fn sync_owe_marker(settings: &mut Settings, p: &Prompt) {
     // Deleted again: the marker of this delete is wanted.
     settings.sync_unmarks.remove(&p.id);
-    if p.secret || !sync_safe_id(&p.id) {
+    if !sync_safe_id(&p.id) {
+        return;
+    }
+    if p.secret {
+        // No marker: only the plain file it may have left behind is owed.
+        if !settings.sync_secret_files.contains(&p.id) {
+            settings.sync_secret_files.push(p.id.clone());
+            if settings.sync_secret_files.len() > SYNC_OFF_DELETES_MAX {
+                settings.sync_secret_files.remove(0);
+            }
+        }
         return;
     }
     if sync_enabled(settings) {

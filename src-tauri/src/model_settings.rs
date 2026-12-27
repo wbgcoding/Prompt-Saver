@@ -184,6 +184,10 @@ pub(crate) struct Settings {
     // marker of a prompt that was restored meanwhile.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub(crate) sync_unmarks: HashMap<String, (String, u64)>,
+    // Ids of deleted confidential prompts whose plain file may still lie in the folder. A purge
+    // takes the row and its flag, so the id is kept here until the file is gone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) sync_secret_files: Vec<String>,
     // Ids of prompts deleted while the folder sync was off, oldest first: their files may still
     // lie in the folder and must not be taken for new prompts when the sync is switched on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -305,6 +309,7 @@ impl Default for Settings {
             sync_float_members: Default::default(),
             sync_trash_marks: HashMap::new(),
             sync_unmarks: HashMap::new(),
+            sync_secret_files: Vec::new(),
             sync_off_deletes: Vec::new(),
             sync_tomb_seen: HashMap::new(),
             sync_agreed: HashMap::new(),

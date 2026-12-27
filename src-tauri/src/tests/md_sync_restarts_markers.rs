@@ -987,3 +987,23 @@ fn multi_a_restore_made_while_the_folder_was_away_survives_a_restart() {
         assert!(rig.a.lock().settings.sync_unmarks.is_empty(), "the marker removal stayed owed");
     }
 }
+
+#[test]
+fn multi_the_plain_file_of_a_deleted_confidential_prompt_goes_at_the_next_start() {
+    for purged in [false, true] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Secret now", "readable text");
+        rig.settle();
+        // Made confidential and deleted before any write could remove the file.
+        rig.a.edit(&id, |p| p.secret = true);
+        rig.a.delete(&id);
+        if purged {
+            rig.a.lock().trash.retain(|p| p.id != id);
+        }
+        rig.a.restart();
+        rig.a.start(&rig.dir);
+        assert!(!leftover_of(&rig, &id).exists(), "purged {purged}: the readable file stayed in the folder");
+        assert!(rig.a.get(&id).is_none(), "purged {purged}: the file was read back as a new prompt");
+        assert!(rig.a.lock().settings.sync_secret_files.is_empty());
+    }
+}
