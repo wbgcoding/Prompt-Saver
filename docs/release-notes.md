@@ -3,6 +3,7 @@
 ### Fixed
 
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
+- **Animated picture overlay**: exporting a small animation drawn large needs far less memory.
 
 ### Changed
 

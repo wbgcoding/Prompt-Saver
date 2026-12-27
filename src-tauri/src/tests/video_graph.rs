@@ -214,8 +214,9 @@ fn a_still_picture_keeps_its_chain_and_a_moving_one_loops_from_its_start() {
     assert!(still.contains("]trim=end=15.000,scale=100:80,format=rgba,colorchannelmixer=aa="), "{still}");
     assert!(!still.contains("loop") && !still.contains("transpose"), "{still}");
     let moving = image_overlay_graph(json!({"animated": true}));
-    assert!(moving.contains("]scale=100:80,format=rgba,colorchannelmixer=aa="), "{moving}");
-    assert!(moving.contains(",loop=loop=-1:size=32767,setpts=PTS-STARTPTS+10.000/TB,trim=end=15.000["), "{moving}");
+    // The loop holds the frames of the file, not the scaled ones.
+    let looped = "]loop=loop=-1:size=32767,setpts=PTS-STARTPTS+10.000/TB,trim=end=15.000,scale=100:80,format=rgba,";
+    assert!(moving.contains(looped), "{moving}");
     assert!(!moving.contains("]trim=end="), "{moving}");
 }
 

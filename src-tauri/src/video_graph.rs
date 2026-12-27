@@ -801,9 +801,10 @@ fn video_overlay(
             let upright = turned_movie(graph, input, *rot_quarters);
             let look = format!("scale={w}:{h},format=rgba,colorchannelmixer=aa={alpha}");
             // A moving picture starts over for as long as it shows. The loop has no end of its
-            // own, so the cut has to come after it.
+            // own, so the cut has to come after it, and it holds its frames in memory, so they
+            // are scaled behind it.
             let steps = if *animated {
-                format!("{look},loop=loop=-1:size=32767,setpts=PTS-STARTPTS+{}/TB,{cut}", secs(start))
+                format!("loop=loop=-1:size=32767,setpts=PTS-STARTPTS+{}/TB,{cut},{look}", secs(start))
             } else {
                 format!("{cut},{look}")
             };
