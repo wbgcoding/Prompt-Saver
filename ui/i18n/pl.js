@@ -1784,6 +1784,8 @@ export default {
     promptHotkeyTakenVoice: "Skrót wprowadzania głosowego już zajmuje tę kombinację.",
     promptHotkeyTakenBy: "„{name}” już zajmuje tę kombinację.",
     promptHotkeyFail: "Ten skrót należy do innej aplikacji, więc nie został ustawiony.",
+    hotkeysHeld: "Inny program używa {keys}. Skrót pozostaje zapisany i zadziała ponownie, gdy ten program go zwolni.",
+    hotkeyAltGr: "Zapisano. Uwaga: przy tym skrócie nie wpiszesz {char} klawiszem AltGr, dopóki działa Prompt Saver.",
     promptHotkeySystem: "Windows lub inna aplikacja już używa tej kombinacji. Spróbuj innego klawisza.",
     promptHotkeyConflict: "Inna działająca aplikacja zajmuje już ten skrót. Spróbuj innego klawisza albo zamknij ten drugi program.",
     hotkeyShowAllBtn: "Pokaż wszystkie skróty",

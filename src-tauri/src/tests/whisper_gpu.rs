@@ -486,3 +486,16 @@ fn whisper_gpu_the_bar_warms_only_once_the_model_file_is_read_after_the_voice_fi
     // Fewer bytes read than the voice file is size (a counter hiccup) never underflows.
     assert_eq!(load_phase(10, MODEL, VAD), LoadPhase::Reading(0));
 }
+
+// The counter a session is pooled by is read before the settings it runs on, never after the load.
+#[test]
+fn a_session_carries_the_settings_epoch_of_its_settings() {
+    let cmds = include_str!("../voice_cmds.rs").replace("\r\n", "\n");
+    let epoch = cmds.find("let epoch = crate::whisper_gpu::settings_epoch();").expect("the start reads the epoch");
+    let settings = cmds.find("crate::whisper_custom::sync_from_settings(&g.settings);").unwrap();
+    assert!(epoch < settings);
+    let gpu = include_str!("../whisper_gpu.rs").replace("\r\n", "\n");
+    let build = gpu.split_once("pub(crate) fn build_engine(").unwrap().1;
+    let body = &build[..build.find("\n    }\n").unwrap()];
+    assert!(!body.contains("settings_epoch()"), "read after the load it hides a change made meanwhile");
+}

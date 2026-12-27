@@ -1791,6 +1791,8 @@ export default {
     promptHotkeyTakenVoice: "The voice input hotkey already uses that combination.",
     promptHotkeyTakenBy: "“{name}” already uses that combination.",
     promptHotkeyFail: "Another app owns that combination, so the hotkey was not set.",
+    hotkeysHeld: "Another program is using {keys}. The hotkey stays stored and works again once that program lets go of it.",
+    hotkeyAltGr: "Saved. Note: with this hotkey you can no longer type {char} with AltGr while Prompt Saver runs.",
     promptHotkeySystem: "Windows or another app already uses that combination. Try a different key.",
     promptHotkeyConflict: "Another running app already uses that combination. Try a different key, or close the other app.",
     hotkeyShowAllBtn: "Show all hotkeys",

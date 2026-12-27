@@ -290,12 +290,13 @@ async function openMenu() {
 }
 
 async function boot() {
+  let pushed = false; // a change that arrives while the answers are on their way is newer
+  await listen("theme-changed", (e) => { pushed = true; applyFloatTheme(e.payload?.theme, e.payload?.vars); });
   const [theme, themeVars] = await Promise.all([
     invoke("current_theme").catch(() => null),
     invoke("theme_vars").catch(() => ({})),
   ]);
-  applyFloatTheme(theme, themeVars);
-  listen("theme-changed", (e) => applyFloatTheme(e.payload?.theme, e.payload?.vars));
+  if (!pushed) applyFloatTheme(theme, themeVars);
   searchEl.addEventListener("input", onSearchInput);
   await listen("tray-open", openMenu);
   openMenu(); // an open that arrived while this page was still loading

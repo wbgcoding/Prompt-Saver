@@ -148,7 +148,7 @@ export const HELP_EN = [
       "\"My screenshot came out empty\": screen-capture exclusion is intended; if unwanted, switch on the screenshots option in the expert menu.",
       "\"The app will not start\": it needs the Microsoft WebView2 runtime, offered automatically by the installer.",
       "\"I cannot find a setting\": the expert menu's search box scans every tab at once.",
-      "\"A hotkey does not do anything\": another app may already hold that combination; the editor explains why.",
+      "\"A hotkey does not do anything\": another app may already hold that combination, which Prompt Saver then names, keeps stored and retries every minute.",
     ],
     settings: [],
   },

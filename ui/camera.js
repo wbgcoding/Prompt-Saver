@@ -163,7 +163,8 @@ async function populateAudioDevices() {
     const found = findDevice(named.map((o) => ({ id: o.value, name: o.textContent })), micId, micName);
     // Unplugged: the default stands in, the choice itself stays for when it is back.
     audioSelect.value = found ? found.id : named[0].value;
-    if (found && (found.id !== micId || found.name !== micName)) keepMic(named.find((o) => o.value === found.id));
+    // A match only without the Windows number may be a twin: it stands in, the choice stays.
+    if (found && (found.id === micId) !== (found.name === micName)) keepMic(named.find((o) => o.value === found.id));
   }
 }
 

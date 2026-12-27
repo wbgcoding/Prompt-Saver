@@ -1791,6 +1791,8 @@ export default {
     promptHotkeyTakenVoice: "Das Tastenkürzel für die Spracheingabe belegt diese Kombination bereits.",
     promptHotkeyTakenBy: "„{name}“ belegt diese Kombination bereits.",
     promptHotkeyFail: "Eine andere App belegt dieses Tastenkürzel, deshalb wurde es nicht gesetzt.",
+    hotkeysHeld: "Ein anderes Programm belegt gerade {keys}. Das Tastenkürzel bleibt gespeichert und geht wieder, sobald das Programm es freigibt.",
+    hotkeyAltGr: "Gespeichert. Beachte: Mit diesem Tastenkürzel kannst du {char} nicht mehr mit AltGr tippen, solange Prompt Saver läuft.",
     promptHotkeySystem: "Windows oder eine andere App belegt diese Kombination bereits. Probier eine andere Taste.",
     promptHotkeyConflict: "Eine andere laufende App belegt dieses Tastenkürzel. Probier eine andere Taste oder schließe die andere App.",
     hotkeyShowAllBtn: "Alle Tastenkürzel anzeigen",

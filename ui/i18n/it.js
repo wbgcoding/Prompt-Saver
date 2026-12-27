@@ -1784,6 +1784,8 @@ export default {
     promptHotkeyTakenVoice: "La scorciatoia per l'input vocale usa già questa combinazione.",
     promptHotkeyTakenBy: "«{name}» usa già questa combinazione.",
     promptHotkeyFail: "Un’altra applicazione occupa questa scorciatoia: non è stata impostata.",
+    hotkeysHeld: "Un altro programma sta usando {keys}. La scorciatoia resta salvata e tornerà a funzionare quando quel programma la libererà.",
+    hotkeyAltGr: "Salvato. Nota: con questa scorciatoia non potrai più digitare {char} con AltGr finché Prompt Saver è aperto.",
     promptHotkeySystem: "Windows o un'altra applicazione usa già questa combinazione. Prova un altro tasto.",
     promptHotkeyConflict: "Un'altra applicazione in esecuzione occupa già questa scorciatoia. Prova un altro tasto, oppure chiudi l'altro programma.",
     hotkeyShowAllBtn: "Mostra tutte le scorciatoie",

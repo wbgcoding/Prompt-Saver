@@ -594,6 +594,8 @@ pub fn run() {
             shortcuts::set_hotkey,
             shortcuts::check_hotkey,
             shortcuts::key_labels,
+            shortcuts::altgr_char,
+            shortcuts::held_hotkeys,
             shortcuts::set_hotkey_capture,
             shortcuts::focus_main_window,
             var_prompt::open_var_window,

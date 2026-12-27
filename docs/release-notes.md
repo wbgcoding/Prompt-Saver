@@ -11,6 +11,10 @@
 - **Main window**: its last size and position are no longer lost when Windows signs out or shuts down, and a window hanging a little over a screen edge is no longer moved back to the middle.
 - **Floating buttons**: a button whose screen comes back while the app is running now returns to its place by itself, and one whose screen goes away is shown as parked right away.
 - **Floating buttons**: no more second copy of a button that nothing can close, and a button removed or hidden while the others are still opening stays away.
+- A hotkey another program is holding is no longer deleted: Prompt Saver names it, keeps it and arms it again once it is free. Switching on a feature whose hotkey a tile already uses says so, and a hotkey that blocks an AltGr character such as @ carries a note.
+- Changing the graphics card switch or the speech model while a dictation loads frees the card's memory afterwards, quitting asks first while the speech models are being moved, an unplugged microphone or camera no longer loses its place to an identical one, and closing the window while online recognition starts keeps the microphone off.
+- A settings import no longer puts a tile moved meanwhile back, a deleted colour theme disappears from every window, and the tray menu follows a theme change during its start.
+- A placeholder named `__proto__` is filled like any other, and the comparison view stays closed when the vault locks while it opens.
 - **Pasting into Word and other rich editors**: a numbered list with blank lines between its items stays one list, a list that starts at 5 starts at 5, text after a titled code block is no longer swallowed, and `2 * 3 * 4` keeps its asterisks.
 - **Resetting the expert menu**: switches the reset keeps, such as a clean-up you turned off, are shown as they are, and a reset that cannot be saved puts everything back.
 - **Copying a rotating prompt**: if another program holds the clipboard for a moment, the copy is tried again, and a copy that fails is reported.

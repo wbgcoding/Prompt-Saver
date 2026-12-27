@@ -57,7 +57,9 @@ function takeCameraList(list) {
   const texts = settings.ui_texts || {};
   const wanted = texts.cameraDevice || "";
   const known = texts.cameraDeviceName || storedCameras().find((d) => d.id === wanted)?.name || "";
-  const found = findDevice(cameras, wanted, known);
+  const match = findDevice(cameras, wanted, known);
+  // A match only without the Windows number may be a twin of the chosen one: nothing is stored.
+  const found = match && (match.id === wanted || match.name === known) ? match : null;
   if (found && found.id !== wanted) persistUiText("cameraDevice", found.id);
   const name = found?.name || known;
   if (wanted && name && name !== texts.cameraDeviceName) persistUiText("cameraDeviceName", name);

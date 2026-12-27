@@ -226,7 +226,7 @@ export async function resolveVars(text, opts = {}) {
 export async function resolveVarsList(texts, opts = {}) {
   const tokens = [...new Set(texts.flatMap((text) => extractVars(text)))];
   if (!tokens.length) return texts.slice();
-  const values = {};
+  const values = Object.create(null); // no prototype: a placeholder may be named "__proto__"
   const ask = [];
   const dyn = [];
   for (const tok of tokens) {
@@ -349,8 +349,8 @@ export async function promptVarsWindow(tokens, { secret = false } = {}) {
   let parsed;
   try { parsed = JSON.parse(answer); } catch (_) { return null; }
   if (!Array.isArray(parsed.values) || parsed.values.length !== rows.length) return null;
-  const next = { ...remembered };
-  const filled = {};
+  const next = Object.assign(Object.create(null), remembered);
+  const filled = Object.create(null);
   rows.forEach((r, i) => {
     const value = String(parsed.values[i] ?? "");
     for (const token of r.tokens) filled[token] = value;

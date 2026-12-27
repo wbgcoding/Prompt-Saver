@@ -153,7 +153,7 @@ This section answers the questions that come up most often.
 1. "My screenshot came out empty": screen-capture exclusion is intended; if unwanted, switch on the screenshots option in the expert menu.
 2. "The app will not start": it needs the Microsoft WebView2 runtime, offered automatically by the installer.
 3. "I cannot find a setting": the expert menu's search box scans every tab at once.
-4. "A hotkey does not do anything": another app may already hold that combination; the editor explains why.
+4. "A hotkey does not do anything": another app may already hold that combination, which Prompt Saver then names, keeps stored and retries every minute.
 
 ## Features
 
@@ -1024,7 +1024,7 @@ Dieser Abschnitt beantwortet die am häufigsten auftauchenden Fragen.
 1. „Mein Screenshot ist leer“: Der Aufnahme-Ausschluss ist gewollt; wenn du ihn nicht willst, schalte im Expertenmenü die Screenshot-Option ein.
 2. „Die App startet nicht“: sie benötigt die Microsoft-WebView2-Laufzeit, vom Installer automatisch angeboten.
 3. „Ich finde eine Einstellung nicht“: das Suchfeld im Expertenmenü durchsucht alle Tabs auf einmal.
-4. „Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; der Editor erklärt, warum.
+4. „Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; Prompt Saver nennt sie dir und versucht es jede Minute wieder.
 
 ### Funktionen
 

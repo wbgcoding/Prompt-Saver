@@ -243,6 +243,8 @@ mod real {
 
     // The background load: runs on the check's thread, gives way to a dictation that already runs.
     fn load(app: &AppHandle, chosen: &str, flags: &HashMap<String, bool>, stopped: &(dyn Fn() -> bool + Sync)) {
+        // A change before this point has given this load up already.
+        let epoch = crate::whisper_gpu::settings_epoch();
         // A load for older settings that is still winding down goes first.
         let started = loop {
             if let Some(started) = SLOT.begin() {
@@ -270,7 +272,7 @@ mod real {
         let (load_app, load_dir, load_abort, load_progress) = (app.clone(), dir, abort.clone(), progress.clone());
         let spawned = std::thread::Builder::new().name("whisper-preload".into()).spawn(move || {
             loader_run.lower_this_thread();
-            let loaded = engine::load_engine(&load_app, model, &load_dir, load_abort, use_gpu, &load_progress).map(|built| {
+            let loaded = engine::load_engine(&load_app, model, &load_dir, load_abort, use_gpu, epoch, &load_progress).map(|built| {
                 // The model stays in memory, idle, for the keep time: the pool takes the worker
                 // when the engine is dropped, the cache is told the session is over.
                 drop(built);

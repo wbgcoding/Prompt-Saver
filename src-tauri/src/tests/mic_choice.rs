@@ -43,3 +43,12 @@ fn mic_choice_is_kept_and_never_overwrites_a_newer_pick() {
     assert_eq!(stored(&s, "voiceMic").0, "new");
     assert!(!remember(&mut s, "voiceLang", "", "x", "y"), "only microphone rows");
 }
+
+#[test]
+fn the_twin_of_an_unplugged_microphone_is_used_but_not_stored() {
+    let d = devices(&[("one", "Mic (USB)")]);
+    let twin = resolve(&d, "two", "Mic (2- USB)").expect("it stands in");
+    assert!(!is_the_choice((&twin.id, &twin.name), "two", "Mic (2- USB)"));
+    assert!(is_the_choice(("new", "Mic (2- USB)"), "two", "Mic (2- USB)"), "another port");
+    assert!(is_the_choice(("two", "Mic renamed"), "two", "Mic (2- USB)"), "the same device under a new name");
+}

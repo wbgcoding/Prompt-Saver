@@ -8,7 +8,7 @@ import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
 import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, refreshLastEdited, renderLibrary, restoreBatchDelete } from "./library.js";
-import { renderGrid, renderViews, armVaultRelock } from "./views.js";
+import { renderGrid, renderViews, armVaultRelock, writeState } from "./views.js";
 import { confirmDialog, withdrawDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
 import { saveBackupSetting, saveUiState, statCard } from "./backups.js";
@@ -509,6 +509,11 @@ export async function openCompareView(ids, dupGroup = null) {
   }
   if (fetched.some((p) => !p)) { failToast(t("compareMissing")); return; }
   await refreshLastEdited(); // the library may not have loaded the dates yet
+  // The vault may have locked meanwhile; its lock event found no open view to close.
+  if (fetched.some((p) => p.secret) && !(await invoke("secret_vault_status").catch(() => null))?.unlocked) {
+    errToast("secret-locked");
+    return;
+  }
   compareState = { ids, prompts: fetched, dupGroup };
   renderCompareView();
   rememberOpener($("compare-modal"));
@@ -948,10 +953,8 @@ export function wireManagement() {
     });
     if (!ok) return;
     try {
-      await invoke("apply_settings_import", { path });
-      const s = await invoke("get_state");
-      assignPrompts(s.prompts);
-      assignSettings(s.settings);
+      await writeState(() => invoke("apply_settings_import", { path }));
+      await renderGrid(); // the guarded fetch: it never lays an older answer over a tile moved meanwhile
       // The file carried flags, values and texts (palette included): every place
       // that reads them is brought in line, not only the expert menu.
       loadPalette();

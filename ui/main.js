@@ -18,7 +18,7 @@ import { bindJournal } from "./journal.js";
 import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, holdThemeForEditor, wireTheme } from "./theme.js";
 import { openBackups } from "./backups.js";
 import { applySettingsCore, applySettingsUi, bindSettingsPanel, closeImportMenu, hideSettings, offerTakeover, runExportAll } from "./settingsPanel.js";
-import { bindHotkeys } from "./hotkeys.js";
+import { bindHotkeys, heldHotkeysChanged } from "./hotkeys.js";
 import { bindAbout, whatsNewNotice } from "./about.js";
 import { currentSettingsPage, showSettingsPage, bindExpertMenu, renderExpert } from "./expertMenu.js";
 import { applyFlags } from "./expertMenuRegistry.js";
@@ -284,6 +284,7 @@ function bind() {
   });
   // A quick-copy entry in the tray menu: same activation, never auto-paste.
   listen("prompt-tray-copy", (e) => onPromptHotkey(String(e.payload), false));
+  listen("hotkeys-held", heldHotkeysChanged);
   // The automatic backup has no frontend call site of its own to toast
   // from: the backend says so once the snapshot is really on disk.
   listen("backup-done", () => toast(t("backupDone")));
@@ -638,6 +639,7 @@ async function init() {
     wireLightbox();
     setupDragDrop();
     await applySettingsUi();
+    heldHotkeysChanged(); // the start may have found some taken before this window listened
     invoke("app_version").then((v) => {
       assignAppVersion(v);
       setStatusText($("update-version"), "versionInstalled", "v", v);

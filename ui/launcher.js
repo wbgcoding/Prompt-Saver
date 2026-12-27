@@ -206,6 +206,8 @@ async function boot() {
     if (bootDone) applyPrefill(e.payload);
     else lateFill = String(e.payload || "");
   });
+  let pushed = false; // a theme change that arrives while the answers are on their way is newer
+  await listen("theme-changed", (e) => { pushed = true; applyFloatTheme(e.payload?.theme, e.payload?.vars); });
   // A lean command instead of get_state: this window has to be ready the instant
   // its hotkey fires, and it needs four small fields, not a whole prompt each.
   const [state, cfg, theme, themeVars] = await Promise.all([
@@ -217,8 +219,7 @@ async function boot() {
   const wanted = Number(cfg?.ui_values?.searchListMax);
   // The backend already clamps a stored value to the expert slider's range.
   maxResults = Number.isFinite(wanted) ? Math.round(wanted) : MAX_RESULTS_DEFAULT;
-  applyFloatTheme(theme, themeVars);
-  listen("theme-changed", (e) => applyFloatTheme(e.payload?.theme, e.payload?.vars));
+  if (!pushed) applyFloatTheme(theme, themeVars);
 
   const lang = resolveLang(state.language, LANGS);
   document.documentElement.lang = lang;

@@ -293,6 +293,7 @@ export function openThemeEditor() {
 }
 
 export function closeThemeEditor(revert = true) {
+  if (revert && writingTheme) return; // the running save or delete closes the editor itself
   hideRestoringFocus($("theme-modal"));
   closeColorPop();
   cancelThemeBroadcast(); // a queued preview frame must not land after the revert, save or delete
@@ -447,8 +448,7 @@ export async function saveThemeDraft() {
     return;
   }
   themeDraft.name = name;
-  // Everything the rest of this function needs is read now: the editor can be
-  // closed (Cancel, Escape) while the backend call runs, which clears the draft.
+  // Read once: the fields can still be changed while the backend call runs.
   const draftId = themeDraft.id;
   const { base, vars } = themeDraft;
   const themeSaveEl = $("theme-edit-save");

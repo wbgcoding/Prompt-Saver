@@ -1784,6 +1784,8 @@ export default {
     promptHotkeyTakenVoice: "Sesle giriş kısayolu bu kombinasyonu zaten kullanıyor.",
     promptHotkeyTakenBy: "“{name}” bu kombinasyonu zaten kullanıyor.",
     promptHotkeyFail: "Bu kısayol başka bir uygulamaya ait: atanamadı.",
+    hotkeysHeld: "Başka bir program {keys} kısayolunu kullanıyor. Kısayol kayıtlı kalır ve program bıraktığında yeniden çalışır.",
+    hotkeyAltGr: "Kaydedildi. Not: bu kısayolla, uygulama çalışırken AltGr ile {char} yazamazsınız.",
     promptHotkeySystem: "Bu kombinasyonu Windows veya başka bir uygulama zaten kullanıyor. Farklı bir tuş deneyin.",
     promptHotkeyConflict: "Çalışan başka bir uygulama bu kısayolu zaten kullanıyor. Farklı bir tuş deneyin ya da diğer programı kapatın.",
     hotkeyShowAllBtn: "Tüm kısayolları göster",
