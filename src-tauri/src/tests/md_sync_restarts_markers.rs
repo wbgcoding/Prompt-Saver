@@ -830,3 +830,22 @@ fn the_deletes_remembered_while_off_are_capped_and_skip_confidential_prompts() {
     let reset = serde_json::to_value(crate::settings_cmds::settings_after_reset(&settings)).unwrap();
     assert_eq!(reset["sync_off_deletes"], kept["sync_off_deletes"], "a settings reset forgot the deletes");
 }
+
+#[test]
+fn multi_a_start_with_the_feature_off_does_not_forget_what_was_deleted() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Old", "text");
+    rig.settle();
+    switch_feature(&rig.a, false);
+    rig.a.edit(&id, |p| p.text = "edited while off".into());
+    rig.a.delete(&id);
+    // The app is opened once more before the feature is switched on again.
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    switch_feature(&rig.a, true);
+    rig.a.activate(&rig.dir);
+    rig.settle();
+    assert!(rig.a.get(&id).is_none(), "the old file restored a deleted prompt");
+    assert!(rig.a.in_trash(&id));
+    assert!(!leftover_of(&rig, &id).exists());
+}

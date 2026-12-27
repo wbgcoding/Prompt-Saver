@@ -390,7 +390,8 @@ pub(crate) fn sync_edit_unsaved(path: &Path, on_disk: &[u8], p: &Prompt, placeme
 }
 
 // Records what file and library agreed on, as (id, file byte hash, render hash), and forgets
-// prompts that are gone. True when the settings changed and a save is owed.
+// prompts that are gone, except the deleted ones whose marker the folder has not got yet: their
+// file is judged by it. True when the settings changed and a save is owed.
 pub(crate) fn sync_note_agreed(store: &mut Store, agreed: Vec<(String, u64, u64)>) -> bool {
     // A locked library lists nothing, so nothing could be told from it.
     if store.prompts_locked {
@@ -400,10 +401,13 @@ pub(crate) fn sync_note_agreed(store: &mut Store, agreed: Vec<(String, u64, u64)
     for (id, file, render) in agreed {
         changed |= store.settings.sync_agreed.insert(id, (file, render)) != Some((file, render));
     }
-    let live: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
-    let before = store.settings.sync_agreed.len();
-    store.settings.sync_agreed.retain(|id, _| live.contains(id.as_str()));
-    changed || store.settings.sync_agreed.len() != before
+    let Settings { sync_agreed, sync_off_deletes, sync_trash_marks, .. } = &mut store.settings;
+    let mut wanted: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
+    wanted.extend(sync_off_deletes.iter().map(String::as_str));
+    wanted.extend(sync_trash_marks.iter().filter(|(_, &seen)| seen == 0).map(|(id, _)| id.as_str()));
+    let before = sync_agreed.len();
+    sync_agreed.retain(|id, _| wanted.contains(id.as_str()));
+    changed || sync_agreed.len() != before
 }
 
 // The file still holds what was last agreed and the prompt has changed since: an edit that never
