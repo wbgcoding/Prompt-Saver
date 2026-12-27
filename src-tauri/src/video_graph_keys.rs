@@ -23,24 +23,60 @@ const GAME: &[&[u32]] = &[
     &[0x25, 0x26, 0x27, 0x28],
 ];
 
-fn label(vk: u32) -> String {
+// The cap of a key: the character the keyboard layout prints on it (`chars`, by the name
+// `key_labels` answers with), otherwise the English name. ui/videoKeys.js keeps the same table.
+fn label(vk: u32, chars: &HashMap<String, String>) -> String {
+    let own = crate::shortcuts::layout_keys()
+        .find(|&(_, code)| code == vk)
+        .and_then(|(name, _)| chars.get(name))
+        .filter(|own| !own.is_empty());
+    if let Some(own) = own {
+        let upper = own.to_uppercase();
+        // "ß" has no single capital.
+        return if upper.chars().count() == own.chars().count() { upper } else { own.clone() };
+    }
     match vk {
         0x41..=0x5a | 0x30..=0x39 => return char::from(vk as u8).to_string(),
-        0x70..=0x7b => return format!("F{}", vk - 0x6f),
+        0x60..=0x69 => return format!("Num {}", vk - 0x60),
+        0x70..=0x87 => return format!("F{}", vk - 0x6f),
         0x08 => "Back",
         0x09 => "Tab",
         0x0d => "Enter",
         0x10 | 0xa0 | 0xa1 => "Shift",
         0x11 | 0xa2 | 0xa3 => "Ctrl",
         0x12 | 0xa4 | 0xa5 => "Alt",
+        0x13 => "Pause",
         0x14 => "Caps",
         0x1b => "ESC",
         0x20 => "Space",
+        0x21 => "PgUp",
+        0x22 => "PgDn",
+        0x23 => "End",
+        0x24 => "Home",
         0x25 => "←",
         0x26 => "↑",
         0x27 => "→",
         0x28 => "↓",
+        0x2c => "PrtSc",
+        0x2d => "Ins",
         0x2e => "Del",
+        0x5b | 0x5c => "Win",
+        0x5d => "Menu",
+        0x6a => "Num *",
+        0x6b => "Num +",
+        0x6c => "Num ,",
+        0x6d => "Num -",
+        0x6e => "Num .",
+        0x6f => "Num /",
+        0x90 => "NumLk",
+        0x91 => "ScrLk",
+        0xad => "Mute",
+        0xae => "Vol -",
+        0xaf => "Vol +",
+        0xb0 => "Next",
+        0xb1 => "Prev",
+        0xb2 => "Stop",
+        0xb3 => "Play",
         0xba => ";",
         0xbb => "=",
         0xbc => ",",
@@ -52,6 +88,7 @@ fn label(vk: u32) -> String {
         0xdc => "\\",
         0xdd => "]",
         0xde => "'",
+        0xe2 => "\\",
         _ => return format!("#{vk}"),
     }.to_owned()
 }
@@ -159,7 +196,7 @@ pub(super) fn filters(
             // Reuse the first slot on overflow so a crowded recording still shows every key.
             let slot = slot_ends.iter().position(|slot_end| *slot_end <= start).unwrap_or(0);
             slot_ends[slot] = end;
-            show(&mut rows[slot], start, end, label(vk));
+            show(&mut rows[slot], start, end, label(vk, &source.key_chars));
         }
         // One box and caption per row and key, however often it was pressed: every filter costs
         // memory and time, and a long typing recording holds thousands of presses.
@@ -214,7 +251,7 @@ pub(super) fn filters(
             if let Some(enable) = keys_enable(timeline, range, key_spans(events, vk, hold)) {
                 filters.push(format!("drawbox={geometry}:color={active}:t=fill:{enable}"));
             }
-            let label = label(vk);
+            let label = label(vk, &source.key_chars);
             let by_width = (key_w / (label.encode_utf16().count() as f64 * 0.6 + 0.4)).floor();
             let font_size = round(key_h * 0.4).min(by_width).max(6.0);
             filters.push(format!("drawtext=fontfile='{font}':x={key_x}+({key_w}-text_w)/2:y={key_y}+({key_h}-text_h)/2:fontsize={font_size}:fontcolor={color}:expansion=none:{enable}:text='{}'", text_arg(&label)));

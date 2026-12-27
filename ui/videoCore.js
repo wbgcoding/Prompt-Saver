@@ -123,6 +123,8 @@ export const VE = {
   // The recording's key-overlay sidecar (events/gaps/hold_ms), or null when none was captured;
   // loaded in loadRecording().
   keySidecar: null,
+  // What the keyboard layout prints on its character keys, read with the sidecar.
+  keyChars: {},
   // The source file's size/mtime as of the last successful load or save, stamped once per
   // loadRecording(). edit_state matches on this exact triple and it is never re-stat'd
   // mid-session, so a transient touch elsewhere cannot invalidate it.

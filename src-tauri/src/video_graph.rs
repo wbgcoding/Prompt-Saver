@@ -17,6 +17,9 @@ pub(crate) struct GraphSource {
     mic: Option<AudioTrack>,
     keys_font: Option<String>,
     key_sidecar: Option<KeySidecar>,
+    // What the keyboard layout prints on its character keys, for the key overlay's caps.
+    #[serde(default)]
+    key_chars: std::collections::HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]

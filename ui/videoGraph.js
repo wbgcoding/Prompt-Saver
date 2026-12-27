@@ -118,6 +118,7 @@ export function exportGraphSource(ops) {
   // Key events are only needed when the export burns a keyboard overlay into the picture.
   if (ops.some((op) => op.type === "keys")) {
     source.keysFont = VE.ovFontDefault;
+    source.keyChars = VE.keyChars || {};
     if (VE.keySidecar) {
       const { hold_ms, events } = VE.keySidecar;
       source.keySidecar = { hold_ms, events };

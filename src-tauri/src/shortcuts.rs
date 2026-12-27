@@ -773,6 +773,14 @@ const OEM_KEYS: [(&str, u32); 11] = [
     ("Quote", 0xDE),
 ];
 
+// The key between the left Shift and Z on many keyboards. No shortcut can use it, but it has a cap.
+const OEM_102: (&str, u32) = ("Oem102", 0xE2);
+
+// The keys whose character depends on the keyboard layout.
+pub(crate) fn layout_keys() -> impl Iterator<Item = (&'static str, u32)> {
+    OEM_KEYS.into_iter().chain([OEM_102])
+}
+
 // The printable character in a MapVirtualKey answer: the low word; the top bit only marks an accent key.
 pub(crate) fn mapped_char(mapped: u32) -> Option<char> {
     char::from_u32(mapped & 0xFFFF).filter(|c| !c.is_control() && !c.is_whitespace())
@@ -789,9 +797,8 @@ pub(crate) fn key_labels() -> std::collections::BTreeMap<&'static str, String> {
             none if none.is_invalid() => GetKeyboardLayout(0), // a console window's thread names none
             layout => layout,
         };
-        OEM_KEYS
-            .iter()
-            .filter_map(|&(name, vk)| mapped_char(MapVirtualKeyExW(vk, MAPVK_VK_TO_CHAR, Some(layout))).map(|c| (name, c.to_string())))
+        layout_keys()
+            .filter_map(|(name, vk)| mapped_char(MapVirtualKeyExW(vk, MAPVK_VK_TO_CHAR, Some(layout))).map(|c| (name, c.to_string())))
             .collect()
     }
 }
