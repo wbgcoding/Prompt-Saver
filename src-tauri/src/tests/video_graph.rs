@@ -540,3 +540,25 @@ fn every_caption_at_a_fixed_place_starts_at_the_font_ascent() {
     assert_eq!(video.matches("drawtext=").count(), 2, "{video}");
     assert_eq!(video.matches(":y_align=font:").count(), 2, "{video}");
 }
+
+// The preview covers the frame on screen, so the export has to cover that whole frame too, and not
+// only the frames that start after the mark.
+#[test]
+fn pixelate_starts_with_the_frame_that_holds_the_mark() {
+    let window = |start: f64, end: f64, extra: Option<serde_json::Value>| {
+        let source = serde_json::from_value(json!({"durationMs": 5000, "width": 640, "height": 480, "fps": 30})).unwrap();
+        let mut ops: Vec<EditOp> = vec![serde_json::from_value(json!({
+            "type": "pixelate", "startMs": start, "endMs": end, "rect": {"x": 0, "y": 0, "w": 64, "h": 64}, "blockPx": 16,
+        })).unwrap()];
+        ops.extend(extra.map(|op| serde_json::from_value(op).unwrap()));
+        let video = build_graphs(&source, &ops, "mp4", "C:/fonts").unwrap().video.unwrap();
+        video.split("between(t,").nth(1).unwrap().split(')').next().unwrap().to_owned()
+    };
+    // Frame 2 starts at 66.667 ms, which rounds up to 0.067.
+    assert_eq!(window(66.667, 133.333, None), "0.066,0.133");
+    assert_eq!(window(80.0, 133.333, None), "0.066,0.133");
+    assert_eq!(window(0.0, 1000.0, None), "0.000,1.000");
+    // A trim from 10 ms keeps frame 1 on as the first: the frame marked at 149 ms is shown at 100 ms.
+    assert_eq!(window(149.0, 1000.0, Some(json!({"type": "trim", "startMs": 10, "endMs": 5000}))), "0.099,0.990");
+    assert_eq!(window(66.667, 133.333, Some(json!({"type": "speed", "rate": 2.0}))), "0.032,0.067");
+}

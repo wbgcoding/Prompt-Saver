@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- Video editor: a pixelated area is hidden from the very frame it was marked on.
 - Video editor: exporting a mostly still screen recording keeps its moving parts smooth.
 - **Cleanup after a crash**: half-written copies of a saved recording and of the downloaded ffmpeg are removed at the next start.
 - **Export errors**: "No access to this file" or "Not enough space" also on a Windows that is not in English.
