@@ -59,10 +59,10 @@ rem 05.09.: an instance running from dist\ or from an installed copy does NOT
 rem reproduce this (a full build completed with one of those running); only a
 rem process executing from inside this repo's own target\release can, so that
 rem is the one case worth catching early.
-for /f "delims=" %%P in ('powershell -NoProfile -Command "(Get-Process -Name '%APP_SLUG%' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '%~dp0src-tauri\target\release\*' } | Select-Object -First 1 -ExpandProperty Path)"') do set "DEV_INSTANCE=%%P"
+for /f "delims=" %%P in ('powershell -NoProfile -Command "(Get-Process -Name '%APP_SLUG%' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(([Environment]::CurrentDirectory + '\src-tauri\target\release\'), 'OrdinalIgnoreCase') } | Select-Object -First 1 -ExpandProperty Path)"') do set "DEV_INSTANCE=%%P"
 if defined DEV_INSTANCE (
     echo [ERROR] %APP_NAME% is running straight from this repo's own build output:
-    echo [ERROR]   %DEV_INSTANCE%
+    echo [ERROR]   !DEV_INSTANCE!
     echo [ERROR] Close it first, then build again - a build cannot replace an exe
     echo [ERROR] while it is executing from that exact path.
     goto :fail
@@ -193,7 +193,7 @@ if errorlevel 1 (
 
 set "EXE=%~dp0src-tauri\target\release\%APP_SLUG%.exe"
 if not exist "%EXE%" (
-    echo [ERROR] Build finished but exe not found: %EXE%
+    echo [ERROR] Build finished but exe not found: !EXE!
     goto :fail
 )
 
@@ -241,7 +241,7 @@ if defined DIST_SETUP (
 rem SHA-256 sidecar for the installer (the auto-updater verifies "<installer>.sha256"
 rem before running the download). Upload it alongside the installer on the GitHub release.
 if defined DIST_SETUP (
-    powershell -NoProfile -Command "$h=(Get-FileHash -Algorithm SHA256 '%DIST_SETUP%').Hash.ToLower(); [IO.File]::WriteAllText('%DIST_SETUP%.sha256', $h)"
+    powershell -NoProfile -Command "$h=(Get-FileHash -Algorithm SHA256 -LiteralPath $env:DIST_SETUP).Hash.ToLower(); [IO.File]::WriteAllText($env:DIST_SETUP + '.sha256', $h)"
     if errorlevel 1 echo [WARN] Checksum not written - the installer cannot be published as an update.
 )
 rem Signature sidecar: the updater also needs "<installer>.sig", made with the signing key
@@ -269,11 +269,11 @@ if exist "%BS%" powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%"
 echo.
 echo ============================================
 echo  DONE
-echo  Portable : %DIST%\%APP_NAME%.exe
+echo  Portable : !DIST!\%APP_NAME%.exe
 if defined DIST_SETUP (
     echo  Installer: !DIST_SETUP!
 ) else if defined INSTALLER (
-    echo  Installer: %INSTALLER%
+    echo  Installer: !INSTALLER!
 ) else (
     echo  [WARN] Installer not found - the bundle step may have failed.
 )

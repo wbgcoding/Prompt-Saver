@@ -1,0 +1,153 @@
+// Parts of build.bat, run through cmd against stand-ins in a throwaway folder.
+//
+//   node tests/build_script_check.js
+//
+// build.bat itself is never run: the test cuts out the block it needs, gives it a stand-in npm
+// and signer, and keeps the freshness stamps in the throwaway folder. Windows only.
+"use strict";
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { spawn, spawnSync } = require("child_process");
+
+if (process.platform !== "win32") {
+  console.log("build_script_check: skipped, needs cmd");
+  process.exit(0);
+}
+
+const REPO = path.resolve(__dirname, "..");
+const BAT = fs.readFileSync(path.join(REPO, "build.bat"), "utf8").replace(/\r\n/g, "\n");
+
+// The text of build.bat from the line holding `from` up to the line holding `to`.
+function cut(from, to) {
+  const a = BAT.indexOf(from);
+  const b = BAT.indexOf(to, a);
+  if (a < 0 || b < 0) throw new Error(`build.bat: block "${from}" .. "${to}" not found`);
+  return BAT.slice(BAT.lastIndexOf("\n", a) + 1, BAT.lastIndexOf("\n", b) + 1);
+}
+
+function write(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+}
+
+const cmdLines = (lines) => lines.join("\r\n") + "\r\n";
+
+function runBat(dir, lines, env) {
+  write(path.join(dir, "harness.cmd"), cmdLines(lines).replace(/\r?\n/g, "\r\n"));
+  const clean = { ...process.env, ...env };
+  delete clean.NoDefaultCurrentDirectoryInExePath;
+  const r = spawnSync("cmd.exe", ["/d", "/c", "harness.cmd"], {
+    cwd: dir, encoding: "utf8", windowsHide: true, timeout: 120000,
+    env: clean,
+  });
+  return { code: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+// The stand-ins come first on PATH, so no real npm is ever reached.
+const HEAD = ["@echo off", "setlocal enabledelayedexpansion", 'cd /d "%~dp0"', 'set "PATH=%~dp0;%SystemRoot%\\System32;%PATH%"'];
+const FAIL = [":fail", "exit /b 1"];
+
+// The build, the copies into dist, the sidecars, the stamp and the closing lines.
+function runTail(dir, { breakCopy = "", editDuringBuild = false } = {}) {
+  const app = "Test App";
+  write(path.join(dir, "package.json"), '{"version":"1.0.0"}');
+  write(path.join(dir, "source.txt"), "before");
+  write(path.join(dir, "tools", "build-stamp.ps1"), fs.readFileSync(path.join(REPO, "tools", "build-stamp.ps1")));
+  write(path.join(dir, "tools", "sign_update.js"),
+    'require("fs").writeFileSync(process.argv[3] + ".sig", "sig");\n');
+  const out = "src-tauri\\target\\release";
+  write(path.join(dir, "npm.bat"), cmdLines([
+    "@echo off",
+    `mkdir "%~dp0${out}\\bundle\\nsis" 2>nul`,
+    `if not "%BREAK%"=="portable" echo exe> "%~dp0${out}\\app.exe"`,
+    `echo setup> "%~dp0${out}\\bundle\\nsis\\App_1.0.0_x64-setup.exe"`,
+    ...(editDuringBuild ? ['echo after> "%~dp0source.txt"'] : []),
+    "exit /b 0",
+  ]));
+  const setup = path.join(dir, "dist", "Prompt-Saver-Setup-1.0.0.exe");
+  if (breakCopy === "installer") {
+    write(setup, "old");
+    fs.chmodSync(setup, 0o444);
+  }
+  if (breakCopy === "portable") {
+    write(path.join(dir, "dist", `${app}.exe`), "old");
+    // The build leaves an exe that cannot be read as a file, so staging it fails.
+    fs.mkdirSync(path.join(dir, out, "app.exe", "empty"), { recursive: true });
+  }
+  // Outside the project: PowerShell writes its own caches there.
+  const local = path.join(dir, "..", "local");
+  const r = runBat(dir, [
+    ...HEAD,
+    `set "APP_NAME=${app}"`, 'set "APP_SLUG=app"', 'set "INTERACTIVE="',
+    'set "BS=%~dp0tools\\build-stamp.ps1"', 'set "BSKEY=exe"', 'set "BSEXTRA="',
+    cut("Building release exe", "\n:fail"),
+    ...FAIL,
+  ], { LOCALAPPDATA: local, BREAK: breakCopy });
+  const stamps = path.join(local, "BuildStamps");
+  return { ...r, setup, stamped: fs.existsSync(stamps) && fs.readdirSync(stamps).length > 0 };
+}
+
+const problems = [];
+function expect(ok, what, r) {
+  if (!ok) problems.push(`${what}\n  exit ${r.code}\n  ${r.out.trim().split("\n").slice(-6).join("\n  ")}`);
+}
+
+// A process running from the repo's own release folder is reported.
+function devInstanceCase(dir) {
+  const slug = `bsprobe${process.pid}`;
+  const exe = path.join(dir, "src-tauri", "target", "release", `${slug}.exe`);
+  fs.mkdirSync(path.dirname(exe), { recursive: true });
+  fs.copyFileSync(path.join(process.env.SystemRoot, "System32", "PING.EXE"), exe);
+  const child = spawn(exe, ["-n", "60", "127.0.0.1"], { stdio: "ignore", windowsHide: true });
+  try {
+    const r = runBat(dir, [
+      ...HEAD,
+      'set "APP_NAME=Test App"', `set "APP_SLUG=${slug}"`,
+      cut("for /f \"delims=\" %%P in", "where npm"),
+      "echo NOT FOUND", "exit /b 0",
+      ...FAIL,
+    ], {});
+    expect(r.code === 1 && r.out.includes("running straight from"), "a running dev instance is missed in " + path.basename(dir), r);
+  } finally {
+    child.kill();
+  }
+}
+
+const made = [];
+function folder(name) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "ps-bat-"));
+  made.push(base);
+  const dir = path.join(base, name);
+  fs.mkdirSync(dir);
+  return dir;
+}
+
+try {
+  // Brackets and an apostrophe are ordinary in folder names.
+  for (const name of ["plain", "copy (1)", "O'Neil [old]"]) {
+    const r = runTail(folder(name));
+    const hashed = fs.existsSync(`${r.setup}.sha256`);
+    expect(r.code === 0 && r.out.includes("DONE") && r.out.includes("Installer:") && hashed,
+      `build does not finish in a folder named "${name}"`, r);
+    expect(r.stamped, `no freshness stamp in a folder named "${name}"`, r);
+    devInstanceCase(folder(name));
+  }
+} finally {
+  for (const dir of made) {
+    for (const f of fs.readdirSync(dir, { recursive: true })) {
+      try { fs.chmodSync(path.join(dir, f), 0o666); } catch (e) { /* gone already */ }
+    }
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (e) {
+      console.warn(`left behind: ${dir} (${e.code})`);
+    }
+  }
+}
+
+if (problems.length) {
+  console.error(problems.join("\n\n"));
+  process.exit(1);
+}
+console.log("build_script_check: ok");
