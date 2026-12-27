@@ -68,7 +68,7 @@ export const HELP_EN = [
       "First launch: opens on its own, right after the example prompts are seeded.",
       "Later: reopen it with the expert menu's \"Show the introduction again\" action.",
       "Next, Enter or → goes on, ← goes back.",
-      "ESC or \"Skip\" leaves any time; ESC shows an Undo notice that reopens the hints.",
+      "ESC or \"Skip\" leaves any time; ESC also shows where to reopen the hints.",
     ],
     whatHappens:
       "The hints change no setting; the last one's button and Skip only mark them as seen. A first-launch data-folder or WebView2 prompt always takes priority; the hints just wait for their turn. A hint whose control is not on screen (no tile yet) is left out.",
@@ -597,7 +597,7 @@ export const HELP_EN = [
       "Hide the top bar or the input bar: right-click the gear or the top bar.",
     ],
     whatHappens: "Hiding a button only hides it; the feature behind it, if any, keeps working through its own hotkey or menu entry.",
-    settings: ["Library button and double-click on the bar buttons: Expert menu → System & data → System; logo, title and bar buttons: right-click the top bar.", "Quick grid-size control and showing it on hover only, multiple views: Expert menu → Features → Views and quick grid"],
+    settings: ["Library button in the top bar and double-click on the bar buttons: Expert menu → System & data → System; logo, title and bar buttons: right-click the top bar.", "Quick grid-size control and showing it on hover only, multiple views: Expert menu → Features → Views and quick grid"],
   },
   {
     section: "system",
@@ -694,9 +694,9 @@ export const HELP_EN = [
       "Restore from the list under \"Backups\", choosing data only, settings only, or both.",
     ],
     whatHappens:
-      "Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically. The same window has a storage breakdown of what takes up disk space. One row per kind of kept data (trash, copy history, copies from other apps, recordings, temporary exports, edit states) shows its size and retention. It jumps to its setting and can clean it up on the spot. Each snapshot can open its contents: counts, the newest change, the version that made it, and every tile it holds, searchable and sortable, with a button to restore one tile on its own. A long backup list folds by month; an open month shows its three newest snapshots, and a button shows the rest. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.",
+      "Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically. The same page has a storage breakdown of what takes up disk space. One row per kind of kept data (trash, copy history, copies from other apps, recordings, temporary exports, edit states) shows its size and retention. The retention can be changed right there, and a button cleans up on the spot. Each snapshot can open its contents: counts, the newest change, the version that made it, and every tile it holds, searchable and sortable. Restoring always covers the whole snapshot. A long backup list folds by month; an open month shows its three newest snapshots, and a button shows the rest. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.",
     settings: [
-      "Interval, retention tiers, password, restore scope: Backup manager (its own window, opened from Settings)",
+      "Interval, retention tiers, password, restore scope: Backup manager (a page of the settings)",
     ],
   },
   {
@@ -707,7 +707,7 @@ export const HELP_EN = [
     howTo: [
       "Use Import or Export in Settings → Data.",
       "Pick a format from the dropdown next to the Export button (JSON keeps the most); a CSV or JSON import shows a name and duplicate status per item first.",
-      "A full backup is restored from its own window.",
+      "A full backup is restored in the Backup manager.",
       "Confirm to actually import, or cancel and nothing changes.",
       "Import → \"From folder…\" in Settings turns a folder of .md or .txt files into tiles, one per file, after a preview with a checkbox per file.",
     ],
@@ -781,7 +781,7 @@ export const HELP_EN = [
       "Click a never used prompt to find it in the library.",
     ],
     whatHappens:
-      "Everything stays on this computer. The export button saves the full numbers, including daily counts and tool use, as CSV, TXT or JSON. The most used tools are always counted over all time.",
+      "Everything stays on this computer. The export button saves the full numbers, including daily counts and tool use, as CSV, TXT or JSON. The most used tools cover all time, but uses count only while the statistics are on.",
     settings: [],
   },
   {

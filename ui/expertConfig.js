@@ -33,7 +33,7 @@ export const FLAG_LABELS = {
   libraryVideoPreview: "flagLibraryVideoPreview",
   showLogo: "flagShowLogo",
   showTitle: "flagShowTitle",
-  showLibrary: "library",   // top-bar library button visibility (toolbar menu)
+  showLibrary: "flagShowLibraryButton",   // top-bar library button visibility
   chainPrompts: "flagChainPrompts",
   // Windows taskbar icon progress during export, conversion, backup, import
   // and the ffmpeg download; and the shared "about how long is left" estimate

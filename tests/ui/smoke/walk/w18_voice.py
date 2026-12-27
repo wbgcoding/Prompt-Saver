@@ -237,7 +237,7 @@ SECTION = """\
     }
     // Welcome hints -- all three reachable, each with its own text and a highlighted control,
     // no raw i18n key, the popover stays inside the window and off its control,
-    // Escape skips with an Undo toast.
+    // Escape skips with a plain notice.
     {
       document.getElementById('settings').classList.remove('hidden');
       await sleep(50);

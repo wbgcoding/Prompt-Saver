@@ -292,6 +292,8 @@ function renderFoldersSection(id) {
 
 // ---- Right-click toolbar menu: show or hide header buttons. Whole features (views, quick grid, clipboard watcher, chaining) are switched in the expert menu, never here. ----
 export const TOOLBAR_TOOLS = ["showLibrary", "barToggles", "showLogo", "showTitle"];
+// Shorter names than the expert menu rows: this menu already belongs to the bar.
+const TOOL_LABELS = { showLibrary: "library" };
 // Little glyph shown beside each tool name so the menu reads at a glance.
 export const tbIcon = (d, fill) => `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'} d="${d}"/></svg>`;
 // Tool-menu icons mirror the real toolbar buttons (library and journal match 1:1).
@@ -326,7 +328,7 @@ export function buildToolbarMenu() {
     icon.className = "tb-icon";
     icon.innerHTML = TOOL_ICONS[key] || "";
     const label = document.createElement("span");
-    label.textContent = t(FLAG_LABELS[key] || OPT_FLAG_LABELS[key]);
+    label.textContent = t(TOOL_LABELS[key] || FLAG_LABELS[key] || OPT_FLAG_LABELS[key]);
     b.append(check, icon, label);
     b.addEventListener("click", async () => {
       const next = !toolFlagOn(key);
