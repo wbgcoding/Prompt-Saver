@@ -1,9 +1,9 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, failToast, t, toast, undoToast, val } from "./core.js";
+import { $, adoptRestored, COLORS, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, failToast, t, toast, undoToast, val } from "./core.js";
 import { drawChart, holdPlace, unroll } from "./motion.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { jumpToExpertSetting } from "./expertMenuControls.js";
+import { jumpToExpertSetting, remapPaletteColors } from "./expertMenuControls.js";
 import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
@@ -954,7 +954,10 @@ export function wireManagement() {
       assignSettings(s.settings);
       // The file carried flags, values and texts (palette included): every place
       // that reads them is brought in line, not only the expert menu.
+      const oldHues = COLORS.slice(1);
       loadPalette();
+      // Saved colours follow an imported palette, as after every other palette change.
+      await remapPaletteColors(oldHues);
       applyFlags();
       applyValues();
       refreshColorUI();

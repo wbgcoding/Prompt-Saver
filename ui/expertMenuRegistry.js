@@ -15,7 +15,7 @@ import { renderExpert } from "./expertMenu.js";
 import { syncRowReset } from "./expertMenuRows.js";
 import { captureUi } from "./captureUi.js";
 import { closeLangsModal, stopVoice, voiceByHotkey, voiceState } from "./dictation.js";
-import { applySyncDir, assignCurrentDataDir, cameraDevicesCache, confirmSyncFolderChoice, currentDataDir, deferVoiceSupport, deviceOptions, refreshMics, defaultRecordingDir, defaultScreenshotDir, defaultSyncDir, micDevicesCache, ocrLangsCache, primeCaptureSettings, refreshDataDirLock, setDirText, syncBannerStack, voiceLangsCache, voiceSupport, whisperCatalogCache } from "./expertMenuLive.js";
+import { applySyncDir, assignCurrentDataDir, assignDefaultSyncDir, cameraDevicesCache, confirmSyncFolderChoice, currentDataDir, deferVoiceSupport, deviceOptions, refreshMics, defaultRecordingDir, defaultScreenshotDir, defaultSyncDir, micDevicesCache, ocrLangsCache, primeCaptureSettings, refreshDataDirLock, setDirText, syncBannerStack, voiceLangsCache, voiceSupport, whisperCatalogCache } from "./expertMenuLive.js";
 
 
 // Write one ui_texts entry optimistically and put the previous value back when the store refuses
@@ -390,6 +390,8 @@ export const EXPERT_PATHS = {
       const nowDir = await invoke("current_data_dir").catch(() => dir);
       const moved = nowDir !== oldPath;
       assignCurrentDataDir(moved ? dir : oldPath);
+      // The default sync folder lies inside the data folder.
+      if (moved) assignDefaultSyncDir((await invoke("default_sync_dir").catch(() => "")) || "");
       // An adopted library replaces the one the window shows, and its vault starts locked.
       if (moved) await reloadEverything().catch((e) => errToast(e));
       renderExpert();

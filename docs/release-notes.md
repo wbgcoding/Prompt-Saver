@@ -2,6 +2,11 @@
 
 ### Fixed
 
+- **Expert menu rows**: resetting a switch from the dictation model window moves the row underneath, a feature switched off leaves no empty card, and a search no longer counts a row that is hidden.
+- **Expert menu values**: the recording folder size and count, and the default sync folder after a data folder move, are up to date.
+- **Refused choice**: with "only changed" on, a retention choice that could not be saved shows the stored value again.
+- **Tooltips off**: the settings for the note in the tile tooltip are hidden with them.
+- **Imported colour palette**: saved prompt, view and folder colours follow it.
 - **Pinned searches**: renaming or merging a tag carries the pins along, and a pin whose tag is gone finds nothing instead of listing everything.
 - **Batch selection**: the library bar says how many selected prompts are not in the list right now.
 - **Batch colour**: a free colour goes to the prompts that were selected when it was picked, also after leaving the selection right away.
