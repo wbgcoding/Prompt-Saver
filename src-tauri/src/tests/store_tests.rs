@@ -29,10 +29,16 @@ fn locked_database_copies_are_kept_per_incident_newest_two_and_aged_out() {
     assert_eq!(left.len(), 2, "only the newest two copies stay: {left:?}");
     assert!(left.iter().all(|n| !n.ends_with(&format!(".{t0}.bak"))), "the oldest copy rotated out");
     // A clean launch keeps the copies (they may be the only pre-lock rows) until they are 90 days old.
-    prune_locked_backups(&root, t0 + 5 * day);
+    prune_locked_backups(&root, t0 + 5 * day, true);
     assert_eq!(locked_copies(&root).len(), 2, "a clean launch does not delete a young copy");
-    prune_locked_backups(&root, t0 + 4 * day + 91 * day);
-    assert!(locked_copies(&root).is_empty(), "copies older than 90 days are removed at launch");
+    prune_locked_backups(&root, t0 + 4 * day + 91 * day, false);
+    assert_eq!(locked_copies(&root).len(), 2, "a doubted clock removes nothing by age");
+    prune_locked_backups(&root, t0 + 4 * day + 91 * day, true);
+    let left = locked_copies(&root);
+    assert!(left.len() == 1 && left[0].ends_with(&format!(".{}.bak", t0 + 4 * day)), "only the newest outlasts 90 days: {left:?}");
+    let load = include_str!("../store_load.rs");
+    let checked = load.find("pause_age_purges_after_clock_jump(&conn").unwrap();
+    assert!(checked < load.find("prune_locked_backups(&dir,").expect("the load prunes"), "after the clock check");
     let _ = std::fs::remove_dir_all(&root);
 }
 
