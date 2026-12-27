@@ -6,6 +6,7 @@ import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
 import { offerClipInboxCleanup } from "./journal.js";
 import { attachSelectPicker } from "./selectpop.js";
+import { unroll, unrollBox } from "./motion.js";
 import { ffmpegDownloadActive, fmtUnit, fmtUnitName, sizeUnit } from "./floatShared.js";
 import { fillScaleSelect } from "./settingsPanel.js";
 import { renderExpert } from "./expertMenu.js";
@@ -397,6 +398,11 @@ export function selectRow(key) {
   num.classList.toggle("hidden", isPreset);
   unit.classList.toggle("hidden", isPreset);
   attachSelectPicker(sel); // themed popup instead of the native OS dropdown
+  // The field and its unit come and go with the choice; the row takes its new height softly.
+  const showNum = (shows) => {
+    if (num.classList.contains("hidden") !== shows) return;
+    unrollBox(row, () => { for (const el of [num, unit]) el.classList.toggle("hidden", !shows); });
+  };
   // Show what the store really holds: the select, the number field and its unit.
   const resync = () => {
     const now = Number.isFinite(settings.ui_values?.[key]) ? settings.ui_values[key] : cfg.def;
@@ -404,8 +410,7 @@ export function selectRow(key) {
     sel.value = preset ? String(now) : "custom";
     num.value = now;
     setUnit(now);
-    num.classList.toggle("hidden", preset);
-    unit.classList.toggle("hidden", preset);
+    showNum(!preset);
   };
   // A refused write puts the previous value back and resyncs the controls.
   const persist = async (value) => {
@@ -424,14 +429,12 @@ export function selectRow(key) {
   };
   sel.addEventListener("change", () => {
     if (sel.value === "custom") {
-      num.classList.remove("hidden");
-      unit.classList.remove("hidden");
+      showNum(true);
       // Nothing is stored before a number is entered: a guessed one could delete data at once.
       if (Number(num.value) < SELECT_CUSTOM_MIN) num.value = "";
       num.focus();
     } else {
-      num.classList.add("hidden");
-      unit.classList.add("hidden");
+      showNum(false);
       persist(Number(sel.value)).then(() => syncRowReset("selects", key));
       if (expertOnlyChanged) renderExpert();
     }
@@ -487,12 +490,21 @@ export function dropdownRow(key, after) {
     sel.value = cfg.get();
     // The JPEG-only quality slider follows the format without rebuilding the menu.
     if (key === "screenshotFormat") {
-      document.querySelector('[data-setting-row="snipSaveQuality"]')?.classList.toggle("hidden", cfg.get() !== "jpeg");
+      const quality = document.querySelector('[data-setting-row="snipSaveQuality"]');
+      if (quality) unroll(quality, cfg.get() === "jpeg");
     }
     // The microphone choice and the model manager belong to the local engine only; both the
     // expert menu and the dictation button's quick menu may show them.
     if (key === "voiceEngine") {
-      for (const el of document.querySelectorAll('[data-setting-row="voiceMic"], .voice-pop-models, .voice-pop [data-setting-row="whisperGpu"]')) el.classList.toggle("hidden", cfg.get() !== "whisper");
+      const local = cfg.get() === "whisper";
+      const pop = document.querySelector(".voice-pop");
+      for (const el of document.querySelectorAll('[data-setting-row="voiceMic"]')) if (!pop?.contains(el)) unroll(el, local);
+      // Several parts of the quick menu change at once: the menu folds as one.
+      const change = () => {
+        for (const el of pop.querySelectorAll('[data-setting-row="voiceMic"], [data-setting-row="whisperGpu"], .voice-pop-models')) el.classList.toggle("hidden", !local);
+      };
+      if (pop && !pop.classList.contains("hidden")) unrollBox(pop, change);
+      else if (pop) change();
     }
     if (expertOnlyChanged) renderExpert();
     syncRowReset("dropdowns", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu

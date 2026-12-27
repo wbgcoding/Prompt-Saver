@@ -194,6 +194,98 @@ LICENSES = r"""
     say(await restsAt(still) && shown() && box.offsetWidth === wide, 'a list opened again on its way does not stay wide: ' + box.offsetWidth);
 """
 
+ROWS = r"""
+    await bootReady();
+    const { settings } = await import('./core.js');
+    const { dropdownRow, selectRow, valueRow } = await import('./expertMenuRows.js');
+    const { modal } = await import('./core.js');
+    const say = (ok, text) => { if (!ok) errs.push('scn06: ' + text); };
+    // A focus or hover transition is no fold.
+    const moves = (el) => el.getAnimations({ subtree: true }).some((a) => !(a instanceof CSSTransition));
+    const settle = () => {
+      const all = document.getAnimations();
+      all.forEach((a) => a.finish());
+      all.forEach((a) => a.onfinish?.());
+    };
+    const rests = async () => { for (let i = 0; i < 10; i++) { settle(); await sleep(20); } };
+    const painted = (el) => getComputedStyle(el).display !== 'none';
+    // Both ways: the class says at once what holds, the row itself is still on its way.
+    const both = async (name, row, shows, change) => {
+      for (const want of [false, true]) {
+        change(want);
+        await sleep(20);
+        say(row.classList.contains('hidden') === !want, name + ': the row is not ' + (want ? 'shown' : 'hidden'));
+        say(painted(row) && moves(shows), name + ': the row ' + (want ? 'pops in' : 'is gone at once'));
+        await rests();
+        say(painted(row) === want && !moves(shows), name + ': the row is not at rest ' + (want ? 'open' : 'closed'));
+      }
+    };
+    document.getElementById('gear').click();
+    await sleep(300);
+    const auto = document.getElementById('opt-autostart');
+    const startmin = document.getElementById('opt-startmin').closest('.field');
+    if (!auto.checked) auto.click();
+    await rests();
+    await both('autostart', startmin, startmin, (on) => { if (auto.checked !== on) auto.click(); });
+
+    const host = document.createElement('div');
+    document.getElementById('settings-main').append(host);
+    const choose = (row, value) => {
+      const sel = row.querySelector('select');
+      sel.value = value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    settings.ui_texts = { ...(settings.ui_texts || {}), screenshotFormat: 'jpeg', voiceEngine: 'whisper' };
+    document.querySelectorAll('[data-setting-row="snipSaveQuality"], [data-setting-row="voiceMic"]').forEach((el) => el.remove());
+    const format = dropdownRow('screenshotFormat');
+    const quality = valueRow('snipSaveQuality');
+    const engine = dropdownRow('voiceEngine');
+    const mic = dropdownRow('voiceMic');
+    const keep = selectRow('trashRetentionDays');
+    host.append(format, quality, engine, mic, keep);
+    say(painted(quality) && painted(mic) && !moves(host), 'a row that is only drawn moves');
+    await both('screenshot format', quality, quality, (on) => choose(format, on ? 'jpeg' : 'png'));
+    const other = [...engine.querySelector('select').options].find((o) => o.value !== 'whisper').value;
+    await both('voice engine', mic, mic, (on) => choose(engine, on ? 'whisper' : other));
+    const num = keep.querySelector('.expert-num');
+    choose(keep, 'custom');
+    await rests();
+    choose(keep, keep.querySelector('option').value);
+    await rests();
+    say(!painted(num), 'the number field stays after a preset is chosen');
+    choose(keep, 'custom');
+    say(document.activeElement === num, 'the number field gets no focus');
+    await sleep(20);
+    say(painted(num) && moves(keep), 'the number field pops in');
+    await rests();
+    // In the quick menu of the dictation button several parts change at once: the menu folds as one.
+    const pop = document.querySelector('.voice-pop');
+    pop.append(engine, mic);
+    pop.style.cssText = 'left: 20px; top: 20px';
+    pop.classList.remove('hidden');
+    await rests();
+    const tall = pop.offsetHeight;
+    choose(engine, other);
+    await sleep(20);
+    const foldsPop = () => moves(pop) && pop.offsetHeight === tall;
+    say(mic.classList.contains('hidden') && foldsPop(), 'quick menu: it takes its new height at once');
+    await rests();
+    say(!painted(mic) && pop.offsetHeight < tall && !moves(pop), 'quick menu: it is not at rest without the row');
+    choose(engine, 'whisper');
+    await rests();
+    say(painted(mic) && pop.offsetHeight === tall && !moves(pop), 'quick menu: it is not at rest with the row');
+    pop.classList.add('hidden');
+    host.remove();
+    document.getElementById('settings-close').click();
+    await rests();
+
+    await (await import('./editorSession.js')).editPrompt(document.querySelector('#grid .tile[data-id]').dataset.id);
+    await sleep(1500); // virtual time gives no frames: the timer ends the movement
+    modal.rotateSwitch.click();
+    await sleep(20);
+    say(painted(modal.rotateList) && Number(getComputedStyle(modal.rotateList).opacity) < 1, 'the rotation list pops in');
+"""
+
 
 def run(browser, tmp):
     ar_probe = make_ar_probe(browser, tmp)
@@ -205,5 +297,7 @@ def run(browser, tmp):
                        "index", "1000x780", "", MENUS, motion=True)
     failed += ar_probe("scn05", "the About dialog keeps its width until the license list has rolled up",
                        "index", "1000x780", "", LICENSES, motion=True)
+    failed += ar_probe("scn06", "rows that a switch or a choice shows and hides fold both ways",
+                       "index", "1000x780", "", ROWS, motion=True)
     return failed + ar_probe("scn02", "large movements: with reduced motion the result is simply there",
                              "index", "1000x780", "", BODY % ("false", "scn02"))
