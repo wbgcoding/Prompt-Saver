@@ -15,6 +15,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Refused choice**: with "only changed" on, a retention choice that could not be saved shows the stored value again.
 - **Tooltips off**: the settings for the note in the tile tooltip are hidden with them.
 - **Imported colour palette**: saved prompt, view and folder colours follow it.
+- **Clearing the copy history**: the question no longer says it cannot be undone, since Undo restores it.
 - **Pinned searches**: renaming or merging a tag carries the pins along, and a pin whose tag is gone finds nothing instead of listing everything.
 - **Batch selection**: the library bar says how many selected prompts are not in the list right now.
 - **Batch colour**: a free colour goes to the prompts that were selected when it was picked, also after leaving the selection right away.
