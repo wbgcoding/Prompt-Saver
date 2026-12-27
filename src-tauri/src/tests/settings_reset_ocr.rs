@@ -306,6 +306,7 @@ fn reset_settings_keeps_every_data_field() {
     old.sync_agreed.insert("p".into(), (1, 2));
     old.sync_trash_marks.insert("p".into(), 3);
     old.sync_tomb_seen.insert("p".into(), ("f".into(), 4));
+    old.sync_off_deletes = vec!["q".into()];
     old.sync_restore_owed = true;
 
     let fresh = settings_after_reset(&old);
@@ -321,7 +322,7 @@ fn reset_settings_keeps_every_data_field() {
         state, usage, last_used, rotate_pos, rotate_bag, dup_ignored, custom_themes,
         examples_seeded, example_prompt_ids, example_prompt_seeds, untrusted_paths, data_version,
         skipped_versions, last_seen_version, sync_agreed, sync_trash_marks, sync_tomb_seen,
-        sync_restore_owed,
+        sync_restore_owed, sync_off_deletes,
     } = &fresh;
     assert!(*state == old.state, "state");
     assert!(*usage == old.usage, "usage");
@@ -340,6 +341,7 @@ fn reset_settings_keeps_every_data_field() {
     assert!(*sync_trash_marks == old.sync_trash_marks, "sync_trash_marks");
     assert!(*sync_tomb_seen == old.sync_tomb_seen, "sync_tomb_seen");
     assert!(*sync_restore_owed == old.sync_restore_owed, "sync_restore_owed");
+    assert!(*sync_off_deletes == old.sync_off_deletes, "sync_off_deletes");
     assert_eq!(custom_themes.len(), 1);
     assert_ne!(fresh.theme, "c1", "the chosen theme resets");
 }

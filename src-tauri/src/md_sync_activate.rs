@@ -92,9 +92,17 @@ pub(crate) fn sync_seed_owed(dir: &Path, prompts: &[Prompt], trash: &[Prompt], s
         let Some(stamp) = sync_stamp_of(&path) else { return };
         let Some(bytes) = read_file_capped(&path, MAX_SYNC_MD_BYTES).ok() else { return };
         let hash = sync_hash(&bytes);
-        let Some(content) = sync_decode_text(bytes) else { return };
+        let Some(content) = sync_decode_text(bytes.clone()) else { return };
         let ours = parse_frontmatter(&content).is_some_and(|(fields, _)| md_is_ours(&fields));
-        if !ours || row.is_some_and(|row| sync_file_differs_from_row(row, &content, prompts)) {
+        // A file still as last agreed was edited nowhere, so a row that differs from it is this
+        // machine's own later edit.
+        let agreed = settings.sync_agreed.get(id).map(|&(file, _)| file);
+        let untouched = agreed == Some(hash);
+        if !ours || (!untouched && row.is_some_and(|row| sync_file_differs_from_row(row, &content, prompts))) {
+            return;
+        }
+        // Edited since, and no row here takes the edit: a copy keeps it when the file goes.
+        if row.is_none() && !untouched && agreed.is_some() && sync_keep_conflict_copy(dir, id, &bytes).is_none() {
             return;
         }
         sync_known_note(&path);
@@ -106,7 +114,7 @@ pub(crate) fn sync_seed_owed(dir: &Path, prompts: &[Prompt], trash: &[Prompt], s
     }
     // A purged prompt has no row to compare the file with. Only an owed mark counts: a prompt
     // that was purged while its marker was still owed. A file somebody edited meanwhile is swept
-    // along with a marker, and the other machine finds it in its trash.
+    // along with a marker, and a copy of it stays beside the marker.
     let gone = |id: &String| {
         sync_safe_id(id) && !prompts.iter().any(|p| &p.id == id) && !trash.iter().any(|p| &p.id == id)
     };
@@ -114,6 +122,37 @@ pub(crate) fn sync_seed_owed(dir: &Path, prompts: &[Prompt], trash: &[Prompt], s
         seed(id, None);
     }
     any
+}
+
+// Turns the deletes made while the feature was off into owed delete markers, for the files the
+// folder still holds. Runs before the folder is read, or those files would be imported as new
+// prompts. A folder that is not there keeps the list for a later try.
+fn sync_owe_off_deletes(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
+    let ids = {
+        let s = db.lock().unwrap_or_else(|e| e.into_inner());
+        if s.prompts_locked || !sync_enabled(&s.settings) {
+            return;
+        }
+        s.settings.sync_off_deletes.clone()
+    };
+    // The folder is asked without the store lock: a network share can take long to answer.
+    if ids.is_empty() || !dir.is_dir() {
+        return;
+    }
+    let left: Vec<&String> =
+        ids.iter().filter(|id| sync_safe_id(id) && dir.join(format!("{id}.md")).is_file()).collect();
+    let mut guard = db.lock().unwrap_or_else(|e| e.into_inner());
+    let store = &mut *guard;
+    // An id that is back in the library (an import brought it) is no delete any more.
+    let live: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
+    for id in left {
+        if !live.contains(id.as_str()) {
+            store.settings.sync_trash_marks.insert(id.clone(), 0);
+        }
+    }
+    // Only what was looked at: a delete made meanwhile stays remembered.
+    store.settings.sync_off_deletes.retain(|id| !ids.contains(id));
+    host.save(store, false, true, false);
 }
 
 // Gives this run the first sightings of delete markers an earlier run kept, so the 30 days of a
@@ -129,10 +168,11 @@ fn sync_seed_tomb_seen(dir: &Path, settings: &Settings) {
     }
 }
 
-// The work of a start: learn the folder, settle what an earlier run left unfinished and read
-// the folder once, so a save in the first seconds meets the folder's current text instead of the
-// state the library was closed with. True when a write is due.
-pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
+// Learns the folder and settles what an earlier run left unfinished in it. A folder that is
+// away is learned by the poll that finds it again. True when a write is due.
+fn sync_learn_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
+    sync_state().learn_due.store(!dir.is_dir(), Ordering::SeqCst);
+    sync_owe_off_deletes(db, dir, host);
     let (prompts, trash, settings) = {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
         (sync_slim_prompts(&s.prompts), sync_slim_prompts(&s.trash), s.settings.clone())
@@ -144,11 +184,31 @@ pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoun
         let mut s = db.lock().unwrap_or_else(|e| e.into_inner());
         sync_keep_agreed(host, &mut s, agreed);
     }
-    let ready = {
-        let s = db.lock().unwrap_or_else(|e| e.into_inner());
-        !s.prompts_locked && sync_enabled(&s.settings)
-    };
-    if ready {
+    due
+}
+
+fn sync_ready(db: &Mutex<Store>) -> bool {
+    let s = db.lock().unwrap_or_else(|e| e.into_inner());
+    !s.prompts_locked && sync_enabled(&s.settings)
+}
+
+// A folder that was away at the start is back: without this its files of deleted prompts would
+// be read as new ones.
+pub(crate) fn sync_learn_returned_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
+    if !sync_state().learn_due.load(Ordering::SeqCst) || !dir.is_dir() || !sync_ready(db) {
+        return;
+    }
+    if sync_learn_folder(db, dir, host) {
+        host.write_due(&db.lock().unwrap_or_else(|e| e.into_inner()));
+    }
+}
+
+// The work of a start: learn the folder and read it once, so a save in the first seconds meets
+// the folder's current text instead of the state the library was closed with. True when a write
+// is due.
+pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
+    let due = sync_learn_folder(db, dir, host);
+    if sync_ready(db) {
         sync_poll_core(db, dir, host);
     }
     due

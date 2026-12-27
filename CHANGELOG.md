@@ -41,6 +41,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Grid changes hold**: a tile moved while a sync runs or just before you switch views stays where you put it, renaming a grid folder keeps what was added to it meanwhile, and a folder pressed during a redraw opens at its tile.
 - **Color changes show everywhere at once**: floating buttons, folder windows, grid folders and the color row for several selected prompts follow a new color or color theme right away, and the color picker closes when you scroll.
 - **One view per prompt stays one**: with "Prompt in multiple views" off, a Ctrl drop on a view tab and "Add to view" in the library now move the prompt, and dissolving a folder on a full grid keeps every prompt in its view.
+- **Folder sync**: prompts you delete while the sync is switched off stay deleted when you switch it on again, also after a restart in between or when the folder was not reachable at first. A file you edited in the folder after deleting its prompt is kept as a copy.
 - **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.
 - **Backups page**: scrolling or a search hit no longer pushes the settings window up and out of view.
 - **Renamed backup folders**: the backups page still shows the newest and oldest backup when a folder name carries no date.
@@ -174,6 +175,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Search everything**: picking a view now closes the library or the settings, so the view is in front.
 - **Search everything** finds settings when you type a capital letter, tells you when ten searches are already pinned, and keeps the keyboard in the search field after pinning or unpinning.
 - **Copy history**: the source filter is now as high as the search field and the time filter beside it.
+- **Export and import**: a prompt with Windows line breaks is no longer cut off or split when it is read back from a TXT, CSV or Markdown file, and a prompt without a name is kept in a CSV import, also when it holds only a file or a picture. Text and CSV files with old Mac line breaks are read completely.
+- **Statistics export**: the copies per day are the same numbers the statistics window shows.
 
 <!-- release-notes:end -->
 

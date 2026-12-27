@@ -69,6 +69,7 @@ pub(crate) fn restore_trashed_core(store: &mut Store, id: &str, save: impl FnOnc
     let original_id = p.id.clone();
     p.trashed_at = 0;
     store.settings.sync_trash_marks.remove(id);
+    store.settings.sync_off_deletes.retain(|x| x != id);
     // A live prompt with this id (an older import brought it back) would make the write refuse a
     // second row of that id for good: the restored copy takes a new one.
     if store.prompts.iter().any(|q| q.id == p.id) {
@@ -260,6 +261,7 @@ pub(crate) fn restore_placed_core(store: &mut Store, placements: &[PromptPlaceme
         return Err("not-found".into());
     }
     let restored_ids: std::collections::HashSet<String> = restored.iter().map(|r| r.id.clone()).collect();
+    store.settings.sync_off_deletes.retain(|id| !restored_ids.contains(id));
     // Folders first: a rebuilt grid folder takes its old cell back before any tile is
     // placed, so a tile never lands on the cell the folder is about to need.
     let live_ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();

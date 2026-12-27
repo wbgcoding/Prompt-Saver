@@ -342,7 +342,7 @@ pub(super) fn cmd_add(store: &mut Store, name: &str, text: &str, tags: &[String]
     let prompt = Prompt {
         id: gen_id(),
         name: crate::md_sync::sync_clean_name(name),
-        text: upgrade_placeholders(text),
+        text: unix_line_breaks(&upgrade_placeholders(text)),
         color,
         image: String::new(),
         show_image: false,
@@ -407,7 +407,7 @@ pub(super) fn cmd_edit(store: &mut Store, id: &str, name: Option<&str>, text: Op
         p.name = crate::md_sync::sync_clean_name(n);
     }
     if let Some(t) = text {
-        p.text = upgrade_placeholders(t);
+        p.text = unix_line_breaks(&upgrade_placeholders(t));
     }
     // Only a real change to the name or text leaves a restore point, like the app's own save. A
     // confidential entry keeps its sealed text as stored, which is what the app writes for it too.
@@ -778,7 +778,7 @@ pub(super) fn cmd_settings_get(store: &Store, key: &str, json: bool) -> Outcome 
 // leave a row nothing reads.
 fn is_typed_settings_key(key: &str) -> bool {
     // Left out of the default object while empty.
-    const UNLISTED: [&str; 7] = ["sync_agreed", "sync_file_cells", "sync_float_members", "sync_trash_marks", "sync_tomb_seen", "sync_restore_owed", "untrusted_paths"];
+    const UNLISTED: [&str; 8] = ["sync_agreed", "sync_file_cells", "sync_float_members", "sync_off_deletes", "sync_trash_marks", "sync_tomb_seen", "sync_restore_owed", "untrusted_paths"];
     let camel = |name: &str| {
         let mut parts = name.split('_');
         let mut out = parts.next().unwrap_or_default().to_string();
