@@ -2237,6 +2237,7 @@ export default {
     backupRenewTip: "Wenn du die Wiederherstellungsdatei oder das Passwort ersetzt, bleibt der Tresorschlüssel gleich, daher lassen sich ältere Sicherungen weiter mit dem alten Passwort oder der alten Datei öffnen. Frühere Sicherungen bleiben unverändert: Wer eine wiederherstellt, bringt den alten Tresor zurück. Lösche sie, falls jemand anderes das alte Passwort oder die alte Datei kennen könnte. Danach wird der Tresor gesperrt.",
     errRenewFileFailed: "Die Wiederherstellungsdatei konnte nicht gespeichert werden, daher wurde der Tresorschlüssel nicht erneuert",
     backupRestoreVaultOther: "Diese Sicherung enthält einen anderen Tresor als den, der gerade verwendet wird. Beim Wiederherstellen kommen dessen Passwort und Wiederherstellungsdatei zurück, die aktuellen funktionieren dann nicht mehr.",
+    backupRestoreUnchecked: "Der Inhalt dieser Sicherung konnte nicht geprüft werden. Einträge, die sich nicht öffnen lassen, würden nach der Wiederherstellung fehlen.",
     backupUnreadableRows: "{n} Einträge dieser Sicherung sind nicht lesbar und würden fehlen.",
     backupUnreadableRowsOne: "1 Eintrag dieser Sicherung ist nicht lesbar und würde fehlen.",
     errRecoveryFileKept: "Die Wiederherstellungsdatei konnte nicht an ihren Platz gelegt werden, und die Änderung am Tresor ließ sich nicht zurücknehmen. Die neue Datei bleibt hier: {n}. Bewahre sie auf, sie ist die einzige Kopie der neuen Wiederherstellungsdatei.",

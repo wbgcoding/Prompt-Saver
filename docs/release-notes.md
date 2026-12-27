@@ -6,6 +6,7 @@
 
 ### Improved
 
+- **Restoring a backup**: if its content cannot be checked beforehand, the question now says so.
 - **Taking over your library**: if the attachment paths cannot be updated, a message now says that the files still lie in the old folder and that you must keep it.
 - **Taking over your library**: the window, tray and hotkeys keep responding while large attachments are copied.
 - **Data folder**: taking over or moving your library can be tried again after a failure; the attachments the failed try had copied are removed, so they no longer block the next one.

@@ -2237,6 +2237,7 @@ export default {
     backupRenewTip: "Înlocuirea fișierului de recuperare sau a parolei lasă cheia seifului neschimbată, deci copiile de rezervă mai vechi se deschid cu vechea parolă sau cu vechiul fișier. Copiile anterioare rămân neschimbate: restaurarea uneia readuce seiful vechi, deci șterge-le dacă altcineva ar putea cunoaște vechea parolă sau vechiul fișier. După aceea seiful se blochează.",
     errRenewFileFailed: "Fișierul de recuperare nu a putut fi salvat, deci cheia seifului nu a fost reînnoită",
     backupRestoreVaultOther: "Această copie de rezervă conține alt seif decât cel folosit acum. Restaurarea ei readuce parola și fișierul de recuperare ale acelui seif, iar cele actuale nu mai funcționează.",
+    backupRestoreUnchecked: "Conținutul acestei copii de rezervă nu a putut fi verificat. Intrările care nu pot fi deschise vor lipsi după restaurare.",
     backupUnreadableRows: "{n} intrări din această copie de rezervă nu pot fi citite și ar lipsi.",
     backupUnreadableRowsOne: "1 intrare din această copie de rezervă nu poate fi citită și ar lipsi.",
     errRecoveryFileKept: "Fișierul de recuperare nu a putut fi pus la locul lui, iar modificarea seifului nu a putut fi anulată. Fișierul nou rămâne aici: {n}. Păstrează-l, este singura copie a noii chei de recuperare.",

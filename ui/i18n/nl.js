@@ -2237,6 +2237,7 @@ export default {
     backupRenewTip: "Als je het herstelbestand of het wachtwoord vervangt, blijft de kluissleutel gelijk, dus oudere back-ups openen nog met het oude wachtwoord of bestand. Eerdere back-ups blijven zoals ze waren: een herstel brengt de oude kluis terug, dus verwijder ze als iemand anders het oude wachtwoord of bestand mogelijk kent. Daarna wordt de kluis vergrendeld.",
     errRenewFileFailed: "Het herstelbestand kon niet worden opgeslagen, dus de kluissleutel is niet vernieuwd",
     backupRestoreVaultOther: "Deze back-up bevat een andere kluis dan die nu in gebruik is. Bij het herstellen komen het wachtwoord en het herstelbestand van die kluis terug, en de huidige werken dan niet meer.",
+    backupRestoreUnchecked: "De inhoud van deze back-up kon niet worden gecontroleerd. Items die niet geopend kunnen worden, ontbreken na het terugzetten.",
     backupUnreadableRows: "{n} items in deze back-up kunnen niet worden gelezen en zouden ontbreken.",
     backupUnreadableRowsOne: "1 item in deze back-up kan niet worden gelezen en zou ontbreken.",
     errRecoveryFileKept: "Het herstelbestand kon niet op zijn plaats worden gezet en de wijziging van de kluis kon niet worden teruggedraaid. Het nieuwe bestand blijft hier staan: {n}. Bewaar het, het is de enige kopie van de nieuwe herstelsleutel.",

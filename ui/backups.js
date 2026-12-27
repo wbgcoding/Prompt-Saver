@@ -867,8 +867,10 @@ export async function restoreBackup(name, vaultOther, unreadable = 0) {
   if (restoreBusy) return;
   restoreBusy = true;
   try {
+    let unchecked = false;
     if (vaultOther === undefined) {
       const contents = await invoke("backup_contents", { name }).catch(() => null);
+      unchecked = !contents;
       vaultOther = !!(contents && contents.vault_other);
       unreadable = (contents && contents.unreadable) || 0;
     }
@@ -877,7 +879,7 @@ export async function restoreBackup(name, vaultOther, unreadable = 0) {
     // the dialog refuses zero checked.
     const ok = await confirmDialog({
       title: t("backupRestore"),
-      message: unreadable > 0 ? `${question}\n\n${unreadableRowsText(unreadable)}` : question,
+      message: unchecked ? `${question}\n\n${t("backupRestoreUnchecked")}` : unreadable > 0 ? `${question}\n\n${unreadableRowsText(unreadable)}` : question,
       confirmLabel: t("backupRestore"),
       checkboxes: [
         { key: "data", label: t("backupRestoreData"), checked: true },

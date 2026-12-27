@@ -2237,6 +2237,7 @@ export default {
     backupRenewTip: "更换恢复文件或密码并不会改变保险库密钥，所以旧备份仍可用旧密码或旧文件打开。之前的备份保持原样：恢复其中一个会带回旧的保险库，所以如果别人可能知道旧密码或旧文件，请删除它们。之后保险库会被锁定。",
     errRenewFileFailed: "无法保存恢复文件，因此保险库密钥未更新",
     backupRestoreVaultOther: "此备份包含的保险库与当前使用的不同。恢复它会带回那个保险库的密码和恢复文件，当前的将不再有效。",
+    backupRestoreUnchecked: "无法检查此备份的内容。无法打开的条目在恢复后将会缺失。",
     backupUnreadableRows: "此备份中有 {n} 个条目无法读取，恢复后将缺失。",
     backupUnreadableRowsOne: "此备份中有 1 个条目无法读取，恢复后将缺失。",
     errRecoveryFileKept: "无法把恢复文件放到位，也无法撤销对保险库的更改。新文件保留在这里：{n}。请妥善保管，这是唯一的副本。",

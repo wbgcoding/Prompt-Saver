@@ -2237,6 +2237,7 @@ export default {
     backupRenewTip: "Wymiana pliku odzyskiwania lub hasła nie zmienia klucza skarbca, więc starsze kopie zapasowe nadal otwierają się starym hasłem lub plikiem. Wcześniejsze kopie zostają bez zmian: ich przywrócenie przywraca stary skarbiec, więc usuń je, jeśli ktoś inny może znać stare hasło lub plik. Potem skarbiec zostaje zablokowany.",
     errRenewFileFailed: "Nie udało się zapisać pliku odzyskiwania, więc klucz skarbca nie został odnowiony",
     backupRestoreVaultOther: "Ta kopia zapasowa zawiera inny skarbiec niż ten używany teraz. Jej przywrócenie przywraca hasło i plik odzyskiwania tamtego skarbca, a obecne przestają działać.",
+    backupRestoreUnchecked: "Nie udało się sprawdzić zawartości tej kopii zapasowej. Wpisy, których nie można otworzyć, znikną po przywróceniu.",
     backupUnreadableRows: "Wpisy w tej kopii zapasowej, których nie można odczytać: {n}. Po przywróceniu będzie ich brakować.",
     backupUnreadableRowsOne: "1 wpisu w tej kopii zapasowej nie można odczytać i będzie go brakować.",
     errRecoveryFileKept: "Nie udało się umieścić pliku odzyskiwania na miejscu ani cofnąć zmiany skarbca. Nowy plik zostaje tutaj: {n}. Zachowaj go, to jedyna kopia nowego klucza odzyskiwania.",

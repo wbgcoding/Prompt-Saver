@@ -2237,6 +2237,7 @@ export default {
     backupRenewTip: "Kurtarma dosyasını veya şifreyi değiştirmek kasa anahtarını aynı bırakır, bu yüzden eski yedekler eski şifre veya dosyayla açılır. Önceki yedekler olduğu gibi kalır: birini geri yüklemek eski kasayı geri getirir, bu yüzden eski şifreyi veya dosyayı başkası biliyor olabilirse onları silin. Sonrasında kasa kilitlenir.",
     errRenewFileFailed: "Kurtarma dosyası kaydedilemedi, bu yüzden kasa anahtarı yenilenmedi",
     backupRestoreVaultOther: "Bu yedek, şu an kullanılandan farklı bir kasa içeriyor. Geri yüklemek o kasanın şifresini ve kurtarma dosyasını geri getirir, mevcut olanlar artık çalışmaz.",
+    backupRestoreUnchecked: "Bu yedeğin içeriği denetlenemedi. Açılamayan girdiler geri yüklemeden sonra eksik olur.",
     backupUnreadableRows: "Bu yedekteki {n} girdi okunamıyor ve eksik kalacak.",
     backupUnreadableRowsOne: "Bu yedekteki 1 girdi okunamıyor ve eksik kalacak.",
     errRecoveryFileKept: "Kurtarma dosyası yerine konamadı ve kasadaki değişiklik geri alınamadı. Yeni dosya burada duruyor: {n}. Bu dosyayı saklayın; yeni kurtarma anahtarının tek kopyasıdır.",

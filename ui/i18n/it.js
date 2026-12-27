@@ -2237,6 +2237,7 @@ export default {
     backupRenewTip: "Sostituire il file di ripristino o la password lascia invariata la chiave del caveau, quindi i backup precedenti si aprono con la vecchia password o il vecchio file. I backup precedenti restano invariati: ripristinarne uno riporta il vecchio caveau, quindi eliminali se qualcun altro potrebbe conoscere la vecchia password o il vecchio file. Poi il caveau si blocca.",
     errRenewFileFailed: "Non è stato possibile salvare il file di ripristino, quindi la chiave del caveau non è stata rinnovata",
     backupRestoreVaultOther: "Questo backup contiene un caveau diverso da quello in uso. Ripristinarlo riporta la sua password e il suo file di ripristino, e quelli attuali smettono di funzionare.",
+    backupRestoreUnchecked: "Non è stato possibile controllare il contenuto di questo backup. Le voci che non si possono aprire mancherebbero dopo il ripristino.",
     backupUnreadableRows: "{n} voci di questo backup non sono leggibili e andrebbero perse.",
     backupUnreadableRowsOne: "1 voce di questo backup non è leggibile e andrebbe persa.",
     errRecoveryFileKept: "Non è stato possibile mettere a posto il file di ripristino né annullare la modifica del caveau. Il nuovo file resta qui: {n}. Conservalo, è l'unica copia della nuova chiave di ripristino.",
