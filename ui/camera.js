@@ -74,6 +74,8 @@ let recTimer = 0;
 // closed, the editor asked). Start, the selects and the preview stay untouched meanwhile, and a
 // close asked for in that window waits for it, so the window cannot go away under the finish.
 let finishing = false;
+// A Start click is being answered and the recorder does not run yet.
+let starting = false;
 let closeAfterFinish = false;
 // Expert-menu settings this window has no control for (device, framerate), read once at
 // boot and applied to every getUserMedia call. Resolution has its own select; only its
@@ -219,7 +221,7 @@ async function refreshPreview() {
   if (recorder && recorder.state !== "inactive") return;
   // The finish of a take owns the controls (its last step calls this again), and a window that
   // is about to close needs no stream.
-  if (finishing || closeAfterFinish) return;
+  if (starting || finishing || closeAfterFinish) return;
   const gen = ++previewGen;
   stopStream();
   const height = Number(resSelect.value) || 720;
@@ -372,6 +374,7 @@ async function rollbackFailedStart() {
     recorder.onstop = null;
   }
   recorder = null;
+  starting = false;
   recPath = null;
   pendingAppends = [];
   appendChain = Promise.resolve();
@@ -396,12 +399,19 @@ async function startRecording() {
   // the elapsed-time read: a second call would replace the session mid-flight.
   if (startBtn.disabled) return;
   startBtn.disabled = true;
+  // The take is bound to the running preview: nothing may replace that from here on.
+  starting = true;
+  audioSelect.disabled = true;
+  resSelect.disabled = true;
   const mimeType = bestMimeType();
   recExt = mimeType.includes("mp4") ? "mp4" : "webm";
   let begin;
   try {
     begin = await invoke("camera_begin_recording", { ext: recExt });
   } catch (err) {
+    starting = false;
+    audioSelect.disabled = false;
+    resSelect.disabled = false;
     startBtn.disabled = false;
     await showCameraError(err);
     return;
@@ -459,6 +469,8 @@ async function startRecording() {
     recStartWall = Date.now();
     pausedAt = 0;
     pausedTotal = 0;
+    // Offered only from here: a pause before this moment would be wiped by the reset above.
+    pauseBtn.classList.remove("hidden");
     recScreenElapsedAtStart = invoke("camera_screen_elapsed_ms")
       .catch(() => null)
       .then((v) => {
@@ -569,13 +581,13 @@ async function startRecording() {
     await showCameraError(err);
     return;
   }
+  starting = false;
   paused = false;
   applyPauseState();
   setStatus("recording");
   recTimeEl.textContent = fmtTimeMMSS(0);
   recBadge.classList.remove("hidden");
   startBtn.classList.add("hidden");
-  pauseBtn.classList.remove("hidden");
   stopBtn.classList.remove("hidden");
   audioSelect.disabled = true;
   resSelect.disabled = true;
@@ -605,7 +617,8 @@ function stopRecording() {
 
 startBtn.addEventListener("click", startRecording);
 pauseBtn.addEventListener("click", () => {
-  if (!recorder) return;
+  // Stopped, the stop event still to come.
+  if (!recorder || recorder.state === "inactive") return;
   if (paused) {
     recorder.resume();
     paused = false;

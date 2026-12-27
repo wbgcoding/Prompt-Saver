@@ -10,6 +10,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Camera picture in the editor**: a camera take that arrives while its recording is still loading is no longer lost.
+- **Camera window**: microphone and resolution are locked as soon as Start is clicked, and Pause works only while the take is running, so the clock stays right.
 - **Missing video in a restored edit**: total length, export note and preview now leave it out at once.
 - **Unfinished edits**: they are offered again after the microphone track is merged into the recording, also when the only change was removing the default size, and "Cancel" at that question keeps them until you edit anew.
 - **Overlay over an inserted video**: an overlay starting in a trimmed or cut part no longer shows on the video inserted there in the export.

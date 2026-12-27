@@ -1945,7 +1945,7 @@ function draftStore(row, state, answer) {
     armEditStateAutosave() {}, setZoom() {}, fitZoom: () => 1, loadStrip() {}, scheduleWaves() {},
     syncAudioButtons() {}, afterOpsChanged() { sb.VE.dirty = true; store.refreshed = (store.refreshed || 0) + 1; },
     askRestoreEditState: async () => { store.asked++; return answer; },
-    addAlignedCameraOverlay: async (path) => { store.camera = path; },
+    even: (n) => Math.round(n / 2) * 2, snapRect: (r) => r, newId: () => "cam1", OV_MIN_MS: 100,
     refreshExtraSourceAvailability: async () => {},
     $: () => ({ classList: { add() {}, remove() {} }, dataset: {}, min: "0", max: "200" }),
     applyProbe() {},
@@ -1953,6 +1953,7 @@ function draftStore(row, state, answer) {
       store.calls.push(cmd);
       const key = store.muxed ? [20, 2] : [10, 1];
       if (cmd === "stat_file") { if (store.gone === args.path) throw new Error("gone"); return key; }
+      if (cmd === "probe_extra_video_source") return { duration_ms: 5000, has_audio: false };
       if (cmd === "probe_recording") return { mic_sidecar: state.mic && !store.muxed ? "C:/a.wav" : null };
       if (cmd === "mux_mic_track") { store.muxed = true; return null; }
       if (cmd === "load_edit_state") return store.row && args.size === store.row.size && args.mtime === store.row.mtime ? store.row.ops : null;
@@ -2018,8 +2019,29 @@ async function missingSourceCheck() {
   expect("that redraw leaves the editor clean", sb.VE.dirty === false, String(sb.VE.dirty));
 }
 
+// A camera take sent for the recording that is still loading is added when the load ends.
+async function earlyCameraCheck() {
+  const store = draftStore(null, {});
+  const sb = store.sb;
+  // Length and size are unknown until the probe lands.
+  Object.assign(sb.VE, { undoMax: 50, dur: 0, w: 0, h: 0 });
+  sb.applyProbe = () => Object.assign(sb.VE, { dur: 20000, w: 1920, h: 1080 });
+  const invoke = sb.invoke;
+  let release;
+  sb.invoke = (cmd, args) => (cmd === "probe_recording" ? new Promise((r) => { release = () => r(null); }) : invoke(cmd, args));
+  let send;
+  sb.listen = (name, fn) => { send = fn; };
+  vm.runInContext(extractBlock("video-editor-load", 'listen("video-editor-load", async (e) => {') + ");", sb);
+  const loading = sb.loadRecording("C:/a.mp4");
+  await send({ payload: { path: "C:/a.mp4", overlay_path: "C:/cam.webm" } });
+  release();
+  await loading;
+  const added = sb.VE.ops.filter((o) => o.kind === "video" && o.path === "C:/cam.webm");
+  expect("a camera take sent during the load is added after it", added.length === 1, JSON.stringify(sb.VE.ops));
+}
+
 const finished = require("./finish_guard.js")();
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(muxDraftCheck).then(emptyDraftCheck).then(cancelledDraftCheck).then(missingSourceCheck).then(() => {
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(muxDraftCheck).then(emptyDraftCheck).then(cancelledDraftCheck).then(missingSourceCheck).then(earlyCameraCheck).then(() => {
 finished();
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);

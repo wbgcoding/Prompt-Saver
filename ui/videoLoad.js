@@ -308,7 +308,7 @@ export async function loadRecording(path, originDir, overlayPath) {
   scheduleWaves();
   await checkEditState(path, myGen);
   if (VE.loadGen !== myGen) return;
-  await addAlignedCameraOverlay(overlayPath, myGen);
+  await addAlignedCameraOverlay(VE.overlayPath, myGen);
   if (VE.loadGen === myGen) armEditStateAutosave();
 }
 

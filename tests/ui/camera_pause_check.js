@@ -53,15 +53,19 @@ async function main() {
   class FakeRecorder {
     static isTypeSupported() { return true; }
     constructor() { this.state = "inactive"; }
-    start() { this.state = "recording"; if (this.onstart) this.onstart(); }
-    pause() { this.state = "paused"; }
+    start() { this.state = "recording"; if (holdStart) held.onstart = this.onstart; else if (this.onstart) this.onstart(); }
+    pause() { if (this.state === "inactive") throw new Error("InvalidStateError"); this.state = "paused"; }
     resume() { this.state = "recording"; }
     stop() { this.state = "inactive"; }
   }
   const stream = { getTracks: () => [] };
+  let holdStart = false;
+  let holdBegin = null;
+  let media = 0;
+  const held = {};
   const sandbox = {
     console, Date: FakeDate, MediaRecorder: FakeRecorder,
-    navigator: { language: "en-US", mediaDevices: { enumerateDevices: async () => [], getUserMedia: async () => stream } },
+    navigator: { language: "en-US", mediaDevices: { enumerateDevices: async () => [], getUserMedia: async () => { media++; return stream; } } },
     setTimeout, clearTimeout,
     setInterval: (fn) => { timers.push(fn); return timers.length; },
     clearInterval: () => {},
@@ -82,7 +86,7 @@ async function main() {
       invoke: async (cmd) => {
         if (cmd === "get_settings") return { language: "en", ui_texts: {}, ui_values: {} };
         if (cmd === "default_recording_dir") return "C:/rec";
-        if (cmd === "camera_begin_recording") return { path: "C:/rec/take.webm" };
+        if (cmd === "camera_begin_recording") return holdBegin ? new Promise((r) => { holdBegin = () => r({ path: "C:/rec/take.webm" }); }) : { path: "C:/rec/take.webm" };
         if (cmd === "camera_screen_elapsed_ms") return null;
         return null;
       },
@@ -109,8 +113,27 @@ async function main() {
   await wait();
   listeners["camera-permission-ready"]();
   await wait();
+  // While a start is being answered the selects are locked and the preview is left alone.
+  holdBegin = () => {};
+  holdStart = true;
   els["cam-start-btn"].click();
   await wait();
+  const opened = media;
+  els["cam-res-select"].h.change();
+  await wait();
+  expect("no new camera request during a start", media, opened);
+  expect("microphone locked during a start", els["cam-audio-select"].disabled, true);
+  expect("resolution locked during a start", els["cam-res-select"].disabled, true);
+  els["cam-pause-btn"].classList.add("hidden");
+  holdStart = true;
+  holdBegin();
+  await wait();
+  // Pause is offered once the recorder reports it is running.
+  expect("no pause button before the start event", els["cam-pause-btn"].classList.contains("hidden"), true);
+  held.onstart();
+  expect("pause button after the start event", els["cam-pause-btn"].classList.contains("hidden"), false);
+  holdStart = false;
+  holdBegin = null;
   now += 2000; tick();
   expect("after 2 s", timeEl.textContent, "00:02");
   els["cam-pause-btn"].click();
@@ -133,6 +156,13 @@ async function main() {
   await wait();
   now += 1000; tick();
   expect("a new take starts at zero", timeEl.textContent, "00:01");
+
+  // Right after Stop, before the stop event: Pause finds an inactive recorder.
+  els["cam-stop-btn"].click();
+  let thrown = "";
+  try { els["cam-pause-btn"].click(); } catch (err) { thrown = err.message; }
+  expect("pause right after stop does nothing", thrown, "");
+
 
   finished();
   if (problems.length) {
