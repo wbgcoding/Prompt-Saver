@@ -304,6 +304,8 @@ fn moving_the_data_folder_is_refused_while_a_video_is_processed() {
     let check = body.find("bg_ops_running_count() > 0 || video_jobs_running() > 0").expect("video job check");
     let grant = body.find("consume_granted_dir").unwrap();
     assert!(claim < check && check < grant, "claimed first, and the pick survives a refusal");
+    let takes = body.find("video_jobs_running() > 0 || take_moves_running() > 0 {").expect("take move check");
+    assert!(claim < takes && takes < grant, "a take on its way to another drive refuses the move too");
     assert!(body.contains("\"data-move-jobs\""));
     assert!(source!("../../../ui/errors.js").contains("\"data-move-jobs\": \"errDataMoveJobs\""));
     for lang in ["en", "de", "es", "it", "pt", "pl", "zh", "ja", "nl", "tr", "ro", "fr"] {
