@@ -53,7 +53,7 @@
   content: "";
   flex: 0 0 auto;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 18px; height: 18px;
+  width: 1.2857rem; height: 1.2857rem;
   border: 2px solid var(--border);
   border-radius: 5px;
   margin-right: 4px;
@@ -254,7 +254,7 @@
 .lib-item .lib-delete:hover { color: var(--danger-text); border-color: var(--danger); }
 
 /* Library header: "Close after copy" toggle + close button grouped right. */
-.modal-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; row-gap: 6px; gap: 8px; min-width: 0; }
+.modal-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
 .head-toggle {
   padding: 5px 10px;
   border: 1px solid var(--border);
@@ -501,7 +501,6 @@
    equal specificity; keep its gold highlight with a more specific selector. */
 .lib-type.lib-fav-chip.active { background: var(--fav-star); border-color: var(--fav-star); color: var(--fav-star-ink); }
 
-/* Expert: copy text-size + font dropdowns share one row. */
 .hotkey-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .hotkey-row .modal-input { flex: 1; min-width: 0; cursor: pointer; }
 .hotkey-row .ghost-btn { flex: 0 0 auto; }
@@ -516,10 +515,11 @@
 .hotkeys-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
 .hotkeys-row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92857143rem; }
 .hotkeys-row-name.hotkeys-row-global { font-weight: 600; }
-.hotkeys-row .modal-input { flex: 0 0 150px; min-width: 0; cursor: pointer; }
+/* The field sits in a .clear-wrap, which is the flex item (see main-widgets.css). */
+.hotkeys-row .clear-wrap { flex: 0 0 11rem; }
+.hotkeys-row .modal-input { min-width: 0; cursor: pointer; }
 .hotkeys-row .ghost-btn { flex: 0 0 auto; }
 .hotkeys-empty { color: var(--muted); font-size: 0.92857143rem; padding: 12px 4px; text-align: center; margin: 0; }
-/* Paired dropdowns now stack full-width so each keeps the label-left layout. */
 /* Runs of narrow label+control rows share a line. auto-fit means the second column
    only appears when both fit at their minimum, so a narrow window or a long
    translation drops back to one per line instead of squeezing the labels. */
@@ -531,7 +531,7 @@
 .tour-pop { position: fixed; width: min(320px, 92vw); padding: 12px 14px; background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow); }
 .tour-hint { margin: 0 0 10px; font-size: 0.92857143rem; line-height: 1.5; color: var(--fg); }
 .tour-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
-.tour-count { font-size: 0.85714286rem; color: var(--muted, var(--fg)); opacity: 0.7; white-space: nowrap; }
+.tour-count { font-size: 0.85714286rem; color: var(--muted, var(--fg)); white-space: nowrap; }
 .tour-nav { display: flex; gap: 8px; margin-left: auto; }
 .tour-nav button { white-space: nowrap; }
 .tour-target { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
@@ -580,6 +580,8 @@
 @media (forced-colors: active) {
   .head-toggle.active, .lib-type.active, .lib-fav.active, .lib-fav-chip.active, .tag-chip.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .search-suggest-item.active { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .search-suggest-item.active :is(.search-suggest-text, .search-suggest-tags), .gs-row.active .gs-row-sub { color: inherit; }
+  .search-suggest-item.active :is(.search-suggest-pin, .search-suggest-del), .gs-row.active :is(.search-suggest-pin, .search-suggest-del) { color: inherit; background: transparent; }
   .lib-thumb, .lib-thumb-wrap { outline: 1px solid CanvasText; outline-offset: -1px; }
   .lib-item > .dot::before { forced-color-adjust: none; }
 }

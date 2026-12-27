@@ -28,7 +28,7 @@
   border-radius: 5px;
 }
 .gs-clear-all:hover,
-.gs-clear-all:focus-visible { color: var(--danger-text); background: var(--surface-hover, var(--border)); }
+.gs-clear-all:focus-visible { color: var(--danger-text); background: var(--border); }
 .gs-row {
   display: flex;
   align-items: baseline;
@@ -39,7 +39,7 @@
   cursor: pointer;
 }
 .gs-row.active,
-.gs-row:hover { background: var(--surface-hover, var(--border)); }
+.gs-row:hover { background: var(--border); }
 .gs-row-name { flex: 0 1 auto; font-size: 1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-row-sub { flex: 1 1 auto; min-width: 0; font-size: 0.85714286rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-more-row { color: var(--muted); font-size: 0.85714286rem; justify-content: center; }
@@ -153,13 +153,14 @@
 .composer { zoom: var(--composer-zoom, 1); }
 .primary-btn { zoom: var(--primary-zoom, 1); }
 /* Keyboard-only focus ring, themed: replaces WebView2's default blue outline that
-   clashes with most of the 16 themes. Mouse clicks don't trigger :focus-visible. */
+   clashes with most themes. Mouse clicks don't trigger :focus-visible. */
 .icon-btn:focus-visible, .ghost-btn:focus-visible, .primary-btn:focus-visible,
 .view-btn:focus-visible, .view-add-top:focus-visible, .view-more:focus-visible,
 .lib-type:focus-visible, .head-toggle:focus-visible,
 .expert-tab:focus-visible, .tile:focus-visible, .switch:focus-visible,
 .win-btn:focus-visible, .swatch:focus-visible, .color-dot:focus-visible, .toolbar-item:focus-visible,
-.color-swatch:focus-visible, .expert-group-title-btn:focus-visible, .palette-swatch:focus-visible {
+.color-swatch:focus-visible, .expert-group-title-btn:focus-visible, .palette-swatch:focus-visible,
+.expert-chip:has(> input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -483,19 +484,8 @@
    track cannot shrink below its content, so the row overflowed the dialog and the
    controls on the right were clipped out of reach. */
 .three-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-/* Inline field: label on the left (white, like the toggles), control on the right;
-   keeps single inputs from stretching to the full popup width. The `.field.` prefix is
-   required: the base `.field { flex-direction: column }` rule sits LATER in the file, so
-   without the extra class it would win on equal specificity and stack the row. */
-.field.field-inline { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
-.field.field-inline > span { color: var(--fg); font-size: 0.92857143rem; }
-/* The global-hotkey row carries the field plus TWO buttons, so a 320px cap left the
-   recorded combination clipped. Take the width the label does not need, shrink
-   before overflowing, and keep a readable floor under the field itself. */
-.field.field-inline .hotkey-row { flex: 1 1 460px; min-width: 0; }
-.field.field-inline .hotkey-row .clear-wrap { min-width: 150px; }
-/* Delete-all + expert-menu buttons share one row (delete left, expert right); same
-   `.field.` specificity guard so the column default can't stack them. */
+/* Delete-all + expert-menu buttons share one row (delete left, expert right); the
+   `.field.` prefix outranks the base `.field` column direction, which would stack them. */
 .field.settings-btn-row { flex-direction: row; gap: 10px; }
 .field.settings-btn-row > button { flex: 1; }
 #expert-open { padding-inline: 16px; white-space: nowrap; }
@@ -603,7 +593,8 @@
   .expert-tab:focus-visible, .tile:focus-visible, .switch:focus-visible,
   .win-btn:focus-visible, .swatch:focus-visible, .color-dot:focus-visible, .toolbar-item:focus-visible,
   .color-swatch:focus-visible, .expert-group-title-btn:focus-visible, .palette-swatch:focus-visible,
-  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible,
+  .expert-chip:has(> input:focus-visible) {
     outline: 2px solid Highlight !important;
     outline-offset: 2px;
   }

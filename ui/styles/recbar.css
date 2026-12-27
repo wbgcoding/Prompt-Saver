@@ -18,7 +18,7 @@
   border-radius: 999px;
   background: var(--menu-bg);
   color: var(--menu-fg);
-  box-shadow: 0 calc(4px * var(--bar-scale)) calc(16px * var(--bar-scale)) rgba(0, 0, 0, 0.28);
+  box-shadow: 0 calc(2px * var(--bar-scale)) calc(6px * var(--bar-scale)) rgba(0, 0, 0, 0.28);
   font-variant-numeric: tabular-nums;
   /* WebView2 ignores -webkit-app-region (an Electron feature); dragging is wired in
      recbar.js via startDragging(), so this is only the visual hint that the background

@@ -246,6 +246,9 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Statistics export**: the copies per day are the same numbers the statistics window shows.
 - **Voice input**: the Japanese words コンマ and カンマ type a comma, and the tip for spoken punctuation now names the right Chinese word and says how commands work with Whisper.
 - **Translations**: a few messages in several languages now end with their full stop.
+- **Readability**: hover, focus and selection stay readable in all themes and in Windows contrast themes: chosen search rows, lists and media tiles with keyboard focus, buttons and field outlines in the small windows, the video editor's zoom buttons.
+- **Copy flash**: the flash now also shows on coloured and gradient tiles, and switching it off leaves tiles untouched.
+- **Text size**: large Windows text sizes no longer cut code blocks, chart figures, badges and the video timeline; the colour picker's hint no longer overlaps the colour history, and hotkey fields are no longer clipped.
 
 <!-- release-notes:end -->
 

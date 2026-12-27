@@ -1,6 +1,6 @@
 /* ---- Screenshot editor: full-bleed overlay, no centered modal box.
    Sits above everything else;
-   every color comes off the shared theme tokens so it re-skins with all 8 themes. */
+   every color comes off the shared theme tokens so it re-skins with every theme. */
 #snip-edit.overlay {
   z-index: 90;
   padding: 0;
@@ -124,12 +124,6 @@
 .snip-edit-width-btn svg { display: block; }
 .snip-edit-width-btn:hover { border-color: var(--accent); }
 .snip-edit-width-btn.sel { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--accent-fg); }
-/* Defensive net only: the palette itself now lives in .snip-color-pop (a
-   popover, not this row), so this selector should not normally match. If a
-   future change re-embeds a swatch grid here directly, keep it from
-   collapsing into one tall column when the toolbar is squeezed. */
-.snip-edit-context .swatches { grid-auto-flow: column; grid-template-columns: repeat(auto-fit, 20px); max-width: none; margin: 0; gap: 6px; }
-.snip-edit-context .swatch { width: 20px; height: 20px; }
 /* Sized to match the neighbouring number field's height, not the app-wide
    modal select, which runs taller than this compact toolbar row needs. */
 .snip-edit-select {

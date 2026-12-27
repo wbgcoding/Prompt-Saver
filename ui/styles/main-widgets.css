@@ -159,9 +159,8 @@
 }
 .cp-hex:focus { border-color: var(--accent); }
 
-/* Tinted tiles: colored background, white text. The ⋯ menu keeps the themed look
+/* Tinted tiles carry fill and ink inline (tiles.js). The ⋯ menu keeps the themed look
    (surface + accent) on every tile; independent of the tile's colour or type. */
-.tile.tinted { color: #fff; }
 .modal-input {
   width: 100%;
   padding: 10px 12px;
@@ -525,7 +524,7 @@ select.modal-input { padding-right: 30px; }
 .hist-name-label { color: var(--muted); }
 /* Word-diff against whatever this version turned into next: no themed
    "success" colour exists yet, so added text gets a fixed, theme-independent
-   green rather than inventing a 16-theme variable for one spot. */
+   green rather than inventing a per-theme variable for one spot. */
 .diff-add { background: rgba(34, 197, 94, 0.22); border-radius: 3px; }
 .diff-del { background: color-mix(in srgb, var(--danger) 22%, transparent); text-decoration: line-through; text-decoration-color: var(--danger); border-radius: 3px; }
 
@@ -559,8 +558,8 @@ select.modal-input { padding-right: 30px; }
 .stat-daily-chart.dense .stat-daily-bar { width: min(100%, 8px); border-radius: 2px 2px 0 0; }
 .stat-daily-chart.dense .stat-daily-day { white-space: nowrap; }
 .stat-daily-col { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
-.stat-daily-val { font-size: 0.85714286rem; line-height: 12px; height: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.stat-daily-slot { width: 100%; height: 74px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; }
+.stat-daily-val { font-size: 0.85714286rem; line-height: 1; height: 1em; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-daily-slot { width: 100%; height: calc(62px + 0.85714286rem); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; }
 .stat-daily-bar { width: min(100%, 22px); border-radius: 4px 4px 0 0; background: var(--accent); opacity: 0.75; }
 .stat-daily-bar.zero { height: 2px; opacity: 1; background: var(--border); border-radius: 1px; }
 .stat-daily-col:hover .stat-daily-bar:not(.zero), .stat-daily-col.today .stat-daily-bar:not(.zero) { opacity: 1; }
@@ -961,8 +960,8 @@ input[type="password"]::-ms-clear { display: none; }
 .clip-badge {
   position: absolute; top: -2px; right: -2px;
   display: grid; place-items: center;
-  min-width: 16px; height: 16px; padding: 0 3px;
-  border-radius: 8px; background: var(--accent-strong); color: var(--accent-fg);
+  min-width: 1.33333em; height: 1.33333em; padding: 0 3px;
+  border-radius: 999px; background: var(--accent-strong); color: var(--accent-fg);
   font-size: 0.85714286rem; font-weight: 700; line-height: 1;
   pointer-events: none;
 }
@@ -1153,16 +1152,6 @@ input[type="password"]::-ms-clear { display: none; }
 .vars-new .ghost-btn { flex: 0 0 auto; padding: 3px 10px; font-size: 0.85714286rem; }
 .modal-text-bar .modal-hint { margin: 0; }
 
-.lib-section {
-  font-size: 0.85714286rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  padding: 8px 4px 2px;
-}
-.lib-section:first-child { padding-top: 0; }
-
 /* Color dots of the batch color bars */
 .lib-colors { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
@@ -1189,7 +1178,6 @@ input[type="password"]::-ms-clear { display: none; }
      never changes the table width. */
   scrollbar-gutter: stable;
 }
-/* Type chips + colour dots share one row (colours to the right of the chips). */
 /* One filter row for BOTH windows: type chips left, colours right of them. */
 .journal-filters { display: flex; gap: 8px 12px; align-items: center; flex-wrap: nowrap; }
 /* The type chips take the free width and wrap among themselves, the sort field keeps the right end. */
@@ -1228,7 +1216,7 @@ input[type="password"]::-ms-clear { display: none; }
   color: var(--muted);
   font-size: 0.85714286rem;
   font-weight: 700;
-  line-height: 15px;
+  line-height: 1.25;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -1260,7 +1248,7 @@ select,
   border-radius: 8px;
   font: inherit;
 }
-select:focus-visible { border-color: var(--accent); outline: none; }
+select:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
 option, optgroup { background-color: var(--surface); color: var(--fg); }
 option:checked { background-color: var(--accent-strong); color: var(--accent-fg); }
 .expert-select { border-radius: 8px; }
@@ -1297,9 +1285,6 @@ option:checked { background-color: var(--accent-strong); color: var(--accent-fg)
 .path-sync-stats { margin-top: 6px; }
 .path-sync-stats span { font-size: 0.85714286rem; color: var(--muted); }
 .expert-num { width: 90px; margin-top: 6px; }
-
-/* Header icons hidden when their feature flag is off */
-/* Hidden when copy history is off, unless the user keeps paused buttons around. */
 
 /* Drag & drop highlight while a file/text hovers the window */
 body.drag-over::after {
@@ -1353,7 +1338,7 @@ body.drag-over::after {
 .field > span { color: var(--muted); font-size: 0.85714286rem; }
 /* A real basis, not 0: with `flex: 1` all three buttons report a zero base size, so
    the row never wraps and simply overflowed the dialog on a narrow settings popup. */
-.export-row { display: flex; flex-wrap: wrap; row-gap: 6px; gap: 8px; }
+.export-row { display: flex; flex-wrap: wrap; gap: 6px 8px; }
 .export-row + .export-row { margin-top: 6px; }
 /* Labels stay on one line: a narrow dialog moves a whole button to the next row
    instead of breaking its text in two. */

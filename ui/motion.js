@@ -799,9 +799,14 @@ export function glide(container, memory = {}, onResize) {
     mo?.takeRecords(); // our own writes must not call us again
   }
 
+  // Contrast mode can be switched on while the strip is shown.
+  const contrast = globalThis.matchMedia?.("(forced-colors: active)");
+  const onContrast = () => place();
+  contrast?.addEventListener?.("change", onContrast);
   memory.release = () => {
     mo?.disconnect();
     ro?.disconnect();
+    contrast?.removeEventListener?.("change", onContrast);
   };
   place();
   mo?.observe(container, {

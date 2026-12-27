@@ -102,6 +102,7 @@ body.video-body {
   .ve-preview-zoom:not(.hidden) { opacity: 0; translate: 0 8px; }
 }
 .ve-preview-zoom .icon-btn { width: 22px; height: 22px; color: #fff; }
+.ve-preview-zoom .icon-btn:hover { background: rgba(255, 255, 255, 0.18); }
 /* The rectangle layer covers the stage but only its own boxes take the pointer,
    so a click on the picture still reaches the video element. */
 /* The real-looking preview of every active overlay, positioned in the
@@ -178,7 +179,8 @@ body.video-body {
 .ve-rect-size {
   position: absolute;
   left: 0;
-  top: -20px;
+  bottom: 100%;
+  margin-bottom: 2px;
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface);
@@ -252,7 +254,6 @@ body.video-body {
 .ve-time { font-variant-numeric: tabular-nums; font-size: 0.92857143rem; }
 .ve-time-sep { color: var(--muted); margin: 0 2px; }
 .ve-frame { font-variant-numeric: tabular-nums; font-size: 0.85714286rem; margin-left: 8px; }
-.ve-muted { color: var(--muted); }
 .ve-audio-group { display: flex; align-items: center; gap: 4px; }
 .ve-vol { width: 78px; accent-color: var(--accent); }
 .ve-audio-group .icon-btn.ve-muted-btn { color: var(--danger-text); }
@@ -277,7 +278,7 @@ body.video-body {
 /* Tall enough for the lanes that are shown (system sound, plus the microphone lane
    when the file has one); the marker layer is inset 0 over the same box. */
 .ve-track { position: relative; min-width: 100%; }
-.ve-ruler { position: relative; height: 18px; pointer-events: none; }
+.ve-ruler { position: relative; height: 1.2857rem; pointer-events: none; }
 .ve-tick {
   position: absolute;
   top: 2px;
@@ -285,7 +286,7 @@ body.video-body {
   border-left: 1px solid var(--border);
   font-size: 0.85714286rem;
   color: var(--muted);
-  line-height: 14px;
+  line-height: 1.1667;
   white-space: nowrap;
 }
 .ve-filmstrip { position: relative; height: 52px; overflow: hidden; pointer-events: none; background: var(--surface); }
@@ -297,11 +298,11 @@ body.video-body {
 /* Every marker lives in one absolutely-positioned layer over the whole strip, so
    a drag never has to know which sub-track it started on. */
 .ve-regions { position: absolute; inset: 0; }
-.ve-dim { position: absolute; top: 18px; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.45); pointer-events: none; }
+.ve-dim { position: absolute; top: 1.2857rem; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.45); pointer-events: none; }
 .ve-cuts, .ve-ovbars { position: absolute; inset: 0; pointer-events: none; }
 .ve-cut {
   position: absolute;
-  top: 18px;
+  top: 1.2857rem;
   bottom: 0;
   background: repeating-linear-gradient(45deg, rgba(220, 38, 38, 0.45) 0 8px, rgba(220, 38, 38, 0.2) 8px 16px);
   border-left: 1px solid var(--danger);
@@ -319,11 +320,11 @@ body.video-body {
 /* A bar too narrow for inner grips: the grips stand outside its two ends instead. */
 .ve-bar-narrow .ve-bar-edge-a { left: -6px; }
 .ve-bar-narrow .ve-bar-edge-b { right: -6px; }
-.ve-sel { position: absolute; top: 18px; bottom: 0; background: rgba(37, 99, 235, 0.18); border-left: 1px solid var(--accent); border-right: 1px solid var(--accent); pointer-events: none; }
+.ve-sel { position: absolute; top: 1.2857rem; bottom: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); border-left: 1px solid var(--accent); border-right: 1px solid var(--accent); pointer-events: none; }
 .ve-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--danger); pointer-events: none; }
 .ve-handle {
   position: absolute;
-  top: 18px;
+  top: 1.2857rem;
   width: 12px;
   height: 22px;
   margin-left: -6px;

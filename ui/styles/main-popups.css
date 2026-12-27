@@ -671,8 +671,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 .shortcuts-row-keys { flex: 0 0 auto; font-size: 0.85714286rem; color: var(--muted); font-family: monospace; }
 /* Select all/none above a checkbox-per-row preview (the folder import). */
 .import-preview-list-head { display: flex; gap: 8px; margin-bottom: 4px; }
-/* Batch export dialog's chosen-destination line; video.css has its own copy
-   for the video editor since that stylesheet never loads on the main window. */
+/* The muted line of the batch export and video export dialogs. */
 .ve-muted { color: var(--muted); }
 
 /* ---- Custom themes ---- */
