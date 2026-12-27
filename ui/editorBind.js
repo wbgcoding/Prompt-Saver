@@ -1,6 +1,6 @@
 // Editor wiring: the modal's event handlers and the window drag and drop.
 import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, t, toast } from "./core.js";
-import { motionOn, unroll, unrollBox } from "./motion.js";
+import { enter, motionOn, unroll, unrollBox } from "./motion.js";
 import { folderFollows, folderLeaves, folderTakes } from "./dropFolder.js";
 import { ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
 import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
@@ -117,6 +117,8 @@ export function bindEditor() {
     $("modal-text-label").classList.toggle("hidden", rotating);
     syncVarsUi(true, rotating);
     syncMdUi(true, rotating);
+    // The dialog may change its width with the list, so what takes the place only fades in.
+    enter(rotating ? modal.rotateList : modal.text);
     scheduleFitText();
     if (!modal.rotateSwitch.checked) modal.text.focus();
     // Must hide/show the readout on the same tick as the toggle: a rAF-deferred

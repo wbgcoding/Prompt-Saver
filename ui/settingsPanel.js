@@ -9,6 +9,7 @@ import { confirmDialog, infoDialog } from "./dialog.js";
 import { isHistoryTabOpen, renderJournal } from "./journal.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { placePopover } from "./popover.js";
+import { unroll } from "./motion.js";
 import { FONT_LABELS, FONTS } from "./fonts.js";
 import { fitAllTiles, fitCache } from "./tiles.js";
 import { showSettingsPage } from "./expertMenu.js";
@@ -598,7 +599,7 @@ export function bindSettingsPanel() {
       e.target.checked = !e.target.checked;
       errToast(err);
     }
-    syncStartMinRow(); // a failed call flips the box back and re-hides the row
+    syncStartMinRow(true); // a failed call flips the box back and re-hides the row
   });
   $("opt-startmin").addEventListener("change", async (e) => {
     try {
@@ -786,9 +787,13 @@ export async function applySettingsUi() {
 
 // Push the loaded settings into the settings-dialog controls.
 // "Start in the background" only means something while autostart is on. The
-// stored choice stays untouched while the row is hidden.
-export function syncStartMinRow() {
-  $("opt-startmin").closest(".field").classList.toggle("hidden", !$("opt-autostart").checked);
+// stored choice stays untouched while the row is hidden. "folds" is for the user's own switch;
+// while the dialog is filled the row is simply there or not.
+export function syncStartMinRow(folds = false) {
+  const row = $("opt-startmin").closest(".field");
+  const shows = $("opt-autostart").checked;
+  if (folds) unroll(row, shows);
+  else row.classList.toggle("hidden", !shows);
 }
 // The autostart entry as Windows sees it (the entry exists, is ours and Task Manager has not
 // disabled it). Runs beside the synchronous sync below and never calls it again.
