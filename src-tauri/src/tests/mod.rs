@@ -155,6 +155,7 @@ mod backup_pack_rotation;
 mod startup_registry_two_state;
 mod db_load_flags_checks;
 mod backup_dir;
+mod backup_places;
 mod data_lock_common;
 mod data_dir_lock;
 mod row_diff_writes;

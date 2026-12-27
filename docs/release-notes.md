@@ -12,6 +12,13 @@
 
 ### Improved
 
+- **Shared backup folder**: two computers or copies of the app that use the same backup folder now each keep to their own schedule and their own number of backups, and the list marks the backups of the other library.
+- **Backup folder out of reach**: the settings now say so. Backups made in the data folder meanwhile, and ones a cut-off folder change left behind, move to the chosen folder as soon as it is back.
+- **Attachments stay**: the clean-up no longer deletes a file that only a backup in an earlier folder, on a drive that just dropped, or one still being written needs.
+- **Restoring a backup**: refused while an export, a conversion or a camera recording runs, instead of cutting it off.
+- **Taking over your library**: a message now says if the backups could not be copied along.
+- **Tile with a file and a preview picture**: copies the file again after a restart, not its preview.
+- **Data folder on a network drive**: the database now uses a mode made for network drives, and a computer that may only read the folder no longer changes it. A banner appears when another computer takes the folder over meanwhile.
 - **Vault timeout**: the copy history now drops the text and pictures of confidential prompts as soon as the vault locks.
 - **Vault timeout**: an open grid folder holding a confidential prompt, and an enlarged picture of one, now close when the vault locks.
 - **GIF from a long recording**: converting is faster, and the colours come only from the 30 seconds the GIF shows.

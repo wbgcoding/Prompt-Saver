@@ -192,8 +192,8 @@ pub(crate) fn wipe_data_tables(c: &Connection) -> Vec<(&'static str, rusqlite::E
     failed
 }
 
-// Factory reset: wipe all prompts AND all settings (views, theme, window,
-// behaviour, fonts) and remove the autostart registry entry.
+// Wipes the data: prompts, versions, trash, copy history and clip inbox, with their files. Every
+// setting stays, the autostart entry too.
 // Async: window closes + a full prompts/settings rewrite stay off the UI thread.
 #[tauri::command]
 pub(crate) async fn delete_all_data(app: AppHandle, state: State<'_, Db>) -> Result<(), String> {
@@ -382,13 +382,22 @@ pub(crate) fn takeover_offer(app: AppHandle, state: State<Db>) -> Option<Takeove
     Some(takeover_offer_info(&src))
 }
 
+// The old folder after an adoption that could not bring everything along: the adopted rows still
+// name the files in it, or only the backups stayed behind.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TakeoverKept {
+    path: String,
+    backups_only: bool,
+}
+
 // Answer to that question. `adopt` copies the installed store beside the exe (the
 // original stays untouched) and reloads it; either way, `remember` decides whether
 // this exact old location is settled for future launches or asked about again --
 // closing the dialog without ticking "do not ask again" must leave nothing decided.
-// Answers with the old folder when the adopted rows still name the files in it.
+// Answers with the old folder when it is still needed.
 #[tauri::command(async)]
-pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, remember: bool) -> Result<Option<String>, String> {
+pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, remember: bool) -> Result<Option<TakeoverKept>, String> {
     if data_dir_write_blocked(&app) {
         return Err("readonly".to_string());
     }
@@ -453,10 +462,11 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
             let fresh = load_store_without_sweeps(&app);
             end_session_if_vault_changed(&store.settings, &fresh.settings);
             *store = fresh;
+            forget_backup_owner(&dir);
             // The rows still name the installed app's folders, which its uninstall empties.
             if let Err(e) = late_media_then_paths(&src, &dir, || rebase_live_store_media(&app, &mut store, &src, &dir)) {
                 append_crash_log(&format!("takeover: attachment paths not updated ({e})"));
-                kept = Some(src.to_string_lossy().to_string());
+                kept = Some(TakeoverKept { path: src.to_string_lossy().to_string(), backups_only: false });
             }
             mirror_minimize_to_tray(&store.settings);
         }
@@ -486,7 +496,11 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
         if src_backups.is_dir() {
             if let Err(e) = copy_dir_all(&src_backups, &dir.join("backups")) {
                 append_crash_log(&format!("takeover: could not copy backups/ ({e})"));
+                if kept.is_none() {
+                    kept = Some(TakeoverKept { path: src.to_string_lossy().to_string(), backups_only: true });
+                }
             }
+            claim_copied_snapshots(&dir.join("backups"));
         }
     }
     if remember && kept.is_none() {

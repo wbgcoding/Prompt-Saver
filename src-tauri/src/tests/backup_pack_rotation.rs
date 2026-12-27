@@ -217,7 +217,7 @@ fn startup_cleanup_never_removes_a_folder_that_is_not_stamp_named() {
         std::fs::create_dir_all(&own).unwrap();
         std::fs::write(own.join("photo.txt"), b"mine").unwrap();
     }
-    cleanup_incomplete_backups(&dir, Duration::ZERO);
+    cleanup_incomplete_backups(&dir, Duration::ZERO, None);
     for name in ["2024", "2023-05"] {
         assert!(dir.join(name).join("photo.txt").exists(), "{name} is the user's own folder");
     }
@@ -235,7 +235,7 @@ fn startup_cleanup_keeps_a_stamp_named_folder_with_foreign_files() {
     std::fs::create_dir_all(&ours).unwrap();
     std::fs::write(ours.join("data.db.tmp"), b"raw").unwrap();
     std::fs::write(ours.join(BACKUP_COUNT_FILE), b"3").unwrap();
-    cleanup_incomplete_backups(&dir, Duration::ZERO);
+    cleanup_incomplete_backups(&dir, Duration::ZERO, None);
     assert!(foreign.join("photo.txt").exists(), "a folder with foreign files is never removed");
     assert!(!ours.exists(), "a folder of only our own leftovers still goes");
     let _ = std::fs::remove_dir_all(&dir);
@@ -255,10 +255,10 @@ fn startup_cleanup_removes_leftovers_and_keeps_complete_snapshots() {
     std::fs::create_dir_all(&broken).unwrap();
     std::fs::write(broken.join("data.db.tmp"), b"raw").unwrap();
     // Too fresh to be sure it is abandoned: untouched.
-    cleanup_incomplete_backups(&dir, Duration::from_secs(3600));
+    cleanup_incomplete_backups(&dir, Duration::from_secs(3600), None);
     assert!(broken.exists());
     assert!(good.join("data.db.tmp").exists());
-    cleanup_incomplete_backups(&dir, Duration::ZERO);
+    cleanup_incomplete_backups(&dir, Duration::ZERO, None);
     assert!(!broken.exists(), "a folder without a snapshot is removed");
     assert!(!good.join("data.db.tmp").exists());
     assert!(!good.join("data.db.gz.part").exists());

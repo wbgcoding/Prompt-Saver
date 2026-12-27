@@ -463,11 +463,12 @@ async function backupFolderRow(body) {
     btns.appendChild(reset);
   }
   row.append(label, out, btns);
-  if (info && info.sameDrive) {
+  const hintText = info && (info.unreachable ? t("backupFolderAway").replace("{path}", () => info.unreachable) : info.sameDrive ? t("backupFolderSameDrive") : "");
+  if (hintText) {
     const hint = document.createElement("div");
     hint.className = "expert-row-hint backup-folder-hint";
     hint.setAttribute("role", "status");
-    hint.textContent = t("backupFolderSameDrive");
+    hint.textContent = hintText;
     row.appendChild(hint);
   }
   return row;
@@ -556,7 +557,8 @@ async function drawBackupPanel(body) {
     return c;
   };
   // A renamed backup folder carries no date: newest and oldest come from the names that do.
-  const dated = backups.filter((b) => parseStamp(b.name));
+  // Another library's backups in a shared folder say nothing about when this one is next.
+  const dated = backups.filter((b) => !b.foreign && parseStamp(b.name));
   const newest = dated.length ? parseStamp(dated[0].name) : null;
   const oldest = dated.length ? parseStamp(dated[dated.length - 1].name) : null;
   const total = backups.reduce((s, b) => s + b.size, 0);

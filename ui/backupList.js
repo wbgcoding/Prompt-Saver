@@ -38,6 +38,11 @@ function backupNodes(b, when, newest, onDelete) {
     }
     name.append(age);
   } else { name.textContent = prettyStamp(b.name); }
+  if (b.foreign) {
+    const badge = document.createElement("span"); badge.className = "backup-badge"; badge.textContent = t("backupForeign");
+    badge.title = t("backupForeignTip");
+    name.append(badge);
+  }
   // What is actually in that snapshot: read from the snapshot itself, not guessed.
   const count = document.createElement("span"); count.className = "backup-count";
   count.textContent = b.prompts === null || b.prompts === undefined ? EMPTY_VALUE
@@ -210,7 +215,7 @@ export function fillBackupList(list, backups, reload) {
 
   const entries = backups.map((b) => ({ b, when: parseStamp(b.name), newest: false }));
   // The badge goes to the first name with a readable date.
-  const latest = entries.find((e) => e.when);
+  const latest = entries.find((e) => e.when && !e.b.foreign);
   if (latest) latest.newest = true;
   const reveal = openNewest;
   openNewest = false;

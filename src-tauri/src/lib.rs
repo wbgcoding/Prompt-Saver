@@ -101,6 +101,8 @@ use stats::*;
 
 mod backups;
 use backups::*;
+mod backups_places;
+use backups_places::*;
 
 mod copy;
 use copy::*;
