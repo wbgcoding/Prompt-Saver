@@ -330,13 +330,14 @@ fn video_folder_stats_counts_only_the_apps_own_known_video_files() {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, vec![b'x'; *size]).unwrap();
         }
-        assert_eq!(video_folder_stats_impl(&dir.to_string_lossy(), &dir), case.expected, "{}: {}", case.tag, case.why);
+        assert_eq!(video_folder_stats_impl(&dir.to_string_lossy(), &dir), Ok(case.expected), "{}: {}", case.tag, case.why);
         let _ = fs::remove_dir_all(&dir);
     }
 
     let missing = scratch_dir("video-stats", "missing");
     let _ = fs::remove_dir_all(&missing); // guarantee it really does not exist
-    assert_eq!(video_folder_stats_impl(&missing.to_string_lossy(), &missing), (0, 0));
+    let gone = video_folder_stats_impl(&missing.to_string_lossy(), &missing);
+    assert!(gone.is_err(), "a chosen folder that is gone is not an empty one: {gone:?}");
 }
 
 // The working copy of a file opened for editing keeps its folder time from the moment it was

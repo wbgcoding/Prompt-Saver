@@ -296,7 +296,7 @@ fn video_folder_stats_read_a_dir_that_is_not_the_configured_recording_folder_as_
     fs::write(foreign.join("rec-x.mp4"), b"old").unwrap();
     let foreign_s = foreign.to_string_lossy().to_string();
 
-    assert_eq!(video_folder_stats_impl(&foreign_s, &configured), (0, 0), "stats for a foreign folder must read as empty");
+    assert_eq!(video_folder_stats_impl(&foreign_s, &configured), Ok((0, 0)), "stats for a foreign folder must read as empty");
 
     let _ = fs::remove_dir_all(&configured);
     let _ = fs::remove_dir_all(&foreign);
@@ -389,7 +389,7 @@ fn the_trash_is_listed_restored_and_deleted_from_the_recording_folder_only() {
     fs::write(trash.join("rec-b.keys.json"), b"{}").unwrap();
     let dir_s = configured.to_string_lossy().to_string();
 
-    let mut names: Vec<String> = list_discarded_in(MediaKind::Recordings, &configured).into_iter().map(|f| f.name).collect();
+    let mut names: Vec<String> = list_discarded_in(MediaKind::Recordings, &configured).unwrap().into_iter().map(|f| f.name).collect();
     names.sort();
     assert_eq!(names, vec!["rec-a.mp4".to_string(), "rec-b.mp4".to_string()]);
 

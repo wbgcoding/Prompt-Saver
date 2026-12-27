@@ -57,15 +57,15 @@ fn list_media_in_lists_only_own_files_of_the_kind() {
     fs::create_dir_all(dir.join("rec-folder.mp4")).unwrap();
     fs::create_dir_all(dir.join("verworfen")).unwrap();
     fs::write(dir.join("verworfen").join("rec-old.mp4"), b"x").unwrap();
-    let mut names: Vec<String> = list_media_in(MediaKind::Recordings, &dir).into_iter().map(|f| f.name).collect();
+    let mut names: Vec<String> = list_media_in(MediaKind::Recordings, &dir).unwrap().into_iter().map(|f| f.name).collect();
     names.sort();
     assert_eq!(names, ["rec-a.mp4", "rec-b.webm"], "foreign files, folders and the holding folder stay out");
-    let shots: Vec<String> = list_media_in(MediaKind::Screenshots, &dir).into_iter().map(|f| f.name).collect();
+    let shots: Vec<String> = list_media_in(MediaKind::Screenshots, &dir).unwrap().into_iter().map(|f| f.name).collect();
     assert_eq!(shots, ["Screenshot-1.png"]);
-    let a = list_media_in(MediaKind::Recordings, &dir).into_iter().find(|f| f.name == "rec-a.mp4").unwrap();
+    let a = list_media_in(MediaKind::Recordings, &dir).unwrap().into_iter().find(|f| f.name == "rec-a.mp4").unwrap();
     assert_eq!((a.size, a.ext.as_str()), (4, "mp4"));
     assert!(a.modified_ms > 0);
-    assert!(list_media_in(MediaKind::Recordings, &dir.join("missing")).is_empty());
+    assert!(list_media_in(MediaKind::Recordings, &dir.join("missing")).is_err());
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -171,7 +171,7 @@ fn discarding_recordings_goes_through_the_holding_folder_and_can_be_undone() {
     assert!(dir.join("holiday.mp4").exists(), "a foreign video is never touched");
     assert!(dir.join("verworfen").join("rec-a.mp4").is_file());
     assert!(dir.join("verworfen").join("rec-a.mic.wav").is_file(), "the sidecar goes along");
-    let listed = list_discarded_in(MediaKind::Recordings, &dir);
+    let listed = list_discarded_in(MediaKind::Recordings, &dir).unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!((listed[0].name.as_str(), listed[0].size), ("rec-a.mp4", 4));
     assert!(!media_restore_in(MediaKind::Recordings, &dir, "../rec-a.mp4"));
@@ -197,11 +197,11 @@ fn discarding_screenshots_goes_through_their_own_holding_folder() {
     assert!(dir.join("rec-a.mp4").is_file());
     let held = dir.join("verworfen").join("Screenshot-a.png");
     assert!(held.is_file());
-    let listed = list_discarded_in(MediaKind::Screenshots, &dir);
+    let listed = list_discarded_in(MediaKind::Screenshots, &dir).unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!((listed[0].name.as_str(), listed[0].size), ("Screenshot-a.png", 4));
     // The holding folder is not part of the normal listing.
-    assert!(list_media_in(MediaKind::Screenshots, &dir).iter().all(|f| f.name != "Screenshot-a.png"));
+    assert!(list_media_in(MediaKind::Screenshots, &dir).unwrap().iter().all(|f| f.name != "Screenshot-a.png"));
     // A same-named file at the old spot blocks the restore: nothing is overwritten.
     fs::write(dir.join("Screenshot-a.png"), b"new").unwrap();
     assert!(!media_restore_in(MediaKind::Screenshots, &dir, "Screenshot-a.png"));
@@ -212,7 +212,7 @@ fn discarding_screenshots_goes_through_their_own_holding_folder() {
     assert_eq!(media_discard_in(MediaKind::Screenshots, &dir, &["Screenshot-a.png".to_string()], &[]), 1);
     assert!(!media_delete_now_in(MediaKind::Screenshots, &dir, "../Screenshot-a.png"));
     assert!(media_delete_now_in(MediaKind::Screenshots, &dir, "Screenshot-a.png"));
-    assert!(list_discarded_in(MediaKind::Screenshots, &dir).is_empty());
+    assert!(list_discarded_in(MediaKind::Screenshots, &dir).unwrap().is_empty());
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -285,10 +285,10 @@ fn only_screenshot_rows_carry_a_source_app() {
     fs::write(dir.join("Screenshot-Code-2026-01-31_10-00-59.png"), b"x").unwrap();
     fs::write(dir.join("Screenshot-2026-01-31_10-00-59.png"), b"x").unwrap();
     fs::write(dir.join("rec-a.mp4"), b"x").unwrap();
-    let mut shots = list_media_in(MediaKind::Screenshots, &dir);
+    let mut shots = list_media_in(MediaKind::Screenshots, &dir).unwrap();
     shots.sort_by(|a, b| a.name.cmp(&b.name));
     assert_eq!(shots.iter().map(|f| f.app.as_deref()).collect::<Vec<_>>(), [None, Some("Code")]);
-    assert!(list_media_in(MediaKind::Recordings, &dir).iter().all(|f| f.app.is_none()));
+    assert!(list_media_in(MediaKind::Recordings, &dir).unwrap().iter().all(|f| f.app.is_none()));
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -401,4 +401,82 @@ fn the_manager_and_camera_windows_are_built_under_a_one_at_a_time_claim() {
     assert!(body[claim..].contains("get_webview_window(CAMERA_WIN_LABEL)"), "re-check after the claim");
     assert!(claim < body.find("CAM_PERMISSION_READY.store(false").unwrap(), "claim before the permission reset");
     assert!(claim < body.find("WebviewWindowBuilder::new").unwrap(), "claim before the build");
+}
+
+#[cfg(windows)]
+#[test]
+fn delete_for_good_leaves_the_sidecars_of_a_take_it_cannot_remove() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = scratch_dir("mm", "held");
+    let trash = dir.join("verworfen");
+    fs::create_dir_all(&trash).unwrap();
+    let video = trash.join("rec-a.mp4");
+    let sides = [video.with_extension("mic.wav"), sidecar_path(&video, KEYS_SIDECAR_EXT), sidecar_path(&video, CAM_SIDECAR_EXT)];
+    for p in sides.iter().chain([&video]) {
+        fs::write(p, b"x").unwrap();
+    }
+    // Shared for reading and writing, not for deleting: what a player does with an open file.
+    let held = fs::OpenOptions::new().read(true).share_mode(1 | 2).open(&video).unwrap();
+    assert!(!delete_discarded_recording_now_impl(&dir.to_string_lossy(), "rec-a.mp4", &dir));
+    assert!(sides.iter().all(|p| p.is_file()), "the sidecars stay with the video that stayed");
+    discard_or_remove_take(&video, &dir.join("no-such-root").join("x"));
+    assert!(video.is_file() && sides.iter().all(|p| p.is_file()), "a cancelled take that cannot be removed keeps them too");
+    drop(held);
+    assert!(delete_discarded_recording_now_impl(&dir.to_string_lossy(), "rec-a.mp4", &dir));
+    assert!(sides.iter().all(|p| !p.exists()));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_chosen_folder_that_cannot_be_read_is_an_error_not_an_empty_list() {
+    let dir = scratch_dir("mm", "gone");
+    let gone = dir.join("not-there");
+    for kind in [MediaKind::Recordings, MediaKind::Screenshots] {
+        let listed = format!("{:?}", list_media_in(kind, &gone));
+        assert!(listed.starts_with("Err(\"folder-unreachable:"), "{listed}");
+        let discarded = format!("{:?}", list_discarded_in(kind, &gone));
+        assert!(discarded.starts_with("Err(\"folder-unreachable:"), "{discarded}");
+        // The folder is there, only nothing was ever discarded.
+        let none = format!("{:?}", list_discarded_in(kind, &dir));
+        assert_eq!(none, "Ok([])");
+    }
+    let stats = format!("{:?}", video_folder_stats_impl(&gone.to_string_lossy(), &gone));
+    assert!(stats.starts_with("Err(\"folder-unreachable:"), "{stats}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn only_the_default_folder_that_was_never_made_counts_as_empty() {
+    let dir = scratch_dir("mm", "default");
+    let missing = dir.join("never-made");
+    let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
+    assert_eq!(unread_folder(&not_found, &missing, &missing), Ok(()));
+    assert!(unread_folder(&not_found, &missing, &dir.join("default")).is_err());
+    let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    assert!(unread_folder(&denied, &missing, &missing).is_err());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_poster_asked_for_twice_is_made_once() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let dir = scratch_dir("mm", "poster-twice");
+    let dest = dir.join("poster.jpg");
+    let runs = AtomicUsize::new(0);
+    // All slots but one are taken, so the two requests run one after the other.
+    let mut taken: Vec<PosterSlot> = (0..POSTER_PARALLEL).map(|_| acquire_poster_slot(|| false).unwrap()).collect();
+    std::thread::scope(|s| {
+        let ask = || {
+            poster_in_slot(&dest, || false, || {
+                runs.fetch_add(1, Ordering::SeqCst);
+                fs::write(&dest, b"jpg").is_ok()
+            })
+        };
+        let (a, b) = (s.spawn(ask), s.spawn(ask));
+        std::thread::sleep(Duration::from_millis(100));
+        taken.pop();
+        assert!(a.join().unwrap().is_some() && b.join().unwrap().is_some());
+    });
+    assert_eq!(runs.load(Ordering::SeqCst), 1);
+    let _ = fs::remove_dir_all(&dir);
 }

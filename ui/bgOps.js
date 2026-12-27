@@ -156,7 +156,14 @@ export async function refreshBgOps() {
     bgOpsToasted.add(key);
     // First call after load just learns the current state: a job finished
     // before this window ever asked about it does not need a toast for it.
-    if (bgOpsFirstRun || op.state !== "done" || TOASTED_BY_CALLER.has(op.kind)) continue;
+    if (bgOpsFirstRun || TOASTED_BY_CALLER.has(op.kind)) continue;
+    if (op.state === "error") {
+      // A conversion shows its failure in the recording's result dialog while that is open.
+      if (op.kind !== "convert" || $("rec-modal").classList.contains("hidden")) {
+        toast(t("bgJobFailed").replace("{name}", () => bgKindNoun(op.kind)));
+      }
+      continue;
+    }
     const action = op.target
       ? { label: t("bgOpenFolder"), onClick: () => invoke("open_bg_op_folder", { path: op.target }).catch((err) => errToast(err)) }
       : null;

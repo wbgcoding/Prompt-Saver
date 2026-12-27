@@ -134,6 +134,8 @@ let ctxNames = [];
 let syncWinButtons = null;
 let toastTimer = 0;
 let noPosterNote = false;
+// Why the folder could not be listed; shown instead of "no files" while there is nothing to keep.
+let listError = "";
 
 const DEFAULT_VIEW = () => ({ sort: "newest", format: "", age: "", size: "", dur: "" });
 let viewPrefs = DEFAULT_VIEW();
@@ -350,9 +352,11 @@ function renderEmpty() {
   empty.classList.toggle("hidden", !none);
   $("mm-grid").classList.toggle("hidden", none);
   if (!none) return;
-  if (shotsOff) $("mm-empty-text").textContent = t("mmShotsSaveOff");
+  const failed = files.length === 0 && listError;
+  if (failed) $("mm-empty-text").textContent = listError;
+  else if (shotsOff) $("mm-empty-text").textContent = t("mmShotsSaveOff");
   else $("mm-empty-text").textContent = t(files.length === 0 ? "mmEmpty" : "mmEmptyFilter");
-  $("mm-empty-btn").classList.toggle("hidden", !shotsOff);
+  $("mm-empty-btn").classList.toggle("hidden", !shotsOff || !!failed);
 }
 
 let posterObserver = null;
@@ -512,10 +516,6 @@ async function requestPoster(f, tile) {
     if (mine !== epoch) return;
     url = path ? convertFileSrc(path) : "";
     posterUrls.set(key, url);
-    if (!path && kind === "recordings" && !noPosterNote) {
-      noPosterNote = true;
-      $("mm-note").classList.remove("hidden");
-    }
   }
   const el = tile.isConnected ? tile : tileOf(f.name);
   const thumb = el?.querySelector(".mm-thumb");
@@ -618,10 +618,16 @@ async function loadList({ keepSelection = false } = {}) {
   try {
     list = await invoke("list_media", { kind });
   } catch (err) {
-    if (mine === epoch) { files = []; renderAll(); errToast(err); }
+    // The files already listed stay: the folder is unreachable, not empty.
+    if (mine === epoch) {
+      listError = errMessageLogged(err, t, "manager");
+      renderAll();
+      toast(listError);
+    }
     return false;
   }
   if (mine !== epoch) return false;
+  listError = "";
   files = list;
   lastListAt = Date.now();
   const names = new Set(files.map((f) => f.name));
@@ -701,7 +707,8 @@ function applyProbes(names) {
 
 async function loadDiscarded(mine = epoch, onlyIfChanged = false) {
   let list;
-  try { list = await invoke("media_list_discarded", { kind }); } catch (_) { list = []; }
+  // An unreachable folder keeps the rows shown; the file list reports it.
+  try { list = await invoke("media_list_discarded", { kind }); } catch (_) { return; }
   if (mine !== epoch) return;
   if (onlyIfChanged && JSON.stringify(list) === JSON.stringify(discarded)) return;
   discarded = list;
@@ -719,6 +726,7 @@ function setKind(next) {
   focusName = "";
   anchorName = "";
   noPosterNote = false;
+  listError = "";
   $("mm-get-ffmpeg").classList.add("hidden");
   files = [];
   discarded = [];

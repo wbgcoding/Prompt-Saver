@@ -14,6 +14,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Improved
 
+- **Media manager**: "Delete forever" no longer damages a recording that is still open, a folder that cannot be reached is reported instead of looking empty, a failed background job now says so, and the file dialog lists every picture and video type that drag and drop takes.
 - The backup list folds by month, and an open month starts with its three newest backups, with a button for the rest.
 - **Backups have their own section**: the list moved out of "Troubleshooting" into "Backups", with the number of backups in its title.
 - **Accessibility**: color fields stay visible in Windows contrast mode; with large Windows text the speech model dialog fits, the shortcut list stays readable in a small window, and the media manager and video editor no longer cut off buttons; screen readers get a name for every field, and the small x on a tag is easier to hit.
