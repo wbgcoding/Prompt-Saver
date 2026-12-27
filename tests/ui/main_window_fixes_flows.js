@@ -495,6 +495,7 @@ section(() => {
       errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), failToast: (m) => log.push("toast:" + m), t: (k) => k,
       offerClipInboxCleanup: async () => { log.push("inbox"); },
       applyFlags() {}, applyValues() {}, renderViews: () => log.push("views"), renderGrid: async () => {}, fitAllTiles() {}, renderExpert() {}, savePalette: async () => {},
+      syncFlagSwitches() {}, syncRowReset() {},
       confirmDialog: async () => true, changedKeysInGroup: () => ({}),
     });
     return { api: sb.api, log };

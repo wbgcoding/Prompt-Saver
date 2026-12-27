@@ -378,7 +378,7 @@ export function renderJournal() {
   if (jcount) {
     jcount.textContent = shown === all
       ? String(all)
-      : t("libraryCount").replace("{n}", shown).replace("{v}", () => all);
+      : t("libraryCount").replace("{n}", () => shown).replace("{v}", () => all);
     const tabCount = $("library-tab-history-count");
     if (tabCount) tabCount.textContent = `(${jcount.textContent})`;
   }
