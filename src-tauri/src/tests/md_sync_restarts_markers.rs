@@ -554,6 +554,26 @@ fn multi_a_folder_change_drops_the_restore_owed_to_the_old_folder() {
 }
 
 #[test]
+fn multi_a_folder_change_owes_the_delete_markers_again() {
+    let rig = Rig::new();
+    let dir_of = |s: &Settings| PathBuf::from(s.ui_texts.get("syncDir").cloned().unwrap_or_default());
+    let seen = sync_now_secs();
+    {
+        let mut s = rig.a.lock();
+        s.settings.ui_texts.insert("syncDir".into(), "C:/sync-old".into());
+        s.settings.sync_trash_marks.insert("p1".into(), seen);
+    }
+    let set = |dir: &str, saved: bool| set_sync_dir_core(&rig.a.db, dir, &|_| saved, &dir_of, |_, _| 0);
+    let mark = || rig.a.lock().settings.sync_trash_marks.get("p1").copied();
+    set("C:/Sync-Old", true).unwrap();
+    assert_eq!(mark(), Some(seen), "the same folder lost the sighting");
+    assert!(set("C:/sync-new", false).is_err());
+    assert_eq!(mark(), Some(seen), "a change that was not saved lost the sighting");
+    set("C:/sync-new", true).unwrap();
+    assert_eq!(mark(), Some(0), "a marker missing in the new folder would read as a restore");
+}
+
+#[test]
 fn multi_a_start_and_a_switch_on_copy_no_picture_data() {
     let rig = Rig::new();
     let id = rig.a.add("Shot", "with a picture");
