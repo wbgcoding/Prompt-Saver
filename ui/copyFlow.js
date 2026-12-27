@@ -47,7 +47,7 @@ export function markCopied(id) {
 // right after the placeholders are answered, cancelled or not. Resolves to copyFn's
 // result, false when cancelled. A confidential prompt first goes through the same vault
 // re-check as every other copy (readyForCopy) unless the caller already did (`vaultChecked`);
-// `beforeAsk` is passed on for a password question raised while the window is hidden.
+// `beforeAsk` is passed on for a password question or a locked notice while the window is hidden.
 // Rotating prompts being copied right now: a second activation (double press, hotkey during a
 // click) would peek the same entry and then advance the rotation twice, skipping an entry that
 // was never copied, so it is dropped while the first one runs.
@@ -58,7 +58,7 @@ export async function peekResolveCommit(p, copyFn, opts) {
     if (!p) return false;
   }
   const afterResolve = opts?.afterResolve;
-  const resolve = opts?.resolve ?? ((raw) => resolveVars(raw, { secret: !!p.secret }));
+  const resolve = opts?.resolve ?? ((raw) => resolveVars(raw, { secret: !!p.secret, beforeAsk: opts?.beforeAsk }));
   const rotating = (p.variants || []).length > 0;
   if (rotating) {
     if (rotatingInFlight.has(p.id)) return false;
@@ -232,16 +232,17 @@ function controlOwnsActivateKey(target) {
 // prompt hotkey both land here, so usage recording, chain semantics and
 // placeholder filling behave identically. `paste` decides whether the copy is also
 // pushed into the last app: Enter follows the auto-paste setting, a hotkey follows
-// its own option. `from` is the element to answer on when it is not a grid tile.
-export async function activateTile(id, paste = flag("autoPaste"), from = null) {
+// its own option. `from` is the element to answer on when it is not a grid tile, `beforeAsk`
+// runs before a password question for a caller whose window may be hidden.
+export async function activateTile(id, paste = flag("autoPaste"), from = null, beforeAsk) {
   const p = prompts.find((x) => x.id === id);
   if (!p) return;
   const el = from || gridEl.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);
-  if (chainMode) { await toggleChainPick(p); return; }
+  if (chainMode) { await toggleChainPick(p, beforeAsk); return; }
   if (blockedByCooldown(id, el)) return;
   if (dialogTokens(p, await peekRotatedText(p)).length) {
     await copyTextWithVars(p, el, paste);
-  } else if (await copyResolved(p)) {
+  } else if (await copyResolved(p, null, beforeAsk)) {
     if (el) showCopied(el);
     recordCopy(id);
     if (paste) await autoPasteNow(el);
@@ -256,12 +257,14 @@ export async function activateTile(id, paste = flag("autoPaste"), from = null) {
 export async function onPromptHotkey(id, paste) {
   const p = prompts.find((x) => x.id === id);
   if (!p) return;
+  const showWindow = () => invoke("focus_main_window").catch(() => {});
   if (dialogTokens(p, await peekRotatedText(p)).length) {
     // Chain mode is an in-window gesture: a hotkey then still goes through the grid.
     if (!chainMode) { await copyOutsideApp(p, paste); return; }
-    await invoke("focus_main_window").catch(() => {});
+    await showWindow();
   }
-  await activateTile(id, paste);
+  // A locked prompt shows no placeholders; its password is asked in the main window.
+  await activateTile(id, paste, null, showWindow);
 }
 
 // The hotkey/tray copy of a prompt with manual placeholders: ask in the standalone

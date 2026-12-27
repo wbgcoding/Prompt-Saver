@@ -44,16 +44,18 @@ export function chainText() {
 // that superseded it (an empty chain drops them).
 // A block with a confidential step is only written while the vault is open: a locked one asks
 // first, once for all changes made meanwhile. Declined, the clipboard stays as it is.
+// `beforeAsk` brings a hidden window up before that question.
 let chainPushSeq = 0;
 let chainUnlock = null; // the pending password question
 const chainPendingCommits = new Map(); // prompt id -> peeked entry index
-export async function pushChainClipboard(commitId, served) {
+export async function pushChainClipboard(commitId, served, beforeAsk) {
   const seq = ++chainPushSeq;
   if (!chainSel.length) { chainPendingCommits.clear(); return; }
   if (commitId) chainPendingCommits.set(commitId, served);
   // One confidential step makes the whole block confidential.
   const secret = chainSel.some((id) => chainSecret.has(id) || !!prompts.find((x) => x.id === id)?.secret);
   if (secret) {
+    if (beforeAsk && !(await invoke("secret_vault_status").catch(() => null))?.unlocked) await beforeAsk();
     chainUnlock ??= ensureSecretVaultUnlocked().finally(() => { chainUnlock = null; });
     const open = await chainUnlock.catch(() => false);
     if (seq !== chainPushSeq || !chainSel.length || !open) return;
@@ -309,7 +311,7 @@ export function startChainStepDrag(down, row, list) {
 // keeps the tile visibly picked with its text gone. One in-flight pick/unpick per id at a
 // time.
 export const chainPicking = new Set();
-export async function toggleChainPick(p) {
+export async function toggleChainPick(p, beforeAsk) {
   if (!isTextPrompt(p)) return; // only text buttons chain
   const pickId = p.id;
   if (chainPicking.has(pickId)) return;
@@ -321,11 +323,11 @@ export async function toggleChainPick(p) {
       chainTexts.delete(p.id);
       chainRaw.delete(p.id);
       refreshChainUi();
-      pushChainClipboard();
+      pushChainClipboard(undefined, undefined, beforeAsk);
       return;
     }
     // A locked confidential prompt carries no text: ask for the vault first, as a copy does.
-    p = await readyForCopy(p);
+    p = await readyForCopy(p, beforeAsk);
     if (!p) return;
     // Rotating prompt: peek the entry a copy would use (never consumes), resolve
     // {?variables} on THAT text, right when the button is picked into the chain.
@@ -341,7 +343,7 @@ export async function toggleChainPick(p) {
     }
     let text = rawText;
     if (varTokens(p, rawText).length) {
-      const filled = await resolveVars(rawText);
+      const filled = await resolveVars(rawText, { secret: !!p.secret, beforeAsk });
       if (filled === null) return; // cancelled → leave it unselected
       text = filled;
     }
@@ -351,7 +353,7 @@ export async function toggleChainPick(p) {
     chainRaw.set(p.id, rawText);
     if (p.secret) chainSecret.add(p.id); else chainSecret.delete(p.id);
     refreshChainUi();
-    pushChainClipboard(peeked ? p.id : null, peekedIndex);
+    pushChainClipboard(peeked ? p.id : null, peekedIndex, beforeAsk);
   } finally {
     chainPicking.delete(pickId);
   }
