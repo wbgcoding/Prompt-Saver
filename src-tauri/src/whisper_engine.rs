@@ -471,7 +471,7 @@ pub(crate) fn context_tail(history: &str) -> &str {
 // The words of `text` as compared between phrases: lower case, without punctuation or hyphens.
 fn compared_words(text: &str) -> Vec<String> {
     text.split_whitespace()
-        .map(|w| w.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>())
+        .map(|w| w.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).filter(|c| *c != '\u{307}').collect::<String>())
         .filter(|w| !w.is_empty())
         .collect()
 }

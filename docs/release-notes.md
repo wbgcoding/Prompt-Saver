@@ -34,6 +34,7 @@
 - **Dictation**: a last short word spoken right after a very long sentence is no longer lost.
 - **Dictation with your own model file**: if the file disappears just as dictation starts, the message now says that the file is missing.
 - **Dictation**: a sentence no longer ends in an error when only the check for a repeated phrase fails.
+- **Dictation in Turkish**: an invented closing line written in lower case is now filtered out like the capitalised one.
 
 ### Changed
 
