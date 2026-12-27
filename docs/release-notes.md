@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- **Command line**: after `screenshot` or `edit-image` started the app from a terminal, pressing Ctrl+C there or closing the terminal no longer ends the app.
+- **Command line**: with only the output or only the error messages redirected to a file, the other one still shows in the terminal.
 - **Command line**: two changing commands started at the same time now run one after the other, so neither undoes the other's change.
 - **Export**: a typed name such as `prompts.md` no longer replaces an existing `prompts.md.json`. The new file gets a number.
 - **Import**: comparing against a library with many pictures needs far less memory.
