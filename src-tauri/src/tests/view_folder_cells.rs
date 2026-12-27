@@ -127,6 +127,7 @@ fn a_failed_settings_save_rolls_the_tag_rename_back_on_disk_too() {
     let mut p = test_prompt("p1");
     p.tags = vec!["Old".to_string()];
     let mut store = secret_test_store(vec![p]);
+    store.settings.ui_texts.insert("archiveTag".to_string(), "Old".to_string());
     let mut disk: Vec<Vec<String>> = Vec::new();
     let result = rename_tag_in_store(
         &mut store,
@@ -161,30 +162,21 @@ fn renaming_the_archive_tag_moves_the_archive_name_and_rolls_back() {
 }
 
 #[test]
-fn a_failed_settings_save_rolls_the_tag_delete_back_on_disk_too() {
+fn a_tag_delete_and_the_rename_of_a_normal_tag_need_no_settings_write() {
     let mut p = test_prompt("p1");
     p.tags = vec!["Old".to_string(), "Keep".to_string()];
     let mut store = secret_test_store(vec![p]);
-    let mut disk: Vec<Vec<String>> = Vec::new();
-    let result = delete_tag_in_store(
-        &mut store,
-        "old",
-        &mut |st| {
-            disk.push(st.prompts[0].tags.clone());
-            true
-        },
-        &mut |_| false,
-    );
-    assert!(result.is_err());
-    assert_eq!(store.prompts[0].tags, vec!["Old".to_string(), "Keep".to_string()]);
-    assert_eq!(disk.last().unwrap(), &vec!["Old".to_string(), "Keep".to_string()]);
-    assert_eq!(disk.len(), 2, "the delete and its undo were both written");
+    rename_tag_in_store(&mut store, "old", "New", &mut |_| true, &mut |_| false).unwrap();
+    assert_eq!(store.prompts[0].tags, vec!["New".to_string(), "Keep".to_string()]);
 
-    // A clean run removes the tag and writes once.
     let mut writes = 0;
-    delete_tag_in_store(&mut store, "old", &mut |_| { writes += 1; true }, &mut |_| true).unwrap();
+    delete_tag_in_store(&mut store, "new", &mut |_| { writes += 1; true }).unwrap();
     assert_eq!(store.prompts[0].tags, vec!["Keep".to_string()]);
     assert_eq!(writes, 1);
+
+    // A refused prompt write leaves the tag where it was.
+    assert!(delete_tag_in_store(&mut store, "keep", &mut |_| false).is_err());
+    assert_eq!(store.prompts[0].tags, vec!["Keep".to_string()]);
 }
 
 #[test]
