@@ -429,6 +429,7 @@ pub(crate) fn discarded_stale_in(dir: &Path, age: Duration) -> (u32, u64) {
         if fs::remove_file(&path).is_ok() {
             count += 1;
             bytes += size;
+            let _ = fs::remove_file(time_marker_path(&path));
             log_err("prompts_rec_sweep remove file wav", fs::remove_file(path.with_extension("mic.wav")));
             // The key-overlay sidecar goes with its video.
             log_err("prompts_rec_sweep remove file path", fs::remove_file(sidecar_path(&path, KEYS_SIDECAR_EXT)));

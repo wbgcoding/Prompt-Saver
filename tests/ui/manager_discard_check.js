@@ -51,7 +51,7 @@ function makeSandbox(invokeFn) {
     loadList: async () => { vm.runInContext('files = [{ name: "b" }];', sb); return true; },
   };
   vm.createContext(sb);
-  vm.runInContext(prefix + extractBlock("async function restoreNames(names, announce) {")
+  vm.runInContext(prefix + extractBlock("async function restoreNames(entries, announce) {")
     + extractBlock("async function discardNames(names) {"), sb);
   return sb;
 }
@@ -63,7 +63,7 @@ const finished = require("../finish_guard.js")();
   // A partial discard: "a" moved, "b" stayed (locked). The undo must ask for "a" only.
   {
     const sb = makeSandbox(async (cmd, args) => {
-      if (cmd === "media_discard") return [1, 24];
+      if (cmd === "media_discard") return [[{ name: "a", held: "a" }], 24];
       if (cmd === "media_restore") return args.name === "a";
       throw new Error("unexpected " + cmd);
     });
@@ -209,7 +209,7 @@ const finished = require("../finish_guard.js")();
       preview: { sync() {} },
       invoke(cmd, args) {
         sb.calls.push([cmd, args]);
-        if (cmd === "media_discard") return Promise.resolve([1, 24]);
+        if (cmd === "media_discard") return Promise.resolve([[{ name: "a", held: "a" }], 24]);
         if (cmd === "list_media") return new Promise((r) => sb.lists.push(r));
         return Promise.resolve(true);
       },
@@ -217,7 +217,7 @@ const finished = require("../finish_guard.js")();
     vm.createContext(sb);
     vm.runInContext(prefix.replace("const selected", "let selected") + "let epoch = 0, lastListAt = 0, viewPrefs = {};\n"
       + src.slice(src.indexOf("async function loadList("), src.indexOf("async function probeMissing("))
-      + extractBlock("async function restoreNames(names, announce) {") + extractBlock("async function discardNames(names) {"), sb);
+      + extractBlock("async function restoreNames(entries, announce) {") + extractBlock("async function discardNames(names) {"), sb);
     const gone = sb.discardNames(["a"]);
     await sleep(5);
     const newer = sb.loadList();

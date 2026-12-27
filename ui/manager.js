@@ -779,21 +779,26 @@ function renderDiscarded() {
   }
 }
 
-async function restoreNames(names, announce) {
-  names = names.filter((n) => !restoring.has(n));
+// Each entry is a name in the discarded list, or what a discard answered: the holding name can
+// carry a number, so the undo names both.
+async function restoreNames(entries, announce) {
+  const held = (e) => (typeof e === "string" ? e : e.held);
+  const names = entries.filter((e) => !restoring.has(held(e)));
   if (!names.length) return;
-  for (const n of names) restoring.add(n);
+  for (const n of names) restoring.add(held(n));
   const asked = kind; // the user may switch the section while the files come back
   try {
     let ok = 0;
-    for (const name of names) {
-      try { if (await invoke("media_restore", { kind: asked, name })) ok++; } catch (_) { /* counted below */ }
+    for (const e of names) {
+      const args = { kind: asked, name: held(e) };
+      if (e !== args.name) args.original = e.name;
+      try { if (await invoke("media_restore", args)) ok++; } catch (_) { /* counted below */ }
     }
     if (asked === kind) await loadList({ keepSelection: true });
     if (ok < names.length) failToast(t("mmRestoreFailed"));
     else if (announce) toast(t("mmRestored"));
   } finally {
-    for (const n of names) restoring.delete(n);
+    for (const n of names) restoring.delete(held(n));
   }
 }
 
@@ -829,26 +834,23 @@ async function discardNames(names) {
   names = names.filter((n) => byName(n) && !discarding.has(n));
   if (!names.length) return;
   const asked = kind;
-  let moved;
-  let movedNames = names;
+  let done;
   for (const n of names) discarding.add(n);
   try {
     try {
-      [moved] = await invoke("media_discard", { kind, names });
+      [done] = await invoke("media_discard", { kind, names });
     } catch (err) {
       errToast(err);
       return;
     }
     if (asked !== kind) return;
     for (const n of names) selected.delete(n);
-    const fresh = await loadList({ keepSelection: true });
+    await loadList({ keepSelection: true });
     if (asked !== kind) return;
-    // A name still listed was not moved (locked file): the undo must not ask for it. An
-    // overtaken listing says nothing about that.
-    if (fresh) movedNames = names.filter((n) => !byName(n));
   } finally {
     for (const n of names) discarding.delete(n);
   }
+  const moved = done.length;
   if (moved <= 0) {
     if (moved < names.length) failToast(t("mmDeleteFailed"));
     return;
@@ -856,7 +858,7 @@ async function discardNames(names) {
   // There is one toast: the files that stayed are counted beside the undo for the moved ones.
   const stayed = moved < names.length ? ` ${fill("mmDeleteFailedN", { n: names.length - moved })}` : "";
   const msg = fill("mmDeletedUndo", { n: moved }) + stayed;
-  toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, UNDO_TOAST_MS, !!stayed);
+  toast(msg, { label: t("undo"), onClick: () => restoreNames(done, false) }, UNDO_TOAST_MS, !!stayed);
 }
 
 // The footer counts every selected file, so an action takes them all: the shown ones first,

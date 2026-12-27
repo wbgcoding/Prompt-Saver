@@ -10,6 +10,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Media manager, Undo**: after deleting a file whose name was already discarded once, Undo brings back the file just deleted.
+- **Media manager, file dates**: a restored picture or recording keeps its original date instead of the time it was deleted.
 - **Media manager, held keys**: holding Delete, or Enter on the large view's Delete button, removes one file instead of one after the other.
 - **Media manager, large view**: a file that changes and no longer matches the filter stays on show instead of being swapped for a neighbour.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
