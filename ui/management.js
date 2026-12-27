@@ -8,7 +8,7 @@ import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
 import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, refreshLastEdited, renderLibrary, restoreBatchDelete } from "./library.js";
-import { renderGrid, renderViews, armVaultRelock } from "./views.js";
+import { renderGrid, renderViews, armVaultRelock, writeState } from "./views.js";
 import { confirmDialog, withdrawDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
 import { saveBackupSetting, saveUiState, statCard } from "./backups.js";
@@ -467,7 +467,7 @@ async function keepOneDupRun(remove) {
   const placements = await invoke("placement_snapshot", { ids: remove }).catch(() => null);
   try {
     const gone = new Set(remove);
-    assignSettings(await invoke("batch_prompts", { ids: remove, action: "delete", color: null, favorite: null, viewId: null }));
+    assignSettings(await writeState(() => invoke("batch_prompts", { ids: remove, action: "delete", color: null, favorite: null, viewId: null })));
     assignPrompts(prompts.filter((p) => !gone.has(p.id)));
   } catch (e) { errToast(e); return; }
   dropFromLibSelection(remove);
@@ -669,7 +669,7 @@ export async function takeCompareSide(target, source) {
 async function takeCompareSideRun(target, source) {
   let updated;
   try {
-    updated = await invoke("update_prompt", {
+    updated = await writeState(() => invoke("update_prompt", {
       id: target.id,
       name: source.name,
       text: source.text,
@@ -689,7 +689,7 @@ async function takeCompareSideRun(target, source) {
       // What the view loaded: a target changed since then is refused, not written over.
       baseText: target.text || "",
       baseVariants: target.variants || [],
-    });
+    }));
   } catch (err) {
     if (String(err) !== "edit-conflict") { errToast(err); return; }
     const stored = await invoke("get_prompt", { id: target.id }).catch(errToast);
@@ -792,7 +792,7 @@ export async function restoreTrashItem(id) {
   trashRestoring.add(id);
   try {
     let st;
-    try { st = await invoke("restore_prompt", { id }); } catch (e) { errToast(e); return; }
+    try { st = await writeState(() => invoke("restore_prompt", { id })); } catch (e) { errToast(e); return; }
     adoptRestored(st);
     trashList = trashList.filter((p) => p.id !== id);
     renderTrashList();

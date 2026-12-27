@@ -139,7 +139,7 @@ async function checkStatsStale() {
 async function checkTrashOnce() {
   let restores = 0;
   const sandbox = {
-    t: (k) => k, errToast() {}, adoptRestored() {}, renderTrashList() {}, renderViews() {},
+    t: (k) => k, errToast() {}, writeState: (write) => write(), adoptRestored() {}, renderTrashList() {}, renderViews() {},
     renderGrid: async () => {}, renderLibrary() {}, libraryEl: { classList: { contains: () => true } },
     invoke: async () => { restores++; await sleep(30); return { prompt: { id: "p1" }, settings: {} }; },
   };

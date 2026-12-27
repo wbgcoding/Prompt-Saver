@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Syncing**: a prompt you just archived, deleted, restored or retagged no longer jumps back when changes from another PC arrive at the same moment.
 - **Video tiles**: an autoplaying video now goes on after you switch to another view and back.
 - **Grid folders**: an open folder now follows changes made from its menu or by sync, instead of showing the old members.
 - **Dragging**: Escape now ends the drag of a tile, a grid folder or a library row, instead of the release still moving it.

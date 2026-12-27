@@ -3,6 +3,7 @@
 // Run:  node tests/ui/grid_folder_views_check.js      Exit: 0 = clean, 1 = problems.
 const { read, extractBlock, problems, check, pending, later, section, run } = require("./main_window_fixes_lib.js");
 const finished = require("../finish_guard.js")();
+const vm = require("vm");
 
 const plain = (src, marker) => extractBlock(src, marker).replace(/^export /, "");
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
@@ -155,6 +156,58 @@ section(() => {
       await sb.renderGrid(true);
       check(video.paused === !playing, `a video that was ${playing ? "playing must go on" : "paused must stay paused"} after a view switch`);
     }
+  });
+});
+
+// A command that changes what the grid shows runs inside writeState, so a state answer that is
+// already on its way is not laid over it.
+const WRITES = [
+  ["management.js", ['"batch_prompts", { ids: remove', '"update_prompt", {', '"restore_prompt"']],
+  ["gridMenus.js", ['"batch_prompts", {\n          ids: [id], action: already']],
+  ["tags.js", ['"rename_tag", { old: from', '"batch_prompts", { ids: fromIds', '"batch_prompts", { ids: onlyMerged',
+    '"batch_prompts", { ids, action: "tag-add"', '"rename_tag", { old: name', '"delete_tag"']],
+  ["hotkeys.js", ['"update_prompt", { id, hotkey', '"update_prompt", { id, rotateAuto']],
+  ["libraryBatch.js", ['"delete_prompt"', '"restore_prompts_batch"', '"restore_prompt"']],
+];
+section(() => {
+  for (const [file, calls] of WRITES) {
+    const src = read(file);
+    for (const call of calls) {
+      const at = src.indexOf("invoke(" + call);
+      check(at >= 0 && src.slice(at - 17, at) === "writeState(() => ", `${file}: ${call} must run inside writeState`);
+    }
+  }
+});
+
+// Archiving while a state answer is on its way keeps the archive tag once that answer arrives.
+section(() => {
+  const views = read("views.js");
+  const main = read("gridMenus.js");
+  const from = main.indexOf('} else if (act === "archive") {');
+  const to = main.indexOf("// Right-click anywhere in the header actions", from);
+  const branch = main.slice(main.indexOf("{", from + 2) + 1, main.lastIndexOf("}", main.lastIndexOf("});", to) - 1));
+  later(async () => {
+    let answer = null;
+    const state = { prompts: [{ id: "a", tags: [] }], settings: {} };
+    const gridEl = { style: {}, set innerHTML(v) {}, appendChild() {}, querySelectorAll: () => [] };
+    const sb = gridSandbox({
+      gridEl, id: "a", prompts: [{ id: "a", tags: [] }], settings: {}, updateExamplesBanner: async () => {},
+      assignPrompts: (p) => { sb.prompts = p; }, assignSettings() {}, tagKey: (x) => x, ensureArchiveTagName: async () => "arch",
+      invalidateLibrarySearch() {}, libraryEl: { classList: { contains: () => true } }, errToast() {},
+      invoke: (cmd) => {
+        if (cmd === "get_state") return answer ? Promise.resolve(state) : new Promise((r) => { answer = () => r({ prompts: [{ id: "a", tags: [] }], settings: {} }); });
+        state.prompts = [{ id: "a", tags: ["arch"] }];
+        return Promise.resolve({});
+      },
+    });
+    vm.runInContext("var renderGridNewest = null, renderGridFetches = 0, renderGridOwed = false, stateWrites = 0, writesStarted = 0; const writeWaiters = [];\n"
+      + plain(views, "function cutFetches(") + "\n" + plain(views, "export async function writeState("), sb);
+    const stale = sb.renderGrid();
+    await vm.runInContext("(async () => {" + branch + "})()", sb);
+    answer();
+    await stale;
+    await new Promise((r) => setImmediate(r));
+    check(sb.prompts[0].tags.join() === "arch", "an older state answer must not undo the archive tag: " + sb.prompts[0].tags);
   });
 });
 

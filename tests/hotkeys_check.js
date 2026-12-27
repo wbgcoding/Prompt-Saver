@@ -34,6 +34,7 @@ const ctx = {
   document: { activeElement: null, createElement: () => ({}) },
   $: (id) => (id === "hotkeys-list" ? {} : { classList: { contains: () => true, toggle() {} } }),
   errToast() {}, EXPERT_ACTIONS: {}, flag: (k) => !ctx.off.includes(k), flagState: (k) => !ctx.off.includes(k), off: [],
+  writeState: (write) => write(),
   invoke: (cmd, args) => { calls.push([cmd, args]); return Promise.resolve(ctx.__ret ? ctx.__ret(cmd, args) : undefined); },
   modal: {}, modalState: null, prompts: [], settings: {},
   t: (k) => EN[k] || "K:" + k,

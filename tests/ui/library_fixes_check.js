@@ -84,7 +84,7 @@ async function checkDeletedLeavesSelection() {
   const bar = { updates: 0 };
   const sandbox = {
     libSelected: new Set(["a", "b", "c"]), libLastId: "a", prompts: [{ id: "a", text: "x" }],
-    invoke: async () => true, errToast() {}, undoToast() {}, t: (k) => k, restoreBatchDelete() {},
+    invoke: async () => true, writeState: (write) => write(), errToast() {}, undoToast() {}, t: (k) => k, restoreBatchDelete() {},
     updateBatchBar: () => { bar.updates++; }, pruneChain() {},
     assignLibLastId: (v) => { sandbox.libLastId = v; },
   };
@@ -297,7 +297,7 @@ async function checkMergeUndoKeepsArchive() {
     const sandbox = {
       prompts: tagged ? [{ id: "a", tags: [from] }] : [], settings: { ui_texts: { archiveTag: "Archive" } },
       tagKey: (s) => String(s).trim().toLowerCase(), txt: (k) => sandbox.settings.ui_texts[k] || "",
-      assignSettings: (s) => { sandbox.settings = s; }, errToast() {}, t: (k) => k, undoToast: (_, f) => { undo = f; },
+      assignSettings: (s) => { sandbox.settings = s; }, errToast() {}, writeState: (write) => write(), t: (k) => k, undoToast: (_, f) => { undo = f; },
       invoke: async (cmd, a) => {
         calls.push(cmd === "set_ui_text" ? `${cmd} ${a.key}=${a.value}` : `${cmd} ${a.action || ""}`.trim());
         return { ui_texts: { archiveTag: "Other" } };

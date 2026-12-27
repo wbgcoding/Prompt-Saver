@@ -2,6 +2,7 @@
 import { $, errToast, EXPERT_ACTIONS, flag, flagState, invoke, modal, modalState, prompts, settings, failToast, t, toast } from "./core.js";
 import { hotkeyClearX, openAllShortcuts } from "./windowChrome.js";
 import { showSettingsPage } from "./expertMenu.js";
+import { writeState } from "./views.js";
 
 // The backend parser knows unshifted key names only, while e.key is the character the layout
 // produced (Shift+1 gives "!", AltGr+Q gives "@"). Punctuation keys are named by the Windows
@@ -296,13 +297,16 @@ export async function commitRecPauseHotkey(accel) {
 // runs first so a live OS conflict shows immediately instead of only at update_prompt's late
 // rearm.
 export async function commitPromptHotkeyDirect(id, accel) {
-  const p = prompts.find((x) => x.id === id);
-  if (!p) throw "save-failed";
+  if (!prompts.some((x) => x.id === id)) throw "save-failed";
   if (accel) await invoke("check_hotkey", { hotkey: accel, id });
-  const saved = await invoke("update_prompt", { id: p.id, hotkey: accel });
+  const saved = await writeState(() => invoke("update_prompt", { id, hotkey: accel }));
   if (!saved) throw "save-failed";
-  p.hotkey = saved.hotkey;
-  p.hotkey_paste = saved.hotkey_paste;
+  // Looked up after the write: a refresh meanwhile replaces the prompt objects.
+  const p = prompts.find((x) => x.id === id);
+  if (p) {
+    p.hotkey = saved.hotkey;
+    p.hotkey_paste = saved.hotkey_paste;
+  }
   // The editor open on this prompt stages its own copy; without this its Save would write the
   // old shortcut back over the one just set here.
   if (modalState?.id === id) {
@@ -323,10 +327,11 @@ export async function toggleRotateAutoDirect(id) {
   if (!p) return;
   const nextAuto = !p.rotate_auto;
   try {
-    const saved = await invoke("update_prompt", { id: p.id, rotateAuto: nextAuto });
+    const saved = await writeState(() => invoke("update_prompt", { id, rotateAuto: nextAuto }));
     if (!saved) throw "save-failed";
-    p.rotate_auto = saved.rotate_auto;
-    if (!p.rotate_auto) await invoke("rotation_end_auto", { id }).catch(() => {});
+    const now = prompts.find((x) => x.id === id);
+    if (now) now.rotate_auto = saved.rotate_auto;
+    if (!saved.rotate_auto) await invoke("rotation_end_auto", { id }).catch(() => {});
   } catch (err) {
     errToast(err);
   }

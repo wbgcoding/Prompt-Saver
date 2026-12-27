@@ -97,7 +97,7 @@ async function checkCompareTakesFile() {
   const src = read("management.js");
   let sent = null;
   const sb = run(extractBlock(src, "async function takeCompareSideRun("), {
-    invoke: async (_, args) => { sent = args; return null; }, errToast(e) { problems.push(String(e)); }, prompts: [],
+    writeState: (write) => write(), invoke: async (_, args) => { sent = args; return null; }, errToast(e) { problems.push(String(e)); }, prompts: [],
     closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, failToast() {}, t: (k) => k,
   });
   const said = [];
@@ -137,7 +137,7 @@ async function checkDirectWritesKeepTheRest() {
   const want = JSON.stringify([elsewhere.color, elsewhere.tags, elsewhere.notes]);
   const hot = read("hotkeys.js");
   const keys = run(["export async function commitPromptHotkeyDirect(", "export async function toggleRotateAutoDirect("].map((m) => strip(extractBlock(hot, m))).join("\n"), {
-    invoke: write, prompts: [{ ...loaded }], modalState: null, errToast(e) { problems.push(String(e)); }, toast() {}, failToast() {}, t: (k) => k, renderPromptHotkey() {}, renderHotkeysList() {},
+    writeState: (write) => write(), invoke: write, prompts: [{ ...loaded }], modalState: null, errToast(e) { problems.push(String(e)); }, toast() {}, failToast() {}, t: (k) => k, renderPromptHotkey() {}, renderHotkeysList() {},
   });
   await keys.commitPromptHotkeyDirect("p", "Ctrl+5");
   check(stored.hotkey === "Ctrl+5" && rest() === want, `setting a shortcut keeps the other fields (got ${rest()})`);
@@ -148,7 +148,7 @@ async function checkDirectWritesKeepTheRest() {
   const mg = read("management.js");
   const sides = [{ ...loaded }, { id: "s", name: "Source", text: "taken", color: "#333333", variants: [] }];
   const view = run(extractBlock(mg, "async function takeCompareSideRun("), {
-    invoke: write, errToast(e) { problems.push(String(e)); }, prompts: [], invalidateLibrarySearch() {},
+    writeState: (write) => write(), invoke: write, errToast(e) { problems.push(String(e)); }, prompts: [], invalidateLibrarySearch() {},
     closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, failToast() {}, t: (k) => k,
   });
   await view.takeCompareSideRun(sides[0], sides[1]);
@@ -163,7 +163,7 @@ async function checkCompareConflict() {
   let draws = 0, closed = 0;
   const view = run(extractBlock(mg, "async function takeCompareSideRun("), {
     compareState: { prompts: [{ id: "t", text: "loaded", variants: ["b"] }, { id: "s", text: "taken" }] },
-    invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd === "update_prompt") throw "edit-conflict"; return { id: "t", text: "elsewhere" }; },
+    writeState: (write) => write(), invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd === "update_prompt") throw "edit-conflict"; return { id: "t", text: "elsewhere" }; },
     errToast(e) { problems.push(String(e)); }, toast: (m) => said.push(m), failToast: (m) => said.push(m), t: (k) => k, renderCompareView() { draws++; }, closeCompareView() { closed++; },
     $: () => ({ lastElementChild: null }), prompts: [], invalidateLibrarySearch() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } },
   });

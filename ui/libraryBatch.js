@@ -325,7 +325,7 @@ export async function trashPromptWithUndo(id, name) {
     const placements = await invoke("placement_snapshot", { ids: [id] }).catch(() => null);
     let removed;
     try {
-      removed = await invoke("delete_prompt", { id });
+      removed = await writeState(() => invoke("delete_prompt", { id }));
     } catch (err) {
       errToast(err);
       return false;
@@ -347,7 +347,7 @@ export async function restoreBatchDelete(ids, placements) {
   // falls back to a fresh cell in the active view.
   if (placements && placements.length) {
     try {
-      const st = await invoke("restore_prompts_batch", { placements });
+      const st = await writeState(() => invoke("restore_prompts_batch", { placements }));
       assignPrompts(st.prompts);
       assignSettings(st.settings);
       assignGridDirty(true);
@@ -358,7 +358,7 @@ export async function restoreBatchDelete(ids, placements) {
   }
   for (const id of ids) {
     try {
-      adoptRestored(await invoke("restore_prompt", { id }));
+      adoptRestored(await writeState(() => invoke("restore_prompt", { id })));
     } catch (err) { errToast(err); }
   }
   assignGridDirty(true);
