@@ -697,7 +697,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     };
     let mut candidates: Vec<(String, String, bool)> = Vec::new(); // (stem, content, is_new)
     let mut agreed: Vec<(String, u64, u64)> = Vec::new();
-    let mut read_hashes: Vec<(String, u64)> = Vec::new(); // of the candidates
+    let mut read_hashes: Vec<(String, u64, SyncStamp)> = Vec::new(); // of the candidates
     let mut write_due = false;
     // What the library's prompts rendered to when their files were judged.
     let mut read_renders: HashMap<String, u64> = HashMap::new();
@@ -782,18 +782,20 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
                 }
             }
             read_renders.insert(stem.clone(), render);
-            read_hashes.push((stem.clone(), hash));
+            read_hashes.push((stem.clone(), hash, stamp));
             candidates.push((stem, content, false));
         } else if sync_tomb_read(&sync_tomb_path(&dir, &stem)).is_some_and(|t| !sync_tomb_expired(&sync_tomb_path(&dir, &stem), &t)) {
             // A file beside a live delete marker is the delete's own leftover, not a newer
             // state: a machine that never had the prompt must not import it either.
             continue;
         } else {
-            read_hashes.push((stem.clone(), hash));
+            read_hashes.push((stem.clone(), hash, stamp));
             candidates.push((stem, content, true));
         }
     }
-    // The file reads are done; applying touches only the in-memory library.
+    // The file reads are done; applying touches only the in-memory library. Until it has, these
+    // files count as unread: a folder write that gets in between keeps a copy of their text.
+    sync_requeue_candidates(&dir, &candidates);
     drop(run);
     if candidates.is_empty() && agreed.is_empty() && !write_due {
         return;
@@ -833,8 +835,20 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         if let Some(p) = store.prompts.iter().find(|p| &p.id == stem && sync_eligible(p)) {
             let render = sync_render_hash(p, &store.settings);
             sync_synced_note(&path_of(&dir, stem), render);
-            if let Some((_, hash)) = read_hashes.iter().find(|(id, _)| id == stem) {
+            if let Some((_, hash, _)) = read_hashes.iter().find(|(id, ..)| id == stem) {
                 agreed.push((stem.clone(), *hash, render));
+            }
+        }
+    }
+    {
+        let mut seen = sync_seen_lock();
+        for (stem, hash, stamp) in read_hashes.iter().filter(|(id, ..)| stems.contains(id)) {
+            let Some(entry) = seen.get_mut(&sync_seen_key(&path_of(&dir, stem))) else { continue };
+            if !entry.handled && entry.stamp == *stamp {
+                *entry = SyncSeen { stamp: *stamp, handled: true, hash: *hash };
+            } else if entry.hash != *hash {
+                // Written in between: the file gets what the library holds now.
+                write_due = true;
             }
         }
     }

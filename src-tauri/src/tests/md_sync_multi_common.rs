@@ -72,9 +72,9 @@ impl SyncInst {
 
     // Runs `f` as this instance: every sync call inside sees this instance's memory and clock.
     pub(super) fn run<R>(&self, f: impl FnOnce() -> R) -> R {
-        SYNC_STATE_TEST.with(|c| c.set(Some(self.state)));
+        let outer = SYNC_STATE_TEST.with(|c| c.replace(Some(self.state)));
         let out = f();
-        SYNC_STATE_TEST.with(|c| c.set(None));
+        SYNC_STATE_TEST.with(|c| c.set(outer));
         out
     }
 
