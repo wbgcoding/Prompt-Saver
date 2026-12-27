@@ -762,7 +762,7 @@ pub(super) fn cmd_settings_get(store: &Store, key: &str, json: bool) -> Outcome 
             } else if let Some(v) = s.ui_texts.get(key) {
                 serde_json::Value::String(v.clone())
             } else {
-                return Outcome::err(2, format!("no setting named \"{key}\"\n"));
+                return Outcome::err(2, format!("no stored value for \"{key}\": the setting is unknown or was never changed from its default\n"));
             }
         }
     };

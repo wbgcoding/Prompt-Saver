@@ -7,7 +7,7 @@ export const HELP_EN = [
     title: "Quick start",
     whatItIs: "Save a prompt as a tile, click the tile to copy it, paste it anywhere.",
     howTo: [
-      "Type or paste text into the box at the bottom and press Enter (or Save): it becomes a tile.",
+      "Type or paste text into the box at the bottom, press Ctrl+Enter (or Save) and give it a name: it becomes a tile.",
       "Click a tile to copy its text, then paste it into any app.",
       "Right-click a tile to rename it, change its color or delete it.",
       "Drag a tile to move it; drop it on a view tab at the top to file it there.",
@@ -50,14 +50,14 @@ export const HELP_EN = [
     whatItIs: "The settings window holds the everyday choices; everything optional lives in the expert menu, opened from the same window.",
     howTo: [
       "Click the gear button in the top bar to open it.",
-      "Appearance: theme, language, interface size, tile font and size and tooltips.",
-      "Behavior: always on top, keep running in the background when closed, all hotkeys, start with Windows and start in the background.",
+      "Appearance: theme, language, interface size, tile font and size, all hotkeys and tooltips.",
+      "Behavior: always on top, keep running in the background when closed, start with Windows and start in the background.",
       "Data: import, export, the backup manager and the usage statistics.",
       "System: the About window, the update check and automatic updates.",
       "A portable copy always quits when closed instead of going to the background.",
     ],
     whatHappens:
-      "Every change applies at once, with no save button. \"Automatic\" as the language follows Windows and falls back to English. Reset puts every setting back to its default and keeps the tiles; Delete all data removes prompts, history and trash and asks first; settings stay.",
+      "Every change applies at once, with no save button. \"Automatic\" as the language follows Windows and falls back to English. \"Reset settings\" puts the settings back to their defaults and keeps the tiles; longer keep times, larger history and backup limits, your own color themes, speech models and the sync folder stay. \"Delete all data\" removes prompts, history and trash and asks first; settings stay.",
     settings: [],
   },
   {
@@ -86,7 +86,7 @@ export const HELP_EN = [
       "Change the grid size by right-clicking a view tab or an empty spot of the grid and choosing Grid size.",
     ],
     whatHappens:
-      "A tile keeps its cell until moved; the grid never rearranges itself. Shrinking the grid does not delete tiles that fall outside the new size; they stay assigned and reappear once it grows back. The 20x20 default is only a starting point; the expert menu's limit setting raises it up to 50x50.",
+      "A tile keeps its cell until moved; the grid never rearranges itself. Shrinking the grid does not delete tiles that fall outside the new size; they stay assigned and reappear once it grows back. A grid can be up to 20x20 by default; \"Max grid size\" in the expert menu raises that limit to 50x50.",
     settings: ["Quick grid-size control, grid border, maximum grid size: Expert menu → Features → Views and quick grid"],
   },
   {
@@ -101,7 +101,7 @@ export const HELP_EN = [
       "Drag and drop: drop a file or image onto the grid.",
     ],
     whatHappens: "The attached file, screenshot, or color becomes the tile's content; a later copy delivers that file, image, or color, never text. A plain text, Markdown, JSON or CSV attachment shows its first lines right in the editor, below the file row, always as plain text.",
-    settings: ["File attach, keep a copy of an attached file and delete that copy with its tile, text preview for attachments, paste, drag and drop: Expert menu → Features → Attachments and input", "Screenshot tool: Expert menu → Capture → Screenshot", "Color picker: Expert menu → Capture → Color picker"],
+    settings: ["File attach, keep a copy of an attached file and delete that copy with its tile, text preview for attachments: Expert menu → Features → Attachments and input", "Screenshot tool: Expert menu → Capture → Screenshot", "Color picker: Expert menu → Capture → Color picker"],
   },
   {
     section: "basics",
@@ -112,8 +112,8 @@ export const HELP_EN = [
       "Adjust Markdown preview, syntax highlighting, versions, or private notes in the expert menu.",
     ],
     whatHappens:
-      "Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; the button beside it keeps it as a new tile. Private notes are never copied or exported with the text. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential prompt). A copy of Markdown text also carries the rendered version for Word or a mail app, while a plain text field still gets the Markdown text; a confidential prompt always copies text only.",
-    settings: ["Markdown preview, syntax highlighting, versions and how many per prompt, private notes, monospace text box, live length counter, confirm discarding changes, draft autosave and its interval: Expert menu → Features → Editor", "Similar-prompt hint on save: Expert menu → System & data → Data & maintenance"],
+      "Versions keep every saved change up to the expert-menu cap (20 by default); the oldest go first, all go when the tile leaves the trash. Restore brings one back; right-click a version and choose \"Save as new entry\" to keep it as a separate tile. Private notes are never copied with the text; an export file carries them along. Open text is autosaved as a draft every few seconds; if the window or app closes first, the next start offers it back once (never for a confidential prompt). A copy of Markdown text also carries the rendered version for Word or a mail app, while a plain text field still gets the Markdown text; a confidential prompt always copies text only.",
+    settings: ["Markdown preview, syntax highlighting, versions and how many per prompt, private notes, monospace text box, live length counter: Expert menu → Features → Editor", "Similar-prompt hint on save: Expert menu → System & data → Data & maintenance"],
   },
   {
     section: "basics",
@@ -125,7 +125,7 @@ export const HELP_EN = [
       "Turn on \"Only changed\" to see just what has been adjusted from the defaults.",
     ],
     whatHappens:
-      "A feature that ships switched off carries a small dot badge on its label, with a tooltip explaining what it does. Reset works at three levels: one value's own undo icon, a whole group's reset icon in its heading, or every setting at once from the general reset action. The search also finds settings outside the expert menu, such as the settings window or the backup manager, marked with where they live; a click opens that place.",
+      "A feature that ships switched off carries a small dot badge on its label, with a tooltip saying it is off by default. Reset works at three levels: one value's own undo icon, a whole group's reset icon in its heading, or every setting at once from the general reset action. The search also finds settings outside the expert menu, such as the settings window or the backup manager, marked with where they live; a click opens that place.",
     settings: [],
   },
   {
@@ -137,7 +137,7 @@ export const HELP_EN = [
       "Tab still moves through buttons and fields everywhere else in the app, as usual.",
     ],
     whatHappens: "The focus ring fades out a short while after the window loses focus, so it does not linger over a tile once another app is in use.",
-    settings: ["Keyboard navigation, hide delay: Expert menu → System & data → System"],
+    settings: [],
   },
   {
     id: "commonQuestions",
@@ -159,7 +159,7 @@ export const HELP_EN = [
     howTo: [
       "Click a tile once to copy.",
       "If auto-paste is switched on (off by default), click again quickly or press Enter to also paste.",
-      "Alt-drag a tile onto another window to drop its text directly, with no clipboard round-trip.",
+      "If \"Drag prompt into another app\" is switched on (off by default), Alt-drag a tile onto another window to drop its text directly, with no clipboard round-trip.",
     ],
     whatHappens:
       "Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; \"Start chain here\" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps; Ctrl+V in the app window ends it.",
@@ -175,13 +175,13 @@ export const HELP_EN = [
     howTo: [
       "Type {?PlaceholderName} inside the text.",
       "Or click Insert placeholder under the text box: it opens the placeholder section.",
-      "For a self-filling value, click a dynamic-placeholder chip under the text box instead of typing it.",
+      "For a self-filling value, click an automatic-placeholder chip under the text box instead of typing it.",
       "Click the tile to copy: the fill-in popup opens automatically.",
       "Enter a value per placeholder, or pick one for choice placeholders, and confirm.",
     ],
     whatHappens:
-      "Only the filled-in text reaches the clipboard; the raw {?...} markup is never copied. A dynamic placeholder (date, time, clipboard, UUID) is written with an @ in front, {?@date}, and fills itself in with no popup at all. The popup can remember the value last typed for a placeholder and offer it again. Prompts written with the older {#{Name}#} spelling are converted automatically.",
-    settings: ["Dynamic placeholders, choice placeholders, remember choices, remember typed values, date and time style: Expert menu → Features → Placeholders"],
+      "Only the filled-in text reaches the clipboard; the raw {?...} markup is never copied. An automatic placeholder (date, time, clipboard, UUID) is written with an @ in front, {?@date}, and fills itself in with no popup at all. The popup can remember the value last typed for a placeholder and offer it again. Prompts written with the older {#{Name}#} spelling are converted automatically.",
+    settings: ["Automatic placeholders, choice placeholders, remember the last selection, remember placeholder values, date and time format: Expert menu → Features → Placeholders"],
     sketches: ["placeholderAnatomy"],
   },
   {
@@ -189,7 +189,7 @@ export const HELP_EN = [
     section: "features",
     title: "Hotkeys",
     whatItIs:
-      "Two independent hotkey types exist: one global combination that opens the quick launcher, and one combination per tile.",
+      "Hotkeys work from any app: one opens the quick launcher, each tile can have its own, and voice input and screen recording (stop, pause) have theirs too.",
     howTo: [
       "Set the global hotkey in Settings → Hotkeys, row \"Quick launcher\" (default: Ctrl+Alt+P).",
       "Give a tile its own hotkey from its editor.",
@@ -221,7 +221,7 @@ export const HELP_EN = [
     ],
     whatHappens:
       "A badge like \"2/5\" counts up on a grid tile, a floating button and a desktop folder member. In order mode it shows the position; in random mode it counts draws in the current round and restarts at 1 once every text was used. The count survives restarts and full backups. With \"Rotate on paste\", a tile also moves on at every real paste, not only on copy.",
-    settings: ["Rotation, default \"In order\" or \"Random\", badge, maximum rotation texts, rotate on paste: Expert menu → Features → Rotation. The per-tile switch itself is in the editor under Advanced options."],
+    settings: ["Rotation, default \"In order\" or \"Random\", badge, rotate on paste: Expert menu → Features → Rotation. The per-tile switch itself is in the editor under Advanced options."],
   },
   {
     section: "features",
@@ -232,7 +232,7 @@ export const HELP_EN = [
       "Drag the floating button to move it; right-click it for size, edit, or remove.",
     ],
     whatHappens: "Positions survive app restarts. A button whose saved screen is no longer connected opens on the main screen, marked as parked, and jumps back on its own once that screen returns. An action in the expert menu brings every floating window to the main screen at once.",
-    settings: ["Floating buttons: Expert menu → Features → Floating buttons & folders", "Hide long-parked buttons, bring all back: Expert menu → Features → Floating buttons & folders"],
+    settings: ["Floating buttons, floating button opacity and text size, bring all floating windows back: Expert menu → Features → Floating buttons & folders"],
   },
   {
     id: "folders",
@@ -245,7 +245,7 @@ export const HELP_EN = [
       "Drag a member back out to free it.",
     ],
     whatHappens:
-      "Without Shift a tile dragged onto another just swaps places, while a tile dropped onto an existing folder joins it with no key. A folder lives where it was made, in the grid or on the desktop. A desktop folder shows up to four member previews and a count. A grid folder shows its members as small cards, with the name where there is room, and a count badge in the corner. Dragging a member out frees it, and the folder dissolves once one member is left; a tile belongs to only one grid folder at a time.",
+      "Without Shift a tile dragged onto another just swaps places, while a tile dropped onto an existing folder joins it with no key. A folder lives where it was made, in the grid or on the desktop. A desktop folder shows up to four member previews; its tooltip names the first two and gives the total. A grid folder shows its members as small cards, with the name where there is room, and a count badge in the corner. Dragging a member out frees it, and the folder dissolves once one member is left; a tile belongs to only one grid folder at a time.",
     settings: ["Folders: Expert menu → Features → Floating buttons & folders"],
     sketches: ["folderTypes"],
   },
@@ -274,7 +274,7 @@ export const HELP_EN = [
     howTo: [
       "Click plus next to the view tabs to add a view.",
       "Right-click a tab to rename, resize, recolor, or delete it.",
-      "Move a tab with \"move further left\" or \"move further right\" in its menu, or drag it onto another tab.",
+      "Move a tab with \"Move further left\" or \"Move further right\" in its menu, or drag it onto another tab.",
     ],
     whatHappens: "A tile normally sits in exactly one view (adding it elsewhere moves it there) unless \"Prompt in multiple views\" is on. Deleting a view does not delete the tiles placed on it; a tile also shown in another view keeps working there.",
     settings: ["Multiple views, tile in several views, drag onto a view tab, maximum views: Expert menu → Features → Views and quick grid"],
@@ -290,26 +290,27 @@ export const HELP_EN = [
       "Click the icon again, press ESC, or save/close to stop.",
     ],
     whatHappens:
-      "A new installation recognizes speech with a local Whisper model, so no audio leaves your PC. Microsoft's online recognition is used when you choose it, or on a PC without AVX2: your audio then goes to Microsoft while you speak. It starts only after you agree in the consent dialog, which also turns on online speech recognition in Windows; switching off \"Allow online recognition\" withdraws that consent. Spoken words like \"comma\" or \"new line\" become punctuation; say \"literal\" before a word to type it instead. The local Whisper model recognizes the language chosen under \"Voice input language\", or the app language while that is left on its automatic entry. The text goes to the clipboard, is pasted, or lands in the input bar; the tray tooltip shows \"Recording…\" meanwhile. \"Recognition\" under Voice input in the expert menu chooses between a local Whisper model that runs fully on your PC, so no audio leaves it, and the online recognition. A new installation starts on Whisper (a PC without AVX2 starts online, an older installation keeps its choice): the first click on the microphone opens the model manager with the model for your PC marked. \"Whisper models…\" opens it any time: it asks once before a download and lets you switch between downloaded models or delete one. \"Change storage location…\" moves every model file to a folder you pick, also to another drive; the files are copied and checked before the old place is emptied, and a failure leaves everything as it was. It is not possible while a download or voice input is running. \"Restore default\" brings the models back. Besides Base, Small and Large Turbo it offers bigger ones: Large Turbo 8-bit and full precision, and Large v3 compact and full precision (3.1 GB). Each shows its exact file name and a \"Download page\" link to its page on Hugging Face. A model that needs more memory than your PC has can be downloaded but not used, and says how much it needs. It needs a processor with AVX2. “Use graphics card” can speed up Whisper on a compatible card. If the card cannot run the model, recognition continues on the processor. “Keep model loaded for” sets how long the model stays in memory after voice input (60 minutes by default), for the card and the processor alike. “Load model at app start” loads it in the background after the app starts, so the first voice input does not have to wait.",
-    settings: ["Voice input, recognition engine, Whisper models, graphics card, keep model loaded, load model at app start, microphone, punctuation commands, auto-capitalize, silence auto-stop, insert position, global hotkey: Expert menu → Features → Voice input"],
+      "A new installation recognizes speech with a local Whisper model, so no audio leaves your PC. Microsoft's online recognition is used when you choose it, or on a PC without AVX2: your audio then goes to Microsoft while you speak. It starts only after you agree in the consent dialog, which also turns on online speech recognition in Windows; switching off \"Allow online recognition\" withdraws that consent. Spoken words like \"comma\" or \"new line\" become punctuation; say \"literal\" before a word to type it instead. Whisper sets punctuation by itself, so there such a word only counts when you say it on its own, between two pauses. The local Whisper model recognizes the language chosen under \"Voice input language\", or the app language while that is left on its automatic entry. With the global hotkey, the text goes to the clipboard, is pasted, or lands in the input bar, as set under \"Voice input hotkey target\". The tray tooltip shows \"Recording…\" while voice input runs. \"Recognition\" under Voice input in the expert menu chooses between a local Whisper model that runs fully on your PC, so no audio leaves it, and the online recognition. A new installation starts on Whisper (a PC without AVX2 starts online, an older installation keeps its choice): the first click on the microphone opens the model manager with the model for your PC marked. \"Whisper models…\" opens it any time: it asks once before a download and lets you switch between downloaded models or delete one. \"Change storage location…\" moves every model file to a folder you pick, also to another drive; the files are copied and checked before the old place is emptied, and a failure leaves everything as it was. It is not possible while a download or voice input is running. \"Restore default\" brings the models back. Besides Base, Small and Large Turbo it offers bigger ones: Large Turbo 8-bit and full precision, and Large v3 compact and full precision (3.1 GB). Each shows its exact file name and a \"Download page\" link to its page on Hugging Face. A model that needs more memory than your PC has can be downloaded but not used, and says how much it needs. It needs a processor with AVX2. “Use graphics card” can speed up Whisper on a compatible card. If the card cannot run the model, recognition continues on the processor. “Keep model loaded for” sets how long the model stays in memory after voice input (60 minutes by default), for the card and the processor alike. “Load model at app start” loads it in the background after the app starts, so the first voice input does not have to wait.",
+    settings: ["Voice input, recognition engine, microphone, punctuation commands, auto-capitalize, silence auto-stop, insert position, global hotkey: Expert menu → Features → Voice input", "Whisper models, graphics card, keep model loaded, load model at app start: Expert menu → Features → Whisper (local)"],
   },
   {
     section: "features",
     title: "Language packs",
-    whatItIs: "Text recognition and voice input share Windows' own language packs and the same install dialog.",
+    whatItIs: "Text recognition and Windows speech recognition use Windows' own language packs and the same install dialog. Each needs its own pack; the local Whisper model needs none.",
     howTo: [
-      "Pick a language from the recognition-language dropdown; a missing pack opens the install dialog automatically.",
+      "Choose the language under \"Text recognition language\" or \"Voice input language\" in the expert menu; the lists show installed packs.",
+      "With no pack installed, text recognition offers the install dialog in a message, and Windows speech recognition opens it directly.",
       "Installing a pack needs administrator rights: Windows asks for them once, through its own confirmation prompt.",
       "\"Manage text recognition languages…\" or \"Manage Windows speech packs…\", below the language dropdown in the expert menu, reopens this dialog any time.",
     ],
     whatHappens:
-      "On some Windows builds even listing what is installed needs administrator rights; if so, a button re-runs that check through the same elevation prompt. A background watcher notices when an installed pack's version changed or a Windows update silently removed it, and flags it without reinstalling right away. Dismiss it for a while with the notice's \"Cancel\" button, or turn the watcher off entirely.",
+      "On some Windows builds even listing what is installed needs administrator rights; if so, a button re-runs that check through the same elevation prompt. A background watcher notices when an installed pack's version changed or a Windows update silently removed it, and flags it without reinstalling right away. Put the notice off for a week with its \"Later\" button.",
     settings: [],
   },
   {
     section: "capture",
     title: "Screenshot tool",
-    whatItIs: "The screenshot tool captures part or all of the screen into a new tile.",
+    whatItIs: "The screenshot tool captures part or all of the screen, ready to paste, mark up, or keep as a file or tile.",
     howTo: [
       "Click the camera icon.",
       "Drag a region, or click a window to capture it whole.",
@@ -337,7 +338,7 @@ export const HELP_EN = [
       "\"Copy and close\" (also ESC) keeps the result on the clipboard; with unsaved edits it asks first.",
     ],
     whatHappens:
-      "Every edit is one undo step, capped by its own setting; a duplicate, a delete, a resize and a run of arrow-key moves each count as one. Pixelate always samples the original screenshot, never an edited layer, so blurring never smears earlier marks. Snap-to-edges lines a shape up with the image border, its center and other shapes, with a thin guide line; hold Alt to drag freely.",
+      "Every edit is one undo step, up to 50 of them; a duplicate, a delete, a resize and a run of arrow-key moves each count as one. Pixelate always samples the original screenshot, never an edited layer, so blurring never smears earlier marks. Snap-to-edges lines a shape up with the image border, its center and other shapes, with a thin guide line; hold Alt to drag freely.",
     settings: ["Screenshot editor, default tool, snap to edges, text background, default color: Expert menu → Capture → Screenshot editor. The editor remembers the last size you used for each tool. It also opens with the tool you used last, unless a fixed default tool is set.", "Mouse wheel on number fields: Expert menu → Capture → Both editors"],
   },
   {
@@ -350,8 +351,8 @@ export const HELP_EN = [
       "Edit as usual; saving asks where to put the result.",
     ],
     whatHappens:
-      "The file's content decides which editor opens, not its extension: a video saved with a picture extension still opens the video editor. The editor always works on a copy, so the original file is never changed; the save dialog starts in the original file's own folder. A file past the configured size limit is rejected before it loads.",
-    settings: ["Largest file to open: Expert menu → Capture → Both editors"],
+      "The file's content decides which editor opens, not its extension: a video saved with a picture extension still opens the video editor. The editor always works on a copy, so the original file is never changed; the save dialog starts in the original file's own folder. A file over 2 GB is rejected before it loads.",
+    settings: [],
   },
   {
     section: "capture",
@@ -368,7 +369,7 @@ export const HELP_EN = [
       "Right-click the record button to start or stop a recording, or choose \"Manage recordings…\" to browse, play, export or delete your recordings.",
     ],
     whatHappens:
-      "The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg. The app offers to download it when needed. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. An unplugged microphone only ends its own track. \"Video editor\" opens the editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. \"Manage recordings…\" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in \"Recently discarded\" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on \"Shortcuts only\".",
+      "The recording is always written as MP4 (H.264); the quality steps Small, High and Lossless trade file size for detail. A format setting can convert it afterward to WebM, AVI or GIF (GIF: at most 30 seconds, no sound). Every format other than MP4, and Lossless, needs ffmpeg. The app offers to download it when needed. System audio and microphone record into separate tracks; the microphone track stays silent until you add it in the video editor. While the microphone is on automatic, the recording follows the Windows default; a microphone you picked yourself ends only its own track when you unplug it. \"Video editor\" opens the editor; closing the dialog without saving or copying discards the clip. Drag the bar anywhere; it then stops following the window, and it is never part of the video. If the recorded window closes, the recording stops and keeps what it has. \"Manage recordings…\" opens the recordings manager: a preview tile per recording, sorting, filters and search by name. A click shows a recording large and playable, with buttons to edit, copy, export or delete. Deleted files wait in \"Recently discarded\" for a while. Unused recordings are deleted after 90 days by default (0 keeps them forever). The optional keys overlay records key names and times, typed letters included, and skips a password field only when Windows reports it; for a recording with confidential input, turn on \"Shortcuts only\".",
     settings: ["Screen recording, countdown, bitrate, quality, format, recording folder and cleanup: Expert menu → Capture → Screen recording", "Cursor, audio sources and device, stop/pause hotkeys, tray entries, keys overlay, frame around a recorded region and its color: Expert menu → Capture → While recording"],
   },
   {
@@ -381,7 +382,7 @@ export const HELP_EN = [
       "In its window, check the live preview, pick the audio source, resolution and folder, then Start.",
     ],
     whatHappens:
-      "The camera window, or its status dot in the recording bar, stays visible the whole time, so the camera never runs unnoticed. The camera goes into its own file and is never burned into a screen recording. Started during a screen recording, both share one start point, and the video editor then opens the screen recording with the camera laid on top as an overlay that can still be moved.",
+      "The camera window stays open and on top the whole time it records, so the camera never runs unnoticed. The camera goes into its own file and is never burned into a screen recording. Started during a screen recording, the camera keeps the point where it joined. Stop the screen recording first and the camera second: the video editor then opens the screen recording with the camera laid on top as an overlay that can still be moved. Stopped the other way round, the camera video opens on its own.",
     settings: ["Camera recording, default camera, resolution, frame rate: Expert menu → Capture → Camera recording"],
   },
   {
@@ -391,11 +392,11 @@ export const HELP_EN = [
     howTo: [
       "From a fresh recording: click Video editor in the result dialog; from a saved video prompt: right-click it and choose \"Edit video\".",
       "Trim, crop, change speed, fade in or out, and resize by typed dimensions, a percentage or a preset.",
-      "Add image, freeze-frame, text, pixelate or focus area overlays on the timeline.",
+      "Add image, frame, text, pixelate or focus area overlays on the timeline.",
       "Export: only trimming takes a lossless fast path; otherwise the clip re-encodes once.",
     ],
     whatHappens:
-      "Nothing is processed until you export: the live preview plays your edits directly. The preview itself zooms with the scroll wheel (up to 8×) and pans by dragging (middle button always, left button once zoomed in), for placing a small overlay precisely. The export destination is an editable field: type a path, or use \"Export to…\" to keep the file name and change only the folder; after an export, \"Save as…\" moves the finished video elsewhere. \"Copy\" next to the field skips naming: it exports into a temporary copy (cleaned up after an hour and on the next launch) and puts the finished file on the clipboard. GIF never carries audio and is capped in resolution. \"Add a video\" lays another clip on top as an overlay, and the Keys overlay turns the keys pressed during a recording into a keyboard picture. Dragging a crop box or overlay snaps to the frame edges, its center and other overlays; hold Alt to drag freely. Unfinished edits are remembered: reopening the same recording offers to continue. An existing file is never replaced; the export takes the next free name.",
+      "Nothing is processed until you export: the live preview plays your edits directly. The preview itself zooms with the scroll wheel (up to 8×) and pans by dragging (middle button always, left button once zoomed in), for placing a small overlay precisely. The export destination is an editable field: type a path, or use \"Export to…\" to keep the file name and change only the folder; after an export, \"Save as…\" moves the finished video elsewhere. \"Copy\" next to the field skips naming: it exports into a temporary copy (removed once it is an hour old, while the app runs or at a later start) and puts the finished file on the clipboard. GIF never carries audio and is capped in resolution. \"Add a video\" lays another clip on top as an overlay, and the Keys overlay turns the keys pressed during a recording into a keyboard picture. Dragging a crop box or overlay snaps to the frame edges, its center and other overlays; hold Alt to drag freely. Unfinished edits are remembered: reopening the same recording offers to continue. An existing file is never replaced; the export takes the next free name.",
     settings: ["Video editor, snap to edges: Expert menu → Capture → Video editor", "Remember unfinished video edits, and for how many days: Expert menu → Capture → Both editors"],
     sketches: ["editorTimeline"],
   },
@@ -406,10 +407,10 @@ export const HELP_EN = [
     whatItIs: "Pulls text out of a screenshot or an image file using Windows' own on-device recognizer. It runs fully offline and nothing leaves the machine.",
     howTo: [
       "From the input bar: click the text recognition button {icon:ocr} to read a screenshot, or right-click it for an image file or the clipboard picture.",
-      "Review the result, then copy it or insert it directly.",
+      "Review the result, then copy it or choose \"Create as prompt\".",
     ],
     whatHappens:
-      "Recognition runs entirely on the device through Windows' own engine. The result dialog can auto-copy the text and join broken lines back into paragraphs, both switchable. A missing language pack opens the same dialog voice input uses; see \"Language packs\".",
+      "Recognition runs entirely on the device through Windows' own engine. The result dialog can auto-copy the text and join broken lines back into paragraphs, both switchable. If a language pack is missing, a message offers a button to the same install dialog voice input uses; see \"Language packs\".",
     settings: ["Text recognition, auto-copy the result, join lines, recognition language: Expert menu → Capture → Text recognition"],
   },
   {
@@ -432,7 +433,7 @@ export const HELP_EN = [
     title: "Tile behavior & appearance",
     whatItIs: "These settings control how a tile reacts to the mouse and what it looks like.",
     howTo: [
-      "Right-click a tile for its menu: edit, pin, hide, delete, and more.",
+      "Right-click a tile for its menu: edit, show a floating button, hide in this view, delete, and more.",
       "Right-click a tile twice quickly to open its editor straight away.",
       "Ctrl+click a tile to select it; while selecting, every tile shows its checkbox.",
       "Drag a tile to any grid cell; drop it on an occupied cell to swap.",
@@ -455,7 +456,7 @@ export const HELP_EN = [
       "Adjust playback and privacy-leaning looks in the expert menu.",
     ],
     whatHappens: "Video settings (autoplay, mute, loop, volume) apply to every video tile; blurring only changes how media looks, never what gets copied. The library and copy history also show a video's length on its thumbnail, and its resolution and file size in the tooltip; the main grid never shows either.",
-    settings: ["Video controls, autoplay and loop, mute: Expert menu → Tiles → Media", "Accent border and rounded corners around media: Expert menu → Tiles → Media", "Duration/resolution/size in the library and copy history: Expert menu → Tiles → Media"],
+    settings: ["Video controls, autoplay and loop, mute, default volume: Expert menu → Tiles → Media", "Blur media until hover: Expert menu → System & data → Privacy", "Accent border and rounded corners around media: Expert menu → Tiles → Media", "Duration/resolution/size in the library and copy history: Expert menu → Tiles → Media"],
   },
   {
     section: "tiles",
@@ -468,10 +469,10 @@ export const HELP_EN = [
   {
     section: "tiles",
     title: "Tooltips",
-    whatItIs: "Hovering a tile shows its full text, length, and any private note.",
+    whatItIs: "Hovering a tile shows the first 600 characters of its text, its length, and any private note.",
     howTo: ["Hover a tile and wait a moment."],
-    whatHappens: "The tooltip auto-hides after its timeout even if the mouse stays put.",
-    settings: [],
+    whatHappens: "The tooltip hides itself after 15 seconds even if the mouse stays put.",
+    settings: ["Show tooltips on hover: Settings → Appearance", "Note in the tile tooltip: expert menu, group \"Editor\" under \"Features\""],
   },
   {
     id: "appearanceThemes",
@@ -482,7 +483,8 @@ export const HELP_EN = [
     whatHappens: "\"System\" follows the OS light or dark setting live. A custom theme is saved separately; the built-in it was based on stays untouched.",
     settings: [
       "Theme choice: Settings",
-      "Theme editor: Expert menu → Appearance → Visual",
+      "Theme editor: Settings → Theme → \"Custom theme…\"",
+      "Own themes on or off: Expert menu → Appearance → Visual",
       "Frosted dialogs, hidden scrollbars: Expert menu → Appearance → Visual",
     ],
     tip: "Switching \"Own themes\" off also removes the “Custom theme…” entry from the theme list.",
@@ -492,7 +494,7 @@ export const HELP_EN = [
     title: "Theme editor",
     whatItIs: "The theme editor changes the accent color and the background of any built-in theme and saves the result as a new theme.",
     howTo: [
-      "Open the theme editor: Expert menu → Appearance → Visual.",
+      "Open Settings and pick \"Custom theme…\" in the theme list.",
       "\"Own themes\" must be on.",
       "Pick a base theme, change its accent and background, and save under a new name.",
     ],
@@ -504,7 +506,7 @@ export const HELP_EN = [
     title: "Scaling & zoom",
     whatItIs: "One size setting scales the whole interface.",
     howTo: ["Open Settings and find the interface size.", "Pick a larger or smaller size."],
-    whatHappens: "The main window, the dialogs and the other windows grow or shrink together.",
+    whatHappens: "The main window and its dialogs grow or shrink together. The small separate windows, such as floating buttons and the quick launcher, keep their size.",
     settings: ["Interface size: Settings"],
   },
   {
@@ -516,8 +518,9 @@ export const HELP_EN = [
       "Click the library button {icon:library} in the toolbar to open it.",
       "Type to search, or use the type filter to narrow the list.",
       "Click a row to copy.",
-      "The Close after copy box at the bottom decides whether copying closes the library.",
-      "Use its menu to edit, drag onto the grid, tag, or delete.",
+      "The Close after copy box beside the search field decides whether copying closes the library.",
+      "Right-click a row to edit, duplicate or delete it, or drag the row onto the grid.",
+      "Add tags in the editor, or to several rows with \"Select\".",
       "Pin a search with the bookmark button in the field: it stays at the top of the recent searches.",
       "Pick two rows and click \"Compare\" in the selection bar to see both side by side with the differences marked.",
     ],
@@ -583,7 +586,7 @@ export const HELP_EN = [
     whatItIs: "System settings cover app-wide behavior that is not about any single tile.",
     howTo: ["Open the expert menu's System group for the data folder, taskbar progress and the video tools download."],
     whatHappens:
-      "The update check in Settings → System never installs anything without asking first. Changing the data folder moves the existing database there. Long jobs can fill the taskbar icon as a progress bar and show the time left.",
+      "The update check in Settings → System never installs anything without asking first. Changing the data folder moves the existing database there. Long jobs can fill the taskbar icon as a progress bar; a video export and the video tools download also show the time left.",
     settings: [
       "Data folder, taskbar progress, video tools download: Expert menu → System & data → System",
     ],
@@ -609,7 +612,7 @@ export const HELP_EN = [
     whatHappens:
       "With \"Allow screenshots of {app}\" switched off, the window is invisible to screenshot and recording tools, including its own, so if a capture comes out empty, check that switch first. A single prompt can also be marked confidential; see \"Confidential prompts\".",
     settings: [
-      "Allow screenshots of {app}, blur media: Expert menu → System & data → Privacy",
+      "Allow screenshots of {app}, Blur media until hover: Expert menu → System & data → Privacy",
       "Mark a prompt confidential, vault lock timeout: Expert menu → System & data → Privacy",
     ],
   },
@@ -622,10 +625,11 @@ export const HELP_EN = [
       "Turn on confidential prompts in the expert menu.",
       "Tick \"Confidential\" in a tile's editor and save.",
       "The first time, set a vault password and save the recovery file it offers.",
-      "Later, enter the password once per session to view or copy those prompts.",
+      "Later, enter the password to view or copy those prompts.",
+      "They lock again after 15 minutes (adjustable, 0 keeps them open until you quit).",
     ],
     whatHappens:
-      "The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: \"Unlock with recovery file\" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. \"Renew vault key\" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. An export containing confidential prompts asks whether to keep them encrypted or leave them out. They are never written to the sync folder and never get an editor draft.",
+      "The password is never stored. Forgetting it loses those prompts for good, unless you saved the recovery file: \"Unlock with recovery file\" in the password dialog sets a new password with it. Save a new recovery file any time from the backup manager; it replaces the old one on this PC, while older backups still open with the password or file they were made with. \"Renew vault key\" in the backup manager seals everything again with a new key and recovery file, so only the new password and file open this PC's vault. Backups made before still open with the old ones, and restoring one brings the old vault back: delete them if someone else may know the old secret. A JSON export containing confidential prompts asks whether to keep them encrypted or leave them out; CSV and TXT always leave them out. They are never written to the sync folder and never get an editor draft.",
     settings: ["Confidential prompts, lock after how many minutes: Expert menu → System & data → Privacy"],
     tip: "Write the vault password down somewhere safe before marking anything confidential.",
   },
@@ -637,6 +641,7 @@ export const HELP_EN = [
       "Answer Yes when the app asks on first launch whether it may check for updates, to be notified of a new version.",
       "The app checks once a day; switch off \"Check for updates automatically\" in Settings to stop the automatic checks.",
       "Accept an offered update to download and install it with one click.",
+      "The portable version, and an install for all users on a standard account, open the release page instead.",
     ],
     whatHappens:
       "On first launch the app asks whether it may check for updates; until you answer, it never goes online. The update check and, if that runtime is missing, a first-run download of the Microsoft WebView2 installer are the only network traffic the app starts on its own. A downloaded update is verified against a published checksum before it runs. A missing or mismatching checksum blocks the install. Installed and portable builds offer a one-time ffmpeg download when a video feature needs it. The download starts only after you agree. The About window, next to \"Check for updates\" in Settings, shows the version, the full history of changes and every bundled open-source component with its license.",
@@ -665,20 +670,20 @@ export const HELP_EN = [
       "Start the app once with --demo-off to go back to your own data.",
     ],
     whatHappens:
-      "The sample library is built fresh each time and covers most features: tiles with and without a picture, a placeholder, tags, a favorite, two views, a folder, an attachment and a video. Your own data is never opened or changed while it runs. Anything changed during the demo is discarded when it ends. There is no switch for it in the window, and it is refused while another copy of the app is running.",
+      "The sample library is built fresh each time and covers most features: tiles with and without a picture, a placeholder, tags, a favorite, two views, a folder, an attachment and, if ffmpeg is installed, a video. Your own data is never opened or changed while it runs. Anything changed during the demo is discarded when it ends. There is no switch for it in the window, and it is refused while another copy of the app is running.",
     settings: [],
   },
   {
     section: "data",
     title: "Where your data lives",
     whatItIs:
-      "Everything lives in one local SQLite database plus its small companion file.",
+      "Your library and settings live in one local SQLite database plus its small companion file; attached files, recordings and backups sit in folders next to it.",
     howTo: [
       "Installed: the data folder is under AppData, shown and changeable in the expert menu.",
       "Portable: the data folder sits next to the exe, so it all fits on a USB stick.",
     ],
     whatHappens:
-      "Moving from portable to installed, or back, is detected automatically and offered as a one-time migration: existing data is never silently left behind. Pointing the data folder at a cloud-synced folder shows a one-time warning, and a small lock file then tracks which computer uses the database. Another computer that finds a fresh lock opens everything read-only and says so in a banner; a lock nobody refreshed for a while is taken over.",
+      "A portable copy with an empty library that finds an installed one offers to copy it over; the installed data stays where it is. The other way round is not detected: use \"Export backup\" and \"Import backup\" in the backup manager. Pointing the data folder at a cloud-synced folder shows a warning, again at every start while it stays there, and a small lock file then tracks which computer uses the database. Another computer that finds a fresh lock opens everything read-only and says so in a banner; a lock nobody refreshed for a while is taken over.",
     settings: ["Data folder: Expert menu → System & data → System"],
   },
   {
@@ -694,7 +699,7 @@ export const HELP_EN = [
       "Restore from the list under \"Backups\", choosing data only, settings only, or both.",
     ],
     whatHappens:
-      "Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically. The same page has a storage breakdown of what takes up disk space. One row per kind of kept data (trash, copy history, copies from other apps, recordings, temporary exports, edit states) shows its size and retention. The retention can be changed right there, and a button cleans up on the spot. Each snapshot can open its contents: counts, the newest change, the version that made it, and every tile it holds, searchable and sortable. Restoring always covers the whole snapshot. A long backup list folds by month; an open month shows its three newest snapshots, and a button shows the rest. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.",
+      "Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically. The same page has a storage breakdown of what takes up disk space. One row per kind of kept data (trash, copy history, copies from other apps, recordings, temporary exports, edit states) shows its size and retention. The retention can be changed right there, and a button cleans up on the spot. Each snapshot can open its contents: counts, the newest change, the version that made it, and every tile it holds, searchable and sortable. A restore never picks single tiles: it covers all data, all settings or both. A long backup list folds by month; an open month shows its three newest snapshots, and a button shows the rest. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.",
     settings: [
       "Interval, retention tiers, password, restore scope: Backup manager (a page of the settings)",
     ],
@@ -703,17 +708,17 @@ export const HELP_EN = [
     id: "importExport",
     section: "data",
     title: "Import & export",
-    whatItIs: "Plain CSV, TXT or JSON export covers text alone; a full backup file covers everything.",
+    whatItIs: "A CSV, TXT or JSON export covers the prompts alone; a full backup file also holds the settings and the layout.",
     howTo: [
       "Use Import or Export in Settings → Data.",
-      "Pick a format from the dropdown next to the Export button (JSON keeps the most); a CSV or JSON import shows a name and duplicate status per item first.",
+      "\"Export…\" opens the save dialog, where you pick the format as the file type (JSON keeps the most).",
+      "An import from a file first shows each entry's name and whether you already have it.",
       "A full backup is restored in the Backup manager.",
       "Confirm to actually import, or cancel and nothing changes.",
       "Import → \"From folder…\" in Settings turns a folder of .md or .txt files into tiles, one per file, after a preview with a checkbox per file.",
     ],
-    whatHappens: "CSV and TXT round-trip text alone; JSON also carries the full rotation texts of a tile with rotation, tags, notes, hotkey, and color, none of which fit cleanly into the other two. Images, files, layout, and settings need the full backup format instead. Import decides CSV or JSON by the file's own content, never its extension. A folder import only reads: nothing is moved or deleted. The file name becomes the name, each sub-folder becomes a tag, and an unreadable file is grayed out with the reason.",
+    whatHappens: "CSV, TXT and JSON all carry each prompt's name, rotation texts, tags, note, color and picture; an attached file is kept only as its path. Only JSON also keeps favorites and confidential prompts. Hotkeys, layout and settings are in none of the three; use a full backup for those. An import reads the format from the file extension. A folder import only reads: nothing is moved or deleted. The file name becomes the name, each sub-folder becomes a tag, and an unreadable file is grayed out with the reason.",
     settings: [
-      "Switch import and export on or off: Expert menu → System & data → Data & maintenance",
       "Folder import depth and file limit: Expert menu → System & data → Data & maintenance",
     ],
   },
@@ -741,7 +746,7 @@ export const HELP_EN = [
       "Restore a tile from there, or let retention clear it automatically.",
     ],
     whatHappens:
-      "Retention is set in days; zero means keep forever. Restoring places the tile in the active view's first free cell, not necessarily its original view or cell. It does not bring back a floating button, folder membership or hotkey it had before deletion; those need setting up again.",
+      "Retention is set in days; zero means keep forever. Restoring places the tile in the active view's first free cell, not necessarily its original view or cell. Its hotkey comes back too, unless something else uses that combination by now. It does not bring back a floating button or folder membership; set those up again.",
     settings: ["Trash retention: Expert menu → System & data → Data & maintenance"],
   },
   {
@@ -753,8 +758,8 @@ export const HELP_EN = [
       "Click Undo on the message that appears.",
     ],
     whatHappens:
-      "Only the latest action can be undone; a newer one replaces it, and the button goes away with the message. With the undo time set to Off, deleting a view or merging tags asks first instead.",
-    settings: ["Undo button, how long the message stays: Expert menu → System & data → Data & maintenance"],
+      "Only the latest action can be undone; a newer one replaces it, and the button goes away with the message after a few seconds.",
+    settings: [],
   },
   {
     section: "data",
@@ -766,7 +771,7 @@ export const HELP_EN = [
       "Keep one, or mark the pair as not a duplicate to stop it being flagged again.",
     ],
     whatHappens:
-      "Matching compares each tile's main text (or its name, if it has no text) by similarity, not by exact match; the threshold controls how close counts as close enough. A tile with rotation is only compared on its first text. The only way in is the \"Find duplicates\" button in the library; the expert menu only holds its on/off switch and the threshold.",
+      "Matching compares each tile's main text (or its name, if it has no text) by similarity, not by exact match; the threshold controls how close counts as close enough. A tile with rotation is only compared on its first text. The only way in is the \"Find duplicates\" button in the library; the expert menu holds its on/off switch, the check after an import and the threshold.",
     settings: ["Duplicate finder, similarity threshold: Expert menu → System & data → Data & maintenance"],
   },
   {
@@ -793,10 +798,9 @@ export const HELP_EN = [
       "From there, open the trash, export or import the settings alone, or open \"Recent messages\".",
     ],
     whatHappens:
-      "\"Recent messages\" keeps a short list of error messages that flashed by, with time and place; copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app can take a backup first.",
+      "\"Recent messages\" keeps a short list of error messages that flashed by, with time and place; copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on.",
     settings: [
-      "Trash retention, recent messages, settings export and import, undo button: Expert menu → System & data → Data & maintenance",
-      "Take a backup before a reset or a delete-everything: Expert menu → System & data → Data & maintenance",
+      "Trash retention, recent messages, settings export and import: Expert menu → System & data → Data & maintenance",
     ],
   },
 ];

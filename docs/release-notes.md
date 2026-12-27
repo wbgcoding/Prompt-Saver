@@ -25,6 +25,7 @@
 - **Calmer retention settings**: "Retention" on the backups page is now one table that shows for each kind of data how much it holds, how long it is kept and a button to clean up now. Explanations show as tooltips.
 - **Copy history**: the sort field now stands at the end of the filter row, so the list starts one line higher.
 - **Search everything**: chips under the field limit the search to one kind, for example only settings.
+- **Help and command line guide**: checked line by line against the app and corrected in about 80 places. `settings get` now says when a setting was never changed, and the similarity threshold shows whether or not the hint on saving is on.
 
 ### Fixed
 

@@ -128,7 +128,7 @@
   {
     "name": "settings get",
     "usage": "prompt-saver settings get <key> [--json]",
-    "description": "Read one setting. Exit 2 if the key is unknown.",
+    "description": "Read one setting. Exit 2 if the key is unknown or was never changed from its default.",
     "mutating": false
   },
   {

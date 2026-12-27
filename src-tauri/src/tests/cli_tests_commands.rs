@@ -390,6 +390,7 @@ fn settings_get_reports_not_found_for_an_unknown_key() {
     let dir = std::env::temp_dir();
     let out = run_cmd(&mut store, &dir, &["settings", "get", "not-a-real-key"]);
     assert_eq!(out.code, 2);
+    assert!(out.stderr.contains("never changed from its default"), "a real setting nobody changed gets the same answer: {}", out.stderr);
 }
 
 #[test]

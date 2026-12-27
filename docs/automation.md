@@ -13,9 +13,10 @@ rules to learn.
 
 What it is not: a general-purpose scripting language, a way to reach another
 machine on the internet, or a way to skip the confirmation a destructive
-command normally needs. Every command that changes something still needs
-`--yes`: nothing here is auto-confirmed just because a program is asking
-instead of a person.
+command normally needs. Every command that changes the library or the settings
+still needs `--yes`: nothing here is auto-confirmed just because a program is
+asking instead of a person. `backup create` needs none, although it removes the
+oldest backups beyond the number to keep.
 
 ## Invocation
 
@@ -113,15 +114,15 @@ tests/automation_doc_check.py` fails the build if someone forgets.
 | `backup restore` | `prompt-saver backup restore <name> [--scope all\|data\|settings] [--keep N] --yes` | yes (needs `--yes`) | Replace the store with a backup. Always takes a safety snapshot first. |
 | `sweep-recordings` | `prompt-saver sweep-recordings --yes [--json]` | yes (needs `--yes`) | Delete the recordings in the recording folder that no prompt keeps and nobody decided on, the broken ones, the ones past the retention age and the discarded ones past their keep time. Prints how many files and bytes went. A recording in progress is never touched. |
 | `backfill-media-meta` | `prompt-saver backfill-media-meta --yes [--json]` | yes (needs `--yes`) | Measure the attached videos and images that have no duration, size or dimensions stored yet. Prints how many prompts got a measurement; files that cannot be read are skipped. |
-| `settings get` | `prompt-saver settings get <key> [--json]` | no | Read one setting. Exit 2 if the key is unknown. |
+| `settings get` | `prompt-saver settings get <key> [--json]` | no | Read one setting. Exit 2 if the key is unknown or was never changed from its default. |
 | `settings set` | `prompt-saver settings set <key> <value> --yes` | yes (needs `--yes`) | Write one setting. The value is read as a whole number/decimal, true/false, or plain text, in that order, unless the key is one of the app's own fixed settings (theme, language, autostart, alwaysOnTop). Settings that grant access (folders, the vault, the backup password, the clipboard switches, the voice consent and the data folder lock) are refused; change them in the app. The app's other fixed settings (hotkeys, window behaviour, updates) are refused as well. |
 | `screenshot` | `prompt-saver screenshot` | no | Start a screenshot: the region selection opens at once, in the running app or, if it is not running, in a freshly started one that stays in the tray. With the app running, exit 0 once the capture was opened, 3 if it could not start; otherwise this call becomes the app and keeps running, so do not wait for it. Exit 4 if capture tools are switched off. |
 | `edit-image` | `prompt-saver edit-image <path>` | no | Open an existing image (png, jpg, jpeg, bmp, webp, gif) in the screenshot editor, in the running app or, if it is not running, in a freshly started one that stays in the tray. Nothing is saved until you save in the editor. Exit 1 for another file type, 2 if the file is missing or unreadable, 4 for a network path. With the app running, exit 0 once the image was handed over; otherwise this call becomes the app and keeps running, so do not wait for it. Exit 4 if capture tools are switched off. |
 | `version` | `prompt-saver version` | no | Print the app name and version. |
 <!-- COMMANDS:END -->
 
-`--json` on a plain, non-mutating command switches its stdout from
-tab-separated lines to one of the shapes below (each response is the exit-0
+`--json` on a command that supports it switches its stdout from
+plain text to one of the shapes below (each response is the exit-0
 success shape; an error never mixes JSON and plain text, see "Errors"):
 
 ```json
@@ -139,10 +140,10 @@ success shape; an error never mixes JSON and plain text, see "Errors"):
 
 // backup list --json
 // "prompts" is null when the backup's count cannot be read
-[{ "name": "2026-09-20_120000", "size": 40960, "prompts": 12 }]
+[{ "name": "2026-09-20_12-00-00", "size": 40960, "prompts": 12 }]
 
 // backup create --json
-{ "name": "2026-09-25_090000" }
+{ "name": "2026-09-25_09-00-00" }
 
 // sweep-recordings --json: files and bytes removed
 { "removed": 3, "bytes": 52428800 }
@@ -168,10 +169,10 @@ parse stdout as JSON once it is 0.
 | Exit code | Meaning |
 | --- | --- |
 | 0 | ok |
-| 1 | bad invocation (missing/unknown argument, wrong flag value), or a file that cannot be read or written (`import`, `export`) |
-| 2 | not found (unknown id, unknown backup name, unknown setting key, an `import` file that does not exist) |
-| 3 | store locked or unavailable (another machine holds the data folder, the database did not open, a row failed to decrypt, or a prompts.json / settings.json is waiting beside the database for the app to take in at its next start, which refuses every writing command until then; reads still work), or a command handed to the running instance gave no result: it was busy and did not accept the request within 5 seconds, could not be reached, or returned nothing within 10 minutes (the command may still be running) |
-| 4 | refused (a mutating command run without `--yes`, a confidential prompt that can only be read, copied or changed in the app, a setting only the app may change, or a value that fails validation) |
+| 1 | bad invocation (missing or unknown argument, wrong flag value, an empty or too long name, text or tag name, a bad view color or backup name), a file type `edit-image` does not open, or a file that cannot be read or written (`import`, `export`) |
+| 2 | not found (unknown id, a tag the prompt does not carry, unknown backup name, a key `settings get` has no value for, which includes most settings never changed from their default, or an `import` or `edit-image` file that does not exist). `settings set` stores an unknown key without complaint |
+| 3 | store locked or unavailable (another machine holds the data folder, the database did not open, a row failed to decrypt, or a prompts.json / settings.json is waiting beside the database for the app to take in at its next start, which refuses every command that needs `--yes` except `backup restore` until then; reads still work), or a command handed to the running instance gave no result: it was busy and did not accept the request within 5 seconds, could not be reached, or returned nothing within 10 minutes (the command may still be running) |
+| 4 | refused (a mutating command run without `--yes`, `export` onto an existing file without `--yes`, a confidential prompt that can only be read, copied or changed in the app, a setting only the app may change, capture tools switched off, a network path for `edit-image`, removing the last view, an `import` file with no prompts in it, a bad `--color`, `--tags` or `--notes` on `add` or `edit`, or a bad value for `settings set`) |
 
 A lock written by another computer counts as live until it has been seen unchanged for about 90 seconds, so a standalone write right after that computer stopped can still exit 3; retry later.
 
@@ -223,7 +224,7 @@ prompt-saver search "release" --tag work --json
 
 Prompt Saver's placeholder syntax (`docs/help.md`) is filled in the app's own
 popup. The command line has no "fill" step, and `edit` would overwrite the
-stored text for good, so a script reads the template, fills it itself and puts
+stored text, so a script reads the template, fills it itself and puts
 the result where it needs it. `copy` puts the stored text on the clipboard
 with its placeholders unfilled.
 
@@ -244,10 +245,9 @@ PowerShell. The stored prompt stays as it was.
 prompt-saver backup create --keep 10 --json
 ```
 ```json
-{ "name": "2026-09-25_090000" }
+{ "name": "2026-09-25_09-00-00" }
 ```
 
 ## See also
 
-`README.md` has a one-paragraph pointer to this file; `docs/help.md`'s
-expert section links here from inside the app.
+`README.md` links to this file.

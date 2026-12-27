@@ -97,8 +97,8 @@ pub(crate) fn restore_trashed_core(store: &mut Store, id: &str, save: impl FnOnc
 
 // Places the restored prompt in the active view via the same first_free_cell scan
 // add_prompt uses: if the view is full, the prompt still comes back (reachable through the
-// library) without a grid cell, never a hard failure or a dropped prompt. Floating, folder
-// membership and hotkey were let go at delete time and are not reconstructed.
+// library) without a grid cell, never a hard failure or a dropped prompt. Floating and folder
+// membership were let go at delete time and are not reconstructed; the hotkey comes back if free.
 #[tauri::command]
 pub(crate) async fn restore_prompt(app: AppHandle, state: State<'_, Db>, id: String) -> Result<RestoredPrompt, String> {
     let (restored, settings) = {
