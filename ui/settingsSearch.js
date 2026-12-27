@@ -11,7 +11,8 @@ import { showSettingsPage } from "./expertMenu.js";
 // A search matches if the term is in the active language OR in English: English
 // is the lingua franca, so a non-native speaker's query still finds the setting.
 export function i18nHit(key, q) {
-  return (DICT[key] || "").toLowerCase().includes(q) || (EN[key] || "").toLowerCase().includes(q);
+  const ql = q.toLowerCase();
+  return (DICT[key] || "").toLowerCase().includes(ql) || (EN[key] || "").toLowerCase().includes(ql);
 }
 // Expert-menu search also matches a setting's tooltip text, not just its
 // label: a setting is often findable only by a word that lives in the tip.

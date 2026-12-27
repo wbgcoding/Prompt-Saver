@@ -91,6 +91,19 @@ SECTION = """\
       checkDialog('the library');
       document.getElementById('library-tab-history').click(); await step(400);
       checkDialog('the copy history');
+      // The source and time filters beside the history search share its height.
+      {
+        const field = document.getElementById('journal-source-field');
+        const sel = document.getElementById('journal-source');
+        const hidden = [field, sel].filter((el) => el.classList.contains('hidden'));
+        hidden.forEach((el) => el.classList.remove('hidden'));
+        const want = document.getElementById('journal-q').getBoundingClientRect().height;
+        for (const id of ['journal-source', 'journal-range']) {
+          const got = document.getElementById(id).getBoundingClientRect().height;
+          if (Math.abs(got - want) > 1) out.errors.push('history filters: #' + id + ' is ' + Math.round(got) + 'px high beside a ' + Math.round(want) + 'px search field');
+        }
+        hidden.forEach((el) => el.classList.add('hidden'));
+      }
       document.getElementById('library-close').click(); await step();
     }
     // The toast auto-hide pauses while the window is dragged by its header (the native move

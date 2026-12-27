@@ -48,6 +48,8 @@ async function main() {
   check("hit in the middle of a text", api.i18nHit("theme", "schem"), true);
   check("hit in English although the language is German", api.i18nHit("theme", "theme"), true);
   check("miss in both", api.i18nHit("theme", "zzz"), false);
+  check("a capitalised query hits in the active language", api.i18nHit("theme", "Farb"), true);
+  check("a capitalised query hits in English", api.i18nHit("tileFont", "Tile"), true);
   check("a key unknown everywhere never hits", api.i18nHit("noSuchKeyAnywhere", "a"), false);
   check("language text is compared lower-cased (non-ascii)", api.i18nHit("language", "ärger"), true);
   check("English text is compared lower-cased", api.i18nHit("theme", "th"), true);
@@ -79,6 +81,7 @@ async function main() {
   const hit = (e, q) => !!api.settingsDirectoryHit(e, q);
   const entry = (over) => Object.assign({ key: "x", area: "normal", label: "theme" }, over);
   check("plain entry hits on its label", hit(entry(), "them"), true);
+  check("a capitalised query hits an entry", hit(entry(), "Them"), true);
   check("plain entry misses", hit(entry(), "zzz"), false);
   check("entry tip hits", hit(entry({ label: "language", tip: "autoUpdateHint" }), "background"), true);
   check("entry without a tip does not hit on tip words", hit(entry({ label: "language" }), "background"), false);

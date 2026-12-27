@@ -1,6 +1,6 @@
 // Library search: tiered scoring, field weights, archive and pin helpers.
 import { $, errToast, flag, invoke, optFlag, prompts, settings, t, toast, txt, val } from "./core.js";
-import { PINNED_SEARCH_MAX, pinSearch } from "./recentSearches.js";
+import { pinSearchOrWarn } from "./recentSearches.js";
 import { extractVars, parseVar } from "./promptVars.js";
 import { notesOn } from "./tiles.js";
 import { parseSearchQuery } from "./search.js";
@@ -403,10 +403,7 @@ export function applyPinnedSearch(entry) {
 // Pins the whole current search: query, tag filters and sort.
 export function pinCurrentSearch() {
   if (!libQuery.trim() && !libTags.size) { toast(t("pinSearchEmptyToast")); return; }
-  if (!pinSearch({ query: libQuery, tags: [...libTags], sort: txt("librarySort") || "" })) {
-    toast(t("pinSearchLimitToast").replace("{max}", String(PINNED_SEARCH_MAX)));
-    return;
-  }
+  if (!pinSearchOrWarn({ query: libQuery, tags: [...libTags], sort: txt("librarySort") || "" })) return;
   toast(t("pinSearchDoneToast"));
 }
 
