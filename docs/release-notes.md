@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- **Cleanup after a crash**: half-written copies of a saved recording and of the downloaded ffmpeg are removed at the next start.
 - **Export errors**: "No access to this file" or "Not enough space" also on a Windows that is not in English.
 - **Finished exports**: a virus scanner or sync app briefly holding the file no longer deletes it; if it cannot be placed at all, it is kept and the error names it.
 - **Video editor Stop**: stops the export you just started, not an earlier one that is still running.

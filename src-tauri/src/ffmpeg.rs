@@ -306,6 +306,40 @@ fn extract_entry_to(bytes: &[u8], entry_name: &str, staged: &Path) -> Result<(),
     })
 }
 
+// A kill or a power loss while the downloaded ffmpeg is unpacked, or while an old copy is moved
+// in, leaves up to about 100 MB under a name no later run uses again. Only those two names go,
+// never a file someone has open or one this process is writing.
+pub(crate) fn remove_cut_off_tool_files(dir: &Path) -> u32 {
+    let Ok(entries) = fs::read_dir(dir) else { return 0 };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // file_type() does not follow a link, so a link named like a copy is never followed.
+        if !is_cut_off_tool_file(&name) || !entry.file_type().is_ok_and(|t| t.is_file()) {
+            continue;
+        }
+        let path = entry.path();
+        if crate::media_files::is_unused_file(&path) && fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+// ".ffmpeg-<pid>-<stamp>.tmp" and ".migrate-<pid>-ffmpeg.exe.tmp".
+fn is_cut_off_tool_file(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".tmp") else { return false };
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let other_process = |pid: &str| number(pid) && pid.parse::<u32>().ok() != Some(std::process::id());
+    if let Some((pid, stamp)) = stem.strip_prefix(".ffmpeg-").and_then(|r| r.split_once('-')) {
+        other_process(pid) && number(stamp)
+    } else if let Some((pid, tool)) = stem.strip_prefix(".migrate-").and_then(|r| r.split_once('-')) {
+        other_process(pid) && tool == "ffmpeg.exe"
+    } else {
+        false
+    }
+}
+
 // Stage beside the destination so an interrupted write cannot leave an executable at the
 // final name and a same-directory rename installs it atomically.
 pub(crate) fn install_ffmpeg_from_zip(bytes: &[u8], dir: &Path) -> Result<String, String> {

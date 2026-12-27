@@ -489,13 +489,18 @@ pub(crate) fn copy_then_remove(src: &std::path::Path, dst: &std::path::Path) -> 
     Ok(())
 }
 
-fn copy_keeping_marker(src: &Path, dst: &Path) -> std::io::Result<()> {
-    // Copied to a hidden sibling first and renamed onto dst, so a copy cut short (disk full, a
-    // dropped drive) never leaves a truncated file at the final name for a scan to pick up.
+// The hidden file a copy onto `dst` is written to until it is complete.
+fn moving_sibling(dst: &Path) -> PathBuf {
     let mut temp_name = std::ffi::OsString::from(".");
     temp_name.push(dst.file_name().unwrap_or_default());
     temp_name.push(".moving");
-    let temp = dst.with_file_name(temp_name);
+    dst.with_file_name(temp_name)
+}
+
+fn copy_keeping_marker(src: &Path, dst: &Path) -> std::io::Result<()> {
+    // Copied to a hidden sibling first and renamed onto dst, so a copy cut short (disk full, a
+    // dropped drive) never leaves a truncated file at the final name for a scan to pick up.
+    let temp = moving_sibling(dst);
     // A take leaving the capture folder keeps a marker until it has arrived: after a kill or a
     // power loss the next start finishes the move instead of sweeping the original.
     // The marker names the destination, so sidecars still to be moved can follow.
@@ -591,7 +596,7 @@ pub(crate) fn remove_cut_off_copies(dir: &Path) -> u32 {
 }
 
 // Whether nobody else has the file open.
-fn is_unused_file(path: &Path) -> bool {
+pub(crate) fn is_unused_file(path: &Path) -> bool {
     let mut options = fs::OpenOptions::new();
     options.read(true);
     #[cfg(windows)]
@@ -1081,6 +1086,11 @@ pub(crate) fn rescue_marked_takes_following(staging: &Path, dest: &Path, follow:
             if target.parent().and_then(Path::file_name) == Some(std::ffi::OsStr::new(crate::stats::DISCARD_SUBDIR)) {
                 let _ = fs::remove_file(&marker);
                 continue;
+            }
+            // A copy to the noted place that was cut short, under any name the user gave it.
+            let partial = moving_sibling(target);
+            if partial.is_file() && is_unused_file(&partial) {
+                log_err("media_files remove partial copy", fs::remove_file(&partial));
             }
             // The empty file that had claimed the name for a move that never happened.
             let claim = target.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("rec-"));
