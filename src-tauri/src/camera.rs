@@ -76,13 +76,6 @@ pub fn cam_filename(when: (i32, u32, u32, u32, u32, u32), ext: &str, n: u32) -> 
     }
 }
 
-#[cfg(windows)]
-fn local_time_parts() -> (i32, u32, u32, u32, u32, u32) {
-    use windows::Win32::System::SystemInformation::GetLocalTime;
-    let st = unsafe { GetLocalTime() };
-    (st.wYear as i32, st.wMonth as u32, st.wDay as u32, st.wHour as u32, st.wMinute as u32, st.wSecond as u32)
-}
-
 // Claims a filename atomically (create_new never truncates an existing file) and tries the
 // next suffixed name on a collision instead of overwriting a same-second take.
 fn create_unique(dir: &Path, mut name_for: impl FnMut(u32) -> String) -> std::io::Result<PathBuf> {
@@ -152,6 +145,8 @@ pub async fn camera_begin_recording(
     cam: State<'_, CameraState>,
     ext: String,
 ) -> Result<CamBeginResult, String> {
+    // Read first: a window closed while the file is being made must not get the take.
+    let asked = CAM_WIN_GENERATION.load(std::sync::atomic::Ordering::SeqCst);
     crate::require_capture_tools(&lock(&db).settings.ui_flags)?;
     if ext != "webm" && ext != "mp4" {
         return Err("unsupported container".to_string());
@@ -159,7 +154,7 @@ pub async fn camera_begin_recording(
     let custom = lock(&db).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     let dir = recording_dir(&custom);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let (y, mo, d, h, mi, s) = local_time_parts();
+    let (y, mo, d, h, mi, s) = crate::capture::local_time_parts();
     let companion_path = {
         #[cfg(windows)]
         {
@@ -167,22 +162,46 @@ pub async fn camera_begin_recording(
             guard.as_ref().map(|s| s.output_path.clone())
         }
     };
-    // Checked and filled under one lock, so a second begin can never replace a live session
-    // (and orphan its file) in between.
-    let mut slot = cam.0.lock().unwrap_or_else(|e| e.into_inner());
-    if slot.is_some() {
-        return Err("a camera recording is already active".to_string());
+    // Refused early, before a file is made. The data-move flag is asked under the slot lock:
+    // set_data_dir claims it first and then takes this lock.
+    if let Some(why) = take_refusal(&cam.0.lock().unwrap_or_else(|e| e.into_inner())) {
+        return Err(why);
     }
-    // Asked under the slot lock: set_data_dir claims its flag first and then takes this lock.
-    if crate::snip::DATA_MOVE_BUSY.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err("data-move-busy".to_string());
-    }
+    // Made outside the lock: the window-destroyed handler takes it on the event loop, and a slow
+    // share must not stall every window there.
     let path = create_unique(&dir, |n| cam_filename((y, mo, d, h, mi, s), &ext, n)).map_err(|e| e.to_string())?;
-    *slot = Some(CamSession { output_path: path.clone(), companion_path: companion_path.clone(), finishing: None });
+    let session = CamSession { output_path: path.clone(), companion_path: companion_path.clone(), finishing: None };
+    let mut slot = cam.0.lock().unwrap_or_else(|e| e.into_inner());
+    let now = CAM_WIN_GENERATION.load(std::sync::atomic::Ordering::SeqCst);
+    store_take(&mut slot, session, asked, now)?;
     Ok(CamBeginResult {
         path: path.to_string_lossy().to_string(),
         companion_path: companion_path.map(|p| p.to_string_lossy().to_string()),
     })
+}
+
+// How many camera windows have been closed. A take belongs to the window open when it was asked for.
+static CAM_WIN_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn take_refusal(slot: &Option<CamSession>) -> Option<String> {
+    if slot.is_some() {
+        return Some("a camera recording is already active".to_string());
+    }
+    crate::snip::DATA_MOVE_BUSY
+        .load(std::sync::atomic::Ordering::SeqCst)
+        .then(|| "data-move-busy".to_string())
+}
+
+// Stores the take whose file was just made, or deletes that empty file: the slot was filled or a
+// data-folder move began meanwhile, or the window that asked is gone.
+pub(crate) fn store_take(slot: &mut Option<CamSession>, session: CamSession, asked: u64, now: u64) -> Result<(), String> {
+    let gone = (asked != now).then(|| "the camera window was closed".to_string());
+    if let Some(why) = take_refusal(slot).or(gone) {
+        let _ = fs::remove_file(&session.output_path);
+        return Err(why);
+    }
+    *slot = Some(session);
+    Ok(())
 }
 
 // Removes and returns the active session only when `path` is exactly its
@@ -488,6 +507,8 @@ pub async fn open_camera_window(app: AppHandle, db: State<'_, Db>) -> Result<(),
     let cleanup_app = app.clone();
     win.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
+            // Before the slot is emptied, so a begin still under way sees this window is gone.
+            CAM_WIN_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             // The next window starts unanswered, whatever this one reached.
             CAM_PERMISSION_READY.store(false, std::sync::atomic::Ordering::SeqCst);
             CAM_PERMISSION_FAILED.store(false, std::sync::atomic::Ordering::SeqCst);

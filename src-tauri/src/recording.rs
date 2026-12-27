@@ -17,7 +17,6 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 use windows::Win32::Media::Audio::{eCapture, eRender};
-use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
 use windows_capture::encoder::{
     AudioSettingsBuilder, ContainerSettingsBuilder, VideoEncoder, VideoSettingsBuilder, VideoSettingsSubType,
@@ -317,6 +316,22 @@ impl GraphicsCaptureApiHandler for RecHandler {
         note_capture_source_lost(&self.shared, self.window_target);
         Ok(())
     }
+
+    fn on_capture_error(&mut self, why: &str) -> Self::Error {
+        note_capture_failure(&self.shared, self.first_frame_signal.as_deref(), why);
+        why.into()
+    }
+}
+
+/// The capture broke off on its own, a window target included: the take stops instead of going
+/// on with a frozen picture. A handler a target switch has not taken over yet (`first_frame`
+/// still unset) leaves the running take alone.
+pub(crate) fn note_capture_failure(shared: &RecFeederShared, first_frame: Option<&AtomicBool>, why: &str) {
+    if shared.is_stopping() || first_frame.is_some_and(|seen| !seen.load(Ordering::Acquire)) {
+        return;
+    }
+    append_crash_log(&format!("recording: the capture failed: {why}"));
+    note_capture_source_lost(shared, false);
 }
 
 /// A monitor or region capture whose source vanished (display unplugged, mode change): the take
@@ -1338,10 +1353,8 @@ pub fn cancel(session: RecSession, trash_root: &Path) {
 
 pub fn new_output_path(recordings_dir: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(recordings_dir).map_err(|e| e.to_string())?;
-    let st = unsafe { GetLocalTime() };
-    let name = rec_filename(
-        st.wYear as i32, st.wMonth as u32, st.wDay as u32, st.wHour as u32, st.wMinute as u32, st.wSecond as u32,
-    );
+    let (year, month, day, hour, min, sec) = crate::capture::local_time_parts();
+    let name = rec_filename(year, month, day, hour, min, sec);
     Ok(free_rec_path(recordings_dir, &name))
 }
 

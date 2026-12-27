@@ -377,8 +377,12 @@ fn a_data_folder_move_and_a_new_take_exclude_each_other() {
     let camera = source!("../camera.rs");
     let body = &camera[camera.find("pub async fn camera_begin_recording").unwrap()..];
     let body = &body[..body.find("create_unique(").unwrap()];
-    let slot = body.find("cam.0.lock()").expect("slot lock");
-    assert!(body.find("DATA_MOVE_BUSY.load(").is_some_and(|n| n > slot));
+    assert!(body.contains("take_refusal(&cam.0.lock()"), "asked under the slot lock");
+    let refusal = &camera[camera.find("fn take_refusal").unwrap()..];
+    let refusal = &refusal[..refusal.find("fn store_take").unwrap()];
+    assert!(refusal.contains("DATA_MOVE_BUSY"));
+    let store = &camera[camera.find("fn store_take").unwrap()..];
+    assert!(store.find("take_refusal(slot)").unwrap() < store.find("*slot = Some(session)").unwrap());
 }
 
 #[test]

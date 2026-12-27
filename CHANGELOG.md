@@ -14,6 +14,11 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Export errors**: "No access to this file" or "Not enough space" also on a Windows that is not in English.
 - **Finished exports**: a virus scanner or sync app briefly holding the file no longer deletes it; if it cannot be placed at all, it is kept and the error names it.
 - **Video editor Stop**: stops the export you just started, not an earlier one that is still running.
+- Closing the camera window right after pressing Record no longer leaves an empty file behind or blocks the next take.
+- A window hidden on another virtual desktop or suspended by Windows no longer counts as covering the window you take a screenshot of.
+- A recording on a slow PC no longer copies pictures the video encoder cannot take, and stops with a message if a picture cannot be handed to it.
+- A recording stops with a notice when the screen capture fails, for example after a graphics driver reset, instead of going on with a frozen picture.
+- A screen recording starts when the data folder lies on a network share or mapped drive.
 - **Window recordings**: no more black strip along the right and bottom edge.
 - **Recording and sleep**: if the PC sleeps during a recording, the time asleep is left out instead of filling memory and freezing the picture.
 - **Recording**: if the graphics driver stops delivering pictures, the recording ends with a message instead of going on with a frozen picture.

@@ -438,7 +438,7 @@ fn window_pid(hwnd: isize) -> u32 {
     pid
 }
 
-fn is_cloaked(hwnd: isize) -> bool {
+pub(crate) fn is_cloaked(hwnd: isize) -> bool {
     let mut cloaked = 0u32;
     let hr = unsafe { DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, 4) };
     hr == 0 && cloaked != 0

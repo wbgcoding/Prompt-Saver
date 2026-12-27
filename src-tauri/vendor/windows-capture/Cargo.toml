@@ -1,5 +1,9 @@
-# windows-capture 2.0.1 (MIT, see LICENCE), kept in the tree with one change in
-# src/encoder.rs: the hand-over of video frames to the transcoder is bounded.
+# windows-capture 2.0.1 (MIT, see LICENCE), kept in the tree with these changes:
+# src/encoder.rs: the hand-over of video frames to the transcoder is bounded and a full queue is
+# refused before the frame is copied; an extended UNC path is turned into a plain one; every
+# sample request is completed, and a sample that cannot be made is reported to the sender.
+# src/graphics_capture_api.rs, src/capture.rs: a capture that fails on its own ends and reports
+# through on_capture_error.
 # Examples, README and dev-dependencies are left out.
 
 [package]
