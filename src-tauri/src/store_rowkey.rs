@@ -346,7 +346,13 @@ fn v1_filter(columns: &[&str]) -> String {
 // converted. Idempotent and safe to interrupt: each batch commits on its own, a value that
 // changed meanwhile is left to its writer (the UPDATE only applies to the exact text that was
 // read), and a value that cannot be read (another account) stays exactly as it is.
+#[cfg(test)]
 pub(crate) fn convert_v1_rows(conn: &Connection) -> rusqlite::Result<usize> {
+    convert_v1_rows_until(conn, &|| false)
+}
+
+// Asks `stop` between two batches; what is left is converted at the next start.
+pub(crate) fn convert_v1_rows_until(conn: &Connection, stop: &dyn Fn() -> bool) -> rusqlite::Result<usize> {
     let Some(key) = ensure_row_key(conn) else { return Ok(0) };
     let sealer = RowSealer::with_key(key);
     let mut converted = 0usize;
@@ -358,7 +364,7 @@ pub(crate) fn convert_v1_rows(conn: &Connection) -> rusqlite::Result<usize> {
         if present.is_empty() {
             continue;
         }
-        converted += convert_table(conn, &sealer, table, &present)?;
+        converted += convert_table(conn, &sealer, table, &present, stop)?;
     }
     converted += convert_settings(conn, &sealer)?;
     Ok(converted)
@@ -372,11 +378,14 @@ fn column_exists(conn: &Connection, table: &str, column: &str) -> bool {
     conn.query_row("SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2", params![table, column], |_| Ok(())).is_ok()
 }
 
-fn convert_table(conn: &Connection, sealer: &RowSealer, table: &str, columns: &[&str]) -> rusqlite::Result<usize> {
+fn convert_table(conn: &Connection, sealer: &RowSealer, table: &str, columns: &[&str], stop: &dyn Fn() -> bool) -> rusqlite::Result<usize> {
     let select = format!("SELECT rowid, {} FROM {table} WHERE rowid > ?1 AND ({}) ORDER BY rowid LIMIT {CONVERT_BATCH_ROWS}", columns.join(", "), v1_filter(columns));
     let mut after = 0i64;
     let mut converted = 0usize;
     loop {
+        if stop() {
+            return Ok(converted);
+        }
         // (rowid, column index, stored text, v2 text) for each value this batch converts.
         let mut changes: Vec<(i64, usize, String, String)> = Vec::new();
         let mut last = after;
@@ -515,11 +524,13 @@ pub(crate) fn spawn_conversion(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(4));
+        let held = ConnectionHold::new();
         if let Some(conn) = db_conn_write(&app) {
-            if let Err(e) = convert_v1_rows(&conn) {
+            if let Err(e) = convert_v1_rows_until(&conn, &closes_awaited) {
                 append_crash_log(&format!("row key conversion stopped, resumes at the next start: {e}"));
             }
         }
+        drop(held);
         CONVERTING.store(false, Ordering::SeqCst);
     });
 }

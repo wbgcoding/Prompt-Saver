@@ -504,14 +504,16 @@ pub(crate) fn load_store(app: &AppHandle) -> Store {
 
 fn load_store_inner(app: &AppHandle) -> Store {
     let dir = data_dir(app);
+    // Before the database is opened: opening it for writing migrates the file, which a folder
+    // another machine owns must not get.
+    acquire_data_dir_lock(&dir);
     if let Some(mut conn) = db_conn(app) {
         persist_report_ok(app, "database");
         // Filled from the rows as they are read, so the first save of the session
         // already only writes what changed (see WrittenRows).
         let mut written = WrittenRows::new();
-        // Every write this load would make is collected here and applied after the data-folder
-        // lock was resolved: before that this process cannot tell whether another machine owns
-        // the folder, and a skipped write has to leave the stored file exactly as it was.
+        // Every write this load would make is collected here and applied in one place, which a
+        // read-only instance skips: the stored files then stay exactly as they were.
         let mut startup = StartupWrites::default();
         let (mut prompts, settings_opt, needs_mig, prompt_fails, settings_unreadable) =
             db_load(&conn, &mut written);
@@ -607,11 +609,8 @@ fn load_store_inner(app: &AppHandle) -> Store {
             search_index: Default::default(),
             written: std::cell::RefCell::new(written),
         };
-        acquire_data_dir_lock(&dir);
-        // Only now is it known whether this process may write into the folder.
+        // A read-only instance writes and removes nothing in the folder.
         let may_write = !DATA_DIR_READONLY.load(Ordering::Relaxed);
-        // These touch files in the folder, so they wait for the lock: a read-only instance
-        // writes and removes nothing there.
         if may_write {
             if store_locked {
                 keep_locked_backup(&dir, crate::copy::now_secs(), Some(&conn));
@@ -652,6 +651,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
         {
             let app = app.clone();
             std::thread::spawn(move || {
+                let _held = ConnectionHold::new();
                 if let Some(conn) = db_conn_write(&app) {
                     edit_state_seal_all(&conn);
                 }
@@ -701,13 +701,16 @@ fn load_store_inner(app: &AppHandle) -> Store {
     SETTINGS_LOCKED.store(true, Ordering::Relaxed);
     UNREADABLE_ROWS.store(0, Ordering::Relaxed);
     let mut store = unavailable_store();
-    acquire_data_dir_lock(&dir);
     store.normalize_folders();
     store
 }
 
 // The store of a launch that could not read the database (also what the command line works
 // with then): empty, and locked so no write can run over the rows that are really there.
+pub(crate) fn is_unavailable_store(store: &Store) -> bool {
+    store.prompts_locked && store.prompts.is_empty() && store.trash.is_empty() && UNREADABLE_ROWS.load(Ordering::Relaxed) == 0
+}
+
 pub(crate) fn unavailable_store() -> Store {
     Store {
         prompts: Vec::new(),

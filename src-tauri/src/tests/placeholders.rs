@@ -241,3 +241,27 @@ fn a_second_variable_window_waits_until_the_first_is_open() {
     });
     assert_eq!(worst.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn an_entry_with_a_file_copies_the_file_and_not_its_preview() {
+    let picture = "data:image/png;base64,AA==".to_string();
+    let mut attached = test_prompt("Report.pdf");
+    attached.text = attached.name.clone();
+    attached.image = picture.clone();
+    attached.file_path = r"C:\data\files\report.pdf".into();
+    let mut flipped = attached.clone();
+    flipped.id = "flipped".into();
+    flipped.copy_image = true;
+    let mut titled = test_prompt("Greeting");
+    titled.id = "titled".into();
+    titled.text = titled.name.clone();
+    titled.image = picture.clone();
+    let mut bare = test_prompt("Picture");
+    bare.id = "bare".into();
+    bare.text = String::new();
+    bare.image = picture;
+    let mut list = vec![attached, flipped, titled, bare];
+    migrate_prompts(&mut list);
+    let copies: Vec<bool> = list.iter().map(|p| p.copy_image).collect();
+    assert_eq!(copies, [false, false, false, true]);
+}

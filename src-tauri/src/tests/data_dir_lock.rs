@@ -91,18 +91,19 @@ fn a_read_only_tick_that_wins_the_lock_reports_a_takeover_and_keeps_the_flag_up(
     write_data_dir_lock(&path, &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: now_secs(), id: "other".to_string(), beat: 0 });
     acquire_data_dir_lock(&dir);
     assert!(DATA_DIR_READONLY.load(Ordering::Relaxed));
-    assert!(!refresh_data_dir_lock(&dir), "a live foreign lock is no takeover");
+    assert_eq!(refresh_data_dir_lock(&dir), LockTick::Unchanged, "a live foreign lock is no takeover");
     // The old owner is gone: what is left names this machine under another claim.
     write_data_dir_lock(&path, &DataDirLockInfo { host: local_host_name(), pid: 1, seen: now_secs(), id: "crashed-run".to_string(), beat: 0 });
-    assert!(refresh_data_dir_lock(&dir), "winning the lock from the read-only state must be reported");
+    assert_eq!(refresh_data_dir_lock(&dir), LockTick::Takeover, "winning the lock from the read-only state must be reported");
     assert!(DATA_DIR_READONLY.load(Ordering::Relaxed), "saves stay refused until the store has been replaced");
     assert!(DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed));
     assert_eq!(read_data_dir_lock(&path).unwrap().id, lock_claim_id());
-    assert!(!refresh_data_dir_lock(&dir), "the next tick is a plain owner refresh, not a second takeover");
+    assert_eq!(refresh_data_dir_lock(&dir), LockTick::Takeover, "a reload that has not happened yet is asked for again");
     // The reload resolves the lock again (load_store -> acquire_data_dir_lock): that clears the flag.
     acquire_data_dir_lock(&dir);
     assert!(!DATA_DIR_READONLY.load(Ordering::Relaxed));
     assert!(DATA_DIR_LOCK_OWNED.load(Ordering::Relaxed));
+    assert_eq!(refresh_data_dir_lock(&dir), LockTick::Unchanged, "after the reload a tick is a plain refresh");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -150,5 +151,84 @@ fn startup_legacy_import_waits_for_the_lock() {
     assert_eq!(prompt_rows(&conn), 3);
     assert!(!dir.join("prompts.json").exists());
     drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_tick_that_loses_the_folder_reports_the_change_once() {
+    let _g = DdlockGuard::capture();
+    let dir = scratch_dir("ddlock", "lost-tick");
+    acquire_data_dir_lock(&dir);
+    assert_eq!(refresh_data_dir_lock(&dir), LockTick::Unchanged);
+    // This machine slept past the stale limit and another one took the folder over.
+    write_data_dir_lock(&data_dir_lock_path(&dir), &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: now_secs(), id: "other".to_string(), beat: 4 });
+    assert_eq!(refresh_data_dir_lock(&dir), LockTick::Changed, "the window has to show the banner");
+    assert!(DATA_DIR_READONLY.load(Ordering::Relaxed));
+    assert_eq!(refresh_data_dir_lock(&dir), LockTick::Unchanged, "and hears of it once");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_takeover_whose_database_does_not_open_keeps_the_store_and_stays_read_only() {
+    let _g = DdlockGuard::capture();
+    DATA_DIR_READONLY.store(true, Ordering::Relaxed);
+    *DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()) = Some("OTHER-PC".to_string());
+    let mut live = crate::unavailable_store();
+    live.prompts_locked = false;
+    live.prompts = numbered_prompts(2);
+    let db: Db = Mutex::new(live);
+    let build = |store: fn() -> Store| {
+        // What load_store does first: the claim holds, so the flag and the host go.
+        DATA_DIR_READONLY.store(false, Ordering::Relaxed);
+        *DATA_DIR_LOCK_HOST.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        store()
+    };
+    assert!(!swap_after_takeover(&db, || build(crate::unavailable_store)));
+    assert_eq!(db.lock().unwrap().prompts.len(), 2, "the readable store stays");
+    assert!(DATA_DIR_READONLY.load(Ordering::Relaxed), "nothing may be saved from it");
+    assert_eq!(DATA_DIR_LOCK_HOST.lock().unwrap().as_deref(), Some("OTHER-PC"));
+    let fresh = || {
+        let mut s = crate::unavailable_store();
+        s.prompts_locked = false;
+        s.prompts = numbered_prompts(3);
+        s
+    };
+    assert!(swap_after_takeover(&db, || build(fresh)));
+    assert_eq!(db.lock().unwrap().prompts.len(), 3);
+    assert!(!DATA_DIR_READONLY.load(Ordering::Relaxed));
+}
+
+#[test]
+fn a_folder_another_machine_holds_is_opened_without_a_migration() {
+    let _g = DdlockGuard::capture();
+    let dir = scratch_dir("ddlock", "no-migration");
+    let path = dir.join("data.db");
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch("CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL)").unwrap();
+    drop(conn);
+    let before = fs::read(&path).unwrap();
+    write_data_dir_lock(&data_dir_lock_path(&dir), &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: now_secs(), id: "other".to_string(), beat: 0 });
+    acquire_data_dir_lock(&dir);
+    let conn = open_db_in(&dir, DATA_DIR_READONLY.load(Ordering::Relaxed)).expect("it still reads");
+    assert_eq!(db_schema_version(&conn).unwrap(), 0);
+    assert!(conn.execute("INSERT INTO prompts VALUES('x', 1, '{}')", []).is_err(), "no write goes through it");
+    drop(conn);
+    assert_eq!(fs::read(&path).unwrap(), before, "the owner's file is untouched");
+    let load = include_str!("../store_load.rs").replace("\r\n", "\n");
+    let body = &load[load.find("fn load_store_inner").unwrap()..];
+    assert!(body.find("acquire_data_dir_lock(&dir)").unwrap() < body.find("db_conn(app)").unwrap(), "the lock is resolved before the database is opened");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_command_line_never_migrates_a_folder_another_machine_holds() {
+    let dir = scratch_dir("ddlock", "cli-no-migration");
+    let path = dir.join("data.db");
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch("CREATE TABLE prompts(id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL)").unwrap();
+    drop(conn);
+    write_data_dir_lock(&data_dir_lock_path(&dir), &DataDirLockInfo { host: "OTHER-PC".to_string(), pid: 1, seen: now_secs(), id: "other".to_string(), beat: 0 });
+    let _ = crate::cli::load_store_headless(&dir);
+    assert_eq!(db_schema_version(&Connection::open(&path).unwrap()).unwrap(), 0);
     let _ = fs::remove_dir_all(&dir);
 }
