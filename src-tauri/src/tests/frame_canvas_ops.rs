@@ -596,3 +596,15 @@ fn a_closed_or_minimized_window_keeps_its_last_slot() {
     assert_eq!(placed_origin(None, false, None), None);
     assert_eq!(placed_origin(Some((-32000, -32000)), true, None), None);
 }
+
+#[test]
+fn the_recording_bar_stays_on_screen_beside_a_window_over_an_edge() {
+    use crate::rec_bar::rec_bar_spot;
+    let work = Some((0, 0, 1920, 1040));
+    let bar = (320, 56);
+    assert_eq!(rec_bar_spot((100, 100, 900, 700), bar, work), (568, 112));
+    assert_eq!(rec_bar_spot((1500, 100, 2300, 700), bar, work), (1600, 112), "over the right edge");
+    assert_eq!(rec_bar_spot((-600, 100, 200, 700), bar, work), (0, 112), "over the left edge");
+    assert_eq!(rec_bar_spot((100, -200, 900, 400), bar, work), (568, 0), "above the top edge");
+    assert_eq!(rec_bar_spot((1500, 100, 2300, 700), bar, None), (1968, 112));
+}

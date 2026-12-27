@@ -7,6 +7,19 @@ use super::*;
 
 #[cfg(windows)]
 pub(crate) fn monitor_bounds(hmonitor: isize) -> Option<(i32, i32, i32, i32)> {
+    monitor_rects(hmonitor).map(|(full, _)| full)
+}
+
+// The display without the taskbar and other docked bars.
+#[cfg(windows)]
+pub(crate) fn monitor_work_area(hmonitor: isize) -> Option<(i32, i32, i32, i32)> {
+    monitor_rects(hmonitor).map(|(_, work)| work)
+}
+
+// A display's full rectangle and its work area, each (left, top, right, bottom).
+#[cfg(windows)]
+#[allow(clippy::type_complexity)]
+fn monitor_rects(hmonitor: isize) -> Option<((i32, i32, i32, i32), (i32, i32, i32, i32))> {
     #[repr(C)]
     struct RectI { left: i32, top: i32, right: i32, bottom: i32 }
     #[repr(C)]
@@ -24,7 +37,8 @@ pub(crate) fn monitor_bounds(hmonitor: isize) -> Option<(i32, i32, i32, i32)> {
     if unsafe { GetMonitorInfoW(hmonitor, &mut info) } == 0 {
         return None;
     }
-    Some((info.monitor.left, info.monitor.top, info.monitor.right, info.monitor.bottom))
+    let edges = |r: &RectI| (r.left, r.top, r.right, r.bottom);
+    Some((edges(&info.monitor), edges(&info.work)))
 }
 
 #[cfg(windows)]
@@ -54,6 +68,21 @@ pub(crate) fn nearest_hmonitor(hwnd: isize) -> isize {
 pub(crate) fn rec_bar_monitor(target_kind: &str, handle: isize, from_window: impl Fn(isize) -> isize, primary: impl Fn() -> isize) -> isize {
     let hmon = if target_kind == "window" { from_window(handle) } else { handle };
     if hmon == 0 { primary() } else { hmon }
+}
+
+// The bar's corner for a recorded window: its top right, kept inside the work area so Stop stays in
+// reach beside a window that hangs over a screen edge. Rectangles are (left, top, right, bottom).
+pub(crate) fn rec_bar_spot(
+    window: (i32, i32, i32, i32),
+    bar: (u32, u32),
+    work: Option<(i32, i32, i32, i32)>,
+) -> (i32, i32) {
+    let (left, top, right, _) = window;
+    let (x, y) = ((right - bar.0 as i32 - 12).max(left), top + 12);
+    let Some((wl, wt, wr, wb)) = work else { return (x, y) };
+    let work = crate::floating::Rect { x: wl as f64, y: wt as f64, w: (wr - wl) as f64, h: (wb - wt) as f64 };
+    let (x, y) = crate::floating::clamp_to_work(work, bar.0 as f64, bar.1 as f64, x as f64, y as f64);
+    (x as i32, y as i32)
 }
 
 #[cfg(windows)]
@@ -102,9 +131,9 @@ pub(crate) fn position_rec_bar(win: &tauri::WebviewWindow, target_kind: &str, hw
 fn place_rec_bar(win: &tauri::WebviewWindow, target_kind: &str, hwnd_or_monitor: isize, size: PhysicalSize<u32>) {
     if target_kind == "window" {
         let rect = if window_is_minimized(hwnd_or_monitor) { None } else { external_window_rect(hwnd_or_monitor) };
-        if let Some((left, top, right, _bottom)) = rect {
-            let x = (right - size.width as i32 - 12).max(left);
-            let y = top + 12;
+        if let Some(rect) = rect {
+            let work = monitor_work_area(nearest_hmonitor(hwnd_or_monitor));
+            let (x, y) = rec_bar_spot(rect, (size.width, size.height), work);
             let _ = win.set_position(PhysicalPosition::new(x, y));
             return;
         }
@@ -188,7 +217,7 @@ pub(crate) fn spawn_rec_bar_follow(app: AppHandle, hwnd: isize) {
             // is retried on the next tick; the bar closes once it went
             // through or nothing records or switches any more.
             if follow_stop_settled(stop_ok, recording_active(&app), REC_STARTING.load(Ordering::SeqCst)) {
-                let _ = win.hide();
+                hide_rec_window(&win);
                 break;
             }
             continue;
@@ -211,7 +240,7 @@ pub(crate) fn rec_bar_heal_tick(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("rec-bar") {
         if !win.is_visible().unwrap_or(true) {
             append_crash_log("rec-bar: hidden while a recording is running, showing it again");
-            let _ = win.show();
+            crate::floating::show_without_focus(&win);
             // The page outlives every take: without the reset it may still hold the
             // last take's stopped state, with Stop disabled.
             let _ = app.emit_to("rec-bar", "rec-bar-reset", ());
@@ -257,7 +286,7 @@ pub(crate) async fn show_rec_bar(app: AppHandle, target_kind: String, id: i64) -
         // A new recording starts anchored to its target again, whatever the last drag did.
         REC_BAR_FOLLOWING.store(true, Ordering::SeqCst);
         position_rec_bar(&win, &target_kind, id as isize);
-        let _ = win.show();
+        crate::floating::show_without_focus(&win);
         // A reused bar page still holds the last recording's state.
         let _ = app.emit_to(label, "rec-bar-reset", ());
         if target_kind == "window" {
@@ -290,8 +319,20 @@ pub(crate) fn fit_rec_bar(app: AppHandle, width: f64, height: f64) {
 #[tauri::command]
 pub(crate) fn hide_rec_bar(app: AppHandle) {
     if let Some(w) = app.get_webview_window("rec-bar") {
-        let _ = w.hide();
+        hide_rec_window(&w);
     }
+}
+
+// The bar is shown past the window library (show_without_focus), whose own hide() then does
+// nothing: it has to go the same way.
+pub(crate) fn hide_rec_window(win: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    if let Ok(h) = win.hwnd() {
+        const SW_HIDE: i32 = 0;
+        crate::capture::show_window(h.0 as isize, SW_HIDE);
+        return;
+    }
+    let _ = win.hide();
 }
 
 // A region recording's own outline, standing in for the Windows capture border that a
@@ -397,7 +438,7 @@ pub(crate) fn show_rec_outline(app: &AppHandle, rect: (i32, i32, u32, u32), colo
         }
     });
     place_rec_outline(&win, want);
-    let _ = win.show();
+    crate::floating::show_without_focus(&win);
     // Showing can trigger the DPI settle too; one more deferred check covers
     // a settle that lands after the event handler above was already queued.
     let app2 = app.clone();

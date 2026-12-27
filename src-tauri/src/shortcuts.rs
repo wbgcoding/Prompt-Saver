@@ -610,9 +610,7 @@ pub(crate) fn trigger_rec_stop_hotkey(app: &AppHandle) {
             || std::thread::sleep(std::time::Duration::from_millis(200)),
         );
         if stopped {
-            if let Some(w) = app.get_webview_window("rec-bar") {
-                let _ = w.hide();
-            }
+            crate::rec_bar::hide_rec_bar(app.clone());
         }
     });
 }
