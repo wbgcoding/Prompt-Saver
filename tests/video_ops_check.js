@@ -1887,7 +1887,7 @@ async function waveResetCheck() {
   const sb = vm.createContext({
     VE: { dur: 60000, peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
     veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {}, syncAudioButtons() {}, showPanel() {},
-    stopDragAutoscroll() {}, applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
+    stopDragAutoscroll() {}, renderSnapGuides() {}, applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
   });
   vm.runInContext(extractBlock("resetForNewSource", "function resetForNewSource() {"), sb);
   sb.resetForNewSource();
