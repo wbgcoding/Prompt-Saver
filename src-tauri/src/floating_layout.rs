@@ -155,16 +155,21 @@ pub(crate) fn clamp_to_work(work: Rect, w: f64, h: f64, x: f64, y: f64) -> (f64,
     )
 }
 
+// The work area a window is on: the one holding its centre, else one it still touches.
+pub(crate) fn home_work(works: &[Rect], cur: Rect) -> Option<Rect> {
+    let (cx, cy) = cur.center();
+    works
+        .iter()
+        .find(|w| cx >= w.x && cx < w.right() && cy >= w.y && cy < w.bottom())
+        .or_else(|| works.iter().find(|w| w.overlaps(&cur)))
+        .copied()
+}
+
 // Where an arrow-key step puts a window that sits at `cur` and asks for the corner `to`. It
 // stays inside the work area under its centre; a step that runs past an edge goes over to the
 // work area lying that way beside it, when there is one, and stops at the edge otherwise.
 pub(crate) fn nudge_spot(works: &[Rect], cur: Rect, to: (f64, f64)) -> (f64, f64) {
-    let (cx, cy) = cur.center();
-    let home = works
-        .iter()
-        .find(|w| cx >= w.x && cx < w.right() && cy >= w.y && cy < w.bottom())
-        .or_else(|| works.iter().find(|w| w.overlaps(&cur)));
-    let Some(home) = home else { return to };
+    let Some(home) = home_work(works, cur) else { return to };
     let moved = Rect { x: to.0, y: to.1, ..cur };
     // Rounding between logical and physical pixels must not read as a step on the other axis.
     let (dx, dy) = (moved.x - cur.x, moved.y - cur.y);
@@ -181,7 +186,7 @@ pub(crate) fn nudge_spot(works: &[Rect], cur: Rect, to: (f64, f64)) -> (f64, f64
     } else {
         None
     };
-    clamp_to_work(*next.unwrap_or(home), cur.w, cur.h, to.0, to.1)
+    clamp_to_work(next.copied().unwrap_or(home), cur.w, cur.h, to.0, to.1)
 }
 
 // Fan a set of pills apart so none ends up hidden under another. Each pill's old position
