@@ -1404,6 +1404,8 @@ pub(crate) fn convert_recording_blocking(
             return Err(e);
         }
     };
+    // The name is chosen again: a file may have arrived under it while the encode ran.
+    let dst = if dst == src { dst } else { free_convert_target(&src.with_extension(format), src) };
     // Only now, with the converted file confirmed on disk, does the real name get touched: rename
     // the staged file into place (which also replaces `src` for the mp4 + lossless case, since
     // `dst == src`), then remove the old source if it is a different file from what sits at `dst`.

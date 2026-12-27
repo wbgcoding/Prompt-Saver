@@ -106,6 +106,25 @@ fn convert_recording_real_ffmpeg_keeps_an_unrelated_file_with_the_target_name() 
 }
 
 #[test]
+fn convert_recording_real_ffmpeg_keeps_a_file_that_takes_the_target_name_during_the_run() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-convtest-late-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x64");
+    let late = dir.join("src.webm");
+    let appears = || {
+        if !late.exists() {
+            fs::write(&late, b"arrived meanwhile").unwrap();
+        }
+        false
+    };
+    let out = convert_recording_blocking(&ffmpeg, &src, "webm", false, &dir, appears, |_| {}).expect("conversion should succeed");
+    assert_eq!(PathBuf::from(&out), dir.join("src-1.webm"));
+    assert_eq!(fs::read(&late).unwrap(), b"arrived meanwhile");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn convert_recording_real_ffmpeg_gif_has_gif_magic_and_keeps_the_source_in_the_discard_folder() {
     let Some(ffmpeg) = test_ffmpeg() else { return };
     let dir = std::env::temp_dir().join(format!("ps-convtest-gif-{}", std::process::id()));
