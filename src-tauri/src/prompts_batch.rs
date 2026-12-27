@@ -3,7 +3,7 @@ use super::*;
 // Star / unstar a prompt in the library.
 #[tauri::command(async)]
 pub(crate) fn set_favorite(app: AppHandle, state: State<Db>, id: String, favorite: bool) -> Result<(), String> {
-    let ok = {
+    let refusal = {
         let mut store = lock(&state);
         match store.prompts.iter_mut().find(|p| p.id == id) {
             Some(p) => {
@@ -12,19 +12,19 @@ pub(crate) fn set_favorite(app: AppHandle, state: State<Db>, id: String, favorit
                 // A failed save must not leave the UI believing the star took:
                 // roll the in-memory flag back so the next render shows the truth.
                 if save_prompts(&app, &store) {
-                    true
+                    None
                 } else {
                     if let Some(slot) = store.prompts.iter_mut().find(|x| x.id == id) {
                         slot.favorite = previous;
                     }
-                    false
+                    Some(save_refusal(&store))
                 }
             }
-            None => true, // nothing to persist
+            None => None, // nothing to persist
         }
     };
-    if !ok {
-        return Err(save_refusal(&store));
+    if let Some(code) = refusal {
+        return Err(code);
     }
     rebuild_tray(&app); // The favourites section follows the stars
     Ok(())

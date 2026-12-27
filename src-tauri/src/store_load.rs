@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::atomic::AtomicUsize;
 
 // The raw copies kept while writes were locked by an unreadable row. Each incident gets its own
 // timestamped copy (`data.db.locked.<unix seconds>.bak`); the newest two stay and anything older
