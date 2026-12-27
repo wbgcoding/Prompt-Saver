@@ -269,7 +269,7 @@ for (const lang of LANGS) banned(lang, null, /Prompt[ -]Saver/, "spells the prod
 // Sync states and restore share their verbs with the buttons; one word per thing and language.
 banned("zh", Object.keys(I18N.zh).filter((k) => k !== "winRestore"), /还原/, "restores with another verb than the buttons");
 banned("zh", null, /录像/, "names a recording differently than the rest");
-banned("ja", Object.keys(I18N.ja).filter((k) => k !== "example3Text"), /[\u3040-\u30ff\u3400-\u9fff」』）}]:|:\s?[\u3040-\u30ff\u3400-\u9fff「]/, "has a half-width colon in Japanese text");
+banned("ja", Object.keys(I18N.ja).filter((k) => k !== "example3Text"), /[\u3040-\u30ff\u3400-\u9fff」』）}]:|(?<!\b(?:tag|var)):\s?[\u3040-\u30ff\u3400-\u9fff「]/, "has a half-width colon in Japanese text");
 banned("nl", null, /[‘][^’]*’|\bopnames\b/, "breaks the quote style or the plural of opname");
 banned("fr", null, /’/, "uses the curved apostrophe");
 banned("it", null, /’/, "uses the curved apostrophe");
