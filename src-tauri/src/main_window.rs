@@ -246,11 +246,32 @@ pub(crate) fn summon_launcher(app: &AppHandle) {
     open_launcher_window(app, false);
 }
 
+// Counts the requests to open the launcher: a rebuild still waiting for the old window to go gives up
+// once a newer request has been made, or it would open the launcher again after it was closed.
+pub(crate) struct LaunchRequests(AtomicU64);
+
+impl LaunchRequests {
+    pub(crate) const fn new() -> Self {
+        Self(AtomicU64::new(0))
+    }
+
+    pub(crate) fn next(&self) -> u64 {
+        self.0.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    pub(crate) fn is_latest(&self, request: u64) -> bool {
+        self.0.load(Ordering::SeqCst) == request
+    }
+}
+
+static LAUNCHER_REQUESTS: LaunchRequests = LaunchRequests::new();
+
 // The launcher window, shared by the hotkey and the tray filter row. `deferred` builds it
 // hidden without taking focus: the tray keeps the typist's field until the launcher page has
 // loaded and calls launcher_ready, since keystrokes sent earlier are lost. A launcher that
 // never reports in is revealed after LAUNCHER_REVEAL_FALLBACK anyway.
 pub(crate) fn open_launcher_window(app: &AppHandle, deferred: bool) {
+    let request = LAUNCHER_REQUESTS.next();
     crate::rec_bar::rec_hid_forget(LAUNCHER_WIN_LABEL);
     if let Some(win) = app.get_webview_window(LAUNCHER_WIN_LABEL) {
         let _ = win.close();
@@ -260,12 +281,14 @@ pub(crate) fn open_launcher_window(app: &AppHandle, deferred: bool) {
         let app2 = app.clone();
         tauri::async_runtime::spawn(async move {
             for _ in 0..50 {
-                if app2.get_webview_window(LAUNCHER_WIN_LABEL).is_none() {
+                if !LAUNCHER_REQUESTS.is_latest(request) || app2.get_webview_window(LAUNCHER_WIN_LABEL).is_none() {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
-            build_launcher_window(&app2, deferred);
+            if LAUNCHER_REQUESTS.is_latest(request) {
+                build_launcher_window(&app2, deferred);
+            }
         });
         return;
     }

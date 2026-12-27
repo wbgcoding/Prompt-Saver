@@ -234,6 +234,30 @@ pub(crate) fn sanitize_hotkey(
     Ok(hk.to_string())
 }
 
+// Whether the prompts' own shortcuts count: switched off they are neither registered nor listed,
+// so their stored combinations hold no keys.
+pub(crate) fn prompt_hotkeys_on(flags: &HashMap<String, bool>) -> bool {
+    flags.get("promptHotkeys") != Some(&false)
+}
+
+// The combination a prompt is saved with, checked against everything already bound. While prompt
+// shortcuts are off the field is hidden, so only the shape is checked: a prompt whose keys were taken
+// meanwhile must still save.
+pub(crate) fn prompt_hotkey(raw: &str, settings: &Settings, others: &[&Prompt]) -> Result<String, String> {
+    let flags = &settings.ui_flags;
+    if !prompt_hotkeys_on(flags) {
+        return sanitize_hotkey(raw, "", "", "", "", &[]);
+    }
+    sanitize_hotkey(
+        raw,
+        &settings.hotkey,
+        active_voice_hotkey(&settings.voice_hotkey, flags),
+        active_rec_hotkey(&settings.rec_stop_hotkey, "recStopHotkey", flags),
+        active_rec_hotkey(&settings.rec_pause_hotkey, "recPauseHotkey", flags),
+        others,
+    )
+}
+
 // The voice accelerator to check prompt hotkeys against, or "" while the voice
 // feature or its own hotkey switch is off (the same gate rearm_hotkeys applies).
 pub(crate) fn active_voice_hotkey<'a>(hk: &'a str, flags: &HashMap<String, bool>) -> &'a str {
@@ -397,7 +421,7 @@ fn rearm_hotkeys_once(app: &AppHandle) -> bool {
     let (plan, mut refused, mut app_ok, mut voice_ok, mut rec_stop_ok, mut rec_pause_ok, seen_prompt_keys) = match app.try_state::<Db>() {
         Some(state) => {
             let store = lock(&state);
-            let per_prompt = store.settings.ui_flags.get("promptHotkeys") != Some(&false);
+            let per_prompt = prompt_hotkeys_on(&store.settings.ui_flags);
             // The stored strings are carried along: the clear later in this pass only touches a
             // slot that still holds the very value that was refused, never one the user has
             // typed in the meantime.
@@ -731,7 +755,7 @@ pub(crate) fn hotkey_in_use(settings: &Settings, prompts: &[Prompt], editing: Op
         || parse_accel(active_voice_hotkey(&settings.voice_hotkey, flags)) == Some(sc)
         || parse_accel(active_rec_hotkey(&settings.rec_stop_hotkey, "recStopHotkey", flags)) == Some(sc)
         || parse_accel(active_rec_hotkey(&settings.rec_pause_hotkey, "recPauseHotkey", flags)) == Some(sc)
-        || prompts.iter().any(|p| Some(p.id.as_str()) != editing && parse_accel(&p.hotkey) == Some(sc))
+        || prompt_hotkeys_on(flags) && prompts.iter().any(|p| Some(p.id.as_str()) != editing && parse_accel(&p.hotkey) == Some(sc))
 }
 
 // The punctuation keys by the name the accelerator parser uses, with the virtual key each stands for.
@@ -856,7 +880,7 @@ pub(crate) fn slot_key_taken(settings: &Settings, prompts: &[Prompt], slot: Hotk
             };
             parse_accel(hk) == Some(sc)
         })
-        || prompts.iter().any(|p| parse_accel(&p.hotkey) == Some(sc))
+        || prompt_hotkeys_on(flags) && prompts.iter().any(|p| parse_accel(&p.hotkey) == Some(sc))
 }
 
 // Validate before writing so a refused combination leaves the previous one live. Rearm

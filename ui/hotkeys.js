@@ -160,7 +160,7 @@ export function hotkeyOwner(accel, excludeId = null, slot = null) {
   if (slot !== "voice" && hotkeySlotOn("voice") && accelKey(settings.voice_hotkey) === key) return { voice: true };
   if (slot !== "recStop" && hotkeySlotOn("recStop") && accelKey(settings.rec_stop_hotkey) === key) return { recStop: true };
   if (slot !== "recPause" && hotkeySlotOn("recPause") && accelKey(settings.rec_pause_hotkey) === key) return { recPause: true };
-  const p = prompts.find((x) => x.id !== excludeId && accelKey(x.hotkey) === key);
+  const p = promptHotkeysOn() && prompts.find((x) => x.id !== excludeId && accelKey(x.hotkey) === key);
   return p ? { name: p.name } : null;
 }
 export const hotkeyTakenMsg = (owner) =>
@@ -217,6 +217,7 @@ export function bindHotkeyField(input, { id = null, slot = null, errEl = null, s
   input.addEventListener("keydown", async (e) => {
     if (e.key === "Tab" || e.key === "Escape") return; // let focus leave the field
     e.preventDefault();
+    if (e.repeat) return; // a held combination is saved once
     // A modifier pressed to start a combo is not a combo yet: wait for the real key.
     if (["Control", "Alt", "AltGraph", "Shift", "Meta"].includes(e.key)) return;
     if (busy) return;

@@ -29,6 +29,8 @@ fn every_flag_the_hotkey_pass_reads_rearms_it_when_switched() {
     let shortcuts = source(include_str!("../shortcuts.rs"));
     let once = fn_body(&shortcuts, "rearm_hotkeys_once");
     let gate = fn_body(&shortcuts, "rec_hotkey_enabled");
+    assert!(once.contains("prompt_hotkeys_on("), "the pass no longer asks whether prompt hotkeys are on");
+    let prompt_gate = fn_body(&shortcuts, "prompt_hotkeys_on");
     let cmds = source(include_str!("../settings_cmds.rs"));
     let set_flag = fn_body(&cmds, "set_ui_flag");
     let trigger = set_flag
@@ -39,7 +41,8 @@ fn every_flag_the_hotkey_pass_reads_rearms_it_when_switched() {
     // apply_flag_effects instead.
     for key in ["promptHotkeys", "voice", "voiceHotkey", "screenRecord", "recStopHotkey", "recPauseHotkey"] {
         let quoted = format!("\"{key}\"");
-        assert!(once.contains(&quoted) || gate.contains(&quoted), "the pass no longer reads {key}");
+        let read = [&once, &gate, &prompt_gate].iter().any(|text| text.contains(&quoted));
+        assert!(read, "the pass no longer reads {key}");
         assert!(trigger.contains(&quoted), "switching {key} must re-arm the hotkeys");
     }
 }
