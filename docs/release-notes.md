@@ -5,6 +5,11 @@
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.
+- **Folder sync, changes from two computers**: a change from another computer is no longer overwritten without a copy when you edit the same prompt at that moment.
+- **Folder sync, restored prompts**: a prompt restored from the trash stays restored, also after a restart or while the folder was away, and it arrives on your other computers.
+- **Folder sync, after an outage**: changes made while the folder was unreachable are written once it is back, and a file deleted by hand is written again.
+- **Folder sync, confidential prompts**: the readable file of a deleted confidential prompt is removed at the next start.
+- **Folder sync, switching folders**: an old copy in another folder no longer brings a deleted prompt back from the trash.
 
 ### Changed
 
