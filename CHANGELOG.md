@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Window recordings**: no more black strip along the right and bottom edge.
 - **Recording and sleep**: if the PC sleeps during a recording, the time asleep is left out instead of filling memory and freezing the picture.
 - **Recording**: if the graphics driver stops delivering pictures, the recording ends with a message instead of going on with a frozen picture.
 - **Window recordings**: a black margin that could not be cut off right away is now cut later, also when several recordings wait for your decision.

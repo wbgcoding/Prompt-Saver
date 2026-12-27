@@ -87,6 +87,7 @@ fn vault_source() -> String {
 
 mod common;
 mod shots;
+mod capture_fixes;
 mod asset_scope;
 mod ffmpeg_jobs;
 mod rec_conversion;
