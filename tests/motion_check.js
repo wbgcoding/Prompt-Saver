@@ -114,6 +114,24 @@ for (const [label, set, reset] of [
 }
 
 {
+  const listeners = [];
+  let forced = false;
+  const old = globalThis.matchMedia;
+  globalThis.matchMedia = (q) => (q.includes("forced-colors")
+    ? { get matches() { return forced; }, addEventListener: (_, f) => listeners.push(f), removeEventListener: (_, f) => listeners.splice(listeners.indexOf(f), 1) }
+    : old(q));
+  const { bar, marker } = strip();
+  const memory = {};
+  glide(bar, memory);
+  forced = true;
+  for (const f of listeners) f();
+  check("contrast mode switched on drops the marker", [bar.classList.contains("glide-on"), marker()], [false, null]);
+  memory.release();
+  check("release drops the contrast listener", listeners.length, 0);
+  globalThis.matchMedia = old;
+}
+
+{
   check("missing strip", typeof glide(null), "function");
   const { bar, tabs, pick, marker } = strip();
   const update = glide(bar);

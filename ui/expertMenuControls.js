@@ -346,8 +346,8 @@ export async function clearHotkeyField(input, def) {
 export function hotkeyRow(key, labelKey) {
   const def = HOTKEY_ROW_DEFS[key];
   const row = document.createElement("div");
-  // Label above the capture field, stacked like pathRow: the expert menu's column is narrower
-  // than the settings dialog's .field-inline layout, which would overflow.
+  // Label above the capture field, stacked like pathRow: the expert menu's column is too narrow
+  // for label and field side by side.
   row.className = "field value-field hotkey-field";
   const head = document.createElement("div");
   head.className = "value-head";

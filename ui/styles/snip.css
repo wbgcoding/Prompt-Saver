@@ -53,11 +53,23 @@ html, body {
   white-space: nowrap;
 }
 .snip-size.inside { top: 4px; bottom: auto; left: 4px; }
-.snip-hint {
+/* Colour history and hint stacked at the bottom edge, however many lines the hint takes. */
+.snip-bottom {
   position: fixed;
   bottom: 26px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.snip-hint {
+  width: max-content;
+  max-width: 90vw;
+  box-sizing: border-box;
+  text-align: center;
   padding: 8px 16px;
   border-radius: 20px;
   background: rgba(0, 0, 0, 0.72);
@@ -146,14 +158,9 @@ body.pick { cursor: none; }
   font-variant-numeric: tabular-nums;
 }
 /* Last-5 picked colours: a stationary strip just above the hint, in the same
-   dark chrome as the loupe. Fixed position on purpose: the loupe follows the cursor,
+   dark chrome as the loupe. Outside the loupe on purpose: the loupe follows the cursor,
    so swatches parked inside it can never be clicked. */
 .pick-history {
-  position: fixed;
-  /* Above the hint at every text size: its offset, padding and one line. */
-  bottom: calc(26px + 16px + 1.4rem + 12px);
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 7px;

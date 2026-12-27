@@ -12,11 +12,27 @@ const { pathToFileURL } = require("url");
 const { findBrowser, headlessArgs } = require("../browser_path");
 
 const UI = process.env.UI_CHECK_DIR || path.join(__dirname, "..", "..", "ui");
-const LIMIT_MS = 90000;
+const LIMIT_MS = 150000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 const check = (ok, what) => { if (!ok) problems.push(what); };
 const CLEAR = "rgba(0, 0, 0, 0)";
+
+// Colours as the browser reports them, mixed and compared by the WCAG formula.
+const rgba = (s) => {
+  const n = (s.match(/-?\d*\.?\d+(?:e-?\d+)?/g) || []).map(Number);
+  return s.startsWith("color(srgb") ? [n[0] * 255, n[1] * 255, n[2] * 255, n[3] ?? 1] : [n[0], n[1], n[2], n[3] ?? 1];
+};
+const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => {
+  const v = c[i] / 255;
+  return sum + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+}, 0);
+const ratio = (ink, fill) => {
+  const [a, b] = [light(over(ink, fill)), light(fill)].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+};
+const THEMES = ["light", "dark", "programmer", "neon", "cyberpunk", "ocean"];
 
 // Every group: the window whose stylesheets it needs, its markup, and what has to hold.
 const groups = {
@@ -127,7 +143,207 @@ const groups = {
     html: '<div class="mm-kind"><button class="active" id="kind">A</button><button id="kind2">B</button></div>',
     async run(p) { await p.selected("#kind", "#kind2"); },
   },
+  code_colours: {
+    page: "index.html",
+    html: "",
+    async run(p) {
+      const token = (name) => p.js(`(() => { const d = document.body.appendChild(document.createElement("i")); d.style.color = "var(${name})"; const c = getComputedStyle(d).color; d.remove(); return c; })()`);
+      for (const theme of THEMES) {
+        await p.js(`document.documentElement.dataset.theme = "${theme}"`);
+        const surface = rgba(await token("--surface"));
+        for (const name of ["--hl-cmt", "--hl-str", "--hl-num", "--hl-kw", "--hl-fn"]) {
+          const seen = ratio(rgba(await token(name)), surface);
+          check(seen >= 4.5, `${theme}: ${name} is readable (${seen.toFixed(2)})`);
+        }
+      }
+    },
+  },
+  active_search_row: {
+    page: "index.html",
+    html: '<div class="search-suggest-item active" data-pinned="1" id="row"><span class="search-suggest-text" id="text">A</span><span class="search-suggest-tags" id="tags">t</span><button class="search-suggest-pin" id="pin">p</button><button class="search-suggest-del" id="del">x</button></div>'
+      + '<div class="gs-row active gs-recent-row" id="gs"><span class="gs-row-sub" id="sub">s</span><button class="search-suggest-del" id="gsdel">x</button></div>',
+    async run(p) {
+      await p.mode({ forced: true });
+      for (const [row, parts] of [["#row", ["#text", "#tags", "#pin", "#del"]], ["#gs", ["#sub", "#gsdel"]]]) {
+        for (const part of parts) check(await p.css(part, "color") === await p.css(row, "color"), `${part} takes the ink of the chosen row in contrast mode`);
+      }
+      await p.hover("#del");
+      check(await p.css("#del", "color") === await p.css("#row", "color") && await p.css("#del", "background-color") === CLEAR, "a hovered button of the chosen row stays readable in contrast mode");
+    },
+  },
+  only_changed_chip: {
+    page: "index.html",
+    html: '<label class="expert-chip active" id="chip"><input type="checkbox" id="box" checked><span>x</span></label>',
+    async run(p) {
+      await p.js('document.querySelector("#box").focus({ focusVisible: true })');
+      for (const forced of [false, true]) {
+        await p.mode({ forced });
+        check(await p.css("#chip", "outline-style") === "solid", `the chip shows the keyboard focus of its box${forced ? " in contrast mode" : ""}`);
+      }
+    },
+  },
+  copy_flash: {
+    page: "index.html",
+    html: '<div style="position: relative; width: 90px; height: 60px"><button class="tile" id="plain">A</button></div>'
+      + '<div style="position: relative; width: 90px; height: 60px"><button class="tile tinted" id="tint" style="background: rgb(37, 99, 235); border-color: rgb(37, 99, 235); color: #fff">A</button></div>',
+    async run(p) {
+      const look = (id) => p.js(`(() => { const e = document.querySelector("${id}"); const a = getComputedStyle(e, "::after"); const own = getComputedStyle(e); document.getAnimations().forEach((x) => { if (x instanceof CSSTransition) x.finish(); }); return JSON.stringify([a.content, a.backgroundColor, a.boxShadow, own.borderTopColor, own.backgroundImage, own.backgroundColor]); })()`);
+      const flash = (id, on) => p.js(`document.querySelector("${id}").classList.toggle("copied", ${on})`);
+      for (const style of ["", "tile-style-gradient"]) {
+        await p.js(`document.body.className = "${style}"`);
+        for (const id of ["#plain", "#tint"]) {
+          await flash(id, false);
+          const rest = await p.js(`getComputedStyle(document.querySelector("${id}"), "::after").content`);
+          await flash(id, true);
+          const lit = await p.js(`getComputedStyle(document.querySelector("${id}"), "::after").content`);
+          check(rest === "none" && lit !== "none", `${id} ${style} flashes on top of its fill`);
+        }
+        await p.js(`document.body.className = "${style} noflag-copyFlash"`);
+        for (const id of ["#plain", "#tint"]) {
+          await flash(id, false);
+          await p.hover(id);
+          const rest = await look(id);
+          await flash(id, true);
+          check(await look(id) === rest, `${id} ${style} is left alone with the flash switched off`);
+          await p.hover(null);
+        }
+      }
+    },
+  },
+  tour_and_hotkey_rows: {
+    page: "index.html",
+    html: '<span class="tour-count" id="count">2 / 6</span><div style="width: 460px">'
+      + ["N".repeat(60), "Short"].map((name, i) => `<div class="hotkeys-row"><span class="hotkeys-row-name">${name}</span><span class="clear-wrap" id="wrap${i}"><input class="modal-input" id="key${i}" value="Ctrl+Shift+F12" style="padding-right: 34px"></span><button class="ghost-btn">x</button></div>`).join("")
+      + "</div>",
+    async run(p) {
+      check(await p.css("#count", "opacity") === "1", "the step counter of the tour is not faded");
+      const [a, b, cut] = await p.js('[document.querySelector("#wrap0").offsetWidth, document.querySelector("#wrap1").offsetWidth, document.querySelector("#key0").scrollWidth - document.querySelector("#key0").clientWidth]');
+      check(a === b && cut <= 0, `the hotkey fields are equally wide and uncut (${a}, ${b}, cut ${cut})`);
+    },
+  },
+  placeholder_window: {
+    page: "vars.html",
+    html: '<div class="vars-card" id="card"><button class="vars-btn vars-btn-primary" id="copy">Copy</button><input class="vars-input" id="in"><button class="vars-btn" id="plain">x</button>'
+      + '<div class="vars-choice"><button type="button" class="vars-choice-btn" id="choice">a</button></div></div>'
+      + '<div class="menu" id="menu">m</div><div class="launcher-card" id="launch">l</div><div class="tray-menu-card" id="tray"><div class="tray-menu-head" id="head">H</div></div>',
+    async run(p) {
+      const token = (name) => p.js(`(() => { const d = document.body.appendChild(document.createElement("i")); d.style.color = "var(${name})"; const c = getComputedStyle(d).color; d.remove(); return c; })()`);
+      for (const theme of THEMES) {
+        await p.js(`document.documentElement.dataset.theme = "${theme}"`);
+        const card = over(rgba(await token("--menu-bg")), [255, 255, 255, 1]);
+        await p.hover("#copy");
+        const hovered = ratio(rgba(await p.css("#copy", "color")), over(rgba(await p.css("#copy", "background-color")), card));
+        check(hovered >= 4.5, `${theme}: the hovered Copy button is readable (${hovered.toFixed(2)})`);
+        await p.hover(null);
+        const done = ratio(rgba(await token("--pill-fg")), over(rgba(await token("--pill-ok")), card));
+        check(done >= 4.5, `${theme}: the copied confirmation is readable (${done.toFixed(2)})`);
+        for (const id of ["#in", "#plain"]) {
+          const edge = ratio(rgba(await p.css(id, "border-top-color")), card);
+          check(edge >= 3, `${theme}: the outline of ${id} can be seen (${edge.toFixed(2)})`);
+        }
+      }
+      await p.mode({ forced: true });
+      for (const id of ["#card", "#menu", "#launch", "#tray"]) check(await p.css(id, "outline-style") === "solid", `${id} keeps an edge in contrast mode`);
+      const [arrow, fill] = await p.js('[getComputedStyle(document.querySelector("#choice"), "::after").backgroundColor, getComputedStyle(document.querySelector("#choice")).backgroundColor]');
+      check(ratio(rgba(arrow), over(rgba(fill), [0, 0, 0, 1])) >= 3, `the arrow of the choice field shows in contrast mode (${arrow} on ${fill})`);
+    },
+  },
+  zoom_buttons: {
+    page: "video.html",
+    html: '<div class="ve-preview-zoom" id="pill"><button class="icon-btn" id="zoom">x</button></div>',
+    async run(p) {
+      for (const theme of ["light", "ocean"]) {
+        await p.js(`document.documentElement.dataset.theme = "${theme}"`);
+        await p.hover("#zoom");
+        const pill = over(rgba(await p.css("#pill", "background-color")), [255, 255, 255, 1]);
+        const seen = ratio(rgba(await p.css("#zoom", "color")), over(rgba(await p.css("#zoom", "background-color")), pill));
+        check(seen >= 3, `${theme}: a hovered zoom button keeps its icon (${seen.toFixed(2)})`);
+      }
+    },
+  },
+  ruler_at_large_text: {
+    page: "video.html",
+    html: '<div class="ve-track"><div class="ve-ruler" id="ruler"><span class="ve-tick" id="tick">0:10</span></div><div class="ve-sel" id="sel"></div></div>',
+    async run(p) {
+      await p.js('document.documentElement.style.setProperty("--text-scale", "2")');
+      const [r, t, s] = await p.js('["#ruler", "#tick", "#sel"].map((id) => { const b = document.querySelector(id).getBoundingClientRect(); return [b.top, b.bottom]; })');
+      check(t[1] <= r[1] + 0.5, `the time label stays inside the ruler at 200 % text (${t[1]} / ${r[1]})`);
+      check(Math.abs(s[0] - r[1]) <= 1, `the selection starts below the ruler at 200 % text (${s[0]} / ${r[1]})`);
+    },
+  },
+  select_focus_manager: {
+    page: "manager.html",
+    html: '<label class="mm-field"><select id="sel"><option>a</option></select></label>'
+      + '<div class="mm-grid"><div class="mm-tile selected" id="one" tabindex="0">1</div><div class="mm-tile selected" id="two" tabindex="0">2</div></div>',
+    async run(p) {
+      await p.js('document.querySelector("#sel").focus({ focusVisible: true })');
+      check(await p.css("#sel", "outline-style") === "solid", "a focused filter list has a ring");
+      await p.js('document.querySelector("#one").focus({ focusVisible: true })');
+      for (const forced of [false, true]) {
+        await p.mode({ forced });
+        const look = (id) => p.js(`(() => { const c = getComputedStyle(document.querySelector("${id}")); return c.outlineStyle + c.outlineWidth + c.outlineOffset; })()`);
+        check(await look("#one") !== await look("#two"), `the focused tile stands out among chosen ones${forced ? " in contrast mode" : ""}`);
+      }
+    },
+  },
+  select_focus_camera: {
+    page: "camera.html",
+    html: '<label class="field"><select id="sel" class="field"><option>a</option></select></label>',
+    async run(p) {
+      await p.js('document.querySelector("#sel").focus({ focusVisible: true })');
+      check(await p.css("#sel", "outline-style") === "solid", "a focused list of the camera window has a ring");
+    },
+  },
+  picker_hint: {
+    page: "snip.html",
+    html: "",
+    async run(p) {
+      const real = fs.readFileSync(path.join(UI, "snip.html"), "utf8");
+      const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(real)[1].replace(/<script[\s\S]*?<\/script>/g, "");
+      await p.js(`document.body.innerHTML = ${JSON.stringify(body)}; document.body.className = "pick"`);
+      const boxes = async () => p.js('(() => { const h = document.querySelector("#snip-hint"), k = document.querySelector("#pick-history"); h.classList.remove("hidden"); k.classList.remove("hidden"); h.textContent = "Ein langer Hinweis zum Aufnehmen einer Farbe ".repeat(3); k.innerHTML = "<button class=pick-history-item></button>"; const a = h.getBoundingClientRect(), b = k.getBoundingClientRect(); return [a.top, a.width, b.bottom, innerWidth]; })()');
+      for (const scale of [1, 2]) {
+        await p.js(`document.documentElement.style.setProperty("--text-scale", "${scale}")`);
+        const [top, width, bottom, view] = await boxes();
+        check(bottom <= top && width > view * 0.55, `the colour history stands above the hint at text size ${scale} (${bottom} / ${top}, hint ${width} of ${view})`);
+      }
+    },
+  },
 };
+
+// What the sheets and pages have to say without any browser.
+function checkSources() {
+  const read = (rel) => fs.readFileSync(path.join(UI, rel), "utf8").replace(/\r/g, "");
+  const styles = fs.readdirSync(path.join(UI, "styles")).filter((n) => n.endsWith(".css"));
+  const bare = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const name of styles) {
+    const css = bare(`styles/${name}`);
+    for (const [, body] of css.matchAll(/\{([^{}]*)\}/g)) {
+      check(!/(?:^|;)\s*(?:row|column)-gap\s*:[\s\S]*;\s*gap\s*:/.test(body), `${name}: a row or column gap is not wiped by a later gap (${body.trim().slice(0, 60)})`);
+    }
+    check(!/--surface-hover|--hl-font-px|\.lib-section|field-inline|\.snip-edit-context \.swatch/.test(css), `${name}: no rule or name without a user`);
+  }
+  check(!/field-inline/.test(read("expertMenuControls.js")), "no comment names the dropped inline field");
+  check(!/^\.ve-muted\s*\{/m.test(bare("styles/video.css")), "the muted text class has one home");
+  check(!/\b(8|16) themes|:has\(\) is avoided/.test(styles.map((n) => read(`styles/${n}`)).join("\n")), "comments count the themes right");
+  check(!/head-toggle\.active|lib-type\.active/.test(bare("styles/camera.css")), "camera.css has no rule for elements of the main window");
+  const bar = /\.rec-bar \{[^}]*box-shadow: 0 calc\((\d+)px[^)]*\) calc\((\d+)px/.exec(bare("styles/recbar.css"));
+  check(!bar || Number(bar[1]) + Number(bar[2]) <= 8, "the shadow of the recording bar fits the margin of its window");
+  check(!/\.ve-sel \{[^}]*rgba\(/.test(bare("styles/video.css")), "the timeline selection follows the accent");
+  for (const name of ["floating.css"]) {
+    for (const [, sel, value] of bare(`styles/${name}`).matchAll(/(\.tray-menu-head|\.launcher-hint|\.[\w-]*(?:key|hint)[\w-]*)\s*\{[^}]*?opacity:\s*(0?\.\d+)/g)) {
+      check(Number(value) >= 0.65, `${name}: ${sel} is not dimmed below a readable level (${value})`);
+    }
+  }
+  const html = read("index.html");
+  const aria = (id) => new RegExp(`id="${id}"[^>]*data-i18n-aria="(\\w+)"`).exec(html)?.[1];
+  check(aria("qg-cols") && aria("qg-cols") !== aria("qg-rows"), "columns and rows of the quick grid have their own names");
+  for (const [tag] of html.matchAll(/<[^>]*role="(?:progressbar|tabpanel)"[^>]*>/g)) {
+    check(/aria-label(ledby)?=|data-i18n-aria=/.test(tag), `it has a name: ${tag}`);
+  }
+  for (const [tag] of html.matchAll(/<button[^>]*id="library-tab-\w+"[^>]*>/g)) check(/aria-controls="library-panel-/.test(tag), `the tab names its panel: ${tag}`);
+  check(/<div class="field[^"]*">\s*<span id="theme-edit-target-label"/.test(html) && /id="theme-edit-target"[^>]*aria-labelledby="theme-edit-target-label"/.test(html), "the theme editor's list has only its label as a name");
+}
 
 // A colour or size taken from a name nobody defines drops the whole declaration.
 function checkDefinedNames() {
@@ -249,6 +465,7 @@ async function main() {
     return process.env.CI ? 1 : 0;
   }
   checkDefinedNames();
+  checkSources();
   removeOldFolders();
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "ps-style-"));
   try {
