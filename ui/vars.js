@@ -54,6 +54,13 @@ const confirm = () =>
     remember: rows.map((r) => r.remember()),
   }));
 
+// The button in front of a list tells screen readers whether it is open.
+function toggleList(list, on) {
+  list.classList.toggle("hidden", !on);
+  const button = list.previousElementSibling;
+  if (button?.hasAttribute("aria-expanded")) button.setAttribute("aria-expanded", String(on));
+}
+
 // Choice variables get a listbox built in this window instead of a native <select>:
 // an OS dropdown is its own window, and opening one would blur this one, which is
 // exactly the gesture that cancels.
@@ -67,6 +74,12 @@ function buildChoice(row, options, initial) {
   button.textContent = value;
   const list = document.createElement("div");
   list.className = "vars-choice-list hidden";
+  if (options.length > 1) button.setAttribute("aria-haspopup", "true");
+  if (options.length > 1) button.setAttribute("aria-expanded", "false");
+  const showList = (on) => {
+    toggleList(list, on);
+    fitOpenList(list);
+  };
   for (const option of options) {
     const item = document.createElement("button");
     item.type = "button";
@@ -75,15 +88,13 @@ function buildChoice(row, options, initial) {
     item.addEventListener("click", () => {
       value = option;
       button.textContent = option;
-      list.classList.add("hidden");
-      fitOpenList(list);
+      showList(false);
       button.focus(); // the focused item is hidden with the list: hand the focus back
     });
     list.appendChild(item);
   }
   button.addEventListener("click", () => {
-    if (options.length > 1) list.classList.toggle("hidden");
-    fitOpenList(list);
+    if (options.length > 1) showList(list.classList.contains("hidden"));
   });
   wrap.append(button, list);
   row.appendChild(wrap);
@@ -189,7 +200,7 @@ document.addEventListener("keydown", (e) => {
     // An open choice list closes first; only a second Escape cancels the form.
     const openList = document.querySelector(".vars-choice-list:not(.hidden)");
     if (openList) {
-      openList.classList.add("hidden");
+      toggleList(openList, false);
       fitOpenList(openList);
       openList.parentElement?.querySelector("button")?.focus();
       return;
@@ -233,7 +244,7 @@ document.body.addEventListener("mousedown", (e) => {
 cardEl.addEventListener("mousedown", (e) => {
   for (const list of cardEl.querySelectorAll(".vars-choice-list:not(.hidden)")) {
     if (!list.parentElement.contains(e.target)) {
-      list.classList.add("hidden");
+      toggleList(list, false);
       fitOpenList(list);
     }
   }

@@ -12,7 +12,6 @@ export function initDialogs({ t: translate, toast: showToast }) {
   toast = showToast;
 }
 
-const COPY_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
 export const EYE_SVG ='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 
 // One dialog is on screen at a time: a question that arrives while another is open
@@ -121,10 +120,10 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
     field.value = input.value || "";
     openType = field.type;
     field.placeholder = input.placeholder || "";
-    eye.innerHTML = input.copy ? COPY_SVG : EYE_SVG;
-    eye.title = t(input.copy ? "copy" : "showPassword");
+    eye.innerHTML = EYE_SVG;
+    eye.title = t("showPassword");
     eye.setAttribute("aria-label", eye.title);
-    eye.classList.toggle("hidden", field.type !== "password" && !input.copy);
+    eye.classList.toggle("hidden", field.type !== "password");
     // Native browser completion from the given list (e.g. existing tag names), wired only
     // when the caller passes one.
     const datalist = $("confirm-input-datalist");
@@ -198,14 +197,6 @@ function showConfirmDialog({ title, message, confirmLabel, cancelLabel, altLabel
     const onBg = (e) => { if (e.target === root) finish(false); };
     const onKey = (e) => { if (e.key === "Enter" && !e.isComposing && !ok.disabled) { e.preventDefault(); finish(true); } };
     const onEye = () => {
-      if (input && input.copy) {
-        field.select();
-        const value = field.value;
-        (navigator.clipboard?.writeText ? navigator.clipboard.writeText(value) : Promise.reject(new Error("no clipboard api"))).then(() => toast(t("copied"))).catch(() => {
-          try { document.execCommand("copy"); toast(t("copied")); } catch (e) { /* nothing more to try */ }
-        });
-        return;
-      }
       revealPassword([field, field2], field.type === "password");
       eye.title = t(field.type === "password" ? "showPassword" : "hidePassword");
       eye.setAttribute("aria-label", eye.title);

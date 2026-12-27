@@ -573,8 +573,9 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
         return Err("data-move-recording".to_string());
     }
     // A video still being processed lands in the folder being left, after the copy.
-    // So does a recording on its way to another drive.
-    if bg_ops_running_count() > 0 || video_jobs_running() > 0 || take_moves_running() > 0 {
+    // So does a recording on its way to another drive, and a prompt still being saved has its
+    // attachment there while the rebase cannot see it yet.
+    if attachment_save_in_flight() || bg_ops_running_count() > 0 || video_jobs_running() > 0 || take_moves_running() > 0 {
         return Err("data-move-jobs".to_string());
     }
     if !consume_granted_dir(Path::new(trimmed), "data") {
@@ -634,6 +635,11 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
             }
             if !save_settings(app, &store.settings) {
                 return Err("the settings could not be saved to the folder being left".to_string());
+            }
+            // A save that began after the first check: it needs this lock to land, so it is still
+            // pending here unless its prompt is already in the store.
+            if attachment_save_in_flight() {
+                return Err("data-move-jobs".to_string());
             }
             // Set while the store lock is still held, so no save can slip in between the flush and
             // the gate. From here no other writer may touch the folder; move_store_dir clears this

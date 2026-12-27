@@ -106,6 +106,19 @@ later(async () => {
   await tick();
   check(started.join() === "A,B", `another prompt starts its own question, got ${started}`);
   gate.resolve(); await a; await b;
+  // A window opened by a hotkey or the tray belongs to nobody here.
+  started.length = 0;
+  ctx.varsWindowPending = () => {};
+  await sandbox.go({ id: "C" }, null, false);
+  check(started.join() === "C", `a tile pressed beside a window opened elsewhere does nothing, got "${started}"`);
+  // No tile in the open view: the copy counts and says so.
+  const told = [], counted = [];
+  Object.assign(ctx, {
+    varsWindowPending: null, peekResolveCommit: async () => true, showCopied: (el) => el.classList.add("copied"),
+    recordCopy: (id) => counted.push(id), document: { hasFocus: () => true }, toast: (m) => told.push(m), t: (k) => k, flag: () => false,
+  });
+  await sandbox.go({ id: "D" }, null, false);
+  check(counted.join() === "D" && told.join() === "copied", `a copy without a tile: counted "${counted}", told "${told}"`);
 });
 
 // editor.js editPrompt: an editor opened while the fetch is pending is not overwritten.
@@ -374,15 +387,21 @@ later(async () => {
 // core.js noticeToast: notices raised while hidden share one visibility listener and none is lost.
 later(async () => {
   const core = read("core.js");
-  const a = core.indexOf("const hiddenNotices");
+  const a = core.indexOf("let windowUp = false;");
   if (a === -1) { check(false, "notice queue missing"); return; }
-  const code = core.slice(a, core.indexOf("// Logs the error and returns")).replace(/export /g, "") + "\n;globalThis.api = { noticeToast };";
+  const code = core.slice(a, core.indexOf("// Logs the error and returns")).replace(/export /g, "") + "\n;globalThis.api = { noticeToast, markWindowUp };";
   const shown = [];
   const listeners = new Set(); let added = 0;
   const doc = { hidden: true, addEventListener: (t, f) => { added++; listeners.add(f); }, removeEventListener: (t, f) => listeners.delete(f) };
   const timers = [];
   const sandbox = run(code, { document: doc, toast: (m) => shown.push(m), TOAST_NOTICE_MS: 1, setTimeout: (f) => timers.push(f) });
-  sandbox.api.noticeToast("one"); sandbox.api.noticeToast("two");
+  // A window in the tray: the page counts as visible, the notice waits all the same.
+  doc.hidden = false;
+  sandbox.api.noticeToast("one");
+  check(shown.length === 0, "a notice runs out in a window that is still in the tray");
+  doc.hidden = true;
+  sandbox.api.markWindowUp();
+  sandbox.api.noticeToast("two");
   check(added === 1, `two hidden notices add one listener, got ${added}`);
   check(shown.length === 0, "nothing shows while hidden");
   doc.hidden = false;
@@ -392,6 +411,10 @@ later(async () => {
   check(shown.join() === "one,two", `the second follows, got ${shown}`);
   sandbox.api.noticeToast("three");
   check(shown.join() === "one,two,three", "a notice while visible shows at once");
+  sandbox.api.noticeToast("four");
+  check(shown.join() === "one,two,three", "a second notice replaces the first one before its time");
+  while (timers.length) timers.shift()();
+  check(shown.join() === "one,two,three,four", `the fourth follows, got ${shown}`);
 });
 
 // A section that awaits an answer nobody gives never reaches the verdict: the run then fails instead of passing silently.

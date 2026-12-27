@@ -48,6 +48,34 @@ async function main() {
   await first;
   if (!els["bg-ops-btn"].classList.contains("hidden")) problems.push("a stale running answer showed the badge again after the job finished");
   if (els["bg-ops-badge"].textContent !== "0") problems.push(`badge count ${els["bg-ops-badge"].textContent}, expected 0`);
+  // The popover opens with an answer that was overtaken by the end of the job.
+  {
+    const late = [], drawn = [];
+    let click = null, hidden = true;
+    const button = fakeEl();
+    button.addEventListener = (_, fn) => { click = fn; };
+    button.getBoundingClientRect = () => ({});
+    const wire = src.slice(end, src.indexOf("  // push_bg_op (Rust) broadcasts", end)).replace(/^export /, "") + "\n}";
+    const sb = {
+      $: (id) => (id === "bg-ops-btn" ? button : fakeEl()),
+      invoke: () => new Promise((r) => late.push(r)),
+      t: (k) => k, toast() {}, failToast() {}, errToast() {}, bgKindNoun: () => "x", closeBgOpsPop() {}, placePopover() {},
+      document: { body: { appendChild() {} }, addEventListener() {} },
+      bgOpsPop: { classList: { contains: () => hidden, remove: () => { hidden = false; } } },
+      renderBgOpsPop: (ops) => drawn.push(ops[0].state),
+    };
+    vm.createContext(sb);
+    vm.runInContext(code + wire + "\nthis.refreshBgOps = refreshBgOps; wireBgOps();", sb);
+    const opening = click();
+    const ended = sb.refreshBgOps();
+    late[1](done);
+    await ended;
+    late[0](running);
+    await opening;
+    if (late[2]) late[2](done);
+    await new Promise((r) => setTimeout(r, 0));
+    if (drawn.at(-1) !== "done") problems.push(`the opened list ends on "${drawn.at(-1)}" for a finished job`);
+  }
   // A failed job says so, unless the window that shows its failure is in front.
   const told = [];
   sandbox.toast = sandbox.failToast = (m) => told.push(m);

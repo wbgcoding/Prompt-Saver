@@ -333,6 +333,22 @@ fn moving_the_data_folder_is_refused_while_a_video_is_processed() {
     assert!(claimed.find("start()").unwrap() < claimed.find("DATA_MOVE_BUSY.load(").expect("looks for the move"));
 }
 
+// A prompt being saved has its attachment in the folder being left but is not in the store yet:
+// the rebase would miss it. The move asks before it starts and again under the store lock, before
+// the write gate closes.
+#[test]
+fn moving_the_data_folder_is_refused_while_a_prompt_is_saved() {
+    let src = source!("../snip_data_move.rs");
+    let body = &src[src.find("pub(crate) async fn set_data_dir").unwrap()..];
+    let check = body.find("attachment_save_in_flight()").expect("check at the start");
+    assert!(check < body.find("consume_granted_dir").unwrap(), "the pick survives a refusal");
+    let flush = &body[body.find("let mut flush").unwrap()..];
+    let locked = flush.find("let store = lock(&state);").expect("store lock");
+    let again = flush.find("attachment_save_in_flight()").expect("check under the store lock");
+    let gate = flush.find("DATA_MOVE_IN_PROGRESS.store(true").expect("write gate");
+    assert!(locked < again && again < gate);
+}
+
 // The move and a starting capture each announce themselves first and look for the other second,
 // so no interleaving lets both through.
 #[test]

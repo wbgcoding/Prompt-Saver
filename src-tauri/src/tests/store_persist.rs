@@ -419,9 +419,15 @@ fn a_leftover_that_cannot_be_removed_stays_pending_until_a_later_save() {
     drop_saved_leftovers(&dir, &["prompts"]);
     assert!(dir.join("prompts.json").is_file(), "still held, still pending");
 
+    // The app may end while the file is still held: the next load must not read it over the save.
+    assert!(leftover_superseded(&dir.join("prompts.json")));
+    let (_, _, _, startup) = plan_for(&dir, numbered_prompts(2));
+    assert!(startup.prompts_fallback.is_none());
+
     drop(holder);
     drop_saved_leftovers(&dir, &["prompts", "trash"]);
     assert!(!dir.join("prompts.json").exists(), "the next save removed it");
+    assert!(!leftover_superseded(&dir.join("prompts.json")), "the marker goes with the file");
     let (_, _, _, startup) = plan_for(&dir, numbered_prompts(2));
     assert!(startup.prompts_fallback.is_none());
     drop(conn);
