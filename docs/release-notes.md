@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixed
+
+- **Repeating video overlay**: its sound is now heard in every pass of an exported video, not only in the first.
+
 ### Changed
 
 - **MIT License**: Prompt Saver is now open source. You may use, change, share and sell it, as long as the license text stays with it.

@@ -130,6 +130,9 @@ pub(crate) struct VideoOverlay {
     looping: bool,
     #[serde(skip)]
     file_start_s: f64,
+    // Where the picture ends on the file's clock: one pass of a repeating overlay.
+    #[serde(skip)]
+    picture_s: f64,
 }
 
 #[derive(Debug)]
@@ -290,6 +293,14 @@ impl EditOp {
             Self::Clip(Clip { path, file_start_s, .. }) | Self::Video(VideoOverlay { path, file_start_s, .. }) => {
                 Some((path.as_str(), file_start_s))
             }
+            _ => None,
+        }
+    }
+
+    // A repeating overlay and the place for the length of its picture, which only the file can tell.
+    pub(crate) fn pass_length_mut(&mut self) -> Option<(&str, &mut f64)> {
+        match self {
+            Self::Video(VideoOverlay { path, picture_s, looping: true, missing: false, .. }) => Some((path.as_str(), picture_s)),
             _ => None,
         }
     }
@@ -596,6 +607,15 @@ fn loop_arg(op: &VideoOverlay, start: f64, end: f64) -> String {
     };
     let reads = ((end - start) / duration).ceil();
     if reads > 1.0 { format!(":loop={reads}") } else { String::new() }
+}
+
+// The length of one pass of a repeating overlay in seconds and how many passes its window needs.
+// None where it shows the file once at most.
+fn repeat(op: &VideoOverlay, start: f64, end: f64) -> Option<(f64, f64)> {
+    let file_ms = op.video_duration_ms.filter(|duration| op.looping && *duration != 0.0)?;
+    let pass = if op.picture_s > 0.0 { op.picture_s } else { file_ms / 1000.0 };
+    let passes = ((end - start) / 1000.0 / pass).ceil();
+    (passes > 1.0).then_some((pass, passes))
 }
 
 fn turned_movie(graph: &mut Graph, input: String, quarters: Option<f64>) -> String {
@@ -990,13 +1010,18 @@ fn audio_graph(
         }
         let input = graph.label();
         let path = path_arg(&video.path);
-        let loops = loop_arg(video, start, end);
+        // Each pass is filled with silence up to the picture's length or cut there, so a late or
+        // short or long sound track stays in step with the picture in every pass.
+        let passes = repeat(video, start, end).map_or_else(String::new, |(pass, passes)| {
+            let size = round(pass * 48000.0);
+            format!("apad,atrim=end_sample={size},asetpts=N/SR/TB,aloop=loop={}:size={size},asetpts=N/SR/TB,", passes - 1.0)
+        });
         let delay = round(start).max(0.0);
         let duration = secs(end - start);
         let gain = fixed(video.volume.unwrap_or_default().clamp(0.0, 200.0) / 100.0, 2);
-        graph.push(format!("amovie='{path}'{loops}[{input}]"));
+        graph.push(format!("amovie='{path}'[{input}]"));
         let from_zero = from_file_start(video.file_start_s, "asetpts");
-        let mut cur = graph.chain(&input, &format!("aresample=48000,aformat=channel_layouts=stereo,{from_zero}{FROM_ZERO},atrim=0:{duration},asetpts=PTS-STARTPTS,adelay={delay}|{delay},volume={gain}"));
+        let mut cur = graph.chain(&input, &format!("aresample=48000,aformat=channel_layouts=stereo,{from_zero}{FROM_ZERO},{passes}atrim=0:{duration},asetpts=PTS-STARTPTS,adelay={delay}|{delay},volume={gain}"));
         // The stream starts at output time 0 (adelay), so the fade lines up with the picture's.
         for filter in fade_filters(fade, timeline, "afade") {
             cur = graph.chain(&cur, &filter);

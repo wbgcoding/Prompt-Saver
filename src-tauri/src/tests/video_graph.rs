@@ -366,6 +366,99 @@ fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// A dark 4 s recording with silent sound, the background the overlay tests lay a clip on.
+fn overlay_background(ffmpeg: &std::path::Path, dir: &std::path::Path) -> std::path::PathBuf {
+    std::fs::create_dir_all(dir).unwrap();
+    let out = dir.join("black.mp4");
+    run_ffmpeg(ffmpeg, &[
+        "-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=4", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=4",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "4",
+    ], &out);
+    out
+}
+
+// Lays a file over the background for the whole 4 s and returns the exported video.
+fn export_over(
+    ffmpeg: &std::path::Path, dir: &std::path::Path, name: &str, overlay: &std::path::Path, file_ms: u64, looping: bool,
+) -> std::path::PathBuf {
+    let src = dir.join("black.mp4");
+    let dest = dir.join(name);
+    let mut req = ExportRequest {
+        src_path: src.to_string_lossy().to_string(),
+        dest_path: dest.to_string_lossy().to_string(),
+        ops: serde_json::from_value(json!([{
+            "type": "video", "startMs": 0, "endMs": 4000, "rect": {"x": 0, "y": 0, "w": 64, "h": 64}, "opacity": 100,
+            "path": overlay, "videoDurationMs": file_ms, "hasAudio": true, "volume": 100, "loop": looping,
+        }])).unwrap(),
+        source: test_graph_source(4000, 64, 64, true),
+        lossless_copy: false,
+        copy_audio: CopyAudio::All,
+        lossless_quality: false,
+        format: "mp4".to_string(),
+        video_kbps: Some(1000),
+        trim_start_ms: None,
+        trim_end_ms: None,
+        total_ms: 60_000,
+        run: String::new(),
+        after: Default::default(),
+    };
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    req.measure_sections(ffmpeg);
+    run_editor_export(ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("the export succeeds");
+    dest
+}
+
+fn decode(ffmpeg: &std::path::Path, file: &std::path::Path, args: &[&str]) -> Vec<u8> {
+    let out = file.with_extension("raw");
+    let mut all = vec!["-i", file.to_str().unwrap()];
+    all.extend_from_slice(args);
+    run_ffmpeg(ffmpeg, &all, &out);
+    std::fs::read(out).unwrap()
+}
+
+// The loudness of each tenth of a second.
+fn sound_levels(ffmpeg: &std::path::Path, file: &std::path::Path) -> Vec<f64> {
+    let pcm = decode(ffmpeg, file, &["-vn", "-ac", "1", "-ar", "48000", "-f", "f32le"]);
+    let samples: Vec<f64> = pcm.chunks_exact(4).map(|b| f64::from(f32::from_le_bytes([b[0], b[1], b[2], b[3]]))).collect();
+    samples.chunks_exact(4800).map(|part| (part.iter().map(|s| s * s).sum::<f64>() / 4800.0).sqrt()).collect()
+}
+
+#[test]
+fn a_repeating_overlay_is_heard_in_every_pass() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-repeatsound-{}", std::process::id()));
+    overlay_background(&ffmpeg, &dir);
+    // 1 s of picture in every case; the tone starts late, outlasts the picture or ends early.
+    for (name, late, tone_s, heard) in [("late", "0.5", "0.4", (5, 9)), ("long", "0", "1.6", (0, 10)), ("short", "0", "0.4", (0, 4))] {
+        let clip = dir.join(format!("{name}.mp4"));
+        let tone = format!("sine=frequency=440:sample_rate=48000:duration={tone_s}");
+        run_ffmpeg(&ffmpeg, &[
+            "-f", "lavfi", "-i", "color=c=white:s=64x64:r=15:d=1", "-itsoffset", late, "-f", "lavfi", "-i", &tone,
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+        ], &clip);
+        let file_ms = if name == "long" { 1600 } else { 1000 };
+        let levels = sound_levels(&ffmpeg, &export_over(&ffmpeg, &dir, &format!("{name}-out.mp4"), &clip, file_ms, true));
+        for pass in 0..4 {
+            // The tenth at each edge of the tone holds the codec's ramp.
+            for tenth in 0..10 {
+                let level = levels[pass * 10 + tenth];
+                if tenth > heard.0 && tenth + 1 < heard.1 {
+                    assert!(level > 0.05, "{name}: silent in pass {pass} at tenth {tenth}: {levels:?}");
+                } else if tenth + 1 < heard.0 || tenth > heard.1 {
+                    assert!(level < 0.01, "{name}: sound in pass {pass} at tenth {tenth}: {levels:?}");
+                }
+            }
+        }
+        if name == "late" {
+            let once = sound_levels(&ffmpeg, &export_over(&ffmpeg, &dir, "once-out.mp4", &clip, file_ms, false));
+            assert!(once[6] > 0.05 && once[7] > 0.05, "{once:?}");
+            assert!(once[..4].iter().chain(&once[11..]).all(|level| *level < 0.01), "{once:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // Without it drawtext puts the top of the tallest letter of each text at y, so captions of
 // different letters stand on different lines.
 #[test]

@@ -192,6 +192,36 @@ pub(crate) fn probe_recording_blocking(ffmpeg: &Path, src: &Path) -> Result<Reco
     Ok(probe)
 }
 
+// Where the picture of a file ends on the file's own clock, in seconds. The packets are only
+// read, not decoded.
+pub(crate) fn probe_picture_secs(ffmpeg: &Path, src: &Path) -> Option<f64> {
+    use std::os::windows::process::CommandExt;
+    let mut cmd = std::process::Command::new(ffmpeg);
+    cmd.args(["-hide_banner", "-nostdin", "-loglevel", "error", "-protocol_whitelist", "file", "-i"]).arg(src);
+    cmd.args(["-map", "0:v:0", "-c", "copy", "-f", "framecrc", "-"]);
+    cmd.env_remove("FFREPORT");
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd.stdin(std::process::Stdio::null());
+    let output = output_in_job(&mut cmd, Duration::from_secs(30)).ok().filter(|output| output.status.success())?;
+    parse_picture_end(&String::from_utf8_lossy(&output.stdout))
+}
+
+// framecrc lists one packet per line (stream, dts, pts, duration, ...) under a "#tb 0: 1/90000"
+// head. Packets come in decoding order, and some containers give them no duration.
+fn parse_picture_end(listing: &str) -> Option<f64> {
+    let (num, den) = listing.lines().find_map(|line| line.strip_prefix("#tb 0: "))?.trim().split_once('/')?;
+    let tick = num.parse::<f64>().ok()? / den.parse::<f64>().ok()?;
+    let mut packets: Vec<(i64, i64)> = listing.lines().filter(|line| !line.starts_with('#')).filter_map(|line| {
+        let mut fields = line.split(',').skip(2).map(str::trim);
+        Some((fields.next()?.parse().ok()?, fields.next()?.parse().ok()?))
+    }).collect();
+    packets.sort_unstable();
+    let &(last, duration) = packets.last()?;
+    let step = if duration > 0 { duration } else { packets.iter().rev().nth(1).map_or(0, |&(before, _)| last - before) };
+    let end = (last + step) as f64 * tick;
+    (end > 0.0).then_some(end)
+}
+
 // The one place a key-sidecar JSON file becomes a KeySidecar, shared by the read command and
 // the copy-safety check that runs before a sidecar follows its recording into an editor
 // working copy, so both accept the same shape.
