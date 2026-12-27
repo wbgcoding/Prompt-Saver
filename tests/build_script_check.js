@@ -132,7 +132,9 @@ function devInstanceCase(dir) {
 
 const made = [];
 function folder(name) {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "ps-bat-"));
+  // Long names throughout: a temp folder handed down in its short 8.3 form (as on CI runners)
+  // would not match the path Windows reports for a running process.
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "ps-bat-")));
   made.push(base);
   const dir = path.join(base, name);
   fs.mkdirSync(dir);
