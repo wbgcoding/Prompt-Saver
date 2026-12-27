@@ -86,7 +86,7 @@ later(async () => {
       loadPalette: () => { if (reset) sb.COLORS = ["", "#222222"]; }, reloadEverything: async () => { sb.loadPalette(); },
       invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd.startsWith("reset_")) reset = true; return { ui_values: {}, ui_texts: {}, prompts: [] }; },
       assignPrompts() {}, assignSettings() {}, errToast() {}, refreshColorUI() {}, applyFlags() {}, renderExpert() {}, syncSettingsControls() {},
-      renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k, $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {},
+      renderViews() {}, renderGrid: async () => {}, writeState: (write) => write(), toast() {}, t: (k) => k, $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {},
       maybeBackupBeforeWipe: async () => true, resetSettingsTimer: null,
     });
     await sb.go();

@@ -684,7 +684,7 @@ section(() => {
 // with the old target under the open picker.
 section(() => {
   const src = read("capture.js");
-  const code = "let recCountdownTimer = setTimeout(() => {}, 0);\n" + extractBlock(src, "function cancelRecCountdown(") + "\n"
+  const code = "let recCountdownTimer = setTimeout(() => {}, 0), recStopping = false;\n" + extractBlock(src, "function cancelRecCountdown(") + "\n"
     + extractBlock(src, "const startOrStopRecording = async () => {")
     + ";globalThis.api = { startOrStopRecording, timer: () => recCountdownTimer };";
   const log = [];

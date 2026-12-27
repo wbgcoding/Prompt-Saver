@@ -38,7 +38,7 @@ async function checkPreviewOrder() {
       modal, modalState: state, modalSession: 1, PDF_EXT: /\.pdf$/, mediaKind: () => "", withDialog: (fn) => fn(), syncModalImageUi() {}, trackFilePreview() {}, reportEditorFile() {},
       invoke: async () => next, loadFilePreview: (p) => new Promise((r) => waiting.push(() => r("preview of " + p))),
     };
-    run("let previewReq = 0, pdfPageReq = 0;\n" + extractBlock(src, 'modal.replaceFile.addEventListener("click", async () => {') + ");\n"
+    run("let previewReq = 0, replacing = null;\n" + extractBlock(src, 'modal.replaceFile.addEventListener("click", async () => {') + ");\n"
       + extractBlock(src, 'modal.pdfPage.addEventListener("change", async () => {') + ");", sb);
     return { modal, state, waiting, pick: async (p) => { next = p; modal.replaceFile.on(); await tick(); } };
   };

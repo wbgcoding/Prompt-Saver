@@ -99,6 +99,7 @@ const finished = require("../finish_guard.js")();
   const chain = run(
     "let chainMode = true, chainLock = false;\n" + decls
       + between(chainSrc, "export function chainText()", "// Reflect one tile's chain state")
+      + between(chainSrc, "const lockedSteps", "// The chain overview strip")
       + between(chainSrc, "export const chainPicking", "// The tile's own chain-start button")
       + between(chainSrc, "export function pruneChain", "// The overview is rebuilt")
       + "\n;globalThis.pick = toggleChainPick; globalThis.push = pushChainClipboard; globalThis.prune = pruneChain;"

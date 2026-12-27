@@ -4,7 +4,7 @@
 // Run:  node tests/ui/update_cancel_check.js      Exit: 0 = clean, 1 = problems.
 const { read, problems, check, pending, later, run } = require("./main_window_fixes_lib.js");
 
-const source = read("about.js").replace(/^import .*$/gm, "").replace("export function bindAbout", "function bindAbout");
+const source = read("about.js").replace(/^import .*$/gm, "").replace(/^export /gm, "");
 
 function element() {
   const on = {}, classes = new Set();
