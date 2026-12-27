@@ -639,6 +639,7 @@ async fn housekeeping_in_process(app: &AppHandle, cmd: &Cmd) -> (i32, String, St
 // Runs a command on the live store and keeps its change only when `persist` accepts it. A
 // refused write puts prompts, trash and settings back as they were, so the caller's
 // "refused" answer is true of the running app too.
+#[cfg(test)]
 pub(crate) fn exec_persisted(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path, persist: impl FnOnce(&Store, &Outcome) -> bool) -> Outcome {
     exec_persisted_with(store, cmd, |st| exec(st, dir, cmd, cwd), persist)
 }

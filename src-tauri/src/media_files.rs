@@ -1644,6 +1644,7 @@ pub(crate) struct DiscardedRecording {
     pub(crate) size: u64,
 }
 
+#[cfg(test)]
 pub(crate) fn restore_discarded_recording_impl(dir: &str, name: &str, configured: &Path) -> bool {
     restore_discarded_recording_as(dir, name, name, configured)
 }

@@ -466,7 +466,7 @@ fn rearm_hotkeys_once(app: &AppHandle) -> bool {
     // A binding stored by an older version can be one the blocklist now refuses.
     // It is never registered again, so the stored string is cleared here: otherwise
     // the editor keeps showing a hotkey that does nothing.
-    let (plan, mut refused, mut app_ok, mut voice_ok, mut rec_stop_ok, mut rec_pause_ok, seen_prompt_keys) = match app.try_state::<Db>() {
+    let (plan, refused, mut app_ok, mut voice_ok, mut rec_stop_ok, mut rec_pause_ok, seen_prompt_keys) = match app.try_state::<Db>() {
         Some(state) => {
             let store = lock(&state);
             let per_prompt = prompt_hotkeys_on(&store.settings.ui_flags);

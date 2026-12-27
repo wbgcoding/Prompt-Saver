@@ -1080,7 +1080,7 @@ fn multi_a_restore_made_in_another_folder_removes_the_marker_on_return() {
 
 #[test]
 fn multi_the_same_folder_at_a_new_path_keeps_its_marks() {
-    let mut rig = Rig::new();
+    let rig = Rig::new();
     let moved = sync_tmp_dir("moved");
     let id = rig.a.add("Doomed", "gone for good");
     rig.settle();
