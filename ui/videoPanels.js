@@ -309,7 +309,7 @@ for (const id of ["ve-fade-in", "ve-fade-out"]) {
 
 // The Edit tab's width/height/percent fields and the Export tab's read-only summary are two
 // faces of the one "scale" op; this is the only place that writes it, with no size guard.
-export function setScaleOp(w, h) {
+export function setScaleOp(w, h, preset) {
   if (w == null || h == null) { removeOps((o) => o.tool === "scale"); return; }
   // Past the limit both sides shrink together: capping one alone would distort the picture.
   const fit = Math.min(1, 7680 / Math.max(w, 1), 7680 / Math.max(h, 1));
@@ -319,7 +319,8 @@ export function setScaleOp(w, h) {
   // so the entry goes away.
   const eff = effectiveSize();
   if (eff.w && eff.h && cw === even(eff.w) && ch === even(eff.h)) { removeOps((o) => o.tool === "scale"); return; }
-  pushReplacing((o) => o.tool === "scale", { tool: "scale", w: cw, h: ch });
+  // The pressed preset is kept with the size: 50 % of 1440p is also 720p.
+  pushReplacing((o) => o.tool === "scale", { tool: "scale", w: cw, h: ch, preset });
 }
 
 $("ve-scale-w").addEventListener("change", () => {
@@ -532,9 +533,15 @@ function stopExport() {
 }
 $("ve-export-cancel").addEventListener("click", stopExport);
 $("ve-export-saveas").addEventListener("click", async () => {
-  if (!VE.lastExport) return;
-  const moved = await invoke("save_recording_as", { srcPath: VE.lastExport }).catch((err) => { toast(/source-not-(allowed|picked)/.test(String(err)) ? t("veMoveNotAllowed") : errMessageLogged(err, t, "video")); return null; });
-  if (moved) {
+  const button = $("ve-export-saveas");
+  const src = VE.lastExport;
+  if (!src || button.disabled) return;
+  const gen = VE.loadGen;
+  button.disabled = true;
+  const moved = await invoke("save_recording_as", { srcPath: src }).catch((err) => { toast(/source-not-(allowed|picked)/.test(String(err)) ? t("veMoveNotAllowed") : errMessageLogged(err, t, "video")); return null; });
+  button.disabled = false;
+  // Another recording or a newer export meanwhile: the status line and "Open file" are theirs now.
+  if (moved && VE.loadGen === gen && VE.lastExport === src) {
     VE.lastExport = moved;
     $("ve-export-status").textContent = t("veExportDone").replace("{path}", () => moved);
   }

@@ -57,16 +57,12 @@ export function renderEditFields() {
   const fade = opOf("fade");
   $("ve-fade-on").checked = !!fade;
   $("ve-fade-fields").classList.toggle("ve-off", !fade);
-  for (const input of $("ve-fade-fields").querySelectorAll("input")) input.disabled = !fade;
+  for (const input of $("ve-fade-fields").querySelectorAll("input, button")) input.disabled = !fade;
   if (fade) {
-    if (!isUncommitted($("ve-fade-in"))) {
-      $("ve-fade-in").value = fade.inMs;
-      $("ve-fade-in").numFieldRefresh?.();
-    }
-    if (!isUncommitted($("ve-fade-out"))) {
-      $("ve-fade-out").value = fade.outMs;
-      $("ve-fade-out").numFieldRefresh?.();
-    }
+    if (!isUncommitted($("ve-fade-in"))) $("ve-fade-in").value = fade.inMs;
+    if (!isUncommitted($("ve-fade-out"))) $("ve-fade-out").value = fade.outMs;
+    $("ve-fade-in").numFieldRefresh?.();
+    $("ve-fade-out").numFieldRefresh?.();
   }
 }
 
@@ -150,6 +146,10 @@ export function scaleForPercent(pct) {
 export function currentScalePresetKey() {
   const scale = opOf("scale");
   if (!scale) return "";
+  const pressed = Number(scale.preset);
+  const meant = SCALE_HEIGHT_PRESETS.includes(pressed) ? scaleForHeightPreset(pressed)
+    : SCALE_PERCENT_PRESETS.includes(pressed) ? scaleForPercent(pressed) : null;
+  if (meant && meant.w === scale.w && meant.h === scale.h) return scale.preset;
   for (const h of SCALE_HEIGHT_PRESETS) {
     const target = scaleForHeightPreset(h);
     if (target && target.w === scale.w && target.h === scale.h) return String(h);
@@ -181,12 +181,12 @@ export function applyScalePresetKey(key) {
   const keyNum = Number(key);
   if (SCALE_HEIGHT_PRESETS.includes(keyNum)) {
     const target = scaleForHeightPreset(keyNum);
-    if (target) setScaleOp(target.w, target.h);
+    if (target) setScaleOp(target.w, target.h, key);
     else setScaleOp(null, null);
     return;
   }
   const pct = SCALE_PERCENT_PRESETS.includes(keyNum) ? scaleForPercent(keyNum) : null;
-  if (pct) setScaleOp(pct.w, pct.h);
+  if (pct) setScaleOp(pct.w, pct.h, key);
 }
 
 export function updateScaleCurrent() {

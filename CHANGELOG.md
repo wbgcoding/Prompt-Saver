@@ -168,6 +168,10 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Language**: after two quick language switches the recording bar, the screenshot overlay and the camera window no longer stay in the earlier language.
 - **Full-size picture view**: zooming back to 100 % while still dragging no longer leaves the picture off centre or closes the view.
 - **Screen readers**: the list of recent searches is announced in the current language after a language switch.
+- **Overlays in the video editor**: the add buttons wait until the recording has loaded, and a replaced file shows its new name at once.
+- **Save as after an export**: the button waits for its dialog, and a late answer no longer points "Open file" at the previous recording.
+- **Video size presets**: the pressed button stays lit and remembered, so 50 % of a 1440p recording no longer turns into 720p.
+- **Video export**: the destination field shows the folder you picked, Stop also skips the disk warning, and switching the fade off locks its step buttons too.
 
 ### Changed
 
