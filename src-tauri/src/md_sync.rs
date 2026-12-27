@@ -20,6 +20,10 @@ pub(crate) use state::*;
 mod tombs;
 pub(crate) use tombs::*;
 
+#[path = "md_sync_folder.rs"]
+mod folder;
+pub(crate) use folder::*;
+
 #[path = "md_sync_write.rs"]
 mod write;
 pub(crate) use write::*;
@@ -179,7 +183,9 @@ pub(crate) fn sync_dir_scan(dir: &Path) -> SyncDirScan {
             scan.foreign.push(format!("{name}\\"));
             continue;
         }
-        let ours = if name == "AGENTS.md" {
+        let ours = if name == SYNC_FOLDER_ID_FILE {
+            sync_folder_id_read(&path).is_some()
+        } else if name == "AGENTS.md" {
             // Only the note this feature writes itself, recognised by its first line
             // rather than by the whole text, so a note written by an older version is
             // still ours. Once the user has rewritten it, it is their text and stays.
@@ -357,9 +363,13 @@ pub(crate) fn set_sync_dir_core(
         let owed = store.settings.sync_restore_owed;
         // Nothing is agreed with the files of another folder either.
         let mut agreed = Default::default();
+        let mut marks = None;
         if dir_of(&store.settings).to_string_lossy().to_lowercase() != old.to_string_lossy().to_lowercase() {
             store.settings.sync_restore_owed = false;
             agreed = std::mem::take(&mut store.settings.sync_agreed);
+            let s = &mut store.settings;
+            marks = Some((s.sync_folder.clone(), s.sync_trash_marks.clone(), s.sync_unmarks.clone(), s.sync_tomb_seen.clone()));
+            sync_leave_folder(s);
         }
         if !save(&store.settings) {
             match previous {
@@ -368,6 +378,10 @@ pub(crate) fn set_sync_dir_core(
             };
             store.settings.sync_restore_owed = owed;
             store.settings.sync_agreed.extend(agreed);
+            if let Some((folder, trash_marks, unmarks, tomb_seen)) = marks {
+                let s = &mut store.settings;
+                (s.sync_folder, s.sync_trash_marks, s.sync_unmarks, s.sync_tomb_seen) = (folder, trash_marks, unmarks, tomb_seen);
+            }
             return Err("save-failed".to_string());
         }
         if !store.settings.sync_restore_owed {

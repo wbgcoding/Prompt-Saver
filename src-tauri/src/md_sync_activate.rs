@@ -217,6 +217,7 @@ fn sync_seed_tomb_seen(dir: &Path, settings: &Settings) {
 // away is learned by the poll that finds it again. True when a write is due.
 fn sync_learn_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
     sync_state().learn_due.store(!dir.is_dir(), Ordering::SeqCst);
+    sync_note_folder(db, dir, host);
     sync_owe_off_deletes(db, dir, host);
     sync_remove_secret_files(db, dir, host);
     let (prompts, trash, settings) = {

@@ -829,6 +829,7 @@ pub(crate) fn settings_after_reset(old: &Settings) -> Settings {
     fresh.sync_off_deletes.clone_from(&old.sync_off_deletes);
     fresh.sync_unmarks.clone_from(&old.sync_unmarks);
     fresh.sync_secret_files.clone_from(&old.sync_secret_files);
+    fresh.sync_folder.clone_from(&old.sync_folder);
     fresh.sync_tomb_seen.clone_from(&old.sync_tomb_seen);
     fresh.sync_restore_owed = old.sync_restore_owed;
     fresh

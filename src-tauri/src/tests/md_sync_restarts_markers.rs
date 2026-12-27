@@ -1007,3 +1007,92 @@ fn multi_the_plain_file_of_a_deleted_confidential_prompt_goes_at_the_next_start(
         assert!(rig.a.lock().settings.sync_secret_files.is_empty());
     }
 }
+
+// Deletes a prompt under the rig's folder while a second folder holds an older copy of its file.
+fn deleted_with_an_old_copy_elsewhere(rig: &mut Rig, other: &Path) -> String {
+    let id = rig.a.add("Doomed", "gone for good");
+    rig.settle();
+    let copy = other.join(format!("{id}.md"));
+    fs::copy(leftover_of(rig, &id), &copy).unwrap();
+    age_file(&copy, 3600);
+    rig.a.delete(&id);
+    rig.settle();
+    id
+}
+
+fn one_machine_rounds(rig: &Rig, dir: &Path) {
+    for _ in 0..4 {
+        rig.tick(3);
+        rig.a.step(dir);
+    }
+}
+
+#[test]
+fn multi_another_folder_with_an_old_copy_does_not_bring_a_deleted_prompt_back() {
+    let mut rig = Rig::new();
+    let other = sync_tmp_dir("other-folder");
+    let id = deleted_with_an_old_copy_elsewhere(&mut rig, &other);
+    rig.a.activate(&other);
+    one_machine_rounds(&rig, &other);
+    assert!(rig.a.in_trash(&id), "the old copy in another folder restored the prompt");
+    assert!(!other.join(format!("{id}.md")).exists(), "the old copy stayed in the folder");
+    assert!(other.join(format!("{id}.deleted")).exists(), "the other folder got no delete marker");
+    assert!(rig.conflict_copies().is_empty());
+    rig.a.activate(&rig.dir);
+    one_machine_rounds(&rig, &rig.dir);
+    assert!(rig.a.in_trash(&id), "going back to the first folder restored the prompt");
+    let _ = fs::remove_dir_all(&other);
+}
+
+#[test]
+fn multi_a_file_edited_after_the_delete_in_another_folder_restores_the_prompt() {
+    let mut rig = Rig::new();
+    let other = sync_tmp_dir("newer-folder");
+    let id = deleted_with_an_old_copy_elsewhere(&mut rig, &other);
+    let copy = other.join(format!("{id}.md"));
+    let text = fs::read_to_string(&copy).unwrap().replace("gone for good", "edited since");
+    fs::write(&copy, text).unwrap();
+    let later = SystemTime::now() + Duration::from_secs(3600);
+    fs::OpenOptions::new().write(true).open(&copy).unwrap().set_modified(later).unwrap();
+    rig.a.activate(&other);
+    one_machine_rounds(&rig, &other);
+    assert_eq!(rig.a.get(&id).map(|p| p.text), Some("edited since".to_string()));
+    let _ = fs::remove_dir_all(&other);
+}
+
+#[test]
+fn multi_a_restore_made_in_another_folder_removes_the_marker_on_return() {
+    let mut rig = Rig::new();
+    let other = sync_tmp_dir("elsewhere");
+    let id = deleted_with_an_old_copy_elsewhere(&mut rig, &other);
+    let marker = rig.dir.join(format!("{id}.deleted"));
+    assert!(marker.exists());
+    rig.a.activate(&other);
+    one_machine_rounds(&rig, &other);
+    crate::trash::restore_trashed_core(&mut rig.a.lock(), &id, |_| true).unwrap();
+    one_machine_rounds(&rig, &other);
+    rig.a.activate(&rig.dir);
+    one_machine_rounds(&rig, &rig.dir);
+    assert!(rig.a.get(&id).is_some(), "the marker of the first folder trashed the restored prompt again");
+    assert!(!marker.exists(), "the marker stayed in the first folder");
+    let _ = fs::remove_dir_all(&other);
+}
+
+#[test]
+fn multi_the_same_folder_at_a_new_path_keeps_its_marks() {
+    let mut rig = Rig::new();
+    let moved = sync_tmp_dir("moved");
+    let id = rig.a.add("Doomed", "gone for good");
+    rig.settle();
+    rig.a.delete(&id);
+    rig.settle();
+    for e in fs::read_dir(&rig.dir).unwrap().flatten() {
+        fs::copy(e.path(), moved.join(e.file_name())).unwrap();
+    }
+    let marks = rig.a.lock().settings.sync_trash_marks.clone();
+    rig.a.activate(&moved);
+    one_machine_rounds(&rig, &moved);
+    assert!(rig.a.in_trash(&id));
+    assert_eq!(rig.a.lock().settings.sync_trash_marks, marks);
+    let _ = fs::remove_dir_all(&moved);
+}
