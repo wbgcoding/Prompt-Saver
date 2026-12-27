@@ -36,6 +36,7 @@
 - **Dictation**: a sentence no longer ends in an error when only the check for a repeated phrase fails.
 - **Dictation in Turkish**: an invented closing line written in lower case is now filtered out like the capitalised one.
 - **Own speech model files**: a file that was replaced and added again now shows its real size, and the memory check uses it.
+- **Text recognition**: after installing the matching language pack in Windows, the automatic language uses it right away instead of only after a restart.
 
 ### Changed
 
