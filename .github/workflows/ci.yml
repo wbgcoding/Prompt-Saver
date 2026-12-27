@@ -62,9 +62,24 @@ jobs:
           cargo audit
         working-directory: src-tauri
 
+      # The tests that run a real ffmpeg use the pinned build the app downloads itself
+      # (same address and SHA-256 as src-tauri/src/ffmpeg.rs).
+      - name: ffmpeg test fixture
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip' -OutFile $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd') { throw "ffmpeg archive hash mismatch: $hash" }
+          $out = Join-Path $env:RUNNER_TEMP 'ffmpeg'
+          Expand-Archive $zip -DestinationPath $out
+          Copy-Item (Join-Path $out 'ffmpeg-9.1-essentials_build\bin\ffmpeg.exe') 'src-tauri\ffmpeg.exe'
+
+      # With the variable set, a missing fixture fails those tests instead of skipping them.
       - name: Rust unit tests
         run: cargo test --lib
         working-directory: src-tauri
+        env:
+          PS_REQUIRE_FFMPEG: "1"
 
       - name: Rust lints
         run: cargo clippy --all-targets -- -D warnings

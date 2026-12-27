@@ -1,38 +1,13 @@
 use super::*;
 use super::diff_writes_common::*;
 
-// A cargo test run must never touch the real error.log: dozens of call
-// sites fire during entirely unrelated tests, not just the ones that test
-// logging directly, so this has to hold for the redirect mechanism itself.
-#[test]
-fn append_crash_log_never_writes_the_real_appdata_file() {
-    let real_path = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join(DATA_FOLDER)
-        .join("error.log");
-    let before = fs::metadata(&real_path).ok().map(|m| (m.len(), m.modified().ok()));
-
-    assert_ne!(crash_log_path(), real_path, "a test build must redirect away from the real file");
-    const MARKER: &str = "PROBE-crash-log-redirect-never-writes-the-real-appdata-file";
-    append_crash_log(MARKER);
-
-    let after = fs::metadata(&real_path).ok().map(|m| (m.len(), m.modified().ok()));
-    assert_eq!(before, after, "the real error.log must be untouched by a test run");
-
-    let redirected = fs::read_to_string(crash_log_path()).unwrap_or_default();
-    assert!(redirected.contains(MARKER), "the message must land in the redirected file instead");
-}
-
 // Every writer the unit tests reach (the error log, the data folder fallbacks)
 // must resolve into a per-run location, never into the owner's real roaming
-// folder, and writing through them must leave the real error.log untouched.
+// folder, and nothing written through them may show up in the real error.log.
+// The installed app may log there meanwhile, so only this run's own lines count.
 #[test]
 fn test_runs_never_resolve_into_the_real_data_folder() {
     let real_dir = PathBuf::from(test_env::real_appdata().expect("APPDATA is set on Windows")).join(DATA_FOLDER);
-    let real_log = real_dir.join("error.log");
-    let stamp = |p: &Path| fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok()));
-    let before = stamp(&real_log);
     assert_ne!(std::env::var_os("APPDATA"), test_env::real_appdata(), "the test process must run with a sandboxed APPDATA");
 
     for (what, path) in [
@@ -45,14 +20,36 @@ fn test_runs_never_resolve_into_the_real_data_folder() {
 
     // The writers: a plain log line, the startup scrub, and the call sites that
     // fire inside unrelated tests (sealing without DPAPI, a failed conversion).
-    append_crash_log("PROBE-guard-plain-line");
+    let tag = format!("PROBE-guard-{}", std::process::id());
+    append_crash_log(&format!("{tag} plain line"));
     scrub_user_paths_from_crash_log();
-    append_crash_log("DPAPI encryption unavailable - probe line from the guard test");
-    append_crash_log("recording convert failed (webm): probe line from the guard test");
+    append_crash_log(&format!("DPAPI encryption unavailable - {tag}"));
+    append_crash_log(&format!("recording convert failed (webm): {tag}"));
 
-    assert_eq!(before, stamp(&real_log), "the real error.log must be untouched by the unit tests");
+    let real = fs::read(real_dir.join("error.log")).unwrap_or_default();
+    assert!(!String::from_utf8_lossy(&real).contains(&tag), "the real error.log must be untouched by the unit tests");
     let redirected = fs::read_to_string(crash_log_path()).unwrap_or_default();
-    assert!(redirected.contains("PROBE-guard-plain-line"), "the lines must land in the per-run file");
+    assert!(redirected.contains(&format!("{tag} plain line")), "the lines must land in the per-run file");
+}
+
+// A test binary that cannot build its sandbox ends at once: a temp folder below a plain file
+// stands in for a full or unwritable drive.
+#[test]
+fn a_run_without_a_sandbox_ends_before_the_first_test() {
+    use std::os::windows::process::CommandExt;
+    let blocker = std::env::temp_dir().join(format!("ps-nosandbox-{}", std::process::id()));
+    fs::write(&blocker, b"a file, so no folder fits below it").unwrap();
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .arg("--list")
+        .env_remove(test_env::SANDBOX_ENV)
+        .env("TEMP", blocker.join("temp"))
+        .env("TMP", blocker.join("temp"))
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .unwrap();
+    let _ = fs::remove_file(&blocker);
+    assert!(!out.status.success(), "a run without a sandbox must not go on");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("cannot be created"));
 }
 
 // Tests write fixed-name scratch files straight into the temp folder; two runs

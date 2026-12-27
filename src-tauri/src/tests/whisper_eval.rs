@@ -163,7 +163,8 @@ fn word_error_rate_counts_each_kind_of_mistake() {
 }
 
 // The models live where the app looks for them: <local app data>/<app folder>/whisper.
-fn stage_models(eval: &Path) -> PathBuf {
+// The guard puts LOCALAPPDATA back when the rig ends.
+fn stage_models(eval: &Path) -> (PathBuf, super::data_lock_common::EnvVarGuard) {
     let base = eval.join("la");
     let dir = base.join(crate::brand::DATA_FOLDER).join("whisper");
     fs::create_dir_all(&dir).expect("model folder");
@@ -173,8 +174,8 @@ fn stage_models(eval: &Path) -> PathBuf {
             fs::hard_link(entry.path(), &to).or_else(|_| fs::copy(entry.path(), &to).map(|_| ())).expect("stage model");
         }
     }
-    std::env::set_var("LOCALAPPDATA", &base);
-    dir
+    let env = super::data_lock_common::EnvVarGuard::set("LOCALAPPDATA", &base.to_string_lossy());
+    (dir, env)
 }
 
 #[cfg(feature = "whisper")]
@@ -184,7 +185,7 @@ fn whisper_eval_word_error_rate_per_model_and_language() {
     let Some(eval) = std::env::var_os("WHISPER_EVAL_DIR").map(PathBuf::from) else {
         panic!("set WHISPER_EVAL_DIR to a folder with models/ and clips/");
     };
-    stage_models(&eval);
+    let _staged = stage_models(&eval);
     let mut clips: Vec<(String, Vec<u8>, String)> = Vec::new();
     for entry in fs::read_dir(eval.join("clips")).expect("clips folder").flatten() {
         let path = entry.path();
@@ -264,7 +265,7 @@ fn whisper_live_replay() {
     let Some(eval) = std::env::var_os("WHISPER_EVAL_DIR").map(PathBuf::from) else {
         panic!("set WHISPER_EVAL_DIR to a folder with models/ and clips/");
     };
-    let with_vad = stage_models(&eval);
+    let (with_vad, _env) = stage_models(&eval);
     let without_vad = stage_without_vad(&eval, &with_vad);
     let model_id = std::env::var("WHISPER_EVAL_MODEL").unwrap_or_else(|_| "small".into());
     let model = crate::whisper::whisper_model(&model_id).expect("catalog model");
@@ -528,7 +529,7 @@ fn whisper_eval_rig() {
     let Some(eval) = std::env::var_os("WHISPER_EVAL_DIR").map(PathBuf::from) else {
         panic!("set WHISPER_EVAL_DIR to a folder with models/ and clips/");
     };
-    let dir = stage_models(&eval);
+    let (dir, _env) = stage_models(&eval);
     let only = std::env::var("WHISPER_EVAL_ONLY").unwrap_or_default();
     let pause_ms: usize = std::env::var("WHISPER_EVAL_PAUSE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     let mut clips: Vec<PathBuf> = fs::read_dir(eval.join("clips"))
@@ -752,7 +753,7 @@ fn whisper_context_echo_probe() {
     use std::sync::atomic::AtomicBool;
     use std::sync::Arc;
     let eval = PathBuf::from(std::env::var_os("WHISPER_EVAL_DIR").expect("WHISPER_EVAL_DIR"));
-    let dir = stage_models(&eval);
+    let (dir, _env) = stage_models(&eval);
     let model_id = std::env::var("WHISPER_EVAL_MODEL").unwrap_or_else(|_| "turbo".into());
     let model = crate::whisper::whisper_model(&model_id).expect("catalog model");
     let load = |name: &str| {
@@ -804,7 +805,7 @@ fn whisper_context_echo_probe() {
 #[ignore = "needs model files and clips on disk (WHISPER_EVAL_DIR)"]
 fn whisper_noise_probe() {
     let eval = PathBuf::from(std::env::var_os("WHISPER_EVAL_DIR").expect("WHISPER_EVAL_DIR"));
-    let dir = stage_models(&eval);
+    let (dir, _env) = stage_models(&eval);
     let load = |path: &Path| {
         let (rate, mono) = crate::whisper_audio::parse_wav(&fs::read(path).expect("clip")).expect("wav");
         crate::whisper_audio::resample_to_16k(&mono, rate)

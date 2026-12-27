@@ -35,8 +35,13 @@ language, the voice filter, the audio window, the beam, the context, the pause a
 
 The Rust cases that write the real clipboard (a copy through `put_formatted`, `write_text` or the CLI
 `copy` command) are `#[ignore]`d with a reason, so a host `cargo test --lib` never replaces the user's clipboard.
-Run them on the VM with `cargo test --lib -- --ignored`. The check `every_real_clipboard_test_is_ignored`
-fails a test that takes `CLIPBOARD_TEST_LOCK` without the attribute.
+Run them on the VM with `cargo test --lib real_clipboard -- --ignored` (without the name part every ignored
+test runs, timing probes and model rigs included). The check `every_real_clipboard_test_is_ignored`
+fails a test that takes `CLIPBOARD_TEST_LOCK` without the attribute or the name part.
+
+The Rust cases that run a real ffmpeg need `src-tauri/ffmpeg.exe` (not in the repository; the build the
+app downloads). Without it they report `ok` without running and the run prints one `skipped:` line; with
+`PS_REQUIRE_FFMPEG` set, as in CI, they fail instead.
 
 `cargo test` and `cargo clippy` create `src-tauri/target/debug/` (~4 GB). Delete it as
 soon as the run has been evaluated; only `target/release/` ships.

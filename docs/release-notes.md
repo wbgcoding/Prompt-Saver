@@ -319,6 +319,8 @@
 - **Copy history**: the source filter is now as high as the search field and the time filter beside it.
 - **Export and import**: a prompt with Windows line breaks is no longer cut off or split when it is read back from a TXT, CSV or Markdown file, and a prompt without a name is kept in a CSV import, also when it holds only a file or a picture. Text and CSV files with old Mac line breaks are read completely.
 - **Statistics export**: the copies per day are the same numbers the statistics window shows.
+- **Voice input**: the Japanese words コンマ and カンマ type a comma, and the tip for spoken punctuation now names the right Chinese word and says how commands work with Whisper.
+- **Translations**: a few messages in several languages now end with their full stop.
 
 ## Prompt Saver 4.0.0
 
