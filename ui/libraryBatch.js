@@ -1,5 +1,5 @@
 // Batch operations in the library and the grid: selection, tags, trash, export.
-import { $, LANG, adoptRestored, assignPrompts, assignSettings, errToast, gridEl, gridSelected, invoke, libraryEl, openColorPop, prompts, settings, t, toast, undoToast } from "./core.js";
+import { $, COLORS, LANG, adoptRestored, assignPrompts, assignSettings, errToast, gridEl, gridSelected, invoke, libraryEl, openColorPop, prompts, settings, t, toast, undoToast } from "./core.js";
 import { allTags, tagKey, tagsOn } from "./tags.js";
 import { buildSwatches } from "./editor.js";
 import { confirmDialog } from "./dialog.js";
@@ -74,7 +74,10 @@ export function dropFromLibSelection(ids) {
 export let batchColorDebounce = 0;
 export function buildBatchColors(wrapId = "lib-batch-colors") {
   const wrap = $(wrapId);
-  if (!wrap || wrap.childElementCount) return; // built once; the palette never changes
+  const palette = COLORS.join(",");
+  if (!wrap || wrap.dataset.palette === palette) return; // rebuilt only when the palette changed
+  wrap.dataset.palette = palette;
+  wrap.innerHTML = "";
   const run = wrapId === "grid-batch-colors"
     ? (color) => doGridBatch("color", { color })
     : (color) => doBatch("color", { color });

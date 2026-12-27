@@ -795,6 +795,15 @@ SECTION = """\
         if (!pop388.classList.contains('hidden')) out.errors.push('388: an outside click did not close the palette');
         dot388.click();
         await sleep(100);
+        // Scrolling the dialog behind it would leave the palette hanging beside nothing.
+        document.querySelector('#modal .modal').dispatchEvent(new Event('scroll'));
+        await sleep(80);
+        if (!pop388.classList.contains('hidden')) out.errors.push('388: scrolling the dialog left the palette open');
+        dot388.click();
+        await sleep(80);
+        pop388.dispatchEvent(new Event('scroll'));
+        await sleep(80);
+        if (pop388.classList.contains('hidden')) out.errors.push('388: scrolling inside the palette closed it');
       }
       // 66: every colour swatch is icon-only (a coloured square, no text) and
       // needs a real name for screen readers, not just a visible colour.

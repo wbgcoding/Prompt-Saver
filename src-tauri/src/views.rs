@@ -624,8 +624,21 @@ pub(crate) fn reorder_views(app: AppHandle, state: State<Db>, order: Vec<String>
     webview_settings(&store.settings)
 }
 
-// Recolor saved data when the global palette changes: every prompt/view whose
-// color equals an old palette hex is moved to the new one (pairs = [[old,new],...]).
+// The settings half of a palette change. True when a colour moved.
+pub(crate) fn remap_settings_colors(settings: &mut Settings, map: &HashMap<String, String>) -> bool {
+    let mut changed = false;
+    let views = settings.views.iter_mut().map(|v| &mut v.color);
+    for color in views.chain(settings.tile_folders.iter_mut().map(|f| &mut f.color)) {
+        if let Some(nc) = map.get(color.as_str()) {
+            color.clone_from(nc);
+            changed = true;
+        }
+    }
+    changed
+}
+
+// Recolor saved data when the global palette changes: every prompt, view and grid folder
+// whose color equals an old palette hex is moved to the new one (pairs = [[old,new],...]).
 #[tauri::command(async)]
 pub(crate) fn remap_colors(app: AppHandle, state: State<Db>, pairs: Vec<(String, String)>) -> Result<(), String> {
     if pairs.is_empty() {
@@ -662,32 +675,26 @@ pub(crate) fn remap_colors(app: AppHandle, state: State<Db>, pairs: Vec<(String,
         restore_prompt_colors(&mut store);
         return Err("save-failed".into());
     }
-    let original_view_colors: Vec<(String, String)> = store
-        .settings
-        .views
-        .iter()
-        .filter(|v| map.contains_key(&v.color))
-        .map(|v| (v.id.clone(), v.color.clone()))
-        .collect();
-    let mut views_changed = false;
-    for v in &mut store.settings.views {
-        if let Some(nc) = map.get(&v.color) {
-            v.color = nc.clone();
-            views_changed = true;
-        }
-    }
-    if views_changed && !save_settings(&app, &store.settings) {
-        for (id, c) in original_view_colors {
-            if let Some(v) = store.settings.views.iter_mut().find(|v| v.id == id) {
-                v.color = c;
-            }
-        }
+    let original = (store.settings.views.clone(), store.settings.tile_folders.clone());
+    if remap_settings_colors(&mut store.settings, &map) && !save_settings(&app, &store.settings) {
+        (store.settings.views, store.settings.tile_folders) = original;
         // The prompts reached disk already: put their colours back there too.
         if prompts_changed {
             restore_prompt_colors(&mut store);
             note_failed_undo(save_prompts(&app, &store), "palette change");
         }
         return Err("save-failed".into());
+    }
+    let recoloured: Vec<Prompt> = store
+        .prompts
+        .iter()
+        .filter(|p| original_prompt_colors.iter().any(|(id, _)| *id == p.id))
+        .cloned()
+        .collect();
+    drop(store);
+    // Open pills and folder windows show the prompt colour too.
+    for p in recoloured {
+        let _ = app.emit("prompt-updated", update_payload(p));
     }
     Ok(())
 }
