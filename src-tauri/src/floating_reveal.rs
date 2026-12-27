@@ -205,6 +205,10 @@ pub(crate) fn is_closing(label: &str) -> bool {
     CLOSING_FLOATS.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|(l, _)| l == label)
 }
 
+pub(crate) fn closing_labels() -> Vec<String> {
+    CLOSING_FLOATS.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(l, _)| l.clone()).collect()
+}
+
 pub(super) fn forget_closing(label: &str) {
     CLOSING_FLOATS.lock().unwrap_or_else(|e| e.into_inner()).retain(|(l, _)| l != label);
 }

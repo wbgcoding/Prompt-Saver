@@ -10,25 +10,22 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
     }
 
     // Never call Tauri window APIs while holding the Db lock (deadlock risk).
-    let (saved, scale, free_size, count, excluded) = {
+    // The pass planned this window a while ago: a pill unpinned, hidden, deleted or moved into a
+    // folder since stays away. The pin is never written back from here.
+    let wanted = {
         let state: State<Db> = app.state();
         let store = lock(&state);
-        (
-            store.settings.floating.get(&prompt.id).cloned(),
-            float_scale_of(&store.settings, &prompt.id),
-            float_size_of(&store.settings, &prompt.id),
-            store.settings.floating.len(),
-            capture_excluded(&store.settings),
-        )
+        let pos = store.settings.floating.get(&prompt.id).cloned();
+        pos.filter(|_| wanted_floats_now(app, &store).0.contains(&prompt.id)).map(|pos| {
+            (
+                pos,
+                float_scale_of(&store.settings, &prompt.id),
+                float_size_of(&store.settings, &prompt.id),
+                capture_excluded(&store.settings),
+            )
+        })
     };
-    let is_new = saved.is_none();
-    let pos = saved.unwrap_or_else(|| default_pos(app, count));
-    if is_new {
-        let state: State<Db> = app.state();
-        let mut store = lock(&state);
-        store.settings.floating.insert(prompt.id.clone(), pos.clone());
-        save_settings(app, &store.settings);
-    }
+    let Some((pos, scale, free_size, excluded)) = wanted else { return };
 
     note_spot_screen(&prompt.id, &pos.screen);
 
@@ -88,15 +85,6 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
         });
     } else if let Err(e) = win {
         append_crash_log(&format!("floating button window could not be built: {e}"));
-        // A pin saved a moment ago for a window that never came up would show the prompt as
-        // pinned with nothing on screen; an older pin stays, so the next sync tries again.
-        if is_new {
-            let state: State<Db> = app.state();
-            let mut store = lock(&state);
-            if store.settings.floating.remove(&prompt.id).is_some() {
-                save_settings(app, &store.settings);
-            }
-        }
     }
 }
 
