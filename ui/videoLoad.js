@@ -293,6 +293,7 @@ export async function loadRecording(path, originDir, overlayPath) {
   if (probe && probe.has_keys_sidecar) {
     try {
       VE.keySidecar = await invoke("read_key_sidecar", { path });
+      VE.keyChars = await invoke("key_labels");
     } catch {
       VE.keySidecar = null;
     }
@@ -356,6 +357,7 @@ export async function reprobeSource() {
       let keys = null;
       try {
         keys = await invoke("read_key_sidecar", { path });
+        VE.keyChars = await invoke("key_labels");
       } catch (_) { /* the keys overlay then has nothing to show */ }
       if (VE.loadGen !== myGen) return;
       VE.keySidecar = keys;

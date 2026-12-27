@@ -108,6 +108,16 @@ fn ffmpeg_sample_aspect(field: &str) -> Option<(u32, u32)> {
     (num > 0 && den > 0).then_some((num, den))
 }
 
+// The rate the export graph forces the picture to. "fps" is the average over the whole length: a
+// screen recording writes a frame only when the screen changes, so the average of a mostly still
+// one would turn its moving parts into a slide show. "tbr" is the rate its frames are spaced at.
+fn frame_rate(average: Option<f64>, base: Option<f64>) -> f64 {
+    match (average, base.map(|rate| rate.min(60.0))) {
+        (Some(average), Some(base)) => average.max(base),
+        (average, base) => average.or(base).unwrap_or(30.0),
+    }
+}
+
 pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
     // With no output argument, ffmpeg stops after reading the input header and reports
     // this diagnostic even on a successful read. No frames need to be decoded.
@@ -145,10 +155,12 @@ pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
                 let fields = video.split(',').map(str::trim);
                 (probe.width, probe.height) = fields.clone().find_map(ffmpeg_stream_size).unwrap_or((0, 0));
                 probe.sar = fields.clone().filter_map(ffmpeg_sample_aspect).last().filter(|(num, den)| num != den);
-                probe.fps = fields
-                    .filter_map(|field| field.strip_suffix(" fps")?.parse::<f64>().ok())
-                    .find(|fps| fps.is_finite() && *fps > 0.0)
-                    .unwrap_or(30.0);
+                let rate = |unit: &str| {
+                    fields.clone()
+                        .filter_map(|field| field.strip_suffix(unit)?.parse::<f64>().ok())
+                        .find(|rate| rate.is_finite() && *rate > 0.0)
+                };
+                probe.fps = frame_rate(rate(" fps"), rate(" tbr"));
                 probe.stream_copy_safe = matches!(video.split([' ', ',']).next(), Some("h264" | "hevc"));
             } else if let Some(audio) = stream.strip_prefix("Audio: ") {
                 probe.has_mic_track = probe.has_audio;

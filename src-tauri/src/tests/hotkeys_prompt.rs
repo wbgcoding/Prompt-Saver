@@ -397,7 +397,8 @@ fn the_layout_names_only_parseable_keys() {
     let labels = key_labels();
     assert!(!labels.is_empty());
     for (name, label) in labels {
-        assert!(accel_error(&format!("Ctrl+Alt+{name}")).is_ok(), "{name} is a key the parser knows");
+        // "Oem102" only names a cap in the video editor's key overlay.
+        assert!(name == "Oem102" || accel_error(&format!("Ctrl+Alt+{name}")).is_ok(), "{name} is a key the parser knows");
         assert_eq!(label.chars().count(), 1);
     }
 }

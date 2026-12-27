@@ -84,6 +84,12 @@ pub(crate) fn retarget_outcome(decision: &EditorLoadDecision, window_present: bo
     }
 }
 
+// How long the editor page gets for its first answer. A page whose listeners are up always
+// answers, if late on a loaded PC; only one that is still booting may stay silent.
+pub(crate) fn first_answer_wait(page_ready: bool) -> Duration {
+    Duration::from_secs(if page_ready { 30 } else { 2 })
+}
+
 // Waits for the editor's answer. No message within `first` means the page is
 // not up yet (it pulls its source on boot); "asking" means the person is
 // answering an unsaved-edits question, which gets the longer `asked` window,
@@ -358,8 +364,9 @@ pub(crate) async fn open_video_editor(
         );
         let _ = win.show();
         let _ = win.set_focus();
+        let first = first_answer_wait(VE_CLOSE_READY.load(Ordering::SeqCst));
         let decision = tauri::async_runtime::spawn_blocking(move || {
-            wait_for_editor_decision(&rx, Duration::from_secs(2), Duration::from_secs(3600))
+            wait_for_editor_decision(&rx, first, Duration::from_secs(3600))
         })
         .await
         .unwrap_or(EditorLoadDecision::Refused);

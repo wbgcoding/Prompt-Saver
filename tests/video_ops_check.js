@@ -561,9 +561,20 @@ async function exportIdleCheck() {
     .replace(/\r\n/g, "\n")
     .replace(/^import .*$/gm, "")
     .replace(/^export /gm, "");
-  const sb = vm.createContext({});
+  const sb = vm.createContext({ VE: { keyChars: {} } });
   vm.runInContext(keysSrc, sb, { filename: "videoKeys.js (extracted)" });
   const run = (code) => vm.runInContext(code, sb);
+  // The preview and the export name a key alike: the Rust table is read and compared cap by cap.
+  const rust = fs.readFileSync(path.join(__dirname, "..", "src-tauri", "src", "video_graph_keys.rs"), "utf8")
+    .split("match vk {")[1].split("_ => return")[0];
+  const caps = [...rust.matchAll(/^\s*((?:0x[0-9a-f]{2})(?: \| 0x[0-9a-f]{2})*) => ("(?:\\.|[^"\\])*"),/gm)]
+    .flatMap(([, codes, cap]) => codes.split(" | ").map((code) => [Number(code), JSON.parse(cap.replace(/\\u\{([0-9a-f]+)\}/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))))]));
+  const differing = caps.filter(([vk, cap]) => run(`keyLabel(${vk})`) !== cap);
+  expect("every named key reads the same in preview and export", caps.length > 50 && differing.length === 0, `${caps.length} ${JSON.stringify(differing)}`);
+  expect("no recorded key of a common keyboard shows as a number", [0x5b, 0x61, 0x21, 0x24, 0x23, 0x2d, 0xe2, 0x87].every((vk) => !run(`keyLabel(${vk})`).startsWith("#")));
+  sb.VE.keyChars = { Backquote: "ö", BracketLeft: "ß" };
+  expect("character keys show what the keyboard layout prints", run("keyLabel(0xc0)") === "Ö" && run("keyLabel(0xdb)") === "ß" && run("keyLabel(0xba)") === ";");
+  sb.VE.keyChars = {};
   sb.__op = { kind: "keys", preset: "game", rect: { x: 0, y: 0, w: 400, h: 250 }, color: "#ffffff", activeColor: "#0000ff", opacity: 100, startMs: 0, endMs: 5000, keys: [] };
   // A key box narrower than its grid never rounds to zero: ffmpeg's drawbox reads a width of 0 as
   // the whole frame width.

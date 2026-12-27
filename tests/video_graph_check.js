@@ -51,7 +51,7 @@ const read = (expression) => JSON.parse(vm.runInContext("JSON.stringify(" + expr
 assert.deepEqual(read("exportOperations()"), data);
 const source = { durationMs: 5000, width: 1280, height: 720, fps: 29.97, sys, mic };
 assert.deepEqual(read("exportGraphSource(exportOperations())"), {
-  ...source, keysFont: "consola", keySidecar: { hold_ms: 300, events },
+  ...source, keysFont: "consola", keyChars: {}, keySidecar: { hold_ms: 300, events },
 });
 sb.VE.ops.pop();
 sb.VE.hasMic = false;

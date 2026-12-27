@@ -552,3 +552,45 @@ fn an_overlay_opening_in_front_of_the_trim_starts_behind_the_inserted_clip() {
     let video = build_graphs(&source, &ops, "mp4", "C:/fonts").unwrap().video.unwrap();
     assert!(video.contains("between(t,3.000,7.000)") || video.contains("between(t\\,3.000\\,7.000)"), "{video}");
 }
+
+// The preview covers the frame on screen, so the export has to cover that whole frame too, and not
+// only the frames that start after the mark.
+#[test]
+fn pixelate_starts_with_the_frame_that_holds_the_mark() {
+    let window = |start: f64, end: f64, extra: Option<serde_json::Value>| {
+        let source = serde_json::from_value(json!({"durationMs": 5000, "width": 640, "height": 480, "fps": 30})).unwrap();
+        let mut ops: Vec<EditOp> = vec![serde_json::from_value(json!({
+            "type": "pixelate", "startMs": start, "endMs": end, "rect": {"x": 0, "y": 0, "w": 64, "h": 64}, "blockPx": 16,
+        })).unwrap()];
+        ops.extend(extra.map(|op| serde_json::from_value(op).unwrap()));
+        let video = build_graphs(&source, &ops, "mp4", "C:/fonts").unwrap().video.unwrap();
+        video.split("between(t,").nth(1).unwrap().split(')').next().unwrap().to_owned()
+    };
+    // Frame 2 starts at 66.667 ms, which rounds up to 0.067.
+    assert_eq!(window(66.667, 133.333, None), "0.066,0.133");
+    assert_eq!(window(80.0, 133.333, None), "0.066,0.133");
+    assert_eq!(window(0.0, 1000.0, None), "0.000,1.000");
+    // A trim from 10 ms keeps frame 1 on as the first: the frame marked at 149 ms is shown at 100 ms.
+    assert_eq!(window(149.0, 1000.0, Some(json!({"type": "trim", "startMs": 10, "endMs": 5000}))), "0.099,0.990");
+    assert_eq!(window(66.667, 133.333, Some(json!({"type": "speed", "rate": 2.0}))), "0.032,0.067");
+}
+
+#[test]
+fn key_captions_name_every_key_and_follow_the_keyboard_layout() {
+    let keys = [(0x5b, "Win"), (0x61, "Num 1"), (0x21, "PgUp"), (0x24, "Home"), (0x2d, "Ins"), (0xc0, "Ö"), (0xdb, "ß"), (0xe2, "<"), (0xba, ";")];
+    for (vk, caption) in keys {
+        let source = serde_json::from_value(json!({
+            "durationMs": 1000, "width": 640, "height": 480, "fps": 30,
+            "keySidecar": {"hold_ms": 100, "events": [{"vk": vk, "t_ms": 0, "down": true}]},
+            "keyChars": {"Backquote": "ö", "BracketLeft": "ß", "Oem102": "<"},
+        })).unwrap();
+        let op = serde_json::from_value(json!({
+            "type": "keys", "startMs": 0, "endMs": 1000, "rect": {"x": 0, "y": 0, "w": 200, "h": 30},
+            "opacity": 100, "preset": "pressed", "color": "#ffffff", "activeColor": "#000000",
+        })).unwrap();
+        let video = build_graphs(&source, &[op], "mp4", "C:/fonts").unwrap().video.unwrap();
+        let text = parse_graph(&video).unwrap().into_iter().find(|filter| filter.name == "drawtext").unwrap();
+        let args = parse_filter_args(&text.args.unwrap());
+        assert!(args.iter().any(|(key, value)| key.as_deref() == Some("text") && value == caption), "{vk}: {video}");
+    }
+}

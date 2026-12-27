@@ -10,6 +10,10 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- Video editor: opening a second recording while the busy editor still asks about unsaved edits no longer keeps that recording from opening later.
+- Video editor: the key overlay names Home, End, the number pad, Win and more, and shows the characters of your keyboard layout.
+- Video editor: a pixelated area is hidden from the very frame it was marked on.
+- Video editor: exporting a mostly still screen recording keeps its moving parts smooth.
 - **Cleanup after a crash**: half-written copies of a saved recording and of the downloaded ffmpeg are removed at the next start.
 - **Export errors**: "No access to this file" or "Not enough space" also on a Windows that is not in English.
 - **Finished exports**: a virus scanner or sync app briefly holding the file no longer deletes it; if it cannot be placed at all, it is kept and the error names it.
