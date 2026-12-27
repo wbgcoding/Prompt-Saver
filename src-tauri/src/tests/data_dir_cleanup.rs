@@ -378,6 +378,7 @@ fn the_data_folder_move_runs_off_the_runtime_and_one_at_a_time() {
     let mv = work.find("move_store_dir(&current, &new").unwrap();
     assert!(flush < rebase && rebase < mv);
     // The guard really is exclusive.
+    let _serial = crate::tests::take_keep::SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     assert!(DATA_MOVE_BUSY.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok());
     {
         let _g = DataMoveGuard;

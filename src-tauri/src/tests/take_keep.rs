@@ -11,8 +11,9 @@ macro_rules! source {
 
 #[test]
 fn a_move_under_way_counts_for_the_quit_question_and_the_exit_waits_for_it() {
+    let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     assert!(wait_for_take_moves(Duration::from_millis(1)));
-    let held = TakeMove::begin();
+    let held = TakeMove::begin().unwrap();
     assert_eq!(take_moves_running(), 1);
     assert!(!wait_for_take_moves(Duration::from_millis(100)), "a move is still running");
     drop(held);
@@ -340,5 +341,48 @@ fn saved_editor_work_follows_a_take_the_next_start_moves() {
     assert_eq!(other["ops"][0]["path"], new.as_str());
     assert_eq!(crate::drafts::edit_state_vetted_read(&conn, "video", "E:/other.mp4"), Some(vec![new]));
     assert_eq!(crate::drafts::rebase_edit_state_file(&conn, &take, &moved), Ok(0), "a second run finds nothing");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_take_move_and_a_data_folder_move_never_run_together() {
+    let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = scratch_dir("keep", "datamove");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    fs::create_dir_all(&staging).unwrap();
+    let take = staging.join("rec-a.mp4");
+    fs::write(&take, b"video").unwrap();
+    fs::write(keep_marker_path(&take), b"").unwrap();
+    let none = std::collections::HashSet::new();
+
+    crate::snip::DATA_MOVE_BUSY.store(true, std::sync::atomic::Ordering::SeqCst);
+    let moving = crate::snip::DataMoveGuard;
+    assert_eq!(TakeMove::begin().err().as_deref(), Some("data-move-busy"));
+    assert_eq!(take_moves_running(), 0, "a refused move is not counted");
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, false, &mut |_, _| Ok(())), 0);
+    assert!(take.is_file() && keep_marker_path(&take).is_file(), "the rescue waits for the next start");
+    drop(moving);
+
+    // The folder move sees the rescue while it runs.
+    let mut seen = 0;
+    let mut follow = |_: &Path, _: &Path| {
+        seen = take_moves_running();
+        Ok::<(), String>(())
+    };
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, false, &mut follow), 1);
+    assert_eq!((seen, take_moves_running()), (1, 0));
+
+    // The adoption claims the folder move first and then looks for takes on their way.
+    let cmds = source!("../data_cmds.rs");
+    let adoption = &cmds[cmds.find("fn takeover_apply(").unwrap()..];
+    let claim = adoption.find("DATA_MOVE_BUSY.compare_exchange").unwrap();
+    let look = adoption.find("take_moves_running() > 0").expect("looks for takes on their way");
+    assert!(claim < look && look < adoption.find("copy_media_subdirs(").unwrap());
+    let media = source!("../media_files.rs");
+    for command in ["discard_recording_file", "discard_recording_parts"] {
+        let body = media.split(&format!("fn {command}(")).nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(body.contains("TakeMove::begin()"), "{command} holds the move guard");
+    }
     let _ = fs::remove_dir_all(&dir);
 }

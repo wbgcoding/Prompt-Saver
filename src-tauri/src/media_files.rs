@@ -603,15 +603,21 @@ fn is_unused_file(path: &Path) -> bool {
 }
 
 // Saves of a finished take under way (Save, Copy, Save as, the earlier parts). Across drives each
-// is a full copy, so a quit asks first and the exit waits for them.
+// is a full copy, so a quit asks first, the exit waits for them and no data folder move starts.
 static TAKE_MOVES: AtomicUsize = AtomicUsize::new(0);
 
 pub(crate) struct TakeMove;
 
 impl TakeMove {
-    pub(crate) fn begin() -> Self {
+    // Refused while the data folder moves. Counted before the look at that move, which claims
+    // first and counts second, so one of the two sides always sees the other.
+    pub(crate) fn begin() -> Result<Self, String> {
         TAKE_MOVES.fetch_add(1, Ordering::SeqCst);
-        TakeMove
+        let held = TakeMove;
+        if crate::snip::DATA_MOVE_BUSY.load(Ordering::SeqCst) {
+            return Err("data-move-busy".to_string());
+        }
+        Ok(held)
     }
 }
 
@@ -784,7 +790,7 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
         Some(p) => {
             // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
             let (move_src, move_dest) = (src.clone(), p.clone());
-            let held = TakeMove::begin();
+            let held = TakeMove::begin()?;
             tauri::async_runtime::spawn_blocking(move || {
                 let _held = held;
                 move_take_with_sidecars(&move_src, &move_dest, move_tracked_export_output).map_err(|e| e.to_string())?;
@@ -1001,6 +1007,8 @@ pub(crate) fn settle_marked_takes(staging: &Path, dest: &Path, attached: &std::c
     if prompts_unreadable {
         return 0;
     }
+    // While the data folder moves, every marker waits for the next start.
+    let Ok(_held) = TakeMove::begin() else { return 0 };
     unmark_attached_takes(staging, attached);
     rescue_marked_takes_following(staging, dest, follow)
 }
@@ -1104,7 +1112,7 @@ pub(crate) async fn save_recording_parts(app: AppHandle, state: State<'_, Db>, b
     } else {
         recording_dir(&custom)
     };
-    let held = TakeMove::begin();
+    let held = TakeMove::begin()?;
     // A part can be many gigabytes and the move copies across drives: the list is taken out so
     // the lock is not held for that, and the worker thread does the copying.
     tauri::async_runtime::spawn_blocking(move || {
@@ -1218,6 +1226,7 @@ pub(crate) fn discard_recording_parts_in(parts: &mut Vec<RecordingPartInfo>, all
 pub(crate) fn discard_recording_parts(app: AppHandle, state: State<'_, Db>, take: String) -> u32 {
     let allowed = recording_source_dirs(&app, &state);
     wait_for_interim_crops(&REC_INTERIM_CROPS, REC_INTERIM_CROP_WAIT);
+    let Ok(_held) = TakeMove::begin() else { return 0 };
     discard_take_parts(&REC_RESULT_PARTS, &take, &allowed, &allowed[1])
 }
 
@@ -1268,7 +1277,7 @@ pub(crate) async fn save_recording_now(app: AppHandle, state: State<'_, Db>, src
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
-    let held = TakeMove::begin();
+    let held = TakeMove::begin()?;
     let dest = tauri::async_runtime::spawn_blocking(move || {
         let _held = held;
         place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string())
@@ -1306,7 +1315,7 @@ pub(crate) async fn copy_recording_to_clipboard(app: AppHandle, state: State<'_,
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
-    let held = TakeMove::begin();
+    let held = TakeMove::begin()?;
     let dest = tauri::async_runtime::spawn_blocking(move || {
         let _held = held;
         place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string())
@@ -1500,6 +1509,8 @@ pub(crate) fn discard_or_remove_take(path: &std::path::Path, recording_root: &Pa
 pub(crate) fn discard_recording_file(app: AppHandle, state: State<'_, Db>, path: String) -> Option<f64> {
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     let allowed = [data_dir(&app).join("recordings"), recording_dir(&custom)];
+    // The discard folder can lie on another drive, which makes this a copy out of the data folder.
+    let _held = TakeMove::begin().ok()?;
     discard_recording_file_in(&allowed, &allowed[1], std::path::Path::new(&path))?;
     Some(discard_keep_hours(&state))
 }

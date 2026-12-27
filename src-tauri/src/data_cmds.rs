@@ -404,6 +404,10 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
         true => Some(crate::snip::DataMoveGuard),
         false => None,
     };
+    // A recording on its way to another drive would be copied half way, or twice.
+    if adopt && take_moves_running() > 0 {
+        return Err("data-move-jobs".to_string());
+    }
     let dir = data_dir(&app);
     let src = appdata_store_dir(&app, &dir);
     let mut kept = None;
