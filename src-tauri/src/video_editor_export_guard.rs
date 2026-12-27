@@ -39,7 +39,7 @@ impl ExportRequest {
     // The graph reads each section file on that file's own clock, so its start is measured first.
     // A file that cannot be read keeps zero and fails in the export itself.
     pub(crate) fn measure_sections(&mut self, ffmpeg: &Path) {
-        for (path, start) in self.ops.iter_mut().filter_map(EditOp::section_start_mut) {
+        for (path, start) in self.ops.iter_mut().filter_map(EditOp::clock_start_mut) {
             *start = probe_recording_blocking(ffmpeg, Path::new(path)).map_or(0.0, |probe| probe.start_secs);
         }
     }

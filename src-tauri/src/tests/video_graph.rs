@@ -351,5 +351,15 @@ fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
     let shifted = dir.join("shifted.mkv");
     run_ffmpeg(&ffmpeg, &["-i", late.to_str().unwrap(), "-c", "copy", "-output_ts_offset", "5"], &shifted);
     together("section with a shifted clock", export("shifted-out.mp4", &dark, json!([clip(&shifted, "start", 6000)]), 1000), 3.0);
+
+    // The same files laid over a silent black recording: their sound keeps its place against
+    // their own picture.
+    let black = make("black.mp4", &["-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=6", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=6", "-t", "6"]);
+    let overlay = |path: &std::path::Path| json!([{
+        "type": "video", "startMs": 0, "endMs": 6000, "rect": {"x": 0, "y": 0, "w": 64, "h": 64},
+        "opacity": 100, "path": path, "videoDurationMs": 6000, "hasAudio": true, "volume": 100,
+    }]);
+    together("late overlay sound", export("late-overlay-out.mp4", &black, overlay(&late), 6000), 3.0);
+    together("overlay with a shifted clock", export("shifted-overlay-out.mp4", &black, overlay(&shifted), 6000), 3.0);
     let _ = std::fs::remove_dir_all(&dir);
 }

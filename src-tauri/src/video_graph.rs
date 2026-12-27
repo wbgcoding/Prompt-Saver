@@ -90,15 +90,22 @@ pub(crate) struct Clip {
 }
 
 impl Clip {
-    // A movie= source keeps the file's own clock; this moves it to the zero the picture and the
-    // sound of the section share.
     fn from_file_start(&self, filter: &str) -> String {
-        if self.file_start_s.abs() < 0.001 {
-            return String::new();
-        }
-        format!("{filter}=PTS-({})/TB,", fixed(self.file_start_s, 6))
+        from_file_start(self.file_start_s, filter)
     }
 }
+
+// A movie= source keeps the file's own clock; this moves it to the zero the picture and the
+// sound of the file share.
+fn from_file_start(start_s: f64, filter: &str) -> String {
+    if start_s.abs() < 0.001 {
+        return String::new();
+    }
+    format!("{filter}=PTS-({})/TB,", fixed(start_s, 6))
+}
+
+// A track that starts late is filled with silence from zero, or its sound would move up.
+const FROM_ZERO: &str = "aresample=async=1:first_pts=0";
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -117,6 +124,8 @@ pub(crate) struct VideoOverlay {
     has_audio: bool,
     #[serde(default, rename = "loop")]
     looping: bool,
+    #[serde(skip)]
+    file_start_s: f64,
 }
 
 #[derive(Debug)]
@@ -270,10 +279,13 @@ impl EditOp {
         }
     }
 
-    // A section's file and the place for the start of its clock, which only the file can tell.
-    pub(crate) fn section_start_mut(&mut self) -> Option<(&str, &mut f64)> {
+    // A file whose sound is mixed in and the place for the start of its clock, which only the
+    // file can tell.
+    pub(crate) fn clock_start_mut(&mut self) -> Option<(&str, &mut f64)> {
         match self {
-            Self::Clip(Clip { path, file_start_s, .. }) => Some((path.as_str(), file_start_s)),
+            Self::Clip(Clip { path, file_start_s, .. }) | Self::Video(VideoOverlay { path, file_start_s, .. }) => {
+                Some((path.as_str(), file_start_s))
+            }
             _ => None,
         }
     }
@@ -979,7 +991,8 @@ fn audio_graph(
         let duration = secs(end - start);
         let gain = fixed(video.volume.unwrap_or_default().clamp(0.0, 200.0) / 100.0, 2);
         graph.push(format!("amovie='{path}'{loops}[{input}]"));
-        let mut cur = graph.chain(&input, &format!("aresample=48000,aformat=channel_layouts=stereo,atrim=0:{duration},asetpts=PTS-STARTPTS,adelay={delay}|{delay},volume={gain}"));
+        let from_zero = from_file_start(video.file_start_s, "asetpts");
+        let mut cur = graph.chain(&input, &format!("aresample=48000,aformat=channel_layouts=stereo,{from_zero}{FROM_ZERO},atrim=0:{duration},asetpts=PTS-STARTPTS,adelay={delay}|{delay},volume={gain}"));
         // The stream starts at output time 0 (adelay), so the fade lines up with the picture's.
         for filter in fade_filters(fade, timeline, "afade") {
             cur = graph.chain(&cur, &filter);
@@ -998,8 +1011,6 @@ fn audio_graph(
 fn audio_timeline(
     graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], input: Option<&str>, clip_host: bool,
 ) -> Option<String> {
-    // A track that starts late is filled with silence from zero, or its sound would move up.
-    const FROM_ZERO: &str = "aresample=async=1:first_pts=0";
     let splits = input.filter(|_| mains.len() > 1).map(|input| graph.split(input, &format!("{FROM_ZERO},asplit"), mains.len()));
     let mut main_index = 0;
     let labels: Vec<_> = timeline.entries.iter().map(|entry| {
