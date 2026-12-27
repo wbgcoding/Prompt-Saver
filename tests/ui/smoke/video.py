@@ -655,7 +655,7 @@ def run_expert(browser, tmp):
       errs.push('537: the high-tier bitrate was ' + (req && req.video_kbps) + ', expected 12000 scaled to 8000');
     }
 
-    // 742: "Add to a tile after saving" opens on its remembered choice, files the finished export
+    // 742: "Save as a new tile too" opens on its remembered choice, files the finished export
     // as a tile, tells a full grid, and stays quiet once switched off.
     const tileBox = document.getElementById('ve-export-tile');
     const tileAsked = () => exportCalls().pop()[1].req.after.tile;
@@ -670,7 +670,7 @@ def run_expert(browser, tmp):
     if (!tileBox || !tileBox.checked) errs.push('742: the remembered tile checkbox was not on');
     await exportOnce();
     if (tileAsked() !== true) errs.push('742: the export did not ask for a tile');
-    if (toastText() !== 'Added to a tile.') errs.push('742: the tile toast was ' + toastText());
+    if (toastText() !== 'Saved as a new tile.') errs.push('742: the tile toast was ' + toastText());
     window.__TILE_FULL__ = true;
     await exportOnce();
     if (toastText() !== 'The grid is full. Drag onto a tile to swap.') errs.push('742: a full grid was not told, toast: ' + toastText());

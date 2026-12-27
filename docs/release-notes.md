@@ -16,6 +16,14 @@
 - A recording stops with a notice when the screen capture fails, for example after a graphics driver reset, instead of going on with a frozen picture.
 - A screen recording starts when the data folder lies on a network share or mapped drive.
 - **Window recordings**: no more black strip along the right and bottom edge.
+- Help: how a chain ends, how many copy history entries are kept, and what happens to placeholders in an export are described correctly.
+- **Resized window recordings**: the notice now says the picture is shown smaller, not that part of it is cut off.
+- **Delete all data**: the tooltip and the help say that a safety backup is made first and stays in the backup folder.
+- **Refused files**: a file on this PC that cannot be used is no longer reported as lying on another computer.
+- **Counts**: messages about a single item no longer read like several.
+- **Texts**: wrong or misleading wording about vault renewal, reset, stored media, odd video sizes and saving a video as a tile is corrected.
+- **Translations**: Portuguese, Turkish, Polish, Dutch, Chinese, Japanese, Romanian, Spanish, French and Italian wording is fixed.
+- **Expert menu**: the confirm button of a category reset no longer says the whole menu is reset.
 - **Recording and sleep**: if the PC sleeps during a recording, the time asleep is left out instead of filling memory and freezing the picture.
 - **Recording**: if the graphics driver stops delivering pictures, the recording ends with a message instead of going on with a frozen picture.
 - **Window recordings**: a black margin that could not be cut off right away is now cut later, also when several recordings wait for your decision.

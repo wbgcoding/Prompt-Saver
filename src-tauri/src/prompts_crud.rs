@@ -109,7 +109,7 @@ pub(crate) async fn add_prompt(
     let own_dirs = own_storage_dirs(&app, &state);
     for p in [file_path.as_deref(), icon_path.as_deref()].into_iter().flatten() {
         if attachment_path_refused(&own_dirs, &store_dir, p) || !crate::asset_scope::source_trusted_now(&app, &state, p) {
-            return Err("source-not-allowed".to_string());
+            return Err(source_refusal_code(&own_dirs, p).to_string());
         }
     }
     let mut fp = file_path.unwrap_or_default();
@@ -453,13 +453,13 @@ pub(crate) async fn update_prompt(
         let Some(p) = p else { continue };
         if attachment_path_refused(&own_dirs, &store_dir, p) {
             if held != Some(p) {
-                return Err("source-not-allowed".to_string());
+                return Err(source_refusal_code(&own_dirs, p).to_string());
             }
             keep_as_is[i] = true;
         } else if held != Some(p) && !crate::asset_scope::source_trusted_now(&app, &state, p) {
             // A new source must be an app folder or a file the user picked; the value the prompt
             // already holds is never asked again.
-            return Err("source-not-allowed".to_string());
+            return Err("source-not-picked".to_string());
         } else if held == Some(p) && crate::asset_scope::held_untrusted(&marked_paths, p) {
             // Named by an imported or synced file and not picked since: kept as written, but an
             // unrelated edit must not copy that file into the data folder (which would make it

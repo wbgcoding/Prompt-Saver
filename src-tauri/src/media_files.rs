@@ -805,7 +805,7 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
     // export_dest_dir_is_authorized cleared it, so the folder rule alone would refuse "Save as"
     // right after a legitimate export.
     if !is_own_recording_source(&recording_source_dirs(&app, &state), &src) && !is_known_export_output(&src) {
-        return Err("source-not-allowed".to_string());
+        return Err("source-not-picked".to_string());
     }
     let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("mp4").to_string();
     let name = src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| format!("Recording.{ext}"));
@@ -1330,7 +1330,7 @@ pub(crate) async fn save_recording_now(app: AppHandle, state: State<'_, Db>, src
     // place_in_dir moves the file, so refuse anything not proven to be this app's own recording
     // where its capture or an earlier Save/Copy left it.
     if !is_own_recording_source(&recording_source_dirs(&app, &state), &src) {
-        return Err("source-not-allowed".to_string());
+        return Err("source-not-picked".to_string());
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
@@ -1368,7 +1368,7 @@ pub(crate) async fn copy_recording_to_clipboard(app: AppHandle, state: State<'_,
     // Same as save_recording_now: the source must be proven this app's own recording before
     // place_in_dir relocates it.
     if !is_own_recording_source(&recording_source_dirs(&app, &state), &src) {
-        return Err("source-not-allowed".to_string());
+        return Err("source-not-picked".to_string());
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.

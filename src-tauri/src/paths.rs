@@ -512,6 +512,11 @@ pub(crate) fn attachment_path_refused(own_dirs: &[PathBuf], data_dir: &Path, raw
     file.parent() == Some(dir.as_path()) && file.file_name().and_then(|n| n.to_str()).is_some_and(|n| is_app_data_file(n, false))
 }
 
+// A source on another machine and a local one the app will not take get different messages.
+pub(crate) fn source_refusal_code(own_dirs: &[PathBuf], raw: &str) -> &'static str {
+    if is_foreign_network_path(raw, own_dirs) { "source-not-allowed" } else { "source-not-picked" }
+}
+
 // `Volume{01234567-89ab-cdef-0123-456789abcdef}` followed by nothing or a separator.
 pub(crate) fn is_volume_guid_path(rest: &str) -> bool {
     let b = rest.as_bytes();

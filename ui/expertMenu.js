@@ -500,7 +500,7 @@ export async function resetExpertGroup(group, changed, count) {
   const ok = await confirmDialog({
     title: t(group.title),
     message: t("expertResetGroupConfirm").replace("{n}", String(count)),
-    confirmLabel: t("expertReset"),
+    confirmLabel: t("expertResetGroupBtn"),
   });
   if (!ok) return;
   const flagWrites = [];
