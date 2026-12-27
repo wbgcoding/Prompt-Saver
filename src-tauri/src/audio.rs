@@ -264,18 +264,40 @@ impl Stream {
     }
 }
 
-// Opens the default endpoint anew. None when the stop came first.
-unsafe fn reopen_default(flow: EDataFlow, loopback: bool, stop: &AtomicBool) -> windows::core::Result<Option<Stream>> {
+// What became of the stream when the default endpoint was opened anew.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Followed {
+    Switched,
+    Kept,
+    Stopped,
+}
+
+// Puts a newly opened default endpoint in the place of `stream`. Until it runs, `stream` stays
+// and `between` keeps draining it; one that is not `gone` also stays when nothing new opens.
+pub(crate) fn follow_default<S>(
+    stream: &mut S,
+    gone: bool,
+    stop: &AtomicBool,
+    mut open: impl FnMut() -> windows::core::Result<S>,
+    mut between: impl FnMut(&mut S),
+) -> windows::core::Result<Followed> {
+    const STEP: Duration = Duration::from_millis(10);
     let mut tries = 0;
     while !stop.load(Ordering::Relaxed) {
-        match Stream::open(flow, loopback, "") {
-            Ok(stream) => return Ok(Some(stream)),
-            Err(e) if tries == REOPEN_TRIES => return Err(e),
+        match open() {
+            Ok(next) => {
+                *stream = next;
+                return Ok(Followed::Switched);
+            }
+            Err(e) if tries == REOPEN_TRIES => return if gone { Err(e) } else { Ok(Followed::Kept) },
             Err(_) => tries += 1,
         }
-        thread::sleep(REOPEN_WAIT);
+        for _ in 0..REOPEN_WAIT.as_millis() / STEP.as_millis() {
+            between(stream);
+            thread::sleep(STEP);
+        }
     }
-    Ok(None)
+    Ok(Followed::Stopped)
 }
 
 // One capture thread. `loopback` selects system-audio capture on a render
@@ -297,6 +319,8 @@ pub fn spawn_capture(
             let result = (|| -> windows::core::Result<()> {
                 let mut stream = Stream::open(flow, loopback, &device_id)?;
                 let mut checked = Instant::now();
+                // A default device that would not open is tried again only after the next change.
+                let mut refused: Option<String> = None;
                 while !stop.load(Ordering::Relaxed) {
                     let read = stream.pump(&queue);
                     let gone = read.as_ref().is_err_and(|e| e.code() == AUDCLNT_E_DEVICE_INVALIDATED);
@@ -305,9 +329,23 @@ pub fn spawn_capture(
                         current = default_endpoint_id(flow);
                         checked = Instant::now();
                     }
-                    if reopen_on_default(&device_id, &stream.id, current.as_deref(), gone) {
-                        let Some(next) = reopen_default(flow, loopback, &stop)? else { break };
-                        stream = next;
+                    if current.as_deref() == Some(stream.id.as_str()) {
+                        refused = None;
+                    }
+                    let changed = current.as_deref().filter(|id| refused.as_deref() != Some(*id));
+                    if reopen_on_default(&device_id, &stream.id, changed, gone) {
+                        let open = || Stream::open(flow, loopback, "");
+                        // A stream that fails meanwhile is seen by the next round's pump.
+                        let drain = |old: &mut Stream| drop(old.pump(&queue));
+                        match follow_default(&mut stream, gone, &stop, open, drain)? {
+                            Followed::Switched => refused = None,
+                            Followed::Stopped => break,
+                            Followed::Kept => {
+                                super::append_crash_log(&format!("recording audio ({label}): the new default device did not open, the previous one stays"));
+                                refused = current;
+                                read?;
+                            }
+                        }
                     } else {
                         read?;
                     }

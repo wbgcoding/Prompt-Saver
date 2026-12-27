@@ -8,6 +8,7 @@
 
 - **GIF from a long recording**: converting is faster, and the colours come only from the 30 seconds the GIF shows.
 - **Exports stay**: a video exported into the folder the app captures into, where an edit of a fresh recording lands without an export folder, is no longer removed by the automatic clean-up.
+- **Sound keeps recording**: if Windows switches to a sound device that cannot be opened, the recording goes on with the previous one instead of losing that sound.
 - **Recordings stay**: the folder the app captures into can no longer be chosen as the recording folder or the video export folder, and recordings already saved there are kept when you change or reset the setting or take over another library.
 - **Restoring from the command line**: the answer now says how many unreadable entries were left out, and a backup of which no entry opens is refused.
 - **Restoring a backup**: if its content cannot be checked beforehand, the question now says so.
