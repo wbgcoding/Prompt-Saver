@@ -3,6 +3,7 @@ import { $, EXPERT_ACTIONS, t, toast } from "./core.js";
 import { TOUR_STEPS } from "./tourContent.js";
 import { trapTabWithin } from "./floatShared.js";
 import { placePopover } from "./popover.js";
+import { hideSettings } from "./settingsPanel.js";
 import { saveUiState } from "./backups.js";
 
 // ---- Welcome hints ----
@@ -75,7 +76,8 @@ export function tourKeydown(e) {
 }
 
 export async function openTour() {
-  tourSteps = TOUR_STEPS.filter((s) => document.querySelector(s.target));
+  // A control that is switched off stays in the page but takes no room: no hint for it.
+  tourSteps = TOUR_STEPS.filter((s) => document.querySelector(s.target)?.getClientRects().length > 0);
   if (!tourSteps.length) return;
   tourStep = 0;
   $("tour-modal").classList.remove("hidden");
@@ -106,5 +108,7 @@ export async function tourFinish() {
 }
 
 export function wireTour() {
-  EXPERT_ACTIONS["tour-open"] = () => openTour();
+  // Closed first: the hints point at the main window, and closing hands the focus back before
+  // the first hint takes it.
+  EXPERT_ACTIONS["tour-open"] = () => { hideSettings(); return openTour(); };
 }

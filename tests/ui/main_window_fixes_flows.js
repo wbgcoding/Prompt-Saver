@@ -672,3 +672,30 @@ section(() => {
   check(!read("gridMenus.js").includes("grid-tag"), "gridMenus.js still has the grid tag popover");
   check(!read("tiles.js").includes("tile-dimmed"), "tiles.js still dims tiles");
 });
+
+// The introduction leaves out a hint whose control is not on screen, and the expert action closes
+// the settings before it starts.
+section(() => {
+  const tour = read("tour.js");
+  const steps = run(read("tourContent.js").replace("export const", "var"), {}).TOUR_STEPS;
+  const el = (rects) => ({ getClientRects: () => Array(rects).fill({}) });
+  const page = { "#input": el(1), "#grid .tile:not(.folder-tile)": el(1), "#library-btn": el(0) };
+  const sb = run(extractBlock(tour, "export async function openTour(").replace("export ", ""), {
+    TOUR_STEPS: steps, tourSteps: [], tourStep: 0, tourKeydown: () => {}, renderTourStep: () => {},
+    $: () => ({ classList: { remove: () => {} } }),
+    document: { querySelector: (s) => page[s] || null, addEventListener: () => {} },
+  });
+  later(async () => {
+    await sb.openTour();
+    const targets = sb.tourSteps.map((s) => s.target);
+    check(targets.length === 2 && !targets.includes("#library-btn"),
+      "the hidden library button gets no hint, got " + targets.join(", "));
+  });
+  const calls = [];
+  const wired = run(extractBlock(tour, "export function wireTour(").replace("export ", ""), {
+    EXPERT_ACTIONS: {}, hideSettings: () => calls.push("hide"), openTour: () => calls.push("open"),
+  });
+  wired.wireTour();
+  wired.EXPERT_ACTIONS["tour-open"]();
+  check(calls.join() === "hide,open", "tour-open closes the settings before the introduction, got " + calls.join());
+});

@@ -192,6 +192,9 @@ SECTION = """\
       if (!tourEl || tourEl.classList.contains('hidden')) {
         out.errors.push('Tour did not open from the expert-menu action');
       } else {
+        if (!document.getElementById('settings').classList.contains('hidden')) {
+          out.errors.push('Tour: the settings dialog is still open under the hints');
+        }
         const isRawKey = (s) => /^(flag|val|tip|exp|stat|backup|help|tour)[A-Z][A-Za-z0-9]+$/.test((s || '').trim());
         const pop = document.getElementById('tour-pop');
         const hints = [];
@@ -210,6 +213,13 @@ SECTION = """\
             }
             const overlap = pr.left < tr.right && pr.right > tr.left && pr.top < tr.bottom && pr.bottom > tr.top;
             if (overlap) out.errors.push('Tour hint ' + step + ': the popover covers the control it points at');
+            // The hint layer is let through for the probe, so only something else can cover it.
+            tourEl.style.pointerEvents = 'none';
+            const hit = document.elementFromPoint(tr.left + tr.width / 2, tr.top + tr.height / 2);
+            tourEl.style.pointerEvents = '';
+            if (!target.contains(hit)) {
+              out.errors.push('Tour hint ' + step + ': its control is covered by ' + (hit ? hit.id || hit.className : 'nothing'));
+            }
           }
           if (document.querySelector('.tour-opt-row, .tour-setup-row, .tour-restore-btn')) {
             out.errors.push('Tour hint ' + step + ': a settings row is still rendered');
