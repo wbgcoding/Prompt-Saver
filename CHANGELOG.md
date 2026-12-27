@@ -114,6 +114,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Resizing in the video editor**: a box dragged past the picture edge now stops there instead of moving its other side.
 - **Dragging in the video editor**: text typed just before a drag is kept, and a box held while another recording opens no longer lands in the new one.
 - **Theme**: a window that is still loading no longer goes back to the old theme when the theme is changed at that moment.
+- **Language**: after two quick language switches the recording bar, the screenshot overlay and the camera window no longer stay in the earlier language.
 
 ### Changed
 

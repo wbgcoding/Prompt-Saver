@@ -761,12 +761,18 @@ import("./floattheme.js").then(({ applyFloatTheme }) => {
     .then(([theme, vars]) => { if (!themePushed) applyFloatTheme(theme, vars); })
     .catch(() => {});
 });
+// Only the newest run sets the language: a slower one must not land after a later switch.
+let textsSeq = 0;
+const bootSeq = ++textsSeq;
 Promise.all([invoke("get_settings"), import("./floatShared.js"), invoke("default_recording_dir").catch(() => "")])
   .then(async ([s, { resolveLang }, defaultDir]) => {
     const lang = resolveLang(s.language, LANGS);
-    document.documentElement.lang = lang;
-    ({ tx } = await fullTexts(lang));
-    applyTexts();
+    const texts = await fullTexts(lang);
+    if (bootSeq === textsSeq) {
+      document.documentElement.lang = lang;
+      tx = texts.tx;
+      applyTexts();
+    }
     showFolder(s.ui_texts?.recordingDir || defaultDir || "");
     videoDeviceId = s.ui_texts?.cameraDevice || "";
     videoDeviceName = s.ui_texts?.cameraDeviceName || "";
@@ -823,11 +829,14 @@ function applyTexts() {
   fitWindowHeight();
 }
 listen("language-changed", () => {
+  const seq = ++textsSeq;
   Promise.all([invoke("get_settings"), import("./floatShared.js")])
     .then(async ([s, { resolveLang }]) => {
       const lang = resolveLang(s.language, LANGS);
+      const texts = await fullTexts(lang);
+      if (seq !== textsSeq) return;
       document.documentElement.lang = lang;
-      ({ tx } = await fullTexts(lang));
+      tx = texts.tx;
       applyTexts();
     })
     .catch(() => {});

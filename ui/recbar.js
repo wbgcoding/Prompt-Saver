@@ -427,12 +427,18 @@ import("./floattheme.js").then(({ applyFloatTheme }) => {
 });
 // The bar window is only hidden between recordings, so a language switch in the
 // settings has to reach it through this same loader, not just at page load.
+// Only the newest run paints: a slower language file must not land after a later switch.
+let textsSeq = 0;
 function loadTexts() {
+  const seq = ++textsSeq;
   Promise.all([invoke("get_settings"), import("./i18n.js"), import("./floatShared.js")])
     .then(async ([s, { LANGS, fullTexts }, { resolveLang }]) => {
-      LANG = resolveLang(s.language, LANGS);
+      const lang = resolveLang(s.language, LANGS);
+      const texts = await fullTexts(lang);
+      if (seq !== textsSeq) return;
+      LANG = lang;
+      tx = texts.tx;
       document.documentElement.lang = LANG;
-      ({ tx } = await fullTexts(LANG));
       for (const el of document.querySelectorAll("[data-i18n-title]")) {
         const text = tx(el.getAttribute("data-i18n-title"));
         el.title = text;

@@ -42,6 +42,7 @@ async function main() {
   const listeners = {};
   const settings = { language: "en" };
   const els = {};
+  const slow = { lang: "", gate: null, release: null };
   const sandbox = {
     console,
     navigator: { language: "en-US" },
@@ -54,7 +55,12 @@ async function main() {
       createElement: () => fakeEl(),
       body: fakeEl(),
     },
-    __imp: (f) => import(pathToFileURL(path.join(uiDir, f)).href),
+    __imp: async (f) => {
+      const mod = await import(pathToFileURL(path.join(uiDir, f)).href);
+      if (f !== "i18n.js") return mod;
+      // One language file can be held back, as a first, slow load would be.
+      return { LANGS: mod.LANGS, fullTexts: async (lang) => { if (lang === slow.lang) await slow.gate; return mod.fullTexts(lang); } };
+    },
   };
   sandbox.window = sandbox;
   sandbox.innerWidth = 1920;
@@ -97,6 +103,22 @@ async function main() {
   listeners["snip-begin"]();
   await tick();
   expect("second session after the switch (de)", hint(), I18N.de.snipHint);
+
+  // French is still loading when the user is back on German: French must not land last.
+  slow.lang = "fr";
+  slow.gate = new Promise((r) => { slow.release = r; });
+  settings.language = "fr";
+  listeners["language-changed"]("fr");
+  await tick();
+  settings.language = "de";
+  listeners["language-changed"]("de");
+  await tick();
+  slow.release();
+  await tick();
+  listeners["snip-begin"]();
+  await tick();
+  expect("quick double switch: hint", hint(), I18N.de.snipHint);
+  expect("quick double switch: document language", sandbox.document.documentElement.lang, "de");
 
   finished();
   if (problems.length) {

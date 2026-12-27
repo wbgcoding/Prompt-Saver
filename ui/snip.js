@@ -206,13 +206,17 @@ async function beginSession() {
 // Resolve the UI language from the settings and swap the overlay's texts to it.
 // The overlay window is only ever hidden, never closed, so this has to run again
 // when the language changes or the old texts would stay until the next restart.
+// Only the newest run paints: a slower language file must not land after a later switch.
+let textsSeq = 0;
 function loadTexts() {
+  const seq = ++textsSeq;
   Promise.all([invoke("get_settings"), import("./i18n.js"), import("./floatShared.js"), import("./errors.js")])
     .then(async ([s, { LANGS, fullTexts }, { resolveLang }, { errMessageLogged }]) => {
       applyMotionFlag(s);
       const lang = resolveLang(s.language, LANGS);
-      document.documentElement.lang = lang;
       const { tx } = await fullTexts(lang);
+      if (seq !== textsSeq) return;
+      document.documentElement.lang = lang;
       T.hint = tx("snipHint");
       T.failed = tx("snipFailed");
       T.pick = tx("pickHint");
@@ -223,7 +227,7 @@ function loadTexts() {
       snipErrMessage = errMessageLogged;
       if (!hint.classList.contains("error")) hint.textContent = pickMode ? T.pick : recordMode ? T.recHint : T.hint;
     })
-    .catch(() => { i18nLoaded = false; }); // a failed load is retried by the next session
+    .catch(() => { if (seq === textsSeq) i18nLoaded = false; }); // a failed load is retried by the next session
 }
 listen("language-changed", () => { if (i18nLoaded) loadTexts(); });
 function applyMotionFlag(s) {
