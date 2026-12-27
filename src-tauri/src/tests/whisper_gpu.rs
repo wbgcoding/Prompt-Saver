@@ -264,6 +264,7 @@ fn whisper_gpu_leaves_only_the_cpu_backend_in_the_app_process() {
 }
 
 #[test]
+#[ignore = "prints this machine's adapter decisions, run by hand"]
 fn whisper_gpu_prints_host_adapter_decisions() {
     let cards = adapters().expect("enumerate DXGI adapters");
     for card in &cards {

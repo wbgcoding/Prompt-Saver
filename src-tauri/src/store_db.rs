@@ -150,12 +150,17 @@ pub(crate) fn db_conn_init_schema(conn: &Connection) -> bool {
     migrate_db(conn).is_ok()
 }
 
+// The refusal db_conn() makes before it opens anything: the demo switch or a data folder move.
+pub(crate) fn db_conn_blocked() -> bool {
+    DEMO_TRANSITION_LOCKED.load(Ordering::Relaxed) || DATA_MOVE_IN_PROGRESS.load(Ordering::SeqCst)
+}
+
 pub(crate) fn db_conn(app: &AppHandle) -> Option<Connection> {
     // The choke point every writer goes through, including those that never call
     // data_dir_write_blocked() (save_editor_draft, save_edit_state, the copy log, version
     // snapshots). Checking here makes the demo-transition lock block all of them. None reads as
     // "DB unavailable", which callers already handle.
-    if DEMO_TRANSITION_LOCKED.load(Ordering::Relaxed) || DATA_MOVE_IN_PROGRESS.load(Ordering::SeqCst) {
+    if db_conn_blocked() {
         return None;
     }
     let conn = db_conn_at(&data_dir(app))?;

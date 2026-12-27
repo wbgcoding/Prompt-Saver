@@ -178,8 +178,8 @@ fn adopting_checks_and_swaps_under_one_store_lock() {
     let adopt = &adopt[..adopt.find("drop(store);").unwrap()];
     assert_eq!(adopt.matches("lock(&state)").count(), 1, "one acquisition for check and swap");
     assert!(adopt.find("lock(&state)").unwrap() < adopt.find("takeover_store_empty").unwrap());
-    assert!(adopt.find("takeover_store_empty").unwrap() < adopt.find("copy_live_store_files").unwrap());
-    assert!(adopt.find("copy_live_store_files").unwrap() < adopt.find("*store = fresh").unwrap());
+    assert!(adopt.find("takeover_store_empty").unwrap() < adopt.find("copy_then_swap(").unwrap());
+    assert!(adopt.find("copy_then_swap(").unwrap() < adopt.find("*store = fresh").unwrap());
 }
 
 // ---- Orphan sweep and retained backup snapshots ----
