@@ -661,7 +661,7 @@ pub(crate) async fn convert_recording(
     // ffmpeg re-encodes this file in place of the source, so an IPC caller that is not the
     // recording UI must not be able to point that at an arbitrary file by naming it in src_path.
     // Confined first: asking whether a UNC path exists would already reach out to that host.
-    if !is_recording_source_location(&recording_source_dirs(&app, &state), &src) {
+    if !is_recording_source_location(&take_source_dirs(&app, &state), &src) {
         return Err(source_refusal_code(&own_storage_dirs(&app, &state), &src.to_string_lossy()).to_string());
     }
     if !src.is_file() {

@@ -895,6 +895,18 @@ fn a_take_placed_in_the_former_recording_folder_stays_a_source() {
     let with = take_dirs_with([staging, current], Some(former));
     assert!(is_own_recording_source(&with, &take), "Save, Copy and Discard still reach it");
     let _ = fs::remove_dir_all(&dir);
+    // What the dialog and the editor do with that take afterwards asks for the same folders.
+    let sources = [
+        (source!("../video_editor_mux.rs"), "fn mux_mic_track("),
+        (source!("../video_editor_export_guard.rs"), "fn reveal_export_output("),
+        (source!("../video_editor_export_guard.rs"), "fn export_dest_rules("),
+        (source!("../ffmpeg.rs"), "fn convert_recording("),
+    ];
+    for (src, name) in sources {
+        let at = src.find(name).unwrap_or_else(|| panic!("{name}"));
+        let body = &src[at..at + src[at..].find("\n}\n").unwrap()];
+        assert!(body.contains("take_source_dirs("), "{name}");
+    }
 }
 
 #[test]

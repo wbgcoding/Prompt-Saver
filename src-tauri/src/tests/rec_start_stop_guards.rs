@@ -413,8 +413,9 @@ fn a_stop_keeps_the_earlier_parts_listed_until_the_result_list_has_them() {
         let body = &cmds[at..at + cmds[at..].find("\n}\n").unwrap()];
         assert!(!body.contains("std::mem::take(&mut *REC_SESSION_PARTS"), "{name} must not empty the list first");
         let register = body.find("register_result_parts(").expect("registers the parts");
-        let clear = body.find("REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clear();").expect("clears the chain");
-        assert!(register < clear, "{name}");
+        let held = body.find("let mut chain = REC_SESSION_PARTS.lock()").expect("holds the chain's list");
+        let clear = body.find("chain.clear();").expect("clears the chain");
+        assert!(held < register && register < clear, "{name}");
     }
 }
 

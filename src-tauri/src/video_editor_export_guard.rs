@@ -258,7 +258,7 @@ pub(crate) fn export_output_to_reveal(own_dirs: &[PathBuf], recording_dirs: &[Pa
 #[tauri::command(async)]
 pub(crate) fn reveal_export_output(app: AppHandle, state: State<'_, Db>, path: String) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
-    let file = export_output_to_reveal(&own_storage_dirs(&app, &state), &recording_source_dirs(&app, &state), &path)?;
+    let file = export_output_to_reveal(&own_storage_dirs(&app, &state), &take_source_dirs(&app, &state), &path)?;
     // Shows the exported file selected in its folder. raw_arg keeps Explorer's own quoting, which the
     // normal argument escaping breaks for a path with spaces.
     std::process::Command::new(crate::webview2::windows_dir_exe("explorer.exe"))
@@ -452,7 +452,7 @@ pub(crate) fn export_dest_rules(app: &AppHandle, state: &State<'_, Db>) -> Expor
     let configured = lock(state).settings.ui_texts.get("videoExportDir").cloned();
     // A fresh capture still sits in <data>/recordings when the editor opens it, so that folder
     // counts as a recording folder here.
-    let trusted_src_dirs = recording_source_dirs(app, state).to_vec();
+    let trusted_src_dirs = take_source_dirs(app, state);
     let own_temp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
     ExportDestRules { last_picked, configured, trusted_src_dirs, own_temp_dir }
 }

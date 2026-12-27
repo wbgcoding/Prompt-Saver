@@ -25,7 +25,7 @@ pub(crate) async fn mux_mic_track(app: AppHandle, state: State<'_, Db>, video_pa
     // must be proven to belong to this app first: the video one of our recordings, the sidecar
     // exactly that video's own mic capture. The editor's working copy of an opened file counts
     // too (its mic track is what that copy's sidecar is for).
-    if !is_own_recording_source(&recording_source_dirs(&app, &state), &video) && !is_editor_work_copy(&video) {
+    if !is_own_recording_source(&take_source_dirs(&app, &state), &video) && !is_editor_work_copy(&video) {
         return Err("source-not-picked".to_string());
     }
     if !video.is_file() || !sidecar.is_file() {

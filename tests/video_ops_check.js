@@ -1990,6 +1990,16 @@ function draftStore(row, state, answer) {
 const draftRow = (ops) => ({ size: 10, mtime: 1, ops: JSON.stringify({ v: 1, ops }) });
 const draftTrim = { tool: "trim", startMs: 0, endMs: 900 };
 
+// A microphone track that could not be joined is said, a missing ffmpeg keeps its own banner.
+function micMuxNoticeCheck() {
+  const said = [];
+  const sb = vm.createContext({ noteFfmpeg: (e) => said.push(`banner ${e}`), toast: (m) => said.push(m), errMessageLogged: (e) => `toast ${e}`, t: (k) => k });
+  vm.runInContext(extractBlock("noteMicMux", "function noteMicMux(err) {"), sb);
+  sb.noteMicMux("ffmpeg-missing");
+  sb.noteMicMux("source-not-picked");
+  expect("mic mux: a failure is said once", said.join() === "banner ffmpeg-missing,banner source-not-picked,toast source-not-picked", said.join());
+}
+
 async function muxDraftCheck() {
   const store = draftStore(draftRow([draftTrim]), { mic: true }, false);
   await store.sb.loadRecording("C:/a.mp4");
@@ -2059,7 +2069,7 @@ async function earlyCameraCheck() {
 }
 
 const finished = require("./finish_guard.js")();
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(muxDraftCheck).then(emptyDraftCheck).then(cancelledDraftCheck).then(missingSourceCheck).then(earlyCameraCheck).then(() => {
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(micMuxNoticeCheck).then(muxDraftCheck).then(emptyDraftCheck).then(cancelledDraftCheck).then(missingSourceCheck).then(earlyCameraCheck).then(() => {
 finished();
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);

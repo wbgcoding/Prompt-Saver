@@ -1,6 +1,7 @@
 // Video editor: loads a recording and keeps its unfinished edit state on disk, so an
 // interrupted edit reopens where it was left.
 import { confirmDialog } from "./dialog.js";
+import { errMessageLogged } from "./errors.js";
 import { noteFfmpeg } from "./videoExport.js";
 import { $, convertFileSrc, defaultAudio, fmtTime, invoke, t, textsReady, toast, TXT_READY, VE, videoEl } from "./videoCore.js";
 import { afterOpsChanged, editsKey, hasEdits, untouched } from "./videoOps.js";
@@ -83,6 +84,12 @@ async function muxMicTrack(path, sidecarPath) {
   await invoke("mux_mic_track", { videoPath: path, sidecarPath });
   const after = draft && await statSource(path);
   if (after) await invoke("save_edit_state", { kind: "video", target: path, size: after[0], mtime: after[1], ops: draft }).catch(() => {});
+}
+
+// Without its microphone track the recording would play and export silently incomplete.
+function noteMicMux(err) {
+  noteFfmpeg(err);
+  if (!String(err).includes("ffmpeg-missing")) toast(errMessageLogged(err, t, "video"));
 }
 
 // Re-checks every extra video source (a section clip or a video overlay)
@@ -276,7 +283,7 @@ export async function loadRecording(path, originDir, overlayPath) {
       if (VE.loadGen !== myGen) return;
       probe = await invoke("probe_recording", { path });
     } catch (err) {
-      noteFfmpeg(err);
+      noteMicMux(err);
     }
   }
   if (VE.loadGen !== myGen) return;
@@ -335,7 +342,7 @@ export async function reprobeSource() {
       if (VE.loadGen !== myGen) return;
       probe = await invoke("probe_recording", { path });
     } catch (err) {
-      noteFfmpeg(err);
+      noteMicMux(err);
     }
     if (VE.loadGen !== myGen) return;
     videoEl.src = convertFileSrc(path);
