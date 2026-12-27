@@ -50,6 +50,22 @@ pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std:
     Ok(())
 }
 
+// Second pass over a folder already copied: brings along what was added or finished while the first
+// pass ran, by name and size only, so it stays quick for a large library.
+fn copy_late_files(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let target = dst.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_late_files(&entry.path(), &target)?;
+        } else if fs::metadata(&target).map(|m| m.len()).ok() != Some(entry.metadata()?.len()) {
+            copy_file_atomic(&entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
 // Copy every file a store can consist of into another folder, stopping at the
 // first failure. `landed` is set as soon as ANY of them arrived: a half-copied
 // destination is no longer the store the caller has in memory, and a caller that
@@ -427,6 +443,20 @@ pub(crate) fn move_store_dir(
         // whatever is changed until then.
         remove_placed(new, &placed);
         return Err(e.to_string());
+    }
+    // The app went on running during the copy: a picture attached in that time lies only in the old
+    // folder. From here on every new file goes to the new one.
+    if !adopted {
+        for sub in MEDIA_SUBDIRS {
+            let from = current.join(sub);
+            if !from.is_dir() {
+                continue;
+            }
+            if let Err(e) = copy_late_files(&from, &new.join(sub)) {
+                append_crash_log(&format!("data dir move: late files in {sub}/ not copied, old folder kept ({e})"));
+                all_copied = false;
+            }
+        }
     }
     // Everything the move consists of has landed, so the folder we came from is now
     // a redundant copy: and the only one delete_data_dir is allowed to clean. An adopted
