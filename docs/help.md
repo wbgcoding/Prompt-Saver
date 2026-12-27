@@ -165,7 +165,7 @@ Copying is the sequence between clicking a tile and its text landing on the clip
 2. If auto-paste is switched on (off by default), click again quickly or press Enter to also paste.
 3. If "Drag prompt into another app" is switched on (off by default), Alt-drag a tile onto another window to drop its text directly, with no clipboard round-trip.
 
-Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; "Start chain here" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps; Ctrl+V in the app window ends it.
+Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; "Start chain here" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps. Ctrl+V in the app window ends a chain started from the tile menu; one started with the chain button only while "Chain: stays on after copying" is off.
 
 **Settings**
 
@@ -629,7 +629,7 @@ Copy history logs what was copied and when, in the app and, if switched on, in o
 3. A time range narrows the recently copied list to today or the last 7 or 30 days.
 4. Delete a single row, or clear the whole copy history.
 
-Copy history older than the retention setting is dropped automatically (30 days for a new install, adjustable, 0 keeps everything). The copy history is one list. The sort field switches between Newest first, Oldest first, Most used (top 20) and Grouped by prompt. Grouped shows one row per prompt (its most recent copy) instead of every event.
+Copy history older than the retention setting is dropped automatically (30 days for a new install, adjustable, 0 sets no time limit). Apart from that, only the newest entries are kept: 100 by default, set under "Copy history entries". The copy history is one list. The sort field switches between Newest first, Oldest first, Most used (top 20) and Grouped by prompt. Grouped shows one row per prompt (its most recent copy) instead of every event.
 
 **Settings**
 
@@ -792,7 +792,7 @@ A CSV, TXT or JSON export covers the prompts alone; a full backup file also hold
 5. Confirm to actually import, or cancel and nothing changes.
 6. Import → "From folder…" in Settings turns a folder of .md or .txt files into tiles, one per file, after a preview with a checkbox per file.
 
-CSV, TXT and JSON all carry each prompt's name, rotation texts, tags, note, color and picture; an attached file is kept only as its path. Only JSON also keeps favorites and confidential prompts. Hotkeys, layout and settings are in none of the three; use a full backup for those. An import reads the format from the file extension. A folder import only reads: nothing is moved or deleted. The file name becomes the name, each sub-folder becomes a tag, and an unreadable file is grayed out with the reason.
+CSV, TXT and JSON all carry each prompt's name, rotation texts, tags, note, color and picture; an attached file is kept only as its path. Only JSON also keeps favorites and confidential prompts. Hotkeys, layout and settings are in none of the three; use a full backup for those. Fill-in and choice placeholders are written with the value typed last, else their default, else nothing; automatic ones such as {?@date} stay as they are. Only a full backup keeps your placeholders. An import reads the format from the file extension. A folder import only reads: nothing is moved or deleted. The file name becomes the name, each sub-folder becomes a tag, and an unreadable file is grayed out with the reason.
 
 **Settings**
 
@@ -869,7 +869,7 @@ Data maintenance gathers housekeeping tools in the expert menu.
 1. Open Expert menu → System & data → Data & maintenance.
 2. From there, open the trash, export or import the settings alone, or open "Recent messages".
 
-"Recent messages" keeps a short list of error messages that flashed by, with time and place; copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on. After deleting everything, the library stays in the backup folder until you delete it there.
+"Recent messages" keeps a short list of error messages that flashed by, each with its time; the copied list also names the place. Copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on. After deleting everything, the library stays in the backup folder until you delete it there.
 
 **Settings**
 
@@ -1036,7 +1036,7 @@ Kopieren ist der Ablauf zwischen dem Klick auf eine Kachel und dem Eintreffen ih
 2. Schneller zweiter Klick oder Enter fügt den Text zusätzlich ein, falls Auto-Einfügen eingeschaltet ist (standardmäßig aus).
 3. Ist „Prompt in eine andere App ziehen“ eingeschaltet (standardmäßig aus), legt Alt-Ziehen einer Kachel auf ein anderes Fenster ihren Text direkt dort ab.
 
-Eine Kette fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet sie, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.
+Eine Kette fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet sie, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App. Strg+V im App-Fenster beendet eine Kette aus dem Kachelmenü; eine mit dem Ketten-Button gestartete nur, wenn „Kette: bleibt nach dem Kopieren aktiv“ ausgeschaltet ist.
 
 **Einstellungen**
 
@@ -1188,12 +1188,12 @@ Eine neue Installation erkennt Sprache mit einem lokalen Whisper-Modell, es verl
 
 Texterkennung und Windows-Spracherkennung verwenden Windows' eigene Sprachpakete und denselben Installationsdialog. Jede braucht ihr eigenes Paket; das lokale Whisper-Modell braucht keines.
 
-1. Die Sprache im Expertenmenü unter „Sprache der Texterkennung“ oder „Sprache der Spracheingabe“ wählen; die Listen zeigen die Pakete.
+1. Die Sprache im Expertenmenü unter „Sprache der Texterkennung“ oder „Sprache der Spracheingabe“ wählen; die Listen zeigen die installierten Pakete.
 2. Ohne installiertes Paket bietet die Texterkennung den Installationsdialog in einer Meldung an, die Windows-Spracherkennung öffnet ihn direkt.
 3. Zum Installieren eines Pakets sind Administratorrechte erforderlich: Windows fragt einmal über den eigenen Bestätigungsdialog danach.
 4. „Sprachen der Texterkennung verwalten…“ oder „Windows-Sprachpakete verwalten…“ unter dem Sprach-Dropdown im Expertenmenü öffnet diesen Dialog erneut.
 
-Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und kennzeichnet es, ohne sofort zur Neuinstallation aufzufordern. Mit „Später“ im Hinweis schiebst du ihn um eine Woche auf.
+Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und meldet es, ohne selbst neu zu installieren. Mit „Später“ im Hinweis schiebst du ihn um eine Woche auf.
 
 ### Aufnehmen
 
@@ -1503,7 +1503,7 @@ Der Kopierverlauf protokolliert, was wann kopiert wurde, in der App und, wenn ei
 3. Ein Zeitraum grenzt die zuletzt kopierten Einträge auf heute oder die letzten 7 oder 30 Tage ein.
 4. Eine einzelne Zeile löschen oder den gesamten Kopierverlauf leeren.
 
-Älterer Kopierverlauf als die Aufbewahrungs-Einstellung wird automatisch gelöscht (bei einer neuen Installation 30 Tage, einstellbar, 0 behält alles). Der Kopierverlauf ist eine Liste. Das Sortierfeld wechselt zwischen Neueste zuerst, Älteste zuerst, Am häufigsten (die 20 häufigsten) und Nach Prompt gruppiert. Gruppiert zeigt eine Zeile pro Prompt (ihre letzte Kopie) statt jedes einzelnen Ereignisses.
+Älterer Kopierverlauf als die Aufbewahrungs-Einstellung wird automatisch gelöscht (bei einer neuen Installation 30 Tage, einstellbar, 0 setzt keine Zeitgrenze). Unabhängig davon bleiben nur die neuesten Einträge: standardmäßig 100, einstellbar unter „Einträge im Kopierverlauf“. Der Kopierverlauf ist eine Liste. Das Sortierfeld wechselt zwischen Neueste zuerst, Älteste zuerst, Am häufigsten (die 20 häufigsten) und Nach Prompt gruppiert. Gruppiert zeigt eine Zeile pro Prompt (ihre letzte Kopie) statt jedes einzelnen Ereignisses.
 
 **Einstellungen**
 
@@ -1669,7 +1669,7 @@ Ein CSV-, TXT- oder JSON-Export enthält nur die Prompts; eine vollständige Sic
 6. „Importieren“ → „Aus Ordner…“ in den Einstellungen macht aus einem Ordner mit .md- oder .txt-Dateien Kacheln, eine pro Datei.
 7. Vorher zeigt eine Vorschau jede Datei mit einem Häkchen.
 
-CSV, TXT und JSON enthalten je Prompt Name, Rotationstexte, Tags, Notiz, Farbe und Bild; eine angehängte Datei steht nur als Pfad darin. Nur JSON behält auch Favoriten und vertrauliche Prompts. Tastenkürzel, Layout und Einstellungen stecken in keinem der drei; dafür brauchst du eine vollständige Sicherung. Der Import erkennt das Format an der Dateiendung. Ein Ordner-Import liest nur: Nichts wird verschoben oder gelöscht. Der Dateiname wird zum Namen, jeder Unterordner zum Tag, und eine unlesbare Datei erscheint ausgegraut mit dem Grund.
+CSV, TXT und JSON enthalten je Prompt Name, Rotationstexte, Tags, Notiz, Farbe und Bild; eine angehängte Datei steht nur als Pfad darin. Nur JSON behält auch Favoriten und vertrauliche Prompts. Tastenkürzel, Layout und Einstellungen stecken in keinem der drei; dafür brauchst du eine vollständige Sicherung. Ausfüll- und Auswahl-Platzhalter stehen mit dem zuletzt eingegebenen Wert darin, sonst mit ihrem Standardwert, sonst leer; automatische wie {?@date} bleiben stehen. Nur eine vollständige Sicherung behält deine Platzhalter. Der Import erkennt das Format an der Dateiendung. Ein Ordner-Import liest nur: Nichts wird verschoben oder gelöscht. Der Dateiname wird zum Namen, jeder Unterordner zum Tag, und eine unlesbare Datei erscheint ausgegraut mit dem Grund.
 
 **Einstellungen**
 
@@ -1746,7 +1746,7 @@ Die Datenwartung bündelt Wartungswerkzeuge im Expertenmenü.
 1. Im Expertenmenü unter System & Daten die Gruppe Daten & Wartung öffnen.
 2. Von dort den Papierkorb öffnen, nur die Einstellungen exportieren oder importieren, oder „Letzte Meldungen“ öffnen.
 
-„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll. Nach dem Löschen aller Daten bleibt die Bibliothek im Sicherungsordner, bis du sie dort löschst.
+„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, jeweils mit Zeit; die kopierte Liste nennt auch den Ort. Die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll. Nach dem Löschen aller Daten bleibt die Bibliothek im Sicherungsordner, bis du sie dort löschst.
 
 **Einstellungen**
 

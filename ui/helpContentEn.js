@@ -162,7 +162,7 @@ export const HELP_EN = [
       "If \"Drag prompt into another app\" is switched on (off by default), Alt-drag a tile onto another window to drop its text directly, with no clipboard round-trip.",
     ],
     whatHappens:
-      "Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; \"Start chain here\" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps; Ctrl+V in the app window ends it.",
+      "Chaining combines tiles clicked in a row into one clipboard entry instead of each overwriting the last. The chain button in the top bar starts a chain and the next tap ends it; \"Start chain here\" in a text tile's right-click menu starts one with that tile first. A chain survives switching apps. Ctrl+V in the app window ends a chain started from the tile menu; one started with the chain button only while \"Chain: stays on after copying\" is off.",
     settings: ["Chaining, a chain started from the tile menu, what goes between chained steps, keeping chain mode on after copying: Expert menu → Features → Chain", "Auto-paste on double-click, per-tile hotkeys, Enter after auto-paste, drag-out and which key does it (and whether it drags out or moves), hiding the window after copying, size of the copy bubble: Expert menu → Features → Copying"],
     sketches: ["flowToTarget", "chainSteps"],
   },
@@ -564,7 +564,7 @@ export const HELP_EN = [
       "A time range narrows the recently copied list to today or the last 7 or 30 days.",
       "Delete a single row, or clear the whole copy history.",
     ],
-    whatHappens: "Copy history older than the retention setting is dropped automatically (30 days for a new install, adjustable, 0 keeps everything). The copy history is one list. The sort field switches between Newest first, Oldest first, Most used (top 20) and Grouped by prompt. Grouped shows one row per prompt (its most recent copy) instead of every event.",
+    whatHappens: "Copy history older than the retention setting is dropped automatically (30 days for a new install, adjustable, 0 sets no time limit). Apart from that, only the newest entries are kept: 100 by default, set under \"Copy history entries\". The copy history is one list. The sort field switches between Newest first, Oldest first, Most used (top 20) and Grouped by prompt. Grouped shows one row per prompt (its most recent copy) instead of every event.",
     settings: ["Retention: Expert menu → Library & copy history → Copy history", "Skip an entry that repeats the copy before it: Expert menu → Library & copy history → Copy history"],
   },
   {
@@ -717,7 +717,7 @@ export const HELP_EN = [
       "Confirm to actually import, or cancel and nothing changes.",
       "Import → \"From folder…\" in Settings turns a folder of .md or .txt files into tiles, one per file, after a preview with a checkbox per file.",
     ],
-    whatHappens: "CSV, TXT and JSON all carry each prompt's name, rotation texts, tags, note, color and picture; an attached file is kept only as its path. Only JSON also keeps favorites and confidential prompts. Hotkeys, layout and settings are in none of the three; use a full backup for those. An import reads the format from the file extension. A folder import only reads: nothing is moved or deleted. The file name becomes the name, each sub-folder becomes a tag, and an unreadable file is grayed out with the reason.",
+    whatHappens: "CSV, TXT and JSON all carry each prompt's name, rotation texts, tags, note, color and picture; an attached file is kept only as its path. Only JSON also keeps favorites and confidential prompts. Hotkeys, layout and settings are in none of the three; use a full backup for those. Fill-in and choice placeholders are written with the value typed last, else their default, else nothing; automatic ones such as {?@date} stay as they are. Only a full backup keeps your placeholders. An import reads the format from the file extension. A folder import only reads: nothing is moved or deleted. The file name becomes the name, each sub-folder becomes a tag, and an unreadable file is grayed out with the reason.",
     settings: [
       "Folder import depth and file limit: Expert menu → System & data → Data & maintenance",
     ],
@@ -798,7 +798,7 @@ export const HELP_EN = [
       "From there, open the trash, export or import the settings alone, or open \"Recent messages\".",
     ],
     whatHappens:
-      "\"Recent messages\" keeps a short list of error messages that flashed by, with time and place; copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on. After deleting everything, the library stays in the backup folder until you delete it there.",
+      "\"Recent messages\" keeps a short list of error messages that flashed by, each with its time; the copied list also names the place. Copy or clear the list from its window. The settings alone can be saved to a file and loaded again. Before a reset or a delete-everything, the app takes a backup first; if that fails, it asks whether to go on. After deleting everything, the library stays in the backup folder until you delete it there.",
     settings: [
       "Trash retention, recent messages, settings export and import: Expert menu → System & data → Data & maintenance",
     ],

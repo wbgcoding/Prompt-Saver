@@ -162,7 +162,7 @@ export const HELP_DE = [
       "Ist „Prompt in eine andere App ziehen“ eingeschaltet (standardmäßig aus), legt Alt-Ziehen einer Kachel auf ein anderes Fenster ihren Text direkt dort ab.",
     ],
     whatHappens:
-      "Eine Kette fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet sie, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App; Strg+V im App-Fenster beendet sie.",
+      "Eine Kette fasst nacheinander angeklickte Kacheln zu einem Eintrag in der Zwischenablage zusammen, statt dass jede die vorige überschreibt. Der Ketten-Button in der oberen Leiste startet sie, der nächste Tipp beendet sie; „Kette hier starten“ im Rechtsklickmenü einer Textkachel beginnt eine mit dieser Kachel. Eine Kette übersteht den Wechsel in eine andere App. Strg+V im App-Fenster beendet eine Kette aus dem Kachelmenü; eine mit dem Ketten-Button gestartete nur, wenn „Kette: bleibt nach dem Kopieren aktiv“ ausgeschaltet ist.",
     settings: ["Prompt-Ketten, Kettenstart im Kachelmenü, was zwischen verketteten Schritten steht, Kettenmodus nach dem Kopieren eingeschaltet lassen: Expertenmenü → Funktionen → Kette", "Auto-Einfügen bei Doppelklick, Tastenkürzel pro Kachel, Enter nach Auto-Einfügen, Drag-out und welche Taste herauszieht oder verschiebt, Fenster nach dem Kopieren ausblenden, Größe der Kopierblase: Expertenmenü → Funktionen → Kopieren"],
     sketches: ["flowToTarget", "chainSteps"],
   },
@@ -299,13 +299,13 @@ export const HELP_DE = [
     title: "Sprachpakete",
     whatItIs: "Texterkennung und Windows-Spracherkennung verwenden Windows' eigene Sprachpakete und denselben Installationsdialog. Jede braucht ihr eigenes Paket; das lokale Whisper-Modell braucht keines.",
     howTo: [
-      "Die Sprache im Expertenmenü unter „Sprache der Texterkennung“ oder „Sprache der Spracheingabe“ wählen; die Listen zeigen die Pakete.",
+      "Die Sprache im Expertenmenü unter „Sprache der Texterkennung“ oder „Sprache der Spracheingabe“ wählen; die Listen zeigen die installierten Pakete.",
       "Ohne installiertes Paket bietet die Texterkennung den Installationsdialog in einer Meldung an, die Windows-Spracherkennung öffnet ihn direkt.",
       "Zum Installieren eines Pakets sind Administratorrechte erforderlich: Windows fragt einmal über den eigenen Bestätigungsdialog danach.",
       "„Sprachen der Texterkennung verwalten…“ oder „Windows-Sprachpakete verwalten…“ unter dem Sprach-Dropdown im Expertenmenü öffnet diesen Dialog erneut.",
     ],
     whatHappens:
-      "Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und kennzeichnet es, ohne sofort zur Neuinstallation aufzufordern. Mit „Später“ im Hinweis schiebst du ihn um eine Woche auf.",
+      "Bei manchen Windows-Versionen sind selbst zum Auflisten der installierten Pakete Administratorrechte erforderlich. In diesem Fall führt ein Button die Prüfung über dieselbe Administratorabfrage erneut aus. Eine Hintergrundüberwachung erkennt, wenn sich die Version eines installierten Pakets geändert hat oder ein Windows-Update es unbemerkt entfernt hat, und meldet es, ohne selbst neu zu installieren. Mit „Später“ im Hinweis schiebst du ihn um eine Woche auf.",
     settings: [],
   },
   {
@@ -570,7 +570,7 @@ export const HELP_DE = [
       "Ein Zeitraum grenzt die zuletzt kopierten Einträge auf heute oder die letzten 7 oder 30 Tage ein.",
       "Eine einzelne Zeile löschen oder den gesamten Kopierverlauf leeren.",
     ],
-    whatHappens: "Älterer Kopierverlauf als die Aufbewahrungs-Einstellung wird automatisch gelöscht (bei einer neuen Installation 30 Tage, einstellbar, 0 behält alles). Der Kopierverlauf ist eine Liste. Das Sortierfeld wechselt zwischen Neueste zuerst, Älteste zuerst, Am häufigsten (die 20 häufigsten) und Nach Prompt gruppiert. Gruppiert zeigt eine Zeile pro Prompt (ihre letzte Kopie) statt jedes einzelnen Ereignisses.",
+    whatHappens: "Älterer Kopierverlauf als die Aufbewahrungs-Einstellung wird automatisch gelöscht (bei einer neuen Installation 30 Tage, einstellbar, 0 setzt keine Zeitgrenze). Unabhängig davon bleiben nur die neuesten Einträge: standardmäßig 100, einstellbar unter „Einträge im Kopierverlauf“. Der Kopierverlauf ist eine Liste. Das Sortierfeld wechselt zwischen Neueste zuerst, Älteste zuerst, Am häufigsten (die 20 häufigsten) und Nach Prompt gruppiert. Gruppiert zeigt eine Zeile pro Prompt (ihre letzte Kopie) statt jedes einzelnen Ereignisses.",
     settings: ["Aufbewahrungsdauer: Expertenmenü → Bibliothek & Kopierverlauf → Kopierverlauf", "Einen Eintrag überspringen, der die Kopie davor wiederholt: Expertenmenü → Bibliothek & Kopierverlauf → Kopierverlauf"],
   },
   {
@@ -731,7 +731,7 @@ export const HELP_DE = [
       "„Importieren“ → „Aus Ordner…“ in den Einstellungen macht aus einem Ordner mit .md- oder .txt-Dateien Kacheln, eine pro Datei.",
       "Vorher zeigt eine Vorschau jede Datei mit einem Häkchen.",
     ],
-    whatHappens: "CSV, TXT und JSON enthalten je Prompt Name, Rotationstexte, Tags, Notiz, Farbe und Bild; eine angehängte Datei steht nur als Pfad darin. Nur JSON behält auch Favoriten und vertrauliche Prompts. Tastenkürzel, Layout und Einstellungen stecken in keinem der drei; dafür brauchst du eine vollständige Sicherung. Der Import erkennt das Format an der Dateiendung. Ein Ordner-Import liest nur: Nichts wird verschoben oder gelöscht. Der Dateiname wird zum Namen, jeder Unterordner zum Tag, und eine unlesbare Datei erscheint ausgegraut mit dem Grund.",
+    whatHappens: "CSV, TXT und JSON enthalten je Prompt Name, Rotationstexte, Tags, Notiz, Farbe und Bild; eine angehängte Datei steht nur als Pfad darin. Nur JSON behält auch Favoriten und vertrauliche Prompts. Tastenkürzel, Layout und Einstellungen stecken in keinem der drei; dafür brauchst du eine vollständige Sicherung. Ausfüll- und Auswahl-Platzhalter stehen mit dem zuletzt eingegebenen Wert darin, sonst mit ihrem Standardwert, sonst leer; automatische wie {?@date} bleiben stehen. Nur eine vollständige Sicherung behält deine Platzhalter. Der Import erkennt das Format an der Dateiendung. Ein Ordner-Import liest nur: Nichts wird verschoben oder gelöscht. Der Dateiname wird zum Namen, jeder Unterordner zum Tag, und eine unlesbare Datei erscheint ausgegraut mit dem Grund.",
     settings: [
       "Tiefe und Dateigrenze des Ordner-Imports: Expertenmenü → System & Daten → Daten & Wartung",
     ],
@@ -812,7 +812,7 @@ export const HELP_DE = [
       "Von dort den Papierkorb öffnen, nur die Einstellungen exportieren oder importieren, oder „Letzte Meldungen“ öffnen.",
     ],
     whatHappens:
-      "„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, mit Zeit und Ort; die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll. Nach dem Löschen aller Daten bleibt die Bibliothek im Sicherungsordner, bis du sie dort löschst.",
+      "„Letzte Meldungen“ hält eine kurze Liste der Fehlermeldungen fest, die nur kurz erschienen, jeweils mit Zeit; die kopierte Liste nennt auch den Ort. Die Liste lässt sich in ihrem Fenster kopieren oder leeren. Die Einstellungen allein lassen sich in eine Datei speichern und wieder laden. Vor einem Zurücksetzen oder Alles-Löschen legt die App zuerst eine Sicherung an; klappt das nicht, fragt sie, ob es trotzdem weitergehen soll. Nach dem Löschen aller Daten bleibt die Bibliothek im Sicherungsordner, bis du sie dort löschst.",
     settings: [
       "Papierkorb-Aufbewahrung, letzte Meldungen, Einstellungen exportieren und importieren: Expertenmenü → System & Daten → Daten & Wartung",
     ],

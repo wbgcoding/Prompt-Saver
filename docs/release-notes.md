@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- Help: how a chain ends, how many copy history entries are kept, and what happens to placeholders in an export are described correctly.
 - **Resized window recordings**: the notice now says the picture is shown smaller, not that part of it is cut off.
 - **Delete all data**: the tooltip and the help say that a safety backup is made first and stays in the backup folder.
 - **Refused files**: a file on this PC that cannot be used is no longer reported as lying on another computer.
