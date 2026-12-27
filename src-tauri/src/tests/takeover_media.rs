@@ -55,3 +55,23 @@ fn every_command_that_replaces_the_store_rearms_what_reads_it() {
     let adopted = moved.split("if adopted {\n        // The folder already held").nth(1).unwrap().split("\n    }\n").next().unwrap();
     assert!(adopted.contains("apply_capture_tools_state(app)") && adopted.contains("refresh_after_store_swap(app)"));
 }
+
+#[test]
+fn a_copy_is_flushed_to_disk_before_it_gets_its_name() {
+    let moved = source!("../snip_data_move.rs");
+    let body = body_of(&moved, "fn copy_file_atomic");
+    let flush = body.find("flush_to_disk(").expect("no flush");
+    assert!(flush < body.find("fs::rename(").unwrap());
+    assert!(body_of(&moved, "fn flush_to_disk").contains("sync_all()"));
+    let (src, dst) = installed_and_portable("readonly");
+    let file = src.join("files").join("a.png");
+    let mut perms = fs::metadata(&file).unwrap().permissions();
+    perms.set_readonly(true);
+    fs::set_permissions(&file, perms).unwrap();
+    copy_media_subdirs(&src, &dst).unwrap();
+    assert!(fs::metadata(dst.join("files").join("a.png")).unwrap().permissions().readonly());
+}
+
+fn body_of<'a>(source: &'a str, head: &str) -> &'a str {
+    source.split(head).nth(1).unwrap_or_else(|| panic!("{head} is gone")).split("\n}\n").next().unwrap()
+}

@@ -90,11 +90,28 @@ fn copy_file_atomic(from: &Path, to: &Path) -> std::io::Result<()> {
     name.push(".copying");
     let tmp = to.with_file_name(name);
     let _ = fs::remove_file(&tmp);
-    let placed = fs::copy(from, &tmp).and_then(|_| fs::rename(&tmp, to));
+    // Flushed before the rename: the old folder may be cleaned up right after, so the name must
+    // never stand for content still on its way to the disk.
+    let placed = fs::copy(from, &tmp).and_then(|_| flush_to_disk(&tmp)).and_then(|_| fs::rename(&tmp, to));
     if placed.is_err() {
         let _ = fs::remove_file(&tmp);
     }
     placed
+}
+
+// Flushing needs write access, which a copy of a read-only file does not give.
+fn flush_to_disk(path: &Path) -> std::io::Result<()> {
+    let perms = fs::metadata(path)?.permissions();
+    if perms.readonly() {
+        let mut writable = perms.clone();
+        writable.set_readonly(false);
+        fs::set_permissions(path, writable)?;
+    }
+    let synced = fs::OpenOptions::new().write(true).open(path).and_then(|f| f.sync_all());
+    if perms.readonly() {
+        fs::set_permissions(path, perms)?;
+    }
+    synced
 }
 
 // Which store files go along, settled before anything is written. A foreign prompts.json or
