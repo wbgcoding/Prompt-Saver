@@ -31,6 +31,8 @@ const code = [
   "let voiceModalSession = 0;",
   extractBlock("function voiceInterimAt(", true),
   extractBlock("function voiceJoiner("),
+  extractBlock("function voiceFieldTakes("),
+  extractBlock("function carryVoiceIntoRotation("),
   extractBlock("function insertVoiceText("),
   extractBlock("function voiceWatchDiscard("),
 ].join("\n");
@@ -50,6 +52,7 @@ function make(insertMode) {
     Event: class { constructor(type) { this.type = type; } },
     txt: (k) => (k === "voiceInsert" ? insertMode || "caret" : ""),
     voiceFieldStale: () => false,
+    modal: { text: null }, // not the editor field: nothing is carried into a rotation
   };
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox);

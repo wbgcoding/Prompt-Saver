@@ -87,6 +87,8 @@ export function bindEditor() {
   // Rotating prompts.
   modal.rotateSwitch.addEventListener("change", async () => {
     if (modal.rotateSwitch.checked) {
+      // The field is about to hide: a dictation into it ends first.
+      if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
       modalState.rotateEntries = [modal.text.value];
       // Only a prompt that never rotated before takes the shipped/expert default:
       // re-checking the box mid-edit must not clobber a mode already chosen.

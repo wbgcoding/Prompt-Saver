@@ -230,6 +230,46 @@ SECTION = """\
       };
       await probe('from the preview', 5, 'spoken into the preview', false);
       await probe('from the focused field', 6, 'spoken after the field', true);
+      // Rotation switched on while dictating ends the session; what was still on its way lands
+      // in entry 1.
+      flags.rotatingPrompts = true;
+      const variantsWas = shown?.variants;
+      if (shown) shown.variants = [];
+      window.__FIRE__('store-synced', {});
+      await sleep(300);
+      if (!(await openEditor())) {
+        out.errors.push('rotation during dictation: NOT_MEASURED, the editor did not open');
+      } else {
+        const realInvoke = window.__TAURI__.core.invoke;
+        let stops = 0;
+        window.__TAURI__.core.invoke = (cmd, ...rest) => { if (cmd === 'voice_stop') stops++; return realInvoke(cmd, ...rest); };
+        document.getElementById('modal-voice-btn').click();
+        await sleep(50);
+        const say = (event, text) => window.__FIRE__(event, { id: 1, token: 7, text });
+        say('voice-text', 'before the switch');
+        say('voice-partial', 'last');
+        await sleep(80);
+        document.getElementById('modal-rotate-switch').click();
+        await sleep(80);
+        if (stops !== 1) out.errors.push('rotation during dictation: the session was not stopped (voice_stop calls: ' + stops + ')');
+        say('voice-text', 'last words');
+        await sleep(50);
+        window.__FIRE__('voice-stopped', { id: 1, token: 7, reason: 'manual' });
+        await sleep(50);
+        say('voice-text', 'and one more');
+        await sleep(80);
+        const entry = document.querySelector('#modal-rotate-entries .rotate-entry-input')?.value.toLowerCase() || '';
+        for (const phrase of ['before the switch', 'last words', 'and one more']) {
+          if (entry.split(phrase).length !== 2) {
+            out.errors.push('rotation during dictation: entry 1 should hold "' + phrase + '" once (' + JSON.stringify(entry) + ')');
+          }
+        }
+        const { voiceState } = await import('./dictation.js');
+        if (voiceState !== 'idle') out.errors.push('rotation during dictation: voice state is ' + voiceState);
+        window.__TAURI__.core.invoke = realInvoke;
+        await dirtyClose();
+      }
+      if (shown) shown.variants = variantsWas;
       if (rotatingWas === undefined) delete flags.rotatingPrompts; else flags.rotatingPrompts = rotatingWas;
       if (shown) shown.text = textWas;
       window.__FIRE__('store-synced', {});
