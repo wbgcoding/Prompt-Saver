@@ -856,3 +856,26 @@ fn a_quit_owes_the_crops_of_the_take_and_its_pending_parts() {
     take.needs_crop = true;
     assert_eq!(quit_crop_jobs(&take, &[], &parts).0, None, "no rect left, nothing to crop");
 }
+
+#[test]
+fn only_cut_off_ffmpeg_copies_nobody_has_open_are_removed() {
+    let dir = std::env::temp_dir().join(format!("ps-cut-off-tools-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let own = format!(".ffmpeg-{}-7.tmp", std::process::id());
+    let gone = [".ffmpeg-1-123.tmp", ".migrate-1-ffmpeg.exe.tmp"];
+    let stays = [".ffmpeg-2-456.tmp", "other.tmp", ".ffmpeg-notes.tmp", "ffmpeg.exe", own.as_str()];
+    for name in gone.iter().chain(&stays) {
+        std::fs::write(dir.join(name), b"x").unwrap();
+    }
+    let held = std::fs::File::open(dir.join(".ffmpeg-2-456.tmp")).unwrap();
+    assert_eq!(remove_cut_off_tool_files(&dir), 2);
+    drop(held);
+    for name in gone {
+        assert!(!dir.join(name).exists(), "{name}");
+    }
+    for name in stays {
+        assert!(dir.join(name).exists(), "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

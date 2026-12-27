@@ -524,6 +524,57 @@ fn the_batch_export_loop_gates_an_item_on_text_before_any_file_check() {
 }
 
 #[test]
+fn an_unreadable_listing_is_an_error_not_a_recording_without_sound() {
+    let gone = std::env::temp_dir().join(format!("ps-no-ffmpeg-{}", std::process::id())).join("ffmpeg.exe");
+    assert!(count_audio_streams(&gone, Path::new("rec.mp4")).is_err());
+}
+
+#[test]
+fn a_batch_keeps_its_destination_when_another_folder_is_picked_while_it_runs() {
+    let root = std::env::temp_dir().join(format!("ps-batch-rules-{}", std::process::id()));
+    let (first, second, other) = (root.join("a"), root.join("b"), root.join("src"));
+    for dir in [&first, &second, &other] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    let rules = ExportDestRules { last_picked: Some(first.clone()), configured: None, trusted_src_dirs: Vec::new(), own_temp_dir: root.join("temp") };
+    remember_export_dest_dir(&second);
+    assert!(rules.allows(&first.join("x.mp4"), &other.join("rec.mp4")));
+    assert!(!rules.allows(&second.join("x.mp4"), &other.join("rec.mp4")));
+
+    let src = video_editor_source();
+    let batch = &src[src.find("pub(crate) async fn export_recordings_batch").unwrap()..];
+    let loop_at = batch.find("for item in items").unwrap();
+    assert!(batch[..loop_at].contains("export_dest_rules(&app, &state)"), "read once, ahead of the loop");
+    assert!(!batch[loop_at..loop_at + 2000].contains("export_dest_dir_is_authorized"));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_batch_gif_is_limited_like_the_editors_gif() {
+    let graphs = crate::video_graph::plain_gif_graphs();
+    let (palette, video) = (graphs.palette.unwrap(), graphs.video.unwrap());
+    assert!(graphs.audio.is_none());
+    for graph in [&palette, &video] {
+        assert!(graph.starts_with("[0:v]scale='min(iw,"), "{graph}");
+        assert!(graph.contains("fps=15"), "{graph}");
+    }
+    assert!(palette.contains("palettegen") && video.contains("paletteuse"));
+
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("ps-batch-gif-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "2560x1440");
+    let dest = dir.join("out.gif");
+    let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    let out = run_batch_job_blocking(&ffmpeg, &src.to_string_lossy(), &dest.to_string_lossy(), 1000, "gif", false, None, my_gen, |_| {}).unwrap();
+    let probe = probe_recording_blocking(&ffmpeg, Path::new(&out)).unwrap();
+    assert!(probe.width < 2560 && probe.height < 1440, "{}x{}", probe.width, probe.height);
+    assert!((probe.fps - 15.0).abs() < 1.0, "{}", probe.fps);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_re_encoded_mp4_gets_an_even_size_step_after_the_last_output_label() {
     let g = even_final_size("[0:v]trim=start=1,setpts=PTS-STARTPTS[vout]");
     assert_eq!(g, "[0:v]trim=start=1,setpts=PTS-STARTPTS[vevenin];[vevenin]scale=trunc(iw/2)*2:trunc(ih/2)*2[vout]");
@@ -592,7 +643,7 @@ fn a_batch_export_keeps_the_microphone_that_still_sits_in_its_sidecar() {
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     run_batch_job_blocking(&ffmpeg, &src.to_string_lossy(), &dest.to_string_lossy(), 1000, "mp4", false, Some(2000), my_gen, |_| {})
         .expect("the batch job succeeds");
-    assert_eq!(count_audio_streams(&ffmpeg, &dest), 1, "the mic is in the export as one stream");
+    assert_eq!(count_audio_streams(&ffmpeg, &dest).unwrap(), 1, "the mic is in the export as one stream");
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1097,4 +1148,49 @@ fn a_saved_frame_is_the_one_on_screen_and_always_a_still_picture() {
     }
     let _ = std::fs::remove_dir_all(&dir);
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_system_error_is_named_by_its_windows_code_in_every_language() {
+    let key = |code| classify_io_error(&std::io::Error::from_raw_os_error(code));
+    for code in [5, 32, 33] {
+        assert_eq!(key(code), FfmpegErrorKey::Denied, "code {code}");
+    }
+    for code in [2, 3] {
+        assert_eq!(key(code), FfmpegErrorKey::Missing, "code {code}");
+    }
+    for code in [39, 112] {
+        assert_eq!(key(code), FfmpegErrorKey::NoSpace, "code {code}");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_finished_export_survives_a_lock_on_it_while_it_is_placed() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = std::env::temp_dir().join(format!("ps-place-locked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let staged = dir.join("staged.mp4");
+    std::fs::write(&staged, b"finished").unwrap();
+    // Read and write are shared, delete is not: a rename fails as long as this handle is open.
+    let hold = || std::fs::OpenOptions::new().read(true).share_mode(3).open(&staged).unwrap();
+
+    let long = hold();
+    let refused = video_editor::place_staged_export(&staged, &dir.join("out.mp4")).unwrap_err();
+    assert!(refused.contains("ffErrDenied"), "{refused}");
+    assert!(refused.contains("staged.mp4"), "the kept file is named: {refused}");
+    assert!(staged.is_file(), "the finished export is kept");
+    assert!(!dir.join("out.mp4").exists(), "the empty placeholder is removed");
+    drop(long);
+
+    let short = hold();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        drop(short);
+    });
+    let placed = video_editor::place_staged_export(&staged, &dir.join("out.mp4")).unwrap();
+    release.join().unwrap();
+    assert_eq!(std::fs::read(placed).unwrap(), b"finished");
+    let _ = std::fs::remove_dir_all(&dir);
 }

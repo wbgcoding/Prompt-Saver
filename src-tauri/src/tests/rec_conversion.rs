@@ -1087,7 +1087,7 @@ fn two_track_clip(ffmpeg: &Path, dir: &Path, name: &str) -> PathBuf {
     let src = make_test_mp4_with_audio(ffmpeg, dir, name, 1, "64x48");
     let wav = make_test_wav(dir, &format!("{name}.wav"), 1);
     mux_mic_track_blocking(ffmpeg, &src, &wav, 192).expect("mux should succeed");
-    assert_eq!(count_audio_streams(ffmpeg, &src), 2);
+    assert_eq!(count_audio_streams(ffmpeg, &src).unwrap(), 2);
     src
 }
 
@@ -1099,7 +1099,7 @@ fn convert_recording_real_ffmpeg_keeps_both_audio_tracks() {
     for (format, lossless, name) in [("webm", false, "w.mp4"), ("avi", false, "a.mp4"), ("mp4", true, "l.mp4")] {
         let src = two_track_clip(&ffmpeg, &dir, name);
         let out = convert_recording_blocking(&ffmpeg, &src, format, lossless, &dir, || false, |_| {}).expect("conversion should succeed");
-        assert_eq!(count_audio_streams(&ffmpeg, Path::new(&out)), 2, "{format}");
+        assert_eq!(count_audio_streams(&ffmpeg, Path::new(&out)).unwrap(), 2, "{format}");
     }
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1112,6 +1112,6 @@ fn crop_recording_real_ffmpeg_keeps_both_audio_tracks() {
     fs::create_dir_all(&dir).unwrap();
     let src = two_track_clip(&ffmpeg, &dir, "src.mp4");
     crop_recording_blocking(&ffmpeg, &src, (8, 8, 32, 24), || false, |_| {}).expect("crop should succeed");
-    assert_eq!(count_audio_streams(&ffmpeg, &src), 2);
+    assert_eq!(count_audio_streams(&ffmpeg, &src).unwrap(), 2);
     let _ = fs::remove_dir_all(&dir);
 }

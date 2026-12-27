@@ -418,3 +418,24 @@ fn a_take_whose_copy_already_arrived_is_not_stored_twice() {
     assert_eq!(fs::read_dir(&dest).unwrap().count(), 4);
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A copy under a name of the user's own that was cut short leaves no hidden partial file behind.
+#[test]
+fn the_rescue_removes_the_partial_copy_left_at_the_noted_place() {
+    let dir = scratch_dir("keep", "partial");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    let other = dir.join("other");
+    for d in [&staging, &dest, &other] {
+        fs::create_dir_all(d).unwrap();
+    }
+    let take = staging.join("rec-a.mp4");
+    fs::write(&take, b"video").unwrap();
+    let partial = other.join(".talk.mp4.moving");
+    fs::write(&partial, b"vi").unwrap();
+    fs::write(keep_marker_path(&take), other.join("talk.mp4").to_string_lossy().as_bytes()).unwrap();
+    assert_eq!(rescue_marked_takes(&staging, &dest), 1);
+    assert!(!partial.exists(), "the partial copy goes");
+    assert!(dest.join("rec-a.mp4").is_file(), "the take is in the recordings folder");
+    let _ = fs::remove_dir_all(&dir);
+}

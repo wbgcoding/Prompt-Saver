@@ -26,7 +26,6 @@
     "allow-cancel-export",
     "allow-cancel-ffmpeg-download",
     "allow-check-export-disk-space",
-    "allow-clear-export-cancel",
     "allow-clip-export-path",
     "allow-copy-text",
     "allow-current-theme",

@@ -125,13 +125,44 @@ pub(crate) static VIDEO_EXPORT_GEN: AtomicU64 = AtomicU64::new(0);
 // Bumped by every cancel-all (quit with running jobs). A batch notes it when it starts and
 // stops queuing items once it changed, so no export begins after the cancel went out.
 pub(crate) static EXPORTS_CANCEL_EPOCH: AtomicU64 = AtomicU64::new(0);
-// The generation of the export the video editor itself has in flight (0 = none), so its
-// Cancel hits exactly that one and not a batch export's.
-pub(crate) static EDITOR_EXPORT_GEN: AtomicU64 = AtomicU64::new(0);
-// A Stop that reached the backend while the editor's export had not registered its generation
-// yet (it is still validating its request). The export consumes it right after registering and
-// ends as cancelled; the editor clears a stale one before it starts the next export.
-pub(crate) static EDITOR_CANCEL_PENDING: AtomicBool = AtomicBool::new(false);
+// The exports the video editor itself has in flight, so its Stop hits exactly the one it was
+// pressed for: never a batch job, and never an earlier editor export that still runs after its
+// window was closed. Each run carries the name the page gave it. A Stop that arrives before its
+// export registered (it is still validating its request) is kept under that name.
+pub(crate) struct EditorExports {
+    running: Vec<(String, u64)>,
+    early_stops: Vec<String>,
+}
+
+impl EditorExports {
+    pub(crate) const fn new() -> Self {
+        EditorExports { running: Vec::new(), early_stops: Vec::new() }
+    }
+
+    pub(crate) fn stop(&mut self, run: &str) {
+        match self.running.iter().find(|(name, _)| name == run) {
+            Some(&(_, gen)) => {
+                video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).insert(gen);
+            }
+            None => self.early_stops.push(run.to_string()),
+        }
+    }
+
+    // A Stop that arrived earlier cancels the export now.
+    pub(crate) fn register(&mut self, run: &str, gen: u64) {
+        self.running.push((run.to_string(), gen));
+        if let Some(at) = self.early_stops.iter().position(|name| name == run) {
+            self.early_stops.remove(at);
+            self.stop(run);
+        }
+    }
+
+    pub(crate) fn finish(&mut self, gen: u64) {
+        self.running.retain(|&(_, running)| running != gen);
+    }
+}
+
+pub(crate) static EDITOR_EXPORTS: Mutex<EditorExports> = Mutex::new(EditorExports::new());
 
 pub(crate) fn video_export_cancelled() -> &'static Mutex<std::collections::HashSet<u64>> {
     use std::sync::OnceLock;
@@ -392,58 +423,43 @@ pub(crate) fn export_dest_dir_is_authorized_against(
 }
 
 pub(crate) fn export_dest_dir_is_authorized(app: &AppHandle, state: &State<'_, Db>, dest: &Path, src: &Path) -> bool {
+    export_dest_rules(app, state).allows(dest, src)
+}
+
+// What the folder decision rests on, read at one moment.
+pub(crate) struct ExportDestRules {
+    pub(crate) last_picked: Option<PathBuf>,
+    pub(crate) configured: Option<String>,
+    pub(crate) trusted_src_dirs: Vec<PathBuf>,
+    pub(crate) own_temp_dir: PathBuf,
+}
+
+impl ExportDestRules {
+    pub(crate) fn allows(&self, dest: &Path, src: &Path) -> bool {
+        export_dest_dir_is_authorized_against(
+            dest,
+            src,
+            self.last_picked.as_deref(),
+            self.configured.as_deref(),
+            &self.trusted_src_dirs,
+            Some(&self.own_temp_dir),
+        )
+    }
+}
+
+pub(crate) fn export_dest_rules(app: &AppHandle, state: &State<'_, Db>) -> ExportDestRules {
     let last_picked = LAST_EXPORT_DEST_DIR.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let configured = lock(state).settings.ui_texts.get("videoExportDir").cloned();
     // A fresh capture still sits in <data>/recordings when the editor opens it, so that folder
     // counts as a recording folder here.
     let trusted_src_dirs = recording_source_dirs(app, state);
     let own_temp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
-    export_dest_dir_is_authorized_against(
-        dest,
-        src,
-        last_picked.as_deref(),
-        configured.as_deref(),
-        &trusted_src_dirs,
-        Some(&own_temp_dir),
-    )
-}
-
-// The editor's Cancel: cancels the export the editor itself started, never a batch job that
-// reserved a later generation. With no export registered yet the Stop is kept as pending, so an
-// export that is still starting up ends as soon as it registers. The pending mark is set before
-// the generation is read: a start-up that registers in between consumes it, one that registered
-// before is cancelled directly.
-pub(crate) fn cancel_editor_export_in(editor_gen: &AtomicU64, pending: &AtomicBool) {
-    pending.store(true, Ordering::SeqCst);
-    let gen = editor_gen.load(Ordering::SeqCst);
-    if gen != 0 {
-        video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).insert(gen);
-        pending.store(false, Ordering::SeqCst);
-    }
-}
-
-// The editor's export registers its generation here; a Stop that arrived earlier cancels it.
-pub(crate) fn register_editor_export_in(editor_gen: &AtomicU64, pending: &AtomicBool, my_gen: u64) {
-    editor_gen.store(my_gen, Ordering::SeqCst);
-    if pending.swap(false, Ordering::SeqCst) {
-        video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).insert(my_gen);
-    }
+    ExportDestRules { last_picked, configured, trusted_src_dirs, own_temp_dir }
 }
 
 #[tauri::command]
-pub(crate) fn cancel_export() {
-    cancel_editor_export_in(&EDITOR_EXPORT_GEN, &EDITOR_CANCEL_PENDING);
-}
-
-// Drops a Stop left over from an earlier run (one that found nothing to cancel). The editor
-// awaits this before it sends the export, so it never clears a Stop already in flight with it.
-pub(crate) fn clear_editor_cancel_in(pending: &AtomicBool) {
-    pending.store(false, Ordering::SeqCst);
-}
-
-#[tauri::command]
-pub(crate) fn clear_export_cancel() {
-    clear_editor_cancel_in(&EDITOR_CANCEL_PENDING);
+pub(crate) fn cancel_export(run: String) {
+    EDITOR_EXPORTS.lock().unwrap_or_else(|e| e.into_inner()).stop(&run);
 }
 
 // Per-row cancel of the batch list: targets one job by the generation in its bg-ops id

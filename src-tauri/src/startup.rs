@@ -90,6 +90,11 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
 
     // pdfium copies an earlier version unpacked into the app and temp folders.
     std::thread::spawn(remove_old_pdfium_copies);
+    std::thread::spawn(|| {
+        if let Some(dir) = local_app_dir() {
+            remove_cut_off_tool_files(&dir);
+        }
+    });
 
     // Hash the old data-folder download off the setup thread before moving it into use.
     {

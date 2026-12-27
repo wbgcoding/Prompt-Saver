@@ -187,7 +187,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     .map_err(|e| e.to_string())?;
     let graphs = req.validated_graphs(&src, &media_paths)?;
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    register_editor_export_in(&EDITOR_EXPORT_GEN, &EDITOR_CANCEL_PENDING, my_gen);
+    EDITOR_EXPORTS.lock().unwrap_or_else(|e| e.into_inner()).register(&req.run, my_gen);
     // Own registry key per job so a batch shows one row per export; "export" stays the kind the
     // frontend groups and labels by.
     let id = format!("export-{my_gen}");
@@ -209,7 +209,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
         })
     })
     .await;
-    let _ = EDITOR_EXPORT_GEN.compare_exchange(my_gen, 0, Ordering::SeqCst, Ordering::SeqCst);
+    EDITOR_EXPORTS.lock().unwrap_or_else(|e| e.into_inner()).finish(my_gen);
     // A panicked export task is an error result like any other, so the row below still leaves
     // "running" and the generation still leaves the cancel set.
     let result = result.unwrap_or_else(|e| Err(e.to_string()));
