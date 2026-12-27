@@ -392,20 +392,38 @@ pub(crate) fn export_dest_dir_is_authorized_against(
 }
 
 pub(crate) fn export_dest_dir_is_authorized(app: &AppHandle, state: &State<'_, Db>, dest: &Path, src: &Path) -> bool {
+    export_dest_rules(app, state).allows(dest, src)
+}
+
+// What the folder decision rests on, read at one moment.
+pub(crate) struct ExportDestRules {
+    pub(crate) last_picked: Option<PathBuf>,
+    pub(crate) configured: Option<String>,
+    pub(crate) trusted_src_dirs: Vec<PathBuf>,
+    pub(crate) own_temp_dir: PathBuf,
+}
+
+impl ExportDestRules {
+    pub(crate) fn allows(&self, dest: &Path, src: &Path) -> bool {
+        export_dest_dir_is_authorized_against(
+            dest,
+            src,
+            self.last_picked.as_deref(),
+            self.configured.as_deref(),
+            &self.trusted_src_dirs,
+            Some(&self.own_temp_dir),
+        )
+    }
+}
+
+pub(crate) fn export_dest_rules(app: &AppHandle, state: &State<'_, Db>) -> ExportDestRules {
     let last_picked = LAST_EXPORT_DEST_DIR.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let configured = lock(state).settings.ui_texts.get("videoExportDir").cloned();
     // A fresh capture still sits in <data>/recordings when the editor opens it, so that folder
     // counts as a recording folder here.
     let trusted_src_dirs = recording_source_dirs(app, state);
     let own_temp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
-    export_dest_dir_is_authorized_against(
-        dest,
-        src,
-        last_picked.as_deref(),
-        configured.as_deref(),
-        &trusted_src_dirs,
-        Some(&own_temp_dir),
-    )
+    ExportDestRules { last_picked, configured, trusted_src_dirs, own_temp_dir }
 }
 
 // The editor's Cancel: cancels the export the editor itself started, never a batch job that

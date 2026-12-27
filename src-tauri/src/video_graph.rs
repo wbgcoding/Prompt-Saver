@@ -688,14 +688,9 @@ pub(crate) fn build_graphs(
             cur = graph.chain(&cur, &format!("scale={w}:{h}{flags}"));
         }
         if silent {
-            cur = graph.chain(&cur, &format!("scale='min(iw,{MAX_GIF_DIM})':'min(ih,{MAX_GIF_DIM})':force_original_aspect_ratio=decrease"));
-            cur = graph.chain(&cur, "fps=15");
-            let (first, second) = (graph.label(), graph.label());
-            let picture = graph.finish();
-            // The palette exists only after the last frame, so one graph that makes and applies it
-            // holds every frame in memory. The second output of this pass only reports progress.
-            palette = Some(format!("{picture};[{cur}]split[{first}][{second}];[{first}]palettegen=stats_mode=diff[vout];[{second}]null[vtick]"));
-            Some(format!("{picture};[{cur}][1:v]paletteuse=dither=bayer[vout]"))
+            let (first_pass, second_pass) = gif_graphs(graph, cur);
+            palette = Some(first_pass);
+            Some(second_pass)
         } else {
             graph.push(format!("[{cur}]null[vout]"));
             Some(graph.finish())
@@ -705,6 +700,26 @@ pub(crate) fn build_graphs(
     };
     let audio = if silent { None } else { audio_graph(source, ops, &timeline, &mains, speed, fade)? };
     Ok(ExportGraphs { video, audio, palette })
+}
+
+// The two passes of a GIF, limited in size and frame rate: the first writes the palette, the
+// second applies it. The palette exists only after the last frame, so one graph that makes and
+// applies it holds every frame in memory. The second output of the first pass only reports progress.
+fn gif_graphs(mut graph: Graph, cur: String) -> (String, String) {
+    let cur = graph.chain(&cur, &format!("scale='min(iw,{MAX_GIF_DIM})':'min(ih,{MAX_GIF_DIM})':force_original_aspect_ratio=decrease"));
+    let cur = graph.chain(&cur, "fps=15");
+    let (first, second) = (graph.label(), graph.label());
+    let picture = graph.finish();
+    (
+        format!("{picture};[{cur}]split[{first}][{second}];[{first}]palettegen=stats_mode=diff[vout];[{second}]null[vtick]"),
+        format!("{picture};[{cur}][1:v]paletteuse=dither=bayer[vout]"),
+    )
+}
+
+// A whole recording as a GIF, with no edits.
+pub(crate) fn plain_gif_graphs() -> ExportGraphs {
+    let (palette, video) = gif_graphs(Graph::new('v'), "0:v".to_owned());
+    ExportGraphs { video: Some(video), audio: None, palette: Some(palette) }
 }
 
 // Picture and sound are joined separately, so every piece must have its planned length: a
