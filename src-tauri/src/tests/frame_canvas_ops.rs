@@ -573,3 +573,26 @@ fn bench_frame_placement() {
         println!("{label}: placement {before:.2} ms -> {after:.2} ms per frame; monitor {mon_before:.2} ms -> {mon_after:.2} ms per frame");
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn a_maximized_window_sits_at_the_corner_of_its_display() {
+    use crate::recording::visible_origin;
+    let frame = Some((0, 0, 1920, 1032));
+    let outer = Some((-8, -8, 1928, 1040));
+    assert_eq!(visible_origin(frame, outer), Some((0, 0)));
+    assert_eq!(visible_origin(None, outer), Some((-8, -8)), "the outer rectangle stands in");
+    assert_eq!(visible_origin(None, None), None);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_closed_or_minimized_window_keeps_its_last_slot() {
+    use crate::recording::placed_origin;
+    let last = Some((300, 200));
+    assert_eq!(placed_origin(Some((40, 50)), false, last), Some(((40, 50), true)));
+    assert_eq!(placed_origin(None, false, last), Some(((300, 200), false)), "closed");
+    assert_eq!(placed_origin(Some((-32000, -32000)), true, last), Some(((300, 200), false)), "minimized");
+    assert_eq!(placed_origin(None, false, None), None);
+    assert_eq!(placed_origin(Some((-32000, -32000)), true, None), None);
+}
