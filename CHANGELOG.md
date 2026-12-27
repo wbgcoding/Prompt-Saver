@@ -13,6 +13,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.
+- **Setup languages**: on Windows in Russian, Korean, Hindi, Indonesian, Vietnamese, Czech, Ukrainian or Swedish the setup is now fully English instead of partly blank.
+- **Setup texts**: a running app that the setup may not close is now explained in German, French, Polish and Romanian, the reinstall page has its subtitle again, and German says "du" throughout.
 
 ### Changed
 
