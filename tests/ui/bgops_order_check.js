@@ -100,6 +100,21 @@ async function main() {
   told.length = 0;
   await report("backup", "error", 30);
   if (told.length) problems.push("a backup is told by its own window, not twice");
+  // A job the user stopped is neither announced as finished nor shown at 100 %.
+  await report("export", "running", 40);
+  const stopped = sandbox.refreshBgOps();
+  replies.at(-1)([{ id: "export", kind: "export", state: "done", cancelled: true, target: "x", started_at_ms: 40 }]);
+  await stopped;
+  if (told.length) problems.push(`a cancelled export told ${JSON.stringify(told)}`);
+  {
+    const paint = src.slice(src.indexOf("function paintBgOpPct"), src.indexOf("export function renderBgOpsPop"));
+    const sb = { EMPTY_VALUE: "-", t: () => "{pct}" };
+    vm.createContext(sb);
+    const pct = { textContent: "", setAttribute() {} };
+    vm.runInContext(paint + "\nthis.paint = paintBgOpPct;", sb);
+    sb.paint(pct, { state: "done", cancelled: true });
+    if (pct.textContent !== "-") problems.push(`a cancelled job reads "${pct.textContent}"`);
+  }
   finished();
   if (problems.length) {
     console.error("bgops_order_check: FAILED\n  " + problems.join("\n  "));

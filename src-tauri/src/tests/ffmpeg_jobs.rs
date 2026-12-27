@@ -859,7 +859,7 @@ fn only_a_stale_journal_lock_is_taken_over() {
 #[test]
 fn a_cancelled_background_job_ends_as_done_not_as_an_error() {
     assert_eq!(bg_op_end_state(&Ok::<(), String>(())), "done");
-    assert_eq!(bg_op_end_state::<()>(&Err("cancelled".to_string())), "done");
+    assert_eq!(bg_op_end_state::<()>(&Err("cancelled".to_string())), "cancelled");
     assert_eq!(bg_op_end_state::<()>(&Err("disk full".to_string())), "error");
 }
 
@@ -900,4 +900,17 @@ fn a_failed_crop_keeps_its_rect_and_a_finished_one_clears_it() {
     finish_crop_slot(&mut pending, &mut parts, part1, &Ok("done".to_string()));
     assert_eq!(pending_crop_rect(&pending, &parts, part1), None);
     assert_eq!(pending_crop_rect(&pending, &parts, Path::new("C:\\Clips\\other.mp4")), None);
+}
+
+#[test]
+fn a_cancelled_job_is_marked_in_the_list_and_stays_off_the_error_icon() {
+    let id = format!("cancel-mark-{}", now_ms());
+    record_bg_op(&id, "export", "running", Some(40), None, 10.0);
+    record_bg_op(&id, "export", "cancelled", None, None, 10.0);
+    let row = list_bg_ops_impl(10.0).into_iter().find(|o| o.id == id).expect("the job stays listed");
+    assert_eq!(row.state, "done");
+    assert!(row.cancelled);
+    assert!(row.finished_at_ms.is_some());
+    let ops = std::collections::HashMap::from([(id.clone(), bg_op(OpPhase::Cancelled))]);
+    assert_eq!(aggregate_taskbar_state(&ops), ("off", None));
 }

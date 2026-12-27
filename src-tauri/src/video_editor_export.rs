@@ -245,7 +245,7 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
                 remember_export_output(&actual);
             }
         }
-        Err(e) if e == "cancelled" => push_bg_op(&app, &id, "export", "done", None, None),
+        Err(e) if e == "cancelled" => push_bg_op(&app, &id, "export", "cancelled", None, None),
         Err(_) => push_bg_op(&app, &id, "export", "error", None, None),
     }
     video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&my_gen);

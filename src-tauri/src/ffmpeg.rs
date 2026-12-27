@@ -138,7 +138,7 @@ pub(crate) fn grant_ffmpeg_download_consent() {
 pub(crate) fn bg_op_end_state<T>(result: &Result<T, String>) -> &'static str {
     match result {
         Ok(_) => "done",
-        Err(e) if e == "cancelled" => "done",
+        Err(e) if e == "cancelled" => "cancelled",
         Err(_) => "error",
     }
 }

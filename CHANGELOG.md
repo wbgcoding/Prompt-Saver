@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Cancelled jobs**: stopping an export, conversion, download or picture text run no longer says it is finished or shows 100 %.
 - **Theme editor**: a press beside the dialog, Escape, the close button, another theme in the list or an import now asks before edited colours are dropped.
 - **Restoring a backup**: the Restore button shows that it is working while the content of a large copy is checked.
 - **Automatic backup**: with no backup yet, the next one shows the current time instead of an empty value.
