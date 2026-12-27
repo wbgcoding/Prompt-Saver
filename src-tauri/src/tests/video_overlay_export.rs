@@ -67,11 +67,12 @@ fn export_video_real_ffmpeg_text_overlay_draws_its_outline() {
     let src = make_test_mp4(&ffmpeg, &dir, "src.mp4", 1, "64x48");
     let dest = dir.join("out.mp4");
     run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 64, 48, false), test_edit_op(serde_json::json!({"type":"text","startMs":0,"endMs":1000,"x":5,"y":4,"fontPx":12,"color":"#ffffff","text":"Test","back":"outline"})));
-    // (8,2) sits just above the caption's first letter, inside the outline's
+    // (8,6) sits just above the caption's first letter, inside the outline's
     // 3px ring but outside the letter itself: confirmed empirically against
-    // this exact filter string. The plate-box test above shows the same spot
-    // is a plain, non-black test-pattern texel with no overlay at all.
-    assert_rgb_near(sample_pixel_rgb24(&ffmpeg, &dest, 8, 2), [17, 17, 17],
+    // this exact filter string.
+    let before = sample_pixel_rgb24(&ffmpeg, &src, 8, 6);
+    assert!(before.iter().any(|c| c.abs_diff(17) > 2 * PIXEL_SLACK), "the source under the outline is not dark already: {before:?}");
+    assert_rgb_near(sample_pixel_rgb24(&ffmpeg, &dest, 8, 6), [17, 17, 17],
         "the drawtext outline must paint its border colour around the caption");
     let _ = fs::remove_dir_all(&dir);
 }

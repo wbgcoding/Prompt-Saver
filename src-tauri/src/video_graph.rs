@@ -107,6 +107,10 @@ fn from_file_start(start_s: f64, filter: &str) -> String {
 // A track that starts late is filled with silence from zero, or its sound would move up.
 const FROM_ZERO: &str = "aresample=async=1:first_pts=0";
 
+// Silence up to the end of a piece. apad gives no timestamps when the piece lies wholly behind the
+// end of the sound, and the encoder refuses such a track, so the samples are counted from zero.
+const PAD_SILENCE: &str = "apad,asetpts=N/SR/TB";
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct VideoOverlay {
@@ -1023,13 +1027,13 @@ fn audio_timeline(
                 );
                 main_index += 1;
                 format!(
-                    "[{input}]{from_zero}atrim=start={}:end={},asetpts=PTS-STARTPTS,apad,atrim=0:{}",
+                    "[{input}]{from_zero}atrim=start={}:end={},asetpts=PTS-STARTPTS,{PAD_SILENCE},atrim=0:{}",
                     secs(range.start_ms), secs(range.end_ms), secs(range.end_ms - range.start_ms),
                 )
             }
             Entry::Main(range) => silence(range.end_ms - range.start_ms),
             Entry::Clip(clip) if clip_host && clip.has_audio => format!(
-                "amovie='{}',aresample=48000,aformat=channel_layouts=stereo,{}{FROM_ZERO},apad,atrim=0:{}",
+                "amovie='{}',aresample=48000,aformat=channel_layouts=stereo,{}{FROM_ZERO},{PAD_SILENCE},atrim=0:{}",
                 path_arg(&clip.path), clip.from_file_start("asetpts"), secs(clip.duration_ms),
             ),
             Entry::Clip(clip) => silence(clip.duration_ms),
