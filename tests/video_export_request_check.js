@@ -74,6 +74,7 @@ for (const sc of scenarios) {
   if (!Number.isInteger(sandbox.result.dur)) problems.push(`${sc.name}: size estimate durationMs is ${sandbox.result.dur}, not an integer`);
 }
 extractLine("request total_ms fed from total", "        total_ms: total,");
+extractLine("request carries the run id of its progress ticks", "        run,");
 extractLine("request includes the operation list", "        ops,");
 extractLine("request includes source information", "        source,");
 extractLine("disk check durationMs fed from total", "destPath: dest, format, videoKbps: request.video_kbps, losslessQuality: request.lossless_quality, durationMs: total,");

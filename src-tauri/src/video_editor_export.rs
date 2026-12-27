@@ -166,12 +166,13 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     let target = req.dest_path.clone();
     let total_ms = req.total_ms.max(1);
     let progress_app = app.clone();
+    let progress_run = req.run.clone();
     let progress_target = target.clone();
     let progress_id = id.clone();
     push_bg_op(&app, &id, "export", "running", Some(0), Some(target.clone()));
     let result = tauri::async_runtime::spawn_blocking(move || {
         export_video_blocking(&ffmpeg, &src, &dst, &req, &graphs, my_gen, move |ms| {
-            let _ = progress_app.emit("recording-convert-progress", ConvertProgressPayload { ms, job: Some("export") });
+            let _ = progress_app.emit("recording-convert-progress", ConvertProgressPayload { ms, job: Some("export"), run: Some(progress_run.clone()) });
             let pct = ((ms as u64 * 100) / total_ms).min(100) as u32;
             push_bg_op(&progress_app, &progress_id, "export", "running", Some(pct), Some(progress_target.clone()));
         })

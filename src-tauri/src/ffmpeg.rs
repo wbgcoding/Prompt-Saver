@@ -459,6 +459,10 @@ pub(crate) struct ConvertProgressPayload {
     // name, and a window that listens for just one of them filters on this.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) job: Option<&'static str>,
+    // The id the editor gave its export request: an export left running in the background
+    // reports on the same event as the next one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) run: Option<String>,
 }
 
 #[tauri::command]
@@ -618,7 +622,7 @@ pub(crate) async fn convert_recording(
     let trash_root = configured_recording_dir(&state);
     let result = tauri::async_runtime::spawn_blocking(move || {
         convert_recording_blocking(&ffmpeg, &src, &format, lossless, &trash_root, || REC_CONVERT_CANCEL.load(Ordering::SeqCst), |ms| {
-            let _ = app.emit("recording-convert-progress", ConvertProgressPayload { ms, job: None });
+            let _ = app.emit("recording-convert-progress", ConvertProgressPayload { ms, job: None, run: None });
         })
     })
     .await

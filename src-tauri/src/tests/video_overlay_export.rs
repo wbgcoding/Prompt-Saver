@@ -139,6 +139,7 @@ fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let capped_req = ExportRequest {
         src_path: src.to_string_lossy().to_string(),
@@ -153,6 +154,7 @@ fn export_video_real_ffmpeg_lossless_quality_is_far_larger_than_a_capped_bitrate
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let gen1 = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     run_editor_export(&ffmpeg, &src, &lossless_dest, &lossless_req, gen1, |_| {}).expect("lossless export should succeed");
@@ -188,6 +190,7 @@ fn export_video_real_ffmpeg_gif_with_an_audio_source_produces_a_silent_gif() {
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let out = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("gif export should succeed");
@@ -218,6 +221,7 @@ fn export_video_real_ffmpeg_two_clips_of_different_resolution_and_rate_concatena
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     run_editor_export(&ffmpeg, &main, &dest, &req, my_gen, |_| {}).expect("concat export should succeed");
@@ -255,6 +259,7 @@ fn export_video_real_ffmpeg_a_silent_inserted_clip_gets_silence_and_does_not_shi
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     run_editor_export(&ffmpeg, &main, &dest, &req, my_gen, |_| {}).expect("export should succeed");

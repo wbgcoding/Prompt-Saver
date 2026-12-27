@@ -1884,6 +1884,22 @@ async function waveResetCheck() {
   expect("new source: both waveforms are cleared", drawn.join() === "0:empty,1:empty", drawn.join());
 }
 
+// An export left running by a closed editor keeps reporting; its ticks must not move the bar of
+// the next one.
+{
+  const marker = "listen(EXPORT_PROGRESS_EVENT, (e) => {";
+  let tick = null;
+  const bar = [];
+  const sb = { VE: { exporting: true, loadGen: 1 }, exportRun: { gen: 1, total: 1000, run: "mine" },
+    setProgress: (pct) => bar.push(pct), EXPORT_PROGRESS_EVENT: "p", listen: (_, fn) => { tick = fn; } };
+  vm.createContext(sb);
+  vm.runInContext(extractBlock("progress listener", marker) + ");", sb);
+  tick({ payload: { job: "export", ms: 900, run: "other" } });
+  expect("a tick with a foreign run id leaves the bar alone", bar.length === 0, JSON.stringify(bar));
+  tick({ payload: { job: "export", ms: 250, run: "mine" } });
+  expect("a tick of the running export moves the bar", bar.join() === "25", JSON.stringify(bar));
+}
+
 const finished = require("./finish_guard.js")();
 cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(() => {
 finished();

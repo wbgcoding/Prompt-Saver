@@ -767,6 +767,7 @@ const RESULTS = {
       return Promise.reject("export destination not recognized");
     }
     window.__EXPORT_VIDEO_LAST_DEST__ = destPath;
+    window.__EXPORT_RUN__ = a.req.run;
     return new Promise((resolve) => setTimeout(() => resolve(null), window.__EXPORT_DELAY_MS__ || 80));
   },
   // 412: mirrors the shape of the real Rust estimate_export_bytes (a plain

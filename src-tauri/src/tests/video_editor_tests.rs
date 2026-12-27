@@ -581,6 +581,7 @@ fn an_odd_sized_source_exports_to_mp4_once_an_edit_forces_a_re_encode() {
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 1000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     super::video_common::run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("an odd source exports");
@@ -626,9 +627,9 @@ fn camcorder_and_still_formats_the_picker_offers_pass_the_media_type_check() {
 
 #[test]
 fn the_editors_export_progress_carries_a_job_tag_a_conversion_does_not() {
-    let export = serde_json::to_value(ConvertProgressPayload { ms: 5, job: Some("export") }).unwrap();
-    assert_eq!(export, serde_json::json!({"ms": 5, "job": "export"}));
-    let convert = serde_json::to_value(ConvertProgressPayload { ms: 5, job: None }).unwrap();
+    let export = serde_json::to_value(ConvertProgressPayload { ms: 5, job: Some("export"), run: Some("r1".to_string()) }).unwrap();
+    assert_eq!(export, serde_json::json!({"ms": 5, "job": "export", "run": "r1"}));
+    let convert = serde_json::to_value(ConvertProgressPayload { ms: 5, job: None, run: None }).unwrap();
     assert_eq!(convert, serde_json::json!({"ms": 5}), "the conversion payload keeps its old shape");
 }
 
@@ -953,6 +954,7 @@ fn a_ten_bit_or_full_colour_source_comes_out_as_eight_bit_four_two_zero() {
                 trim_start_ms: None,
                 trim_end_ms: None,
                 total_ms: 1000,
+                run: String::new(),
             };
             let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;

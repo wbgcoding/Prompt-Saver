@@ -215,7 +215,9 @@ export async function startExport(toClipboard) {
   const rev = VE.rev;
   const src = VE.src;
   const stillHere = () => VE.loadGen === gen;
-  exportRun = { gen, total };
+  // Sent with the request and handed back with every progress tick of this export.
+  const run = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  exportRun = { gen, total, run };
   syncExportButton();
   $("ve-export-start").disabled = true;
   $("ve-export-clip").disabled = true;
@@ -262,6 +264,7 @@ export async function startExport(toClipboard) {
         trim_start_ms: lossless ? Math.round(keptSegments()[0].a) : null,
         trim_end_ms: lossless ? Math.round(keptSegments().slice(-1)[0].b) : null,
         total_ms: total,
+        run,
       };
       // A stream copy has no bitrate-based estimate to check against (see
       // estimate_export_bytes): skipped the same way its size note above is.

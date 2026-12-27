@@ -142,6 +142,7 @@ fn export_video_real_ffmpeg_lossless_trim_shortens_the_clip_via_stream_copy() {
         trim_start_ms: Some(0),
         trim_end_ms: Some(1000),
         total_ms: 60_000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let out = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
@@ -173,6 +174,7 @@ fn export_video_real_ffmpeg_crops_via_the_v_output_label() {
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let out = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");
@@ -203,6 +205,7 @@ fn export_video_real_ffmpeg_scales_to_the_requested_dimensions() {
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let out = run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("export should succeed");

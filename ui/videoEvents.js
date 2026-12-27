@@ -152,9 +152,9 @@ listen("ve-close-requested", (e) => {
   .catch(() => {});
 listen(EXPORT_PROGRESS_EVENT, (e) => {
   // A recording conversion in the main window reports on the same event; only the editor's own
-  // export tags its ticks.
+  // export tags its ticks. An export left running by a closed editor tags them too, with its own id.
   if (e.payload?.job !== "export") return;
-  if (!VE.exporting || !exportRun || exportRun.gen !== VE.loadGen) return;
+  if (!VE.exporting || !exportRun || exportRun.gen !== VE.loadGen || e.payload.run !== exportRun.run) return;
   const ms = Number(e.payload.ms ?? 0);
   const total = exportRun.total;
   if (total > 0) setProgress((ms / total) * 100);

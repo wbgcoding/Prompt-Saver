@@ -45,6 +45,7 @@ pub(crate) fn run_batch_job_blocking(
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: total_ms.max(1),
+        run: String::new(),
     };
     let result = export_video_blocking(ffmpeg, &src, &dst, &req, &graphs, my_gen, on_progress);
     video_export_cancelled().lock().unwrap_or_else(|e| e.into_inner()).remove(&my_gen);

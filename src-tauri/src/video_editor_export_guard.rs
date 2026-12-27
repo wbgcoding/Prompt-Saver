@@ -26,6 +26,9 @@ pub(crate) struct ExportRequest {
     // The finished export's expected length. Only export_video's progress wrapper reads it, to
     // turn "ms encoded so far" into the percent shown in the running-jobs list.
     pub(crate) total_ms: u64,
+    // Chosen by the editor and handed back with every progress tick.
+    #[serde(default)]
+    pub(crate) run: String,
 }
 
 impl ExportRequest {

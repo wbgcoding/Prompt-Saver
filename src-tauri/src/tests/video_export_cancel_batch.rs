@@ -87,6 +87,7 @@ fn export_video_real_ffmpeg_cancel_leaves_no_destination_file() {
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || {
@@ -179,6 +180,7 @@ fn export_video_real_ffmpeg_a_stop_pending_at_registration_ends_the_export_cance
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let editor_gen = AtomicU64::new(0);
     let pending = AtomicBool::new(false);
@@ -417,6 +419,7 @@ fn export_video_real_ffmpeg_gif_cancel_in_either_pass_leaves_no_files() {
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 6000,
+        run: String::new(),
     };
     let names = || -> Vec<String> {
         let mut names: Vec<_> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();

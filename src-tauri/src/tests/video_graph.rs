@@ -288,6 +288,7 @@ fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
             trim_start_ms: None,
             trim_end_ms: None,
             total_ms: 60_000,
+            run: String::new(),
         };
         let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;

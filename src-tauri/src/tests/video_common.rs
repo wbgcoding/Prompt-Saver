@@ -90,6 +90,7 @@ pub(super) fn run_format_export(ffmpeg: &Path, src: &Path, dest: &Path, format: 
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     run_editor_export(ffmpeg, src, dest, &req, my_gen, |_| {})
@@ -163,6 +164,7 @@ pub(super) fn run_overlay_export(ffmpeg: &Path, src: &Path, dest: &Path, source:
         trim_start_ms: None,
         trim_end_ms: None,
         total_ms: 60_000,
+        run: String::new(),
     };
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     run_editor_export(ffmpeg, src, dest, &req, my_gen, |_| {}).expect("overlay export should succeed");
@@ -261,5 +263,6 @@ pub(super) fn copy_request(copy_audio: CopyAudio, ops: Vec<EditOp>, lossless_cop
         trim_start_ms: Some(0),
         trim_end_ms: Some(1000),
         total_ms: 1000,
+        run: String::new(),
     }
 }
