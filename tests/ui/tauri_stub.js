@@ -447,6 +447,7 @@ const RESULTS = {
   // Expert writes have to land in the stored blob: every later settings read (and
   // every window that re-reads them) must see the switch the user just flipped.
   set_ui_flag: ({ key, enabled }) => {
+    if (window.__FLAG_WRITE_FAIL__) throw "flag write failed";
     if (key === "minimizeOnClose") SETTINGS.minimize_to_tray = enabled;
     else SETTINGS.ui_flags[key] = enabled;
     return null;

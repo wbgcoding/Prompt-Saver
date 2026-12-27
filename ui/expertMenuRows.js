@@ -6,7 +6,8 @@ import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
 import { offerClipInboxCleanup } from "./journal.js";
 import { attachSelectPicker } from "./selectpop.js";
-import { unroll, unrollBox } from "./motion.js";
+import { unroll, unrollAll, unrollBox } from "./motion.js";
+import { refitPopover } from "./popover.js";
 import { ffmpegDownloadActive, fmtUnit, fmtUnitName, sizeUnit } from "./floatShared.js";
 import { fillScaleSelect } from "./settingsPanel.js";
 import { foldExpertRows, renderExpert } from "./expertMenu.js";
@@ -506,14 +507,10 @@ export function dropdownRow(key, after) {
     // expert menu and the dictation button's quick menu may show them.
     if (key === "voiceEngine") {
       const local = cfg.get() === "whisper";
+      const parts = document.querySelectorAll('[data-setting-row="voiceMic"], .voice-pop [data-setting-row="whisperGpu"], .voice-pop-models');
+      unrollAll([...parts].map((el) => ({ el, open: local })));
       const pop = document.querySelector(".voice-pop");
-      for (const el of document.querySelectorAll('[data-setting-row="voiceMic"]')) if (!pop?.contains(el)) unroll(el, local);
-      // Several parts of the quick menu change at once: the menu folds as one.
-      const change = () => {
-        for (const el of pop.querySelectorAll('[data-setting-row="voiceMic"], [data-setting-row="whisperGpu"], .voice-pop-models')) el.classList.toggle("hidden", !local);
-      };
-      if (pop && !pop.classList.contains("hidden")) unrollBox(pop, change);
-      else if (pop) change();
+      if (pop) refitPopover(pop);
     }
     if (expertOnlyChanged) renderExpert();
     syncRowReset("dropdowns", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu

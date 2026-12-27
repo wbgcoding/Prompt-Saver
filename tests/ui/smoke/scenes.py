@@ -258,25 +258,98 @@ ROWS = r"""
     await sleep(20);
     say(painted(num) && moves(keep), 'the number field pops in');
     await rests();
-    // In the quick menu of the dictation button several parts change at once: the menu folds as one.
-    const pop = document.querySelector('.voice-pop');
-    pop.append(engine, mic);
-    pop.style.cssText = 'left: 20px; top: 20px';
-    pop.classList.remove('hidden');
-    await rests();
-    const tall = pop.offsetHeight;
-    choose(engine, other);
-    await sleep(20);
-    const foldsPop = () => moves(pop) && pop.offsetHeight === tall;
-    say(mic.classList.contains('hidden') && foldsPop(), 'quick menu: it takes its new height at once');
-    await rests();
-    say(!painted(mic) && pop.offsetHeight < tall && !moves(pop), 'quick menu: it is not at rest without the row');
-    choose(engine, 'whisper');
-    await rests();
-    say(painted(mic) && pop.offsetHeight === tall && !moves(pop), 'quick menu: it is not at rest with the row');
-    pop.classList.add('hidden');
     host.remove();
     document.getElementById('settings-close').click();
+    await rests();
+
+    // The quick menu of the dictation button: its rows fold, and it stays at that button.
+    settings.ui_flags = { ...(settings.ui_flags || {}), voice: true, voiceAutoStop: true };
+    settings.ui_texts.voiceEngine = 'whisper';
+    const button = document.getElementById('voice-btn');
+    const pop = document.querySelector('.voice-pop');
+    const part = (sel) => pop.querySelector(sel);
+    const row = (key) => part('[data-setting-row="' + key + '"]');
+    const ENGINE = ['[data-setting-row="voiceMic"]', '.voice-pop-models', '[data-setting-row="whisperGpu"]'];
+    const open = async () => {
+      button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await sleep(600);
+      await rests();
+    };
+    const engineTo = (value) => choose(row('voiceEngine'), value);
+    const stopSwitch = () => row('voiceAutoStop').querySelector('input.switch');
+    await open();
+    const online = [...row('voiceEngine').querySelector('select').options].find((o) => o.value !== 'whisper').value;
+    const box = () => pop.getBoundingClientRect();
+    const above = pop.style.getPropertyValue('--roll-up') === '1';
+    say(above, 'quick menu: it does not stand above its button, the place checks below prove nothing');
+    const edge = box().bottom;
+    const inPlace = (name) => say(Math.abs(box().bottom - edge) < 2 && box().top >= 0 && box().bottom <= button.getBoundingClientRect().top,
+      name + ': the menu left its place, ' + Math.round(box().top) + ' to ' + Math.round(box().bottom) + ', edge ' + Math.round(edge));
+    const fold = async (name, sels, change) => {
+      for (const want of [false, true]) {
+        const tall = pop.offsetHeight;
+        change(want);
+        await sleep(20);
+        for (const sel of sels) {
+          const el = part(sel);
+          say(el.classList.contains('hidden') === !want, name + ': ' + sel + ' is not ' + (want ? 'shown' : 'hidden'));
+          say(painted(el) && moves(el), name + ': ' + sel + (want ? ' pops in' : ' is gone at once'));
+        }
+        await rests();
+        for (const sel of sels) {
+          const el = part(sel);
+          say(painted(el) === want && !moves(el), name + ': ' + sel + ' is not at rest ' + (want ? 'open' : 'closed'));
+        }
+        say(sels[0] === '.voice-pop-models' || (want ? pop.offsetHeight > tall : pop.offsetHeight < tall), name + ': the height stays ' + tall);
+        inPlace(name + (want ? ' open' : ' closed'));
+      }
+    };
+    await fold('quick menu engine', ENGINE, (on) => engineTo(on ? 'whisper' : online));
+    await fold('quick menu stop by silence', ['[data-setting-row="voiceAutoStopSec"]'],
+      (on) => { if (stopSwitch().checked !== on) stopSwitch().click(); });
+
+    // A reset draws the rows anew; what comes or goes with it still folds.
+    row('voiceEngine').querySelector('.expert-row-reset').click();
+    await sleep(20);
+    say(row('voiceMic').classList.contains('hidden') && painted(row('voiceMic')) && moves(row('voiceMic')), 'quick menu reset: the rows are gone at once');
+    await rests();
+    say(!painted(row('voiceMic')) && row('voiceEngine').querySelector('select').value === online, 'quick menu reset: the rows stay');
+    inPlace('quick menu reset');
+    engineTo('whisper');
+    await rests();
+
+    // Pressed again while the row is on its way: the last press holds.
+    for (const presses of [3, 2]) {
+      const was = stopSwitch().checked;
+      for (let i = 0; i < presses; i++) { stopSwitch().click(); await sleep(20); }
+      await rests();
+      const secs = row('voiceAutoStopSec');
+      say(stopSwitch().checked === (was !== (presses % 2 === 1)) && painted(secs) === stopSwitch().checked && !moves(pop),
+        'quick menu: ' + presses + ' quick presses end wrong');
+      inPlace('quick menu after quick presses');
+    }
+
+    // A refused write turns the switch back, and the row follows it.
+    if (!stopSwitch().checked) { stopSwitch().click(); await rests(); }
+    window.__FLAG_WRITE_FAIL__ = true;
+    stopSwitch().click();
+    await sleep(100);
+    await rests();
+    window.__FLAG_WRITE_FAIL__ = false;
+    say(stopSwitch().checked && painted(row('voiceAutoStopSec')), 'quick menu: after a refused write the row does not match its switch');
+
+    // Without animations the end state is there at once.
+    document.body.classList.add('noflag-animations');
+    engineTo(online);
+    await sleep(20);
+    say(!painted(row('voiceMic')) && !painted(part('.voice-pop-models')) && !moves(pop), 'quick menu without motion: the rows are not gone at once');
+    inPlace('quick menu without motion');
+    engineTo('whisper');
+    await sleep(20);
+    say(painted(row('voiceMic')) && !moves(pop), 'quick menu without motion: the rows are not back at once');
+    inPlace('quick menu without motion, back');
+    document.body.classList.remove('noflag-animations');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await rests();
 
     await (await import('./editorSession.js')).editPrompt(document.querySelector('#grid .tile[data-id]').dataset.id);

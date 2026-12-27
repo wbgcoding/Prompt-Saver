@@ -63,6 +63,8 @@ function rollShadow(el) {
   sizeShadow(el);
 }
 
+const edges = new WeakMap(); // popover -> the edge it keeps: the lower one when it stands above its control
+
 export function placePopover(el, rect, gap = 4) {
   el.classList.add("pop-motion"); // before it shows, so the entrance has its transition
   el.classList.remove("hidden"); // a hidden element has no box to measure
@@ -99,6 +101,28 @@ export function placePopover(el, rect, gap = 4) {
   // The styles unroll it away from its anchor: upwards when most of it stands above.
   const up = top + shown / 2 < (rect.top + (rect.bottom ?? rect.top)) / 2;
   el.style.setProperty?.("--roll-up", up ? "1" : "0");
+  edges.set(el, up ? top + shown : top);
+  rollShadow(el);
+}
+
+// For an open popover whose content got taller or shorter: it stays at its control, one that
+// stands above keeps its lower edge, and it scrolls once the room on that side is used up.
+export function refitPopover(el) {
+  const edge = edges.get(el);
+  if (edge === undefined || el.classList.contains("hidden")) return;
+  const up = el.style.getPropertyValue("--roll-up") === "1";
+  const scroll = el.scrollTop;
+  el.style.maxHeight = "";
+  el.classList.remove("pop-clamped");
+  const room = up ? edge - POP_PAD : window.innerHeight - edge - POP_PAD;
+  let shown = el.offsetHeight;
+  if (shown > room) {
+    shown = Math.max(80, room);
+    el.style.maxHeight = `${shown}px`;
+    el.classList.add("pop-clamped");
+    el.scrollTop = scroll;
+  }
+  el.style.top = `${Math.max(POP_PAD, Math.min(up ? edge - shown : edge, window.innerHeight - shown - POP_PAD))}px`;
   rollShadow(el);
 }
 
