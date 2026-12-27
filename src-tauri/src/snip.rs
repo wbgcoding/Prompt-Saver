@@ -233,12 +233,18 @@ fn reset_snip_session_state(app: &AppHandle) {
 pub(crate) fn hide_app_windows(app: &AppHandle) -> Vec<String> {
     let mut before: Vec<(String, bool)> = Vec::new();
     for (label, win) in app.webview_windows() {
-        if is_snip_hidden_label(&label) {
+        if snip_puts_away(&label, win.is_minimized().unwrap_or(false)) {
             before.push((label, win.is_visible().unwrap_or(true)));
             let _ = win.hide();
         }
     }
     windows_to_restore(&before)
+}
+
+// A minimised window is not in the picture, and restoring it afterwards would open it over the
+// program in use: it stays as it is.
+pub(crate) fn snip_puts_away(label: &str, minimized: bool) -> bool {
+    !minimized && is_snip_hidden_label(label)
 }
 
 // A folder window is always-on-top like a pill; an open folder would otherwise show up in

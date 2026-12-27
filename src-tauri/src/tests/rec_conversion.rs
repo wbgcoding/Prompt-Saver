@@ -780,6 +780,8 @@ fn snip_restore_set_skips_windows_that_were_hidden_before() {
     assert_eq!(windows_to_restore(&[("main".to_string(), true)]), vec!["main".to_string()]);
     assert!(is_snip_hidden_label("main") && is_snip_hidden_label("float-x") && is_snip_hidden_label("folder-y"));
     assert!(!is_snip_hidden_label("snip-0") && !is_snip_hidden_label("rec-bar"));
+    assert!(snip_puts_away("main", false) && snip_puts_away("float-1", false));
+    assert!(!snip_puts_away("main", true), "a minimised window is left alone");
 }
 
 #[test]
