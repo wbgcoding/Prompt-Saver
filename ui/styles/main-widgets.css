@@ -727,7 +727,7 @@ select.modal-input { padding-right: 30px; }
 /* A version cannot be skipped while it is being installed. */
 #update-modal-skip:disabled { opacity: 0.5; cursor: not-allowed; }
 /* The switch row keeps its own look; its effect line sits right under it. */
-.ret-switch { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--border); }
+.ret-switch { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--border); }
 .ret-switch > .switch-field { margin: 0; }
 /* The per-period steppers hang under the switch, set in from the left by a quiet rule. */
 .backup-tier-grid.ret-sub { display: flex; flex-direction: column; gap: 0; margin-left: 4px; padding: 0 0 0 12px; border-left: 2px solid var(--border); }

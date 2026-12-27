@@ -268,6 +268,8 @@ SECTION = FIXTURE + """
   // Nothing inside the dialog may make the area behind it scroll: a scroll into view (or the
   // wheel) would push the dialog off the window.
   const overlay = $("#settings");
+  const loose = [...overlay.querySelectorAll(".sr-only")].filter((el) => el.offsetParent === overlay);
+  check(!loose.length, "hidden lines are placed outside the dialog: " + loose.map((el) => el.parentElement.className).join(", "));
   check(overlay.scrollHeight <= overlay.clientHeight, "the area behind the dialog scrolls: " + overlay.scrollHeight);
   $("#backup-list-host").scrollIntoView({ block: "start" }); await sleep(300);
   check(overlay.scrollTop === 0, "a scroll into view pushes the dialog up by " + overlay.scrollTop);
