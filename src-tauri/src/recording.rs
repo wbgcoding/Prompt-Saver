@@ -17,7 +17,6 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 use windows::Win32::Media::Audio::{eCapture, eRender};
-use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
 use windows_capture::encoder::{
     AudioSettingsBuilder, ContainerSettingsBuilder, VideoEncoder, VideoSettingsBuilder, VideoSettingsSubType,
@@ -1354,10 +1353,8 @@ pub fn cancel(session: RecSession, trash_root: &Path) {
 
 pub fn new_output_path(recordings_dir: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(recordings_dir).map_err(|e| e.to_string())?;
-    let st = unsafe { GetLocalTime() };
-    let name = rec_filename(
-        st.wYear as i32, st.wMonth as u32, st.wDay as u32, st.wHour as u32, st.wMinute as u32, st.wSecond as u32,
-    );
+    let (year, month, day, hour, min, sec) = crate::capture::local_time_parts();
+    let name = rec_filename(year, month, day, hour, min, sec);
     Ok(free_rec_path(recordings_dir, &name))
 }
 

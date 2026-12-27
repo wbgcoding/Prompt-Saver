@@ -71,3 +71,39 @@ fn a_sample_request_is_completed_even_when_the_sample_fails() {
     assert_eq!(answer_sample_request(|| note("fill"), || note("end"), || note("complete")), Ok(()));
     assert_eq!(*calls.borrow(), ["fill", "complete"]);
 }
+
+#[test]
+fn a_cloaked_window_does_not_cover_a_capture_target() {
+    assert!(crate::capture::can_hide(true, false, false, 3));
+    assert!(!crate::capture::can_hide(true, false, true, 3));
+    assert!(!crate::capture::can_hide(true, true, false, 3));
+    assert!(!crate::capture::can_hide(false, false, false, 3));
+    assert!(!crate::capture::can_hide(true, false, false, 0));
+    let src = include_str!("../capture.rs");
+    assert!(src.contains("can_hide(IsWindowVisible(h) != 0, IsIconic(h) != 0, cloaked,"));
+}
+
+#[test]
+fn a_camera_take_for_a_closed_window_leaves_no_file_and_no_session() {
+    use crate::camera::{store_take, CamSession};
+    let file = std::env::temp_dir().join(format!("ps-cam-take-{}.webm", std::process::id()));
+    let session = || CamSession { output_path: file.clone(), companion_path: None, finishing: None };
+    std::fs::write(&file, b"").unwrap();
+    let mut slot = None;
+    assert!(store_take(&mut slot, session(), 1, 2).is_err());
+    assert!(slot.is_none());
+    assert!(!file.exists());
+    std::fs::write(&file, b"").unwrap();
+    assert!(store_take(&mut slot, session(), 2, 2).is_ok());
+    assert!(slot.is_some() && file.exists());
+    let _ = std::fs::remove_file(&file);
+}
+
+#[test]
+fn the_local_clock_is_read_in_one_place() {
+    let reads: usize = [include_str!("../capture.rs"), include_str!("../camera.rs"), include_str!("../recording.rs")]
+        .iter()
+        .map(|src| src.matches("GetLocalTime()").count())
+        .sum();
+    assert_eq!(reads, 1);
+}

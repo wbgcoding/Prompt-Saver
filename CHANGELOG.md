@@ -10,6 +10,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- Closing the camera window right after pressing Record no longer leaves an empty file behind or blocks the next take.
+- A window hidden on another virtual desktop or suspended by Windows no longer counts as covering the window you take a screenshot of.
 - A recording on a slow PC no longer copies pictures the video encoder cannot take, and stops with a message if a picture cannot be handed to it.
 - A recording stops with a notice when the screen capture fails, for example after a graphics driver reset, instead of going on with a frozen picture.
 - A screen recording starts when the data folder lies on a network share or mapped drive.

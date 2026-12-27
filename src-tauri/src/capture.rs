@@ -57,16 +57,26 @@ pub(crate) fn apply_capture_tools_state(app: &AppHandle) {
     }
 }
 
+// Local wall-clock time as year, month, day, hour, minute, second: the one reader of the clock
+// for file names.
+#[cfg(windows)]
+pub(crate) fn local_time_parts() -> (i32, u32, u32, u32, u32, u32) {
+    use windows::Win32::System::SystemInformation::GetLocalTime;
+    let st = unsafe { GetLocalTime() };
+    (st.wYear as i32, st.wMonth as u32, st.wDay as u32, st.wHour as u32, st.wMinute as u32, st.wSecond as u32)
+}
+
 // Local wall-clock stamp for screenshot names: "YYYY-MM-DD_HH-MM-SS" (filename-safe).
 #[cfg(windows)]
 pub(crate) fn local_stamp() -> String {
-    #[repr(C)]
-    struct SystemTimeW { year: u16, month: u16, dow: u16, day: u16, hour: u16, min: u16, sec: u16, ms: u16 }
-    #[link(name = "kernel32")]
-    extern "system" { fn GetLocalTime(st: *mut SystemTimeW); }
-    let mut st = SystemTimeW { year: 0, month: 0, dow: 0, day: 0, hour: 0, min: 0, sec: 0, ms: 0 };
-    unsafe { GetLocalTime(&mut st) };
-    format!("{:04}-{:02}-{:02}_{:02}-{:02}-{:02}", st.year, st.month, st.day, st.hour, st.min, st.sec)
+    let (year, month, day, hour, min, sec) = local_time_parts();
+    format!("{year:04}-{month:02}-{day:02}_{hour:02}-{min:02}-{sec:02}")
+}
+
+// Whether a window above the target can hide any of it. A cloaked one (a suspended store app, a
+// window on another virtual desktop) reports itself visible but draws nothing.
+pub(crate) fn can_hide(visible: bool, iconic: bool, cloaked: bool, title_len: i32) -> bool {
+    visible && !iconic && !cloaked && title_len > 0
 }
 
 // App label for a window shot: drop ".exe" + any path, strip characters illegal in
@@ -341,7 +351,8 @@ pub(crate) fn occluders_above(id: u32, tx: i32, ty: i32, tw: i32, th: i32) -> Ve
                 found = true;
                 break; // everything after the target sits behind it
             }
-            if IsWindowVisible(h) != 0 && IsIconic(h) == 0 && GetWindowTextLengthW(h) > 0 {
+            let cloaked = crate::win_windows::is_cloaked(h);
+            if can_hide(IsWindowVisible(h) != 0, IsIconic(h) != 0, cloaked, GetWindowTextLengthW(h)) {
                 let mut r = RectW { left: 0, top: 0, right: 0, bottom: 0 };
                 if GetWindowRect(h, &mut r) != 0
                     && r.left < tr && r.right > tl && r.top < tb && r.bottom > tt
