@@ -363,8 +363,8 @@ pub(crate) fn exit_demo_mode(canonical: &Path) -> Result<(), String> {
     } else {
         write_bytes_atomic(&pointer, prev.as_bytes()).map_err(|e| e.to_string())?;
     }
-    let _ = fs::remove_file(&backup);
-    Ok(())
+    // A record that stays would be applied again by the next `--demo-off`.
+    remove_pointer_file(&backup)
 }
 
 // ---- Starting in or out of demo mode ----

@@ -491,6 +491,12 @@ pub(crate) fn move_store_dir(
         remove_placed_media(&media);
         return Err(e.to_string());
     }
+    // A record left over from a demo would send a later `--demo-off` back to the folder of then.
+    if let Err(e) = fs::remove_file(pointer_dir.join(DEMO_POINTER_BACKUP)) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            append_crash_log(&format!("data dir move: old demo record not removed ({e})"));
+        }
+    }
     // The app went on running during the copy: a picture attached in that time lies only in the old
     // folder. From here on every new file goes to the new one.
     if !adopted {
