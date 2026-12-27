@@ -906,3 +906,26 @@ fn multi_a_file_edited_after_the_purge_is_kept_as_a_copy() {
         assert!(!texts.iter().any(|t| t.contains("plain text")), "an untouched file left a copy");
     }
 }
+
+#[test]
+fn multi_a_restored_file_that_arrives_before_its_marker_is_removed_is_read_later() {
+    let rig = Rig::new();
+    let id = rig.a.add("Back", "comes back");
+    rig.settle();
+    let content = file_text(&rig, &id);
+    rig.a.delete(&id);
+    rig.settle();
+    assert!(rig.b.in_trash(&id));
+    fs::write(leftover_of(&rig, &id), content).unwrap();
+    for _ in 0..3 {
+        rig.tick(3);
+        rig.b.poll(&rig.dir);
+    }
+    assert!(rig.b.get(&id).is_none(), "a file beside a live marker was imported");
+    fs::remove_file(sync_tomb_path(&rig.dir, &id)).unwrap();
+    for _ in 0..3 {
+        rig.tick(3);
+        rig.b.poll(&rig.dir);
+    }
+    assert!(rig.b.get(&id).is_some(), "the file skipped beside the marker was never read again");
+}

@@ -189,6 +189,24 @@ pub(crate) fn sync_requeue_candidates(dir: &Path, candidates: &[(String, String,
     }
 }
 
+// Whether a delete marker that still counts lies in the folder for this stem.
+fn sync_tomb_live(dir: &Path, stem: &str) -> bool {
+    let path = sync_tomb_path(dir, stem);
+    sync_tomb_read(&path).is_some_and(|t| !sync_tomb_expired(&path, &t))
+}
+
+// A file skipped beside a live marker is read again once that marker is gone: a cloud client
+// can deliver a restored file before it delivers the marker's removal.
+fn sync_requeue_unmarked(dir: &Path) {
+    let mut beside = sync_state().beside_marker.lock().unwrap_or_else(|e| e.into_inner());
+    let gone: Vec<(String, String, bool)> =
+        beside.iter().filter(|stem| !sync_tomb_live(dir, stem)).map(|stem| (stem.clone(), String::new(), false)).collect();
+    for (stem, ..) in &gone {
+        beside.remove(stem);
+    }
+    sync_requeue_candidates(dir, &gone);
+}
+
 // A file the stat scan wants read this round.
 pub(crate) struct SyncToRead {
     pub(crate) path: PathBuf,
@@ -642,6 +660,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     // Ahead of the run lock: the write takes it itself.
     sync_settle_restore(db, &dir, host);
     let run = sync_run_lock();
+    sync_requeue_unmarked(&dir);
     let ((to_read, files, all), tomb_files) = match sync_scan_round(&dir) {
         Ok(r) => r,
         Err(e) => {
@@ -784,9 +803,10 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
             read_renders.insert(stem.clone(), render);
             read_hashes.push((stem.clone(), hash, stamp));
             candidates.push((stem, content, false));
-        } else if sync_tomb_read(&sync_tomb_path(&dir, &stem)).is_some_and(|t| !sync_tomb_expired(&sync_tomb_path(&dir, &stem), &t)) {
+        } else if sync_tomb_live(&dir, &stem) {
             // A file beside a live delete marker is the delete's own leftover, not a newer
             // state: a machine that never had the prompt must not import it either.
+            sync_state().beside_marker.lock().unwrap_or_else(|e| e.into_inner()).insert(stem);
             continue;
         } else {
             read_hashes.push((stem.clone(), hash, stamp));

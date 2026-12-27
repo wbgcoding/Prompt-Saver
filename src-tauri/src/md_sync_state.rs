@@ -13,6 +13,8 @@ pub(crate) struct SyncState {
     pub(crate) synced: Mutex<SyncSyncedMap>,
     /// Tombstones this instance has acted on, per file: path -> the text the file held.
     pub(crate) tombs: Mutex<HashMap<String, String>>,
+    /// Stems of files left unread because a live delete marker lay beside them.
+    pub(crate) beside_marker: Mutex<std::collections::HashSet<String>>,
     /// When this instance first saw each tombstone text, by its own clock: path -> (text, time).
     /// A tombstone expires only when this agrees with the time written in it.
     pub(crate) tomb_seen: Mutex<HashMap<String, (String, u64)>>,
