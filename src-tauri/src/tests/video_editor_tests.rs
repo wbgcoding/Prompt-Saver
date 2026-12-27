@@ -1149,3 +1149,48 @@ fn a_saved_frame_is_the_one_on_screen_and_always_a_still_picture() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+#[test]
+fn a_system_error_is_named_by_its_windows_code_in_every_language() {
+    let key = |code| classify_io_error(&std::io::Error::from_raw_os_error(code));
+    for code in [5, 32, 33] {
+        assert_eq!(key(code), FfmpegErrorKey::Denied, "code {code}");
+    }
+    for code in [2, 3] {
+        assert_eq!(key(code), FfmpegErrorKey::Missing, "code {code}");
+    }
+    for code in [39, 112] {
+        assert_eq!(key(code), FfmpegErrorKey::NoSpace, "code {code}");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_finished_export_survives_a_lock_on_it_while_it_is_placed() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = std::env::temp_dir().join(format!("ps-place-locked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let staged = dir.join("staged.mp4");
+    std::fs::write(&staged, b"finished").unwrap();
+    // Read and write are shared, delete is not: a rename fails as long as this handle is open.
+    let hold = || std::fs::OpenOptions::new().read(true).share_mode(3).open(&staged).unwrap();
+
+    let long = hold();
+    let refused = video_editor::place_staged_export(&staged, &dir.join("out.mp4")).unwrap_err();
+    assert!(refused.contains("ffErrDenied"), "{refused}");
+    assert!(refused.contains("staged.mp4"), "the kept file is named: {refused}");
+    assert!(staged.is_file(), "the finished export is kept");
+    assert!(!dir.join("out.mp4").exists(), "the empty placeholder is removed");
+    drop(long);
+
+    let short = hold();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        drop(short);
+    });
+    let placed = video_editor::place_staged_export(&staged, &dir.join("out.mp4")).unwrap();
+    release.join().unwrap();
+    assert_eq!(std::fs::read(placed).unwrap(), b"finished");
+    let _ = std::fs::remove_dir_all(&dir);
+}
