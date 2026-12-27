@@ -1,8 +1,9 @@
 // Loading the selected speech model in the background after the app starts (the expert switch
 // "load model at app start"), so the first dictation finds it in memory. The load runs behind the
-// background file check, at low priority, without a window or a sound. A dictation that is
-// clicked while it still runs joins it: the loading bar shows its progress and the click waits for
-// the same model instead of loading a second copy.
+// background file check, on a thread of the lowest priority, without a window or a sound. A
+// dictation that is clicked while it still runs joins it: the loading thread goes back to normal
+// priority, the loading bar shows its progress and the click waits for the same model instead of
+// loading a second copy.
 use crate::whisper_progress::LoadStage;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU16, Ordering};
@@ -41,9 +42,19 @@ fn unpack(v: u16) -> (LoadStage, u8) {
     (stage, (v & 0xff) as u8)
 }
 
+// Who loads and whether a dictation waits for it. Both sit behind one lock, so a click that comes
+// before the loading thread has noted itself still counts.
+#[derive(Default)]
+struct Loader {
+    urgent: bool,
+    #[cfg(windows)]
+    thread: Option<u32>,
+}
+
 // One background load that is running.
 pub(crate) struct Run {
     progress: AtomicU16,
+    loader: Mutex<Loader>,
     over: Mutex<bool>,
     ended: Condvar,
 }
@@ -51,6 +62,41 @@ pub(crate) struct Run {
 impl Run {
     pub(crate) fn report(&self, stage: LoadStage, pct: u8) {
         self.progress.store(pack(stage, pct), Ordering::Relaxed);
+    }
+
+    // Called by the loading thread: it steps back behind the rest of the app unless a dictation
+    // already waits for this load.
+    pub(crate) fn lower_this_thread(&self) {
+        #[cfg(windows)]
+        {
+            use windows::Win32::System::Threading::{GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_LOWEST};
+            let mut loader = self.loader.lock().unwrap_or_else(|e| e.into_inner());
+            if loader.urgent {
+                return;
+            }
+            // SAFETY: plain queries and the pseudo handle of the calling thread.
+            unsafe {
+                loader.thread = Some(GetCurrentThreadId());
+                let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+            }
+        }
+    }
+
+    // A dictation waits now: the loading thread gets its normal priority back.
+    fn hurry(&self) {
+        let mut loader = self.loader.lock().unwrap_or_else(|e| e.into_inner());
+        if std::mem::replace(&mut loader.urgent, true) {
+            return;
+        }
+        #[cfg(windows)]
+        if let Some(thread) = loader.thread {
+            lift_to_normal(thread);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_urgent(&self) -> bool {
+        self.loader.lock().unwrap_or_else(|e| e.into_inner()).urgent
     }
 
     fn finish(&self) {
@@ -63,6 +109,19 @@ impl Run {
         let over = self.over.lock().unwrap_or_else(|e| e.into_inner());
         let (over, _) = self.ended.wait_timeout_while(over, timeout, |over| !*over).unwrap_or_else(|e| e.into_inner());
         *over
+    }
+}
+
+#[cfg(windows)]
+fn lift_to_normal(thread: u32) {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenThread, SetThreadPriority, THREAD_PRIORITY_NORMAL, THREAD_SET_INFORMATION};
+    // SAFETY: the handle is used here only and closed again.
+    unsafe {
+        if let Ok(handle) = OpenThread(THREAD_SET_INFORMATION, false, thread) {
+            let _ = SetThreadPriority(handle, THREAD_PRIORITY_NORMAL);
+            let _ = CloseHandle(handle);
+        }
     }
 }
 
@@ -110,7 +169,8 @@ impl Slot {
         if current.is_some() {
             return None;
         }
-        let run = Arc::new(Run { progress: AtomicU16::new(pack(LoadStage::Verify, 0)), over: Mutex::new(false), ended: Condvar::new() });
+        let progress = AtomicU16::new(pack(LoadStage::Verify, 0));
+        let run = Arc::new(Run { progress, loader: Mutex::default(), over: Mutex::new(false), ended: Condvar::new() });
         *current = Some(run.clone());
         Some(Started { slot: self, run })
     }
@@ -119,6 +179,7 @@ impl Slot {
     // one ran to its end while waiting; false when there was none or `give_up` said so.
     pub(crate) fn join(&self, progress: &mut dyn FnMut(LoadStage, u8), give_up: &dyn Fn() -> bool) -> bool {
         let Some(run) = self.running() else { return false };
+        run.hurry();
         loop {
             let (stage, pct) = unpack(run.progress.load(Ordering::Relaxed));
             progress(stage, pct);
@@ -150,7 +211,7 @@ mod real {
     use super::*;
     use crate::whisper_engine::real as engine;
     use crate::whisper_gpu::GpuChoice;
-    use crate::whisper_prehash::{low_priority, Followup};
+    use crate::whisper_prehash::Followup;
     use crate::whisper_progress::LoadReporter;
     use crate::{append_crash_log, lock, Db};
     use std::sync::atomic::AtomicBool;
@@ -201,23 +262,20 @@ mod real {
         }
         let Some(model) = crate::whisper::session_model_for(&dir, chosen, flags) else { return };
         let use_gpu = GpuChoice::from_flags(flags);
-        let run = started.run();
+        let (run, loader_run) = (started.run(), started.run());
         // Nothing is shown for this load itself: the progress is kept for a click that joins it.
         let progress = Arc::new(LoadReporter::timed(move |stage, pct| run.report(stage, pct), Duration::ZERO, Duration::ZERO));
         let abort = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
         let (load_app, load_dir, load_abort, load_progress) = (app.clone(), dir, abort.clone(), progress.clone());
         let spawned = std::thread::Builder::new().name("whisper-preload".into()).spawn(move || {
-            let low = low_priority::enter();
+            loader_run.lower_this_thread();
             let loaded = engine::load_engine(&load_app, model, &load_dir, load_abort, use_gpu, &load_progress).map(|built| {
                 // The model stays in memory, idle, for the keep time: the pool takes the worker
                 // when the engine is dropped, the cache is told the session is over.
                 drop(built);
                 engine::release_model();
             });
-            if low {
-                low_priority::leave();
-            }
             let _ = tx.send(loaded);
         });
         if spawned.is_err() {

@@ -160,6 +160,81 @@ SECTION = """\
         }
       }
     }
+    // vp73: with the Markdown preview standing in for the text field, the editor mic brings the
+    // field back before it starts, so the recognized phrase has a place to land.
+    {
+      const dirtyClose = async () => {
+        document.getElementById('modal-close-x').click();
+        await sleep(80);
+        const ask = document.getElementById('confirm-modal');
+        if (ask && !ask.classList.contains('hidden')) {
+          document.getElementById('confirm-ok').click();
+          await sleep(80);
+        }
+      };
+      // The first tile holds a rotating prompt by now, which has no text field: with rotation off
+      // it opens as a text prompt, and Markdown text rests in the preview instead of taking focus.
+      const flags = SETTINGS.ui_flags;
+      const rotatingWas = flags.rotatingPrompts;
+      const shown = PROMPTS.find((p) => p.id === document.querySelector('#grid .tile')?.dataset.id);
+      const textWas = shown?.text;
+      flags.rotatingPrompts = false;
+      if (shown) shown.text = '# Heading';
+      window.__FIRE__('store-synced', {});
+      await sleep(300);
+      const openEditor = async () => {
+        document.querySelector('#grid .tile')?.dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        await sleep(200);
+        document.querySelector('#ctx [data-act="edit"]')?.click();
+        await sleep(400);
+        return !document.getElementById('modal').classList.contains('hidden');
+      };
+      // Each case opens the editor anew: the rendered pane is its resting state then.
+      const probe = async (name, token, phrase, fieldFocusedFirst) => {
+        if (!(await openEditor())) {
+          out.errors.push('vp73 ' + name + ': NOT_MEASURED, the editor did not open');
+          return;
+        }
+        const field = document.getElementById('modal-text');
+        const pane = document.getElementById('modal-md-preview');
+        const mic = document.getElementById('modal-voice-btn');
+        if (!field.classList.contains('hidden') || pane.closest('.hidden')) {
+          out.errors.push('vp73 ' + name + ': NOT_MEASURED, the editor did not open in the Markdown preview');
+        }
+        if (fieldFocusedFirst) {
+          pane.click();
+          await sleep(80);
+          field.focus();
+          // A real click on the mic: the press, the blur it causes, the release, then the click.
+          mic.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          field.blur();
+          field.dispatchEvent(new FocusEvent('blur'));
+          window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+          await sleep(50);
+        }
+        mic.click();
+        await sleep(50);
+        window.__FIRE__('voice-text', { id: 1, token, text: phrase });
+        await sleep(80);
+        if (!field.value.includes(phrase)) {
+          out.errors.push('vp73 ' + name + ': the dictated phrase did not reach the text field');
+        }
+        if (field.classList.contains('hidden')) {
+          out.errors.push('vp73 ' + name + ': the text field stayed hidden while dictating');
+        }
+        mic.click();
+        window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+        await sleep(50);
+        await dirtyClose();
+      };
+      await probe('from the preview', 5, 'spoken into the preview', false);
+      await probe('from the focused field', 6, 'spoken after the field', true);
+      if (rotatingWas === undefined) delete flags.rotatingPrompts; else flags.rotatingPrompts = rotatingWas;
+      if (shown) shown.text = textWas;
+      window.__FIRE__('store-synced', {});
+      await sleep(300);
+    }
     // Welcome hints -- all three reachable, each with its own text and a highlighted control,
     // no raw i18n key, the popover stays inside the window and off its control,
     // Escape skips with an Undo toast.

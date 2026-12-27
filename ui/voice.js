@@ -55,10 +55,11 @@ function voiceCommandIndex(lang) {
 }
 
 // Case follows the spoken language: Turkish pairs "i" with "İ".
-function voiceEmitWord(word, capNext, outSoFar, lang) {
+function voiceEmitWord(word, capNext, outSoFar, lang, hug) {
   // No space right after our own newline/tab, or after an opening bracket we
   // just inserted: "(" should hug the word that follows it.
-  const needsSpace = outSoFar.length > 0 && !/[\n\t(]$/.test(outSoFar);
+  // `hug` does the same after a mark that joins the word behind it (hyphen, slash, opening quote).
+  const needsSpace = !hug && outSoFar.length > 0 && !/[\n\t(]$/.test(outSoFar);
   const w = capNext ? word.charAt(0).toLocaleUpperCase(lang) + word.slice(1) : word;
   return (needsSpace ? " " : "") + w;
 }
@@ -149,6 +150,14 @@ export function applyVoiceCommands(text, opts) {
   let out = "";
   let capNext = false;
   let forceLiteral = false;
+  let hug = false;
+  // Opening and closing quote are the same command: they alternate within one phrase.
+  let quoteOpen = false;
+  const emitWord = (word) => {
+    out += voiceEmitWord(word, capNext, out, lang, hug);
+    capNext = false;
+    hug = false;
+  };
   for (let i = 0; i < tokens.length; i++) {
     if (forceLiteral) {
       // Keep a whole command phrase literal: its tail may be a command of its own
@@ -157,10 +166,7 @@ export function applyVoiceCommands(text, opts) {
       for (let w = Math.min(maxWords, tokens.length - i); w >= 2; w--) {
         if (commands.has(tokens.slice(i, i + w).join(" ").toLocaleLowerCase(lang))) { span = w; break; }
       }
-      for (let k = 0; k < span; k++) {
-        out += voiceEmitWord(tokens[i + k], capNext, out, lang);
-        capNext = false;
-      }
+      for (let k = 0; k < span; k++) emitWord(tokens[i + k]);
       i += span - 1;
       forceLiteral = false;
       continue;
@@ -170,10 +176,7 @@ export function applyVoiceCommands(text, opts) {
       // utterance boundary): emit it as ordinary text instead of discarding what the user
       // said.
       if (i + literalTokens.length >= tokens.length) {
-        for (let k = 0; k < literalTokens.length; k++) {
-          out += voiceEmitWord(tokens[i + k], capNext, out, lang);
-          capNext = false;
-        }
+        for (let k = 0; k < literalTokens.length; k++) emitWord(tokens[i + k]);
         i += literalTokens.length - 1;
         continue;
       }
@@ -189,13 +192,18 @@ export function applyVoiceCommands(text, opts) {
     }
     if (matched) {
       i += consumed - 1;
-      // An opening bracket belongs to the word after it, so the space goes in front.
-      out += matched.value === "(" ? voiceEmitWord("(", false, out, lang) : matched.value;
+      // An opening bracket, an opening quote and the long dash take the space in front of them;
+      // every other mark sticks to the word before it.
+      const mark = matched.value;
+      const opensQuote = mark === '"' && !quoteOpen;
+      if (mark === '"') quoteOpen = !quoteOpen;
+      const spaced = mark === "(" || mark === "\u2013" || opensQuote;
+      out += spaced ? voiceEmitWord(mark, false, out, lang, hug) : mark;
+      hug = mark === "-" || mark === "/" || opensQuote;
       if (o.autoCaps && (SENTENCE_END.has(matched.value) || matched.value === "\n\n")) capNext = true;
       continue;
     }
-    out += voiceEmitWord(tokens[i], capNext, out, lang);
-    capNext = false;
+    emitWord(tokens[i]);
   }
   return out;
 }

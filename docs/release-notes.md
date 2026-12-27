@@ -136,6 +136,10 @@
 - **Your own color themes** show in every window, also on floating buttons, folders, the quick launcher, the tray menu and the video editor, without switching "Own themes" off and on first.
 - **Theme editor**: dragging a color no longer flickers, and when Windows switches between light and dark while the editor is open, the preview stays and Cancel returns to the new look.
 - **Demo mode in German** calls its sample screen recording "Bildschirmaufnahme", like the rest of the app.
+- **Dictating with the Markdown preview open**: the microphone in the editor now brings the text field back, so the spoken text arrives instead of being lost.
+- **Spoken punctuation**: dictated quote marks, hyphens, slashes and dashes now get the right spaces, so "e hyphen mail" becomes "e-mail".
+- **Stalled speech model**: when a model takes too long to load, dictation now reports it at once and can be started again.
+- **Offline voice input**: clicking the microphone while the speech model is still loading after app start now finishes that load at normal speed.
 
 ## Prompt Saver 4.0.0
 

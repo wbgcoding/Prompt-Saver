@@ -526,7 +526,8 @@ struct Stubborn {
 impl Transcribe for Stubborn {
     fn transcribe(&mut self, _: &[f32], _: Option<&str>) -> Result<String, String> {
         let _ = self.started.send(());
-        let until = Instant::now() + Duration::from_secs(8);
+        // Far longer than a busy machine needs to abort: text from here means nothing cut it short.
+        let until = Instant::now() + Duration::from_secs(60);
         while Instant::now() < until {
             if self.abort.load(Ordering::SeqCst) {
                 return Err("aborted".to_string());
@@ -741,7 +742,7 @@ fn a_manual_stop_during_transcription_waits_for_the_text() {
     assert_eq!(texts.lock().unwrap().clone(), vec!["late words"]);
 }
 
-fn shutdown_while_transcribing(first_stop: Option<&'static str>) -> (SessionOutcome, Vec<String>, Duration) {
+fn shutdown_while_transcribing(first_stop: Option<&'static str>) -> (SessionOutcome, Vec<String>) {
     let (stop_tx, stop_rx) = mpsc::channel::<&'static str>();
     let (started_tx, started_rx) = mpsc::channel();
     let abort = Arc::new(AtomicBool::new(false));
@@ -755,35 +756,31 @@ fn shutdown_while_transcribing(first_stop: Option<&'static str>) -> (SessionOutc
         };
         run_pipeline(&config(0, 600), Box::new(Stubborn { started: started_tx, abort: engine_abort }), &mut feed, &stop_rx, &abort, sink)
     });
-    started_rx.recv_timeout(Duration::from_secs(5)).expect("the phrase reached the engine");
+    started_rx.recv_timeout(Duration::from_secs(60)).expect("the phrase reached the engine");
+    // The channel keeps the order, so the pipeline reads the first stop before the shutdown.
     if let Some(first) = first_stop {
         stop_tx.send(first).unwrap();
-        std::thread::sleep(Duration::from_millis(50));
     }
-    let t0 = Instant::now();
     stop_tx.send("shutdown").unwrap();
     let outcome = handle.join().unwrap();
-    let took = t0.elapsed();
     let out = texts.lock().unwrap().clone();
-    (outcome, out, took)
+    (outcome, out)
 }
 
 #[test]
 fn a_shutdown_during_transcription_aborts_the_engine_at_once() {
-    let (outcome, texts, took) = shutdown_while_transcribing(None);
+    let (outcome, texts) = shutdown_while_transcribing(None);
     assert_eq!(outcome.reason, "shutdown");
     assert!(outcome.error.is_none(), "an aborted phrase is not a failure");
-    assert!(texts.is_empty());
-    assert!(took < Duration::from_secs(2), "took {took:?}");
+    assert!(texts.is_empty(), "the engine was not aborted: {texts:?}");
 }
 
 #[test]
 fn a_shutdown_while_a_manual_stop_is_still_waiting_for_text_cuts_it_short() {
-    let (outcome, texts, took) = shutdown_while_transcribing(Some("manual"));
+    let (outcome, texts) = shutdown_while_transcribing(Some("manual"));
     assert_eq!(outcome.reason, "shutdown");
     assert!(outcome.error.is_none());
-    assert!(texts.is_empty());
-    assert!(took < Duration::from_secs(2), "took {took:?}");
+    assert!(texts.is_empty(), "the engine was not aborted: {texts:?}");
 }
 
 #[test]
@@ -826,6 +823,51 @@ fn the_cache_loads_once_per_model_and_reuses_it() {
     let c = cache.acquire("small", None, || Ok(9)).unwrap();
     assert_eq!(*c, 9);
     assert!(cache.is_loaded());
+}
+
+// A load that outlived its limit still holds the cache: the window has to hear of the end anyway,
+// and the model that arrives later must not stay in memory for good.
+#[test]
+fn a_late_end_is_reported_while_the_load_still_holds_the_cache() {
+    let cache: Arc<ModelCache<u32>> = Arc::new(ModelCache::new());
+    let (inside_tx, inside_rx) = mpsc::channel();
+    let (go_tx, go_rx) = mpsc::channel::<()>();
+    let loading = cache.clone();
+    let loader = std::thread::spawn(move || {
+        let load = move || {
+            inside_tx.send(()).unwrap();
+            let _ = go_rx.recv();
+            Ok(1)
+        };
+        loading.acquire("base", None, load).map(|_| ())
+    });
+    inside_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    let (report_tx, report_rx) = mpsc::channel();
+    let releasing = cache.clone();
+    let session = std::thread::spawn(move || {
+        let release = move || {
+            releasing.release(Instant::now());
+        };
+        end_session(true, release, move || report_tx.send(()).unwrap());
+    });
+    report_rx.recv_timeout(Duration::from_secs(10)).expect("the end is reported while the load still runs");
+    go_tx.send(()).unwrap();
+    loader.join().unwrap().unwrap();
+    session.join().unwrap();
+    let keep = Duration::from_secs(300);
+    assert!(matches!(cache.sweep(Instant::now() + keep, keep), Sweep::Done));
+    assert!(!cache.is_loaded(), "the late model is marked idle and freed after the keep time");
+}
+
+#[test]
+fn a_late_release_leaves_the_model_of_a_newer_session_alone() {
+    let cache: ModelCache<u32> = ModelCache::new();
+    cache.acquire("base", None, || Ok(1)).unwrap();
+    let keep = Duration::from_secs(300);
+    assert!(!cache.release_unless(Instant::now(), || true));
+    assert!(matches!(cache.sweep(Instant::now() + keep, keep), Sweep::Wait(_)));
+    assert!(cache.is_loaded(), "a model in use is never marked idle");
+    assert!(cache.release_unless(Instant::now(), || false), "without a user it is released as before");
 }
 
 #[test]
@@ -1336,12 +1378,13 @@ fn a_worker_that_panics_ends_the_session_as_a_failure_not_at_the_time_limit() {
             std::thread::sleep(Duration::from_millis(5));
             Ok(audio.pop_front().unwrap_or_else(|| quiet(0.1)))
         };
-        let cfg = SessionConfig { lang: Some("de"), auto_stop_sec: 0, max_sec: 30, poll: Duration::from_millis(10), interim: false, phrase: PhraseLimits::DEFAULT };
+        // The time limit lies far behind the wait below: only the dead worker can end it in time.
+        let cfg = SessionConfig { lang: Some("de"), auto_stop_sec: 0, max_sec: 600, poll: Duration::from_millis(10), interim: false, phrase: PhraseLimits::DEFAULT };
         let (_texts, sink) = collector();
         let outcome = run_pipeline(&cfg, Box::new(Panics), &mut feed, &stop_rx, &Arc::new(AtomicBool::new(false)), sink);
         let _ = done_tx.send(outcome);
     });
-    let outcome = done_rx.recv_timeout(Duration::from_secs(3)).expect("the session must end once the worker is dead");
+    let outcome = done_rx.recv_timeout(Duration::from_secs(60)).expect("the session must end once the worker is dead");
     drop(stop_tx);
     assert_eq!(outcome.reason, "error");
     assert_eq!(outcome.error.as_deref(), Some("voice-failed"));

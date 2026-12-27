@@ -13,6 +13,7 @@ import { autoPasteNow } from "./tiles.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { applyVoiceCommands } from "./voice.js";
 import { modalSession } from "./editorKernel.js";
+import { focusModalText } from "./editorMd.js";
 import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
 import { setFill } from "./motion.js";
 
@@ -1118,7 +1119,8 @@ export function bindDictation() {
   // Voice dictation: the two buttons (composer, edit dialog) share one wiring helper and one
   // event pipeline (see the section above).
   wireVoiceButton($("voice-btn"), () => inputEl);
-  wireVoiceButton(modal.voiceBtn, () => modal.text);
+  // The Markdown preview hides the text field, and a hidden target takes no text.
+  wireVoiceButton(modal.voiceBtn, () => { focusModalText(); return modal.text; });
   voiceWatchDiscard(inputEl);
   voiceWatchDiscard(modal.text);
   listen("voice-partial", (e) => {
