@@ -353,6 +353,8 @@ function onTrackLost(kind) {
     lostNote = t("camCameraLost");
     stopRecording();
   } else {
+    // The take goes on without sound, so this is said again once it is saved.
+    lostNote = lostNote || t("recBarMicLost");
     micNoteKey = "recBarMicLost";
     micNoteEl.textContent = t(micNoteKey);
     micNoteEl.classList.remove("hidden");

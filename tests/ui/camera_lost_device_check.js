@@ -169,7 +169,19 @@ async function main() {
   mic.els["cam-stop-btn"].click();
   await mic.wait(400);
   expect("microphone lost: note gone with the new preview", mic.micNote(), "");
-  expect("microphone lost: no notice after the finish", mic.status(), "");
+  const quiet = await boot();
+  lose(quiet.take.audio);
+  await quiet.wait(100);
+  quiet.els["cam-stop-btn"].click();
+  await quiet.wait(400);
+  expect("microphone lost: notice after the finish", quiet.status(), I18N.en.recBarMicLost);
+
+  // A webcam with its own microphone takes both along: the camera is what gets said.
+  const both = await boot();
+  lose(both.take.audio);
+  lose(both.take.video);
+  await both.wait(400);
+  expect("microphone and camera lost: one notice", both.status(), I18N.en.camCameraLost);
 
   const failed = await boot();
   expect("recorder error: handler set", typeof failed.rec.onerror, "function");
