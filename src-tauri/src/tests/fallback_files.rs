@@ -157,3 +157,59 @@ fn an_unsealed_leftover_with_the_apps_own_keys_is_still_reconciled() {
     assert!(crate::cli::leftover_files_beside(&dir));
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A handle that lets nobody else at the file, the way a scanner or backup tool holds it.
+fn hold(path: &Path, share: u32) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().read(true).share_mode(share).open(path).unwrap()
+}
+
+#[test]
+fn a_leftover_held_during_a_restore_is_never_loaded_over_the_restored_rows() {
+    let dir = scratch_dir("ddlock", "fallback-held-restore");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
+
+    // One cannot be read at all, the other can be read but not renamed.
+    let unread = hold(&dir.join("prompts.json"), 0);
+    let pinned = hold(&dir.join("settings.json"), 1);
+    set_aside_restored_leftovers(&dir, "all");
+    drop((unread, pinned));
+
+    let (prompts, _, defaulted, startup) = plan_for(&dir, numbered_prompts(3));
+    assert_eq!(prompts.len(), 3, "the restored rows stay");
+    assert!(defaulted && startup.prompts_fallback.is_none() && startup.settings_fallback.is_none());
+    assert!(apply_startup_writes(&dir, &mut conn, &written, startup, true).is_empty());
+    assert!(!dir.join("prompts.json").exists() && !dir.join("settings.json").exists());
+    assert_eq!(leftover_names(&dir, "prompts.json.superseded-").len(), 1, "set aside, not deleted");
+    assert_eq!(leftover_names(&dir, "settings.json.superseded-").len(), 1);
+    assert_eq!(leftover_names(&dir, ".superseded").len(), 2, "the markers are gone");
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_leftover_held_at_start_is_set_aside_once_the_session_has_saved() {
+    let dir = scratch_dir("ddlock", "fallback-held-start");
+    let (mut conn, written) = db_with_rows(&dir, 3);
+    assert!(write_sealed_json(&dir.join("prompts.json"), &numbered_prompts(2)));
+    assert!(write_sealed_json(&dir.join("settings.json"), &Settings::default()));
+
+    let held = (hold(&dir.join("prompts.json"), 0), hold(&dir.join("settings.json"), 0));
+    let (prompts, _, _, startup) = plan_for(&dir, numbered_prompts(3));
+    assert!(prompts.len() == 3 && startup.prompts_fallback.is_none());
+    // The session saves its prompts, not its settings.
+    drop_saved_leftovers(&dir, &["prompts"]);
+    drop(held);
+
+    let (prompts, _, defaulted, startup) = plan_for(&dir, numbered_prompts(3));
+    assert_eq!(prompts.len(), 3, "the saved work is not replaced by the older file");
+    assert!(startup.prompts_fallback.is_none());
+    assert!(!defaulted && startup.settings_fallback.is_some(), "nothing newer than the settings file was saved");
+    apply_startup_writes(&dir, &mut conn, &written, startup, true);
+    assert_eq!(prompt_rows(&conn), 3);
+    assert_eq!(leftover_names(&dir, "prompts.json.superseded-").len(), 1);
+    drop(conn);
+    let _ = fs::remove_dir_all(&dir);
+}

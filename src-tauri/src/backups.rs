@@ -1615,11 +1615,23 @@ pub(crate) fn set_aside_restored_leftovers(dir: &Path, scope: &str) {
         ("settings", "settings.json", scope != "data"),
     ] {
         let path = dir.join(file);
-        if restored && fallback_file(&path) == FallbackFile::Own {
-            let aside = dir.join(format!("{file}.pre-restore-{}", now_ms()));
-            log_err("backups set aside leftover", fs::rename(&path, aside));
-        }
         if restored {
+            // A file that is held and cannot be renamed now is marked, so no later load reads it
+            // over the restored rows.
+            match fallback_file_settled(&path) {
+                FallbackFile::Own => {
+                    let aside = dir.join(format!("{file}.pre-restore-{}", now_ms()));
+                    match fs::rename(&path, aside) {
+                        Ok(()) => clear_leftover_marks(&path),
+                        Err(e) => {
+                            append_crash_log(&format!("backups set aside leftover {file}: {e}"));
+                            mark_leftover_superseded(&path);
+                        }
+                    }
+                }
+                FallbackFile::Unread => mark_leftover_superseded(&path),
+                FallbackFile::Absent | FallbackFile::Foreign => {}
+            }
             drop_saved_leftovers(dir, &[kind]);
             if kind == "prompts" {
                 drop_saved_leftovers(dir, &["trash"]);

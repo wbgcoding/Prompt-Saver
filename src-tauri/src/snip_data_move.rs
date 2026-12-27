@@ -146,7 +146,8 @@ fn store_files_to_copy(src: &Path, dst: &Path) -> Result<Vec<&'static str>, Stri
         // One already saved into the database is old by now and would undo later changes.
         let brings = from.exists()
             && crate::fallback_file(&from) != crate::FallbackFile::Foreign
-            && !crate::leftover_is_owed_removal(&from);
+            && !crate::leftover_is_owed_removal(&from)
+            && !crate::leftover_superseded(&from);
         if !to.exists() {
             if brings {
                 todo.push(f);
@@ -680,7 +681,8 @@ pub(crate) fn is_store_side_file(name: &str) -> bool {
         rest == ".tmp"
             || rest == ".copying"
             || (rest.starts_with(".tmp-") && is_atomic_temp_name(name))
-            || (*store != "data.db" && [".pre-restore-", ".unreadable-"].iter().any(|p| rest.strip_prefix(p).is_some_and(digits)))
+            || (*store != "data.db" && rest == ".superseded")
+            || (*store != "data.db" && [".superseded-", ".pre-restore-", ".unreadable-"].iter().any(|p| rest.strip_prefix(p).is_some_and(digits)))
     })
 }
 
