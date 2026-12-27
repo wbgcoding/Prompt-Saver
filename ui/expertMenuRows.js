@@ -14,7 +14,7 @@ import { tellShadowedHotkeys } from "./hotkeys.js";
 import { foldExpertRows, renderExpert } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, GATING_FLAGS, applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { ensureFfmpegStatusChecked, EXPERT_COLORS, ffmpegAvailable } from "./expertMenuLive.js";
-import { expertOnlyChanged, isRowChanged } from "./expertMenuControls.js";
+import { expertOnlyChanged, expertQuery, isRowChanged } from "./expertMenuControls.js";
 
 // Attach the tooltip for `key` to a rendered expert row, if one is defined.
 export function withTip(row, key) {
@@ -137,8 +137,23 @@ export async function resetOneExpertValue(kind, key, after) {
     EXPERT_PATHS[key].onReset(); // already re-renders itself
     return;
   }
-  if (after) after(); else renderExpert();
+  // A window that redraws itself leaves the expert row underneath to be brought along.
+  if (!after) renderExpert();
+  else {
+    if (kind === "flags") {
+      syncFlagSwitches(key);
+      syncRowReset("flags", key);
+    }
+    after();
+  }
 }
+
+// What a row needs beyond its declared gate: the note in the tile tooltip needs tooltips at all.
+export const rowBlocked = (key) => (key === "notesInTooltip" || key === "notesTipLen") && !flagState("tooltipsEnabled");
+// A row that is built hidden, because the choice made elsewhere leaves it nothing to act on:
+// the quality slider is JPEG only, the microphone belongs to the local speech engine.
+export const rowIdle = (key) => (key === "snipSaveQuality" && txt("screenshotFormat") !== "jpeg")
+  || (key === "voiceMic" && txt("voiceEngine") !== "whisper");
 
 // Every copy of a switch on screen (the expert menu, the dictation quick menu, the model window)
 // follows the stored state after a write, and a window that shows the effect hears about it.
@@ -355,9 +370,7 @@ export function valueRow(key, after) {
   // The quality slider is JPEG-only (every other screenshot format is lossless, see
   // encode_screenshot in capture.rs). dropdownRow's change handler toggles this row when
   // screenshotFormat changes, so it needs no listener of its own.
-  if (key === "snipSaveQuality") {
-    row.classList.toggle("hidden", txt("screenshotFormat") !== "jpeg");
-  }
+  if (key === "snipSaveQuality") row.classList.toggle("hidden", rowIdle(key));
   return row;
 }
 
@@ -439,6 +452,11 @@ export function selectRow(key) {
       resync();
     }
   };
+  // Only after the write answered: a refused one is put back into the row still on screen.
+  const written = () => {
+    syncRowReset("selects", key);
+    if (expertOnlyChanged) renderExpert();
+  };
   sel.addEventListener("change", () => {
     if (sel.value === "custom") {
       showNum(true);
@@ -447,8 +465,7 @@ export function selectRow(key) {
       num.focus();
     } else {
       showNum(false);
-      persist(Number(sel.value)).then(() => syncRowReset("selects", key));
-      if (expertOnlyChanged) renderExpert();
+      persist(Number(sel.value)).then(written);
     }
   });
   num.addEventListener("blur", () => {
@@ -462,8 +479,7 @@ export function selectRow(key) {
     const v = zero ? 0 : Math.max(SELECT_CUSTOM_MIN, Math.min(SELECT_CUSTOM_MAX, typed));
     num.value = v;
     setUnit(v);
-    persist(v).then(() => syncRowReset("selects", key));
-    if (expertOnlyChanged) renderExpert();
+    persist(v).then(written);
   });
   row.append(head, sel, num, unit);
   return row;
@@ -512,7 +528,8 @@ export function dropdownRow(key, after) {
       const parts = document.querySelectorAll('[data-setting-row="voiceMic"], .voice-pop [data-setting-row="whisperGpu"], .voice-pop-models');
       unrollAll([...parts].map((el) => ({ el, open: local })));
     }
-    if (expertOnlyChanged) renderExpert();
+    // A search leaves an idle row out altogether, so there is nothing to unfold: draw again.
+    if (expertOnlyChanged || (expertQuery && (key === "screenshotFormat" || key === "voiceEngine"))) renderExpert();
     syncRowReset("dropdowns", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
     // Last: the reset icon makes its row taller.
     const pop = sel.closest(".voice-pop");
@@ -528,7 +545,7 @@ export function dropdownRow(key, after) {
     hint.textContent = hintText;
     row.appendChild(hint);
   }
-  if (key === "voiceMic") row.classList.toggle("hidden", txt("voiceEngine") !== "whisper");
+  if (key === "voiceMic") row.classList.toggle("hidden", rowIdle(key));
   return row;
 }
 

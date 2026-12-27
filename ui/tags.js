@@ -1,7 +1,8 @@
 // Tags: editor chips, the type-ahead list, the library filter row and the tag manager.
 import { $, assignSettings, errToast, flag, hideRestoringFocus, ICON_EDIT, ICON_MERGE, ICON_TRASH, invoke, LANG, modalState, prompts, putIcon, rememberOpener, failToast, t, txt, undoToast } from "./core.js";
 import { placePopover } from "./popover.js";
-import { invalidateLibrarySearch, libTags, renderLibrary } from "./library.js";
+import { invalidateLibrarySearch, libDeadTags, libTags, renderLibrary } from "./library.js";
+import { retagPins } from "./recentSearches.js";
 import { renderGrid } from "./views.js";
 import { confirmDialog } from "./dialog.js";
 import { flipRows } from "./motion.js";
@@ -267,10 +268,13 @@ export let _lastTagFilterSig = null;
 export function renderTagFilter() {
   const bar = $("library-tagbar");
   if (!bar) return;
+  const rerender = () => flipRows($("library-list"), () => renderLibrary());
   if (!tagsOn()) {
-    bar.innerHTML = "";
     _lastTagFilterSig = null;
-    libTags.clear();
+    // Only a gone tag from a pinned search stays selected, with a chip that switches it off.
+    for (const key of [...libTags]) if (!libDeadTags.has(key)) libTags.delete(key);
+    if (libTags.size) renderTagBar(bar, libTags, rerender, []);
+    else bar.innerHTML = "";
     // The tag feature went off under an open dialog: just hide it, nothing to hand focus back to.
     $("tag-modal")?.classList.add("hidden");
     return;
@@ -278,25 +282,27 @@ export function renderTagFilter() {
   const names = allTags();
   // A tag renamed or deleted elsewhere must not keep filtering the list.
   const live = new Set(names.map(tagKey));
-  for (const key of [...libTags]) if (!live.has(key)) libTags.delete(key);
+  // A pinned search may ask for a gone tag: that one stays until it is switched off.
+  for (const key of [...libDeadTags]) if (live.has(key) || !libTags.has(key)) libDeadTags.delete(key);
+  for (const key of [...libTags]) if (!live.has(key) && !libDeadTags.has(key)) libTags.delete(key);
   const sig = LANG + "|" + names.join("") + "" + [...libTags].sort().join("");
   if (sig === _lastTagFilterSig) return;
   _lastTagFilterSig = sig;
-  renderTagBar(bar, libTags, () => flipRows($("library-list"), () => renderLibrary()));
+  renderTagBar(bar, libTags, rerender);
 }
 
 // Shared markup for the library's tag filter bar (#library-tagbar): label, chips, clear and
 // manage. With no tag in the library the bar stays empty.
-export function renderTagBar(bar, activeSet, rerender) {
+export function renderTagBar(bar, activeSet, rerender, names = allTags()) {
   bar.innerHTML = "";
-  const names = allTags();
-  if (names.length) {
+  const gone = [...activeSet].filter((key) => !names.some((n) => tagKey(n) === key));
+  if (names.length || gone.length) {
     // A bare row of chips reads as decoration; the label is what makes it a filter.
     const label = document.createElement("span");
     label.className = "lib-tagbar-label";
     label.textContent = t("tagFilterLabel");
     bar.appendChild(label);
-    for (const name of names) {
+    for (const name of [...names, ...gone]) {
       const chip = tagChipEl(name, "button");
       chip.classList.add("tag-filter");
       const on = activeSet.has(tagKey(name));
@@ -317,12 +323,14 @@ export function renderTagBar(bar, activeSet, rerender) {
       clear.addEventListener("click", () => { activeSet.clear(); rerender(); });
       bar.appendChild(clear);
     }
-    const manage = document.createElement("button");
-    manage.type = "button";
-    manage.className = "tag-action";
-    manage.textContent = t("tagManager");
-    manage.addEventListener("click", openTagManager);
-    bar.appendChild(manage);
+    if (names.length) {
+      const manage = document.createElement("button");
+      manage.type = "button";
+      manage.className = "tag-action";
+      manage.textContent = t("tagManager");
+      manage.addEventListener("click", openTagManager);
+      bar.appendChild(manage);
+    }
   }
 }
 
@@ -339,10 +347,11 @@ export async function mergeTagWithUndo(from, into, refresh) {
   const archive = tagKey(txt("archiveTag")) === fromKey ? txt("archiveTag") : "";
   try { assignSettings(await invoke("rename_tag", { old: from, new: into })); }
   catch (err) { errToast(err); return; }
+  const undoPins = retagPins(from, into);
   await refresh();
   undoToast(
     t("tagMergeDone").replace("{from}", () => from).replace("{into}", () => into),
-    () => undoTagMerge(from, into, fromIds, intoIds, refresh, archive),
+    () => { undoPins(); return undoTagMerge(from, into, fromIds, intoIds, refresh, archive); },
   );
 }
 
@@ -465,6 +474,7 @@ export function renderTagManager() {
       if (existing) { await mergeTagWithUndo(name, existing, refresh); return; }
       try { assignSettings(await invoke("rename_tag", { old: name, new: nextTrimmed })); }
       catch (err) { errToast(err); return; }
+      retagPins(name, nextTrimmed);
       await refresh();
     });
     const merge = actBtn("merge", ICON_MERGE, t("tagMerge"), name);

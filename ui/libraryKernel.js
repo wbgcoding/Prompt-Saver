@@ -18,6 +18,7 @@ export const libTypes = new Set();
 export let libFav = false; // prompt library "favorites only" filter
 export let libShowArchive = false; // show archived prompts even while browsing (not persisted)
 export const libTags = new Set(); // Selected tag filters, as lowercase tag keys
+export const libDeadTags = new Set(); // selected keys a pinned search asked for that no tag has: they match nothing
 export let libSelectMode = false;
 export let libSelected = new Set();
 export let libLastId = null;          // anchor for shift-click range select

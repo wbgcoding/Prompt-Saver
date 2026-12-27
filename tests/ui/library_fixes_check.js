@@ -297,7 +297,7 @@ async function checkMergeUndoKeepsArchive() {
     const sandbox = {
       prompts: tagged ? [{ id: "a", tags: [from] }] : [], settings: { ui_texts: { archiveTag: "Archive" } },
       tagKey: (s) => String(s).trim().toLowerCase(), txt: (k) => sandbox.settings.ui_texts[k] || "",
-      assignSettings: (s) => { sandbox.settings = s; }, errToast() {}, t: (k) => k, undoToast: (_, f) => { undo = f; },
+      assignSettings: (s) => { sandbox.settings = s; }, errToast() {}, t: (k) => k, undoToast: (_, f) => { undo = f; }, retagPins: () => () => {},
       invoke: async (cmd, a) => {
         calls.push(cmd === "set_ui_text" ? `${cmd} ${a.key}=${a.value}` : `${cmd} ${a.action || ""}`.trim());
         return { ui_texts: { archiveTag: "Other" } };

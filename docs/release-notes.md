@@ -22,6 +22,19 @@
 - **Archiving, folder colors, new color palettes and quick clicks on a switch**: the grid shows and keeps what you chose, also while a sync is running.
 - **Floating button menu**: a right-click right after closing it no longer opens a cut-off menu.
 - **Search everything**: a locked confidential prompt is no longer found by the path of its attached file.
+- **Expert menu rows**: resetting a switch from the dictation model window moves the row underneath, a feature switched off leaves no empty card, and a search no longer counts a row that is hidden.
+- **Expert menu values**: the recording folder size and count, and the default sync folder after a data folder move, are up to date.
+- **Refused choice**: with "only changed" on, a retention choice that could not be saved shows the stored value again.
+- **Tooltips off**: the settings for the note in the tile tooltip are hidden with them.
+- **Imported colour palette**: saved prompt, view and folder colours follow it.
+- **Clearing the copy history**: the question no longer says it cannot be undone, since Undo restores it.
+- **Pinned searches**: renaming or merging a tag carries the pins along, and a pin whose tag is gone finds nothing instead of listing everything.
+- **Batch selection**: the library bar says how many selected prompts are not in the list right now.
+- **Batch colour**: a free colour goes to the prompts that were selected when it was picked, also after leaving the selection right away.
+- **Copy history thumbnails**: every row of a prompt with a picture or video keeps its thumbnail, not only the last one.
+- **Copy history refresh**: an open history shows a copy made by hotkey, floating button, tray or grid right away.
+- **Copy history counts**: "Most used" counts the prompts it lists, and a search or filter without hits says so instead of "Nothing copied yet".
+- **Media details off**: media is no longer measured, and ffmpeg is no longer offered for it, while the details are switched off.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Text recognition**: a frame around a single line of text now reads it, instead of answering that no text was found.
 - **Language pack notice**: "Later" now brings the notice back after a week, instead of hiding that update for good.

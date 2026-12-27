@@ -125,7 +125,7 @@ test("library rebuild keeps keyboard focus", () => {
     assignLibObs() {}, assignActiveVidObs() {}, makeVideoObserver: () => null, renderTagFilter() {},
     flag: () => true, tagsOn: () => false, libraryItems: () => sb.prompts.slice(), updateLibraryCount() {},
     libraryHitsPartial: () => false, layoutOf: () => ({}), activeView: () => ({ id: "v" }), foldersOfView: () => [],
-    assignLibDisplayOrder() {}, assignLibItems(items) { sb.libItems = items; }, assignLibShown(n) { sb.libShown = n; },
+    assignLibDisplayOrder() {}, libSelected: new Set(), updateBatchBar() {}, libTags: new Set(), assignLibItems(items) { sb.libItems = items; }, assignLibShown(n) { sb.libShown = n; },
   }, "");
   sb.appendLibRows = () => {
     rows = sb.libItems.map((p) => row(p.id, p.placed ? ["lib-delete", "lib-fav"] : ["lib-add", "lib-delete", "lib-fav"]));

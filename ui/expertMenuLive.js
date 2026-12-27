@@ -368,6 +368,7 @@ export const EXPERT_COLORS = {
 export let videoFolderInfo = null;
 export let videoFolderInfoDir = null;
 export let videoFolderGen = 0;
+export function forgetVideoFolderInfo() { videoFolderInfoDir = null; }
 export function refreshVideoFolderInfo(dir) {
   videoFolderInfoDir = dir;
   videoFolderInfo = null; // the numbers on screen belong to the folder just left
