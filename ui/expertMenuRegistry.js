@@ -1,5 +1,5 @@
 // Expert menu: writing one setting, the dropdown, path and label registries, and applying flags and values live.
-import { $, autoGrow, demoActive, errToast, flag, HEADER_PAD_Y, inputEl, invoke, optFlag, prompts, settings, t, toast, txt, val } from "./core.js";
+import { $, autoGrow, demoActive, errToast, flag, HEADER_PAD_Y, inputEl, invoke, optFlag, prompts, settings, failToast, t, txt, val } from "./core.js";
 import { ALL_FLAG_KEYS, normScreenshotFormat, EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, FLAG_GATES, flagLabelKey, OPT_FLAG_KEYS, REC_QUALITY_BITRATE, STYLE_OPTS, TILE_STYLES } from "./expertConfig.js";
 import { confirmDialog } from "./dialog.js";
 import { fitAllTiles, fitBox, fitCache } from "./tiles.js";
@@ -14,7 +14,7 @@ import { reloadEverything } from "./settingsPanel.js";
 import { renderExpert } from "./expertMenu.js";
 import { syncRowReset } from "./expertMenuRows.js";
 import { captureUi } from "./captureUi.js";
-import { closeLangsModal } from "./dictation.js";
+import { closeLangsModal, stopVoice, voiceByHotkey, voiceState } from "./dictation.js";
 import { applySyncDir, assignCurrentDataDir, cameraDevicesCache, confirmSyncFolderChoice, currentDataDir, deferVoiceSupport, deviceOptions, refreshMics, defaultRecordingDir, defaultScreenshotDir, defaultSyncDir, micDevicesCache, ocrLangsCache, primeCaptureSettings, refreshDataDirLock, setDirText, syncBannerStack, voiceLangsCache, voiceSupport, whisperCatalogCache } from "./expertMenuLive.js";
 
 
@@ -283,6 +283,8 @@ export function applyFlags() {
   // An open library must follow a flag flip (the tag row appears/disappears).
   if (prompts.length && !$("library")?.classList.contains("hidden")) renderLibrary();
   refreshClipInbox(); // the copy history follows the watcher switch
+  // A running dictation ends with its switch, one the hotkey started also with the hotkey's.
+  if (voiceState !== "idle" && (!flag("voice") || (voiceByHotkey && !flag("voiceHotkey")))) stopVoice();
   applyBarToggleTips();
   syncBannerStack(); // demo mode is a flag-driven notice
 }
@@ -403,7 +405,7 @@ export const EXPERT_PATHS = {
         });
         if (del) {
           const removed = await invoke("delete_data_dir", { path: oldPath }).catch(() => false);
-          if (!removed) toast(t("dataDirCleanFailed"));
+          if (!removed) failToast(t("dataDirCleanFailed"));
         }
       }
     },

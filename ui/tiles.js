@@ -1,5 +1,6 @@
 // Grid tiles: building, auto-fit, images, video thumbs, drag-out and auto-paste.
-import { assignDrag, assignMemberDrag, assignSettings, cellKey, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, val, videoCache } from "./core.js";
+import { clearTip } from "./windowChrome.js";
+import { assignDrag, assignMemberDrag, assignSettings, cellKey, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, failToast, t, toast, txt, val, videoCache } from "./core.js";
 import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
@@ -7,7 +8,7 @@ import { fitText, fontStack } from "./fonts.js";
 import { swapIcon, flipRows } from "./motion.js";
 import { FLAG_GATES } from "./expertConfig.js";
 import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel, rotationSignature } from "./floatShared.js";
-import { activeView, cellHolders, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, spareCell, updateViewDropHover, viewsContaining } from "./views.js";
+import { activeView, cellHolders, clearViewDropHover, dropTilesOnView, gridKeyOf, layoutOf, openGridSizeFor, openMiniMenu, renderGrid, resolveViewDropTarget, spareCell, updateViewDropHover, viewsContaining, writeState } from "./views.js";
 import { dialogTokens, peekRotatedText } from "./promptVars.js";
 import { blockedByCooldown, copyTextWithVars, maybeCloseOnCopy, recordCopy, redrawKbFocus } from "./copyFlow.js";
 import { copyResolved, dropLibraryFront, flushGridDirty, thumbEl, toggleGridSelect } from "./library.js";
@@ -223,7 +224,7 @@ export function applyAutoBadge(tile, id) {
   const active = autoActiveIds.has(id);
   badge.classList.toggle("is-auto", active);
   if (active) badge.title = t("rotateAutoActive");
-  else badge.removeAttribute("title");
+  else clearTip(badge);
 }
 
 // The content each cached state was read from: an edit, a sync or the CLI can change it without a
@@ -781,8 +782,8 @@ export async function autoPasteNow(el) {
     if (el) showCopied(el, t("pasted")); else toast(t("pasted"));
   } catch (e) {
     const m = String(e);
-    if (m === "no-target") toast(t("pasteNoTarget"));
-    else if (m === "focus-failed") toast(t("pasteFocusFail"));
+    if (m === "no-target") failToast(t("pasteNoTarget"));
+    else if (m === "focus-failed") failToast(t("pasteFocusFail"));
     else errToast(e);
   }
 }
@@ -852,11 +853,12 @@ export async function placeTile(id, col, row) {
   view.layouts[gridKeyOf(view)] = layout;
   // The backend seats a placed prompt as a member too (set_layout); mirror it here.
   if (!(view.members || []).includes(id)) (view.members ||= []).push(id);
-  writes.push(invoke("set_layout", { layout }));
+  writes.push(invoke("set_layout", { viewId: view.id, cols: view.cols, rows: view.rows, layout }));
+  const settled = writeState(() => Promise.allSettled(writes));
   // The dropped tile lands at once; what it pushed out of the cell glides over.
   const drawn = flipRows(gridEl, () => moveTileDom(id, col, row), id);
   if (!drawn) await renderGrid(true);
-  const failed = (await Promise.allSettled(writes)).find((r) => r.status === "rejected");
+  const failed = (await settled).find((r) => r.status === "rejected");
   if (!failed) return true;
   errToast(failed.reason);
   try { assignSettings(await invoke("get_settings")); } catch (_) { /* the redraw below shows the local state */ }
@@ -935,7 +937,7 @@ export function wireTiles() {
     // An already-placed tile (not a folder, not fresh from the library) can also be dropped on a
     // view tab above.
     if (flag("dragToView") && flag("multiView") && !drag.folderId && !drag.fromLibrary) {
-      updateViewDropHover(e.clientX, e.clientY, e.ctrlKey);
+      updateViewDropHover(e.clientX, e.clientY, e.ctrlKey && optFlag("multiViewPrompt"));
     } else if (drag.viewTarget) {
       clearViewDropHover();
     }
@@ -1011,7 +1013,7 @@ export function wireTiles() {
       const targetView = resolveViewDropTarget(viewTarget);
       if (targetView && targetView.id !== activeView().id) {
         const ids = gridSelected.has(id) && gridSelected.size > 1 ? [...gridSelected] : [id];
-        await dropTilesOnView(ids, targetView.id, activeView().id, e.ctrlKey);
+        await dropTilesOnView(ids, targetView.id, activeView().id, e.ctrlKey && optFlag("multiViewPrompt"));
       }
       return;
     }

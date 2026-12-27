@@ -439,6 +439,12 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
             crate::whisper_preload::reschedule(app, crate::whisper_prehash::SETTING_DELAY);
         }
     }
+    // Nor may a dictation keep the microphone open; "manual" still delivers the running sentence.
+    if key == "voice" && !enabled {
+        if let Some(vs) = app.try_state::<VoiceState>() {
+            crate::voice_cmds::end_voice(&vs, "manual");
+        }
+    }
     // Turning either gate off must not leave a session silently running.
     #[cfg(windows)]
     if !enabled && (key == "rotatingPrompts" || key == "rotateAuto") {
@@ -809,6 +815,7 @@ pub(crate) fn settings_after_reset(old: &Settings) -> Settings {
     // or forgets what was deleted or restored.
     fresh.sync_agreed.clone_from(&old.sync_agreed);
     fresh.sync_trash_marks.clone_from(&old.sync_trash_marks);
+    fresh.sync_off_deletes.clone_from(&old.sync_off_deletes);
     fresh.sync_tomb_seen.clone_from(&old.sync_tomb_seen);
     fresh.sync_restore_owed = old.sync_restore_owed;
     fresh

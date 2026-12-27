@@ -1,5 +1,5 @@
 // Expert menu: the changed-row filter, palette, colour and hotkey rows and the category lookups.
-import { $, assignPrompts, assignSettings, COLORS, DEFAULT_COLORS, errToast, flagState, HEX_RE, ICON_UNDO, invoke, openColorPop, PALETTE_LEN, putIcon, settings, settingsEl, shipsOn, t, toast, val } from "./core.js";
+import { $, assignPrompts, assignSettings, COLORS, DEFAULT_COLORS, errToast, flagState, HEX_RE, ICON_UNDO, invoke, openColorPop, PALETTE_LEN, putIcon, settings, settingsEl, shipsOn, failToast, t, val } from "./core.js";
 import { unrollBox } from "./motion.js";
 import { holdScroll } from "./expertColumns.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, groupFlags, SETTINGS_AREA_LABEL } from "./expertConfig.js";
@@ -152,8 +152,8 @@ export async function savePalette(colors) {
   await renderGrid(true);
 }
 
-// Moves every saved prompt and view colour from the hues held before a palette change to the live
-// ones. True when a hue differed, so the caller has something to redraw.
+// Moves every saved prompt, view and folder colour from the hues held before a palette change to
+// the live ones. True when a hue differed, so the caller has something to redraw.
 export async function remapPaletteColors(oldHues) {
   const newHues = COLORS.slice(1);
   const pairs = [];
@@ -341,7 +341,7 @@ export const HOTKEY_ROW_DEFS = {
 // The field shows what the clear really left: a refused clear (the backend keeps the old hotkey
 // registered) keeps the old text and says why.
 export async function clearHotkeyField(input, def) {
-  try { input.value = prettyAccel(await def.onCommit("")); } catch (err) { toast(hotkeyMessage(String(err))); }
+  try { input.value = prettyAccel(await def.onCommit("")); } catch (err) { failToast(hotkeyMessage(String(err))); }
 }
 export function hotkeyRow(key, labelKey) {
   const def = HOTKEY_ROW_DEFS[key];

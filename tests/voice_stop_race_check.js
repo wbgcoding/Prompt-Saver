@@ -55,7 +55,7 @@ async function scenario(label, flipToListening) {
 function ramToast(code) {
   const toasts = [], errs = [];
   const sb = {
-    toast: (msg) => toasts.push(msg), errToast: (c) => errs.push(c), t: (k) => k,
+    toast: (msg) => toasts.push(msg), failToast: (msg) => toasts.push(msg), errToast: (c) => errs.push(c), t: (k) => k,
     lowRamText: (gb) => `needs ${gb} GB`, openWhisperModels() {}, openVoiceOnlineConsent() {}, openVoiceLangsModal() {},
     invoke: () => Promise.resolve(),
     settings: { ui_texts: { whisperModel: "large-f16" } },

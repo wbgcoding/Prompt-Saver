@@ -55,6 +55,7 @@ const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const FILM_SVG = '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M10 9.5v5l4.2-2.5Z"/></svg>';
 const IMAGE_SVG = '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="10" r="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="m4 17 5-4.5 3.5 3L15 13l5 4.5"/></svg>';
 const TOAST_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+const TOAST_FAIL_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3 1 21h22L12 3Zm0 5.5 6.6 11H5.4L12 8.5ZM11 11h2v5h-2v-5Zm0 6.5h2v2h-2v-2Z"/></svg>';
 
 // ---------------------------------------------------------------- i18n
 
@@ -206,14 +207,15 @@ function paintMeta(el, f) {
 
 // ---------------------------------------------------------------- toast
 
-function toast(msg, action = null, duration = TOAST_PLAIN_MS) {
+function toast(msg, action = null, duration = TOAST_PLAIN_MS, failed = false) {
   const el = $("mm-toast");
   clearTimeout(toastTimer);
   el.textContent = "";
   el.classList.toggle("actionable", !!action);
+  el.classList.toggle("failed", failed);
   const ico = document.createElement("span");
   ico.className = "toast-ico";
-  ico.innerHTML = TOAST_ICON;
+  ico.innerHTML = failed ? TOAST_FAIL_ICON : TOAST_ICON;
   const label = document.createElement("span");
   label.className = "toast-msg";
   label.textContent = msg;
@@ -235,7 +237,9 @@ function hideToast() {
   const el = $("mm-toast");
   el.classList.remove("show", "actionable");
 }
-const errToast = (err) => toast(errMessageLogged(err, t, "manager"));
+// A failure: the warning badge instead of the check mark.
+const failToast = (msg) => toast(msg, null, TOAST_PLAIN_MS, true);
+const errToast = (err) => failToast(errMessageLogged(err, t, "manager"));
 
 initDialogs({ t, toast: (msg) => toast(msg) });
 
@@ -622,7 +626,7 @@ async function loadList({ keepSelection = false } = {}) {
     if (mine === epoch) {
       listError = errMessageLogged(err, t, "manager");
       renderAll();
-      toast(listError);
+      failToast(listError);
     }
     return false;
   }
@@ -786,7 +790,7 @@ async function restoreNames(names, announce) {
       try { if (await invoke("media_restore", { kind: asked, name })) ok++; } catch (_) { /* counted below */ }
     }
     if (asked === kind) await loadList({ keepSelection: true });
-    if (ok < names.length) toast(t("mmRestoreFailed"));
+    if (ok < names.length) failToast(t("mmRestoreFailed"));
     else if (announce) toast(t("mmRestored"));
   } finally {
     for (const n of names) restoring.delete(n);
@@ -806,7 +810,7 @@ async function deleteNow(name) {
     if (!sure) return;
     let ok = false;
     try { ok = await invoke("media_delete_now", { kind: asked, name }); } catch (_) { ok = false; }
-    if (!ok) toast(t("mmDeleteFailed"));
+    if (!ok) failToast(t("mmDeleteFailed"));
   } finally {
     deletingNow.delete(name);
   }
@@ -846,13 +850,13 @@ async function discardNames(names) {
     for (const n of names) discarding.delete(n);
   }
   if (moved <= 0) {
-    if (moved < names.length) toast(t("mmDeleteFailed"));
+    if (moved < names.length) failToast(t("mmDeleteFailed"));
     return;
   }
   // There is one toast: the files that stayed are counted beside the undo for the moved ones.
   const stayed = moved < names.length ? ` ${fill("mmDeleteFailedN", { n: names.length - moved })}` : "";
   const msg = fill("mmDeletedUndo", { n: moved }) + stayed;
-  toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, UNDO_TOAST_MS);
+  toast(msg, { label: t("undo"), onClick: () => restoreNames(movedNames, false) }, UNDO_TOAST_MS, !!stayed);
 }
 
 // The footer counts every selected file, so an action takes them all: the shown ones first,
@@ -874,7 +878,7 @@ async function reveal(name) {
 async function copyFile(name) {
   try {
     const ok = await invoke("media_copy_file", { kind, name });
-    toast(ok ? t("copied") : t("mmCopyFailed"));
+    if (ok) toast(t("copied")); else failToast(t("mmCopyFailed"));
   } catch (err) { errToast(err); }
 }
 async function copyImage(name) {

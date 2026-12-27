@@ -1394,8 +1394,11 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
                         keep_machine_settings(&local, &mut restored);
                         // What this library owes its folder does not come from a snapshot.
                         restored.sync_restore_owed = local.sync_restore_owed;
-                        // The agreements travel with the prompts, which stay.
+                        // The agreements and the deletes owed to the folder travel with the
+                        // prompts, which stay.
                         restored.sync_agreed.clone_from(&local.sync_agreed);
+                        restored.sync_off_deletes.clone_from(&local.sync_off_deletes);
+                        restored.sync_trash_marks.clone_from(&local.sync_trash_marks);
                         clear_vault_keys(&mut restored);
                         carry_vault_keys(&local, &mut restored);
                     }
@@ -1405,6 +1408,8 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
                         keep_machine_settings(&Settings::default(), &mut restored);
                         restored.sync_restore_owed = false;
                         restored.sync_agreed.clear();
+                        restored.sync_off_deletes.clear();
+                        restored.sync_trash_marks.clear();
                         clear_vault_keys(&mut restored);
                     }
                 }

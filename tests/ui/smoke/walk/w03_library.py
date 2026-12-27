@@ -600,6 +600,21 @@ SECTION = """\
         }
       }
     }
+    // The batch colour row follows a palette changed since it was first built.
+    {
+      const core = await import('./core.js');
+      const before = [...core.COLORS];
+      await click('library-select-btn');
+      await click('library-select-btn');
+      core.assignCOLORS(['', '#123456', ...before.slice(2)]);
+      await click('library-select-btn');
+      const first = document.querySelector('#lib-batch-colors .swatch:not(.none):not(.custom):not(.more)');
+      if (!first || first.style.background !== 'rgb(18, 52, 86)') {
+        out.errors.push('the batch colour row keeps the old palette: ' + (first && first.style.background));
+      }
+      await click('library-select-btn');
+      core.assignCOLORS(before);
+    }
     // 339: library batch bar's export control -- same select+button pattern
     // as the settings page, now also offering JSON, gated on a real selection.
     {
@@ -922,7 +937,7 @@ SECTION = """\
         if (!rowOf(idsD[0])) out.errors.push('drag after batch: undo did not bring the prompt back');
       }
     }
-    await window.__TAURI__.core.invoke('set_layout', { layout: layoutKeep });
+    await window.__TAURI__.core.invoke('set_layout', { viewId: viewsKeep.activeView().id, cols: viewsKeep.activeView().cols, rows: viewsKeep.activeView().rows, layout: layoutKeep });
     await viewsKeep.renderGrid();
     await sleep(200);
     await click('library-close');

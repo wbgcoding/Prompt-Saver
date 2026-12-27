@@ -27,6 +27,13 @@ pub(crate) fn csv_row(cells: &[&str]) -> String {
 // inside a body would be ambiguous. An HTML-comment marker collides with neither and reads
 // as generated to someone editing the Markdown-sync file by hand.
 pub(crate) const VARIANT_SEP: &str = "\n<!-- next -->\n";
+
+// Line breaks as the app stores them. A Windows or old Mac break would hide a separator line
+// from the text formats, which compare whole lines.
+pub(crate) fn unix_line_breaks(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
 // A marker line inside an entry is escaped line by line: one more backslash after "<!-- ",
 // so it never equals the marker. The escape is exactly reversible for any number of
 // backslashes, and for marker lines that follow each other (a substring replace would let
@@ -36,32 +43,41 @@ pub(crate) fn variant_marker_backslashes(line: &str) -> Option<usize> {
     inner.chars().all(|c| c == '\\').then_some(inner.len())
 }
 
-pub(crate) fn escape_variant_markers(entry: &str) -> String {
+// Puts another number of backslashes on every marker line. A row stored with Windows line
+// breaks keeps a CR at the end of each line, which stays where it is.
+fn shift_variant_markers(entry: &str, shift: impl Fn(usize) -> Option<usize>) -> String {
     entry
         .split('\n')
-        .map(|line| match variant_marker_backslashes(line) {
-            Some(n) => format!("<!-- {}next -->", "\\".repeat(n + 1)),
-            None => line.to_string(),
+        .map(|line| {
+            let bare = line.trim_end_matches('\r');
+            match variant_marker_backslashes(bare).and_then(&shift) {
+                Some(n) => format!("<!-- {}next -->{}", "\\".repeat(n), &line[bare.len()..]),
+                None => line.to_string(),
+            }
         })
         .collect::<Vec<_>>()
         .join("\n")
 }
 
+pub(crate) fn escape_variant_markers(entry: &str) -> String {
+    shift_variant_markers(entry, |n| Some(n + 1))
+}
+
 pub(crate) fn unescape_variant_markers(entry: &str) -> String {
-    entry
-        .split('\n')
-        .map(|line| match variant_marker_backslashes(line) {
-            Some(n) if n > 0 => format!("<!-- {}next -->", "\\".repeat(n - 1)),
-            _ => line.to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+    shift_variant_markers(entry, |n| n.checked_sub(1))
 }
 
 pub(crate) fn join_variants(text: &str, variants: &[String]) -> String {
     // Escaped even with no further entries: a single text that contains the marker
     // verbatim must not come back split in two.
-    let escape = escape_variant_markers;
+    // A CR at the very end would pair with the newline that follows and lose a line break.
+    let escape = |entry: &str| {
+        if entry.ends_with('\r') {
+            escape_variant_markers(&unix_line_breaks(entry))
+        } else {
+            escape_variant_markers(entry)
+        }
+    };
     if variants.is_empty() {
         return escape(text);
     }

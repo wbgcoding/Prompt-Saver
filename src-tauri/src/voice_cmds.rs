@@ -299,14 +299,20 @@ pub(crate) fn open_sound_settings() -> Result<(), String> {
 // close/hide and app exit, since a hidden window never keeps listening.
 pub(crate) fn voice_shutdown(app: &AppHandle) {
     if let Some(vs) = app.try_state::<VoiceState>() {
-        let guard = vs.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(h) = guard.as_ref() {
-            if !h.ended.load(std::sync::atomic::Ordering::SeqCst) {
-                let _ = h.stop.send("shutdown");
-            }
-        }
-        mark_pending_start_cancelled(&vs.1, &vs.2);
+        end_voice(&vs, "shutdown");
     }
+}
+
+// Tells the live session to end (`how` is what its thread receives) and cancels a start that is
+// still preparing.
+pub(crate) fn end_voice(vs: &VoiceState, how: &'static str) {
+    let guard = vs.0.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(h) = guard.as_ref() {
+        if !h.ended.load(std::sync::atomic::Ordering::SeqCst) {
+            let _ = h.stop.send(how);
+        }
+    }
+    mark_pending_start_cancelled(&vs.1, &vs.2);
 }
 
 // Whether a dictation session is running right now (its microphone is open).

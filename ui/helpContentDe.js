@@ -82,7 +82,7 @@ export const HELP_DE = [
       "Eine Kachel in eine beliebige leere Zelle ziehen.",
       "Eine Kachel auf einer besetzten Zelle loslassen, um beide zu tauschen.",
       "Eine Kachel auf einen Ansichts-Tab über dem Raster ziehen, um sie stattdessen in diese Ansicht zu verschieben.",
-      "Beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel dorthin zu kopieren, statt zu verschieben, sodass sie an beiden Stellen bleibt.",
+      "Ist „Prompt in mehreren Ansichten“ an, beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel in beiden Ansichten zu zeigen.",
       "Die Rastergröße per Rechtsklick auf einen Ansichts-Tab oder eine freie Stelle im Raster unter Rastergröße ändern.",
     ],
     whatHappens:

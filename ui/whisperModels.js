@@ -4,7 +4,7 @@
 // keeps; the window shows it (a running card with a progress bar, waiting cards with their place) and
 // can queue every missing model at once. The user's own model files sit in the same list. The first
 // model also turns the local engine on (the backend does that and reports it).
-import { $, assignSettings, errText, errToast, flagState, invoke, LANG, listen, settings, t, toast } from "./core.js";
+import { $, assignSettings, errText, errToast, flagState, invoke, LANG, listen, settings, failToast, t, toast } from "./core.js";
 import { APP_NAME } from "./brand.js";
 import { confirmDialog } from "./dialog.js";
 import { sizeUnit } from "./floatShared.js";
@@ -619,7 +619,7 @@ async function addCustom() {
       added = true;
       const res = await invoke("add_whisper_custom_models", { paths });
       for (const r of res?.rejected || []) {
-        toast(t("whisperCustomRejected").replace("{name}", () => r.path.split(/[\\/]/).pop()).replace("{reason}", () => errText(r.error)));
+        failToast(t("whisperCustomRejected").replace("{name}", () => r.path.split(/[\\/]/).pop()).replace("{reason}", () => errText(r.error)));
       }
     }
   } catch (e) {
@@ -720,7 +720,7 @@ export function wireWhisperModels() {
       renderExpert();
     }
     if (r.error && r.error !== CANCELLED) {
-      toast(OWN_MESSAGE.has(r.error) ? errText(r.error) : t("whisperDownloadFailed").replace("{reason}", () => errText(r.error)));
+      failToast(OWN_MESSAGE.has(r.error) ? errText(r.error) : t("whisperDownloadFailed").replace("{reason}", () => errText(r.error)));
     }
     if ($("whisper-models-modal").classList.contains("hidden")) catalog = null;
     else await refreshModels();

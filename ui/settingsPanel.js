@@ -1,5 +1,5 @@
 // Settings dialog: export and import, data wipe, scale presets, settings apply and reload.
-import { $, appVersion, armButton, assignSettings, COLORS, DISARM_MS, disarmButton, errText, errToast, flag, invoke, LANG, libraryEl, LOCK_SVG, modal, PASSWORD_MIN_CHARS, setLang, setLangSelect, setStatusText, settings, settingsEl, SIZE_MAX, SIZE_MIN, SIZE_STEP, t, TAKEOVER_SVG, toast, val, withTaskbarBusy } from "./core.js";
+import { $, appVersion, armButton, assignSettings, COLORS, DISARM_MS, disarmButton, errText, errToast, flag, invoke, LANG, libraryEl, LOCK_SVG, modal, PASSWORD_MIN_CHARS, setLang, setLangSelect, setStatusText, settings, settingsEl, SIZE_MAX, SIZE_MIN, SIZE_STEP, failToast, t, TAKEOVER_SVG, toast, val, withTaskbarBusy } from "./core.js";
 import { confirmSecretExport, renderLibrary } from "./library.js";
 import { renderGrid, renderViews, seedExamplesIfNeeded } from "./views.js";
 import { applyBars, applyI18n, wireClearButtons } from "./windowChrome.js";
@@ -63,7 +63,7 @@ export async function runExport() {
     if (includeSecrets === null) return;
     await invoke("export_prompts", { format, includeSecrets, picked: true });
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("exportFailed"));
+    if (String(err) !== "canceled") failToast(t("exportFailed"));
   }
 }
 
@@ -77,7 +77,7 @@ export async function runStatsExport(format) {
     };
     await withDialog(() => invoke("export_stats", { format, labels }));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("exportFailed"));
+    if (String(err) !== "canceled") failToast(t("exportFailed"));
   }
 }
 
@@ -98,7 +98,7 @@ export async function runImportPreview() {
   try {
     preview = await withDialog(() => invoke("preview_import"));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("importFailed"));
+    if (String(err) !== "canceled") failToast(t("importFailed"));
     return null;
   }
   if (!preview) return null;
@@ -162,8 +162,8 @@ export async function runImport() {
     // refuses if the file changed since the preview.
     res = await withTaskbarBusy("import", () => invoke("import_prompts", { path: picked.path, hash: picked.hash }));
   } catch (err) {
-    if (String(err) === "import-changed") toast(t("importChanged"));
-    else if (String(err) !== "canceled") toast(t("importFailed"));
+    if (String(err) === "import-changed") failToast(t("importChanged"));
+    else if (String(err) !== "canceled") failToast(t("importFailed"));
     return;
   }
   if (res != null) await showImported(res);
@@ -193,7 +193,7 @@ export async function runImportFolder() {
   try {
     preview = await withDialog(() => invoke("preview_import_folder", { title: t("importFolderTitle") }));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("importFolderFailed"));
+    if (String(err) !== "canceled") failToast(t("importFolderFailed"));
     return;
   }
   if (!preview) return;
@@ -274,7 +274,7 @@ export async function runImportFolder() {
   try {
     res = await withTaskbarBusy("import", () => invoke("import_folder_files", { dir: preview.dir, relPaths }));
   } catch {
-    toast(t("importFolderFailed"));
+    failToast(t("importFolderFailed"));
     return;
   }
   if (res != null) await showImported(res);
@@ -292,7 +292,7 @@ export async function runExportAll() {
   try {
     await withDialog(() => invoke("export_all"));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("exportFailed"));
+    if (String(err) !== "canceled") failToast(t("exportFailed"));
   }
 }
 
@@ -321,7 +321,7 @@ export async function runExportForOtherPc() {
   try {
     await withDialog(() => invoke("export_all"));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("exportFailed"));
+    if (String(err) !== "canceled") failToast(t("exportFailed"));
   }
 }
 

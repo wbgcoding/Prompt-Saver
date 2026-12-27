@@ -152,7 +152,16 @@ fn every_whole_prompt_sent_to_a_window_goes_through_window_prompt() {
         secret[freed..].contains("app.emit(\"prompt-updated\", update_payload(p))"),
         "set_prompt_secret tells the open windows"
     );
-    for (name, src) in [("prompts_crud.rs", &crud), ("prompts_versions.rs", &versions), ("vault_unlock.rs", &vault)] {
+    // A colour change of many prompts has to reach the open pills and folder windows too.
+    let batch = source!("../prompts_batch.rs");
+    let views = source!("../views.rs");
+    for (name, body) in [
+        ("batch_prompts", fn_body(&batch, "pub(crate) async fn batch_prompts(")),
+        ("remap_colors", fn_body(&views, "pub(crate) fn remap_colors(")),
+    ] {
+        assert!(body.contains("app.emit(\"prompt-updated\", update_payload(p))"), "{name} recolours prompts silently");
+    }
+    for (name, src) in [("prompts_crud.rs", &crud), ("prompts_versions.rs", &versions), ("vault_unlock.rs", &vault), ("prompts_batch.rs", &batch), ("views.rs", &views)] {
         for line in src.lines().filter(|l| l.contains("\"prompt-updated\"")) {
             assert!(line.contains("update_payload("), "{name} emits a prompt without update_payload: {line}");
         }

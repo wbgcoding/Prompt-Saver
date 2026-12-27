@@ -281,9 +281,24 @@ ROWS = r"""
 
     await (await import('./editorSession.js')).editPrompt(document.querySelector('#grid .tile[data-id]').dataset.id);
     await sleep(1500); // virtual time gives no frames: the timer ends the movement
-    modal.rotateSwitch.click();
-    await sleep(20);
-    say(painted(modal.rotateList) && Number(getComputedStyle(modal.rotateList).opacity) < 1, 'the rotation list pops in');
+    // Both ways the dialog starts from the size it had, and what stands below the text stays with it.
+    const dialog = modal.root.querySelector('.modal');
+    const below = document.getElementById('modal-advanced');
+    const place = () => [dialog, below].map((el) => { const r = el.getBoundingClientRect(); return [r.top, r.width, el === dialog ? r.height : 0]; }).flat();
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 2);
+    const size = () => dialog.offsetWidth + 'x' + dialog.offsetHeight;
+    await rests();
+    const plain = size();
+    for (const on of [true, false]) {
+      const was = place();
+      modal.rotateSwitch.click();
+      await sleep(2);
+      if (on) say(painted(modal.rotateList) && Number(getComputedStyle(modal.rotateList).opacity) < 1, 'the rotation list pops in');
+      say(near(was, place()), 'rotation ' + (on ? 'on' : 'off') + ': the dialog jumps from ' + was.map(Math.round) + ' to ' + place().map(Math.round));
+      await sleep(1500);
+      await rests();
+      say(!dialog.classList.contains('resizing') && (size() === plain) === !on, 'rotation ' + (on ? 'on' : 'off') + ': the dialog rests at ' + size() + ', plain ' + plain);
+    }
 """
 
 

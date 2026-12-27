@@ -1,5 +1,5 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
-import { $, PASSWORD_MIN_CHARS, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
+import { $, PASSWORD_MIN_CHARS, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, failToast, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
 import { revealPassword } from "./motion.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
@@ -425,7 +425,7 @@ async function backupFolderRow(body) {
     try {
       const res = await invoke("set_backup_dir", { dir });
       if (res && res.moved) toast(t("backupFolderMoved").replace("{n}", () => res.moved));
-      if (res && res.left) toast(t("backupFolderLeft").replace("{n}", () => res.left));
+      if (res && res.left) failToast(t("backupFolderLeft").replace("{n}", () => res.left));
     } catch (e) { errToast(e); }
     renderBackupPanel(body);
   };
@@ -734,9 +734,9 @@ async function drawBackupPanel(body) {
   };
   save.addEventListener("click", async () => {
     const pw = pwIn.value;
-    if (!pw) { toast(t("backupPasswordEmpty")); return; }
-    if ([...pw].length < PASSWORD_MIN_CHARS) { toast(t("errPasswordTooShort")); return; }
-    if (pw !== pwIn2.value) { toast(t("errPasswordMismatch")); return; }
+    if (!pw) { failToast(t("backupPasswordEmpty")); return; }
+    if ([...pw].length < PASSWORD_MIN_CHARS) { failToast(t("errPasswordTooShort")); return; }
+    if (pw !== pwIn2.value) { failToast(t("errPasswordMismatch")); return; }
     try {
       await invoke("set_backup_password", { password: pw, confirm: pwIn2.value });
       toast(t("backupPasswordWarn"));

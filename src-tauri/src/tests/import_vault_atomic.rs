@@ -202,6 +202,42 @@ fn a_settings_only_restore_keeps_the_local_vault() {
     let _ = std::fs::remove_file(&staged);
 }
 
+// The prompts stay with a settings-only restore, and so does what their deletes still owe the
+// sync folder.
+#[test]
+fn settings_from_elsewhere_keep_the_deletes_owed_to_the_folder() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let live = || Settings {
+        sync_off_deletes: vec!["mine".into()],
+        sync_trash_marks: [("owed".to_string(), 0)].into(),
+        ..Settings::default()
+    };
+    let check = |s: &Settings, how: &str| {
+        assert_eq!(s.sync_off_deletes, ["mine"], "{how}");
+        assert_eq!(s.sync_trash_marks, [("owed".to_string(), 0)].into(), "{how}");
+    };
+    let mut store = blank_store();
+    store.settings = live();
+    let mut backup = foreign_backup(false);
+    backup.settings.sync_off_deletes = vec!["theirs".into()];
+    apply_import(&mut store, backup, false, true, &[]);
+    check(&store.settings, "import");
+
+    let dir = std::env::temp_dir();
+    let target = dir.join(format!("{}-test-restore-owed-target-{}.db", brand::SLUG, std::process::id()));
+    let staged = dir.join(format!("{}-test-restore-owed-staged-{}.db", brand::SLUG, std::process::id()));
+    db_write_settings(&full_schema_db(&target, "target"), &live()).unwrap();
+    let theirs = Settings { sync_off_deletes: vec!["theirs".into()], ..Settings::default() };
+    db_write_settings(&full_schema_db(&staged, "staged"), &theirs).unwrap();
+    restore_selective(&target, &staged, "settings").unwrap();
+    let conn = Connection::open(&target).unwrap();
+    let (_, restored, _, _, _) = db_load(&conn, &mut WrittenRows::new());
+    check(&restored.expect("settings row"), "restore");
+    drop(conn);
+    let _ = std::fs::remove_file(&target);
+    let _ = std::fs::remove_file(&staged);
+}
+
 // ---- review follow-ups: vault follows the prompts, stale fallbacks, snapshot restores ----
 
 #[test]

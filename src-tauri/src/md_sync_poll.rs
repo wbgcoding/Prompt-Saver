@@ -638,6 +638,7 @@ fn sync_settle_restore(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) 
 pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
     let store_lock = || db.lock().unwrap_or_else(|e| e.into_inner());
     let dir = dir.to_path_buf();
+    sync_learn_returned_folder(db, &dir, host);
     // Ahead of the run lock: the write takes it itself.
     sync_settle_restore(db, &dir, host);
     let run = sync_run_lock();

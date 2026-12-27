@@ -12,19 +12,35 @@ pub(crate) fn save_placement(app: &AppHandle, store: &Store) -> bool {
     saved
 }
 
-// Replace the placement map of the active view's current grid size.
+// Replace the placement map of one view's grid size. The caller names both, so a layout that
+// arrives after a view switch or a size change still lands where it was made.
 // Async: fires on every drag/hide; keep the settings write off the UI thread.
 #[tauri::command]
-pub(crate) async fn set_layout(app: AppHandle, state: State<'_, Db>, layout: HashMap<String, [u32; 2]>) -> Result<(), String> {
+pub(crate) async fn set_layout(app: AppHandle, state: State<'_, Db>, view_id: String, cols: u32, rows: u32, layout: HashMap<String, [u32; 2]>) -> Result<(), String> {
     let mut store = lock(&state);
     let known: std::collections::HashSet<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
-    let layout = layout_of_known(layout, &known);
-    let view = store.settings.active_view_mut();
-    let key = grid_key(view.cols, view.rows);
-    seat_layout_ids_as_members(view, &layout, &known);
-    view.layouts.insert(key, layout);
-    save_placement(&app, &store);
+    if apply_layout(&mut store.settings, &view_id, cols, rows, layout, &known) {
+        save_placement(&app, &store);
+    }
     Ok(())
+}
+
+// The settings half of set_layout. False when the view is gone.
+pub(crate) fn apply_layout(
+    settings: &mut Settings,
+    view_id: &str,
+    cols: u32,
+    rows: u32,
+    layout: HashMap<String, [u32; 2]>,
+    known: &std::collections::HashSet<String>,
+) -> bool {
+    let Some(view) = settings.views.iter_mut().find(|v| v.id == view_id) else {
+        return false;
+    };
+    let layout = layout_of_known(layout, known);
+    seat_layout_ids_as_members(view, &layout, known);
+    view.layouts.insert(grid_key(cols, rows), layout);
+    true
 }
 
 // A layout sent after a delete still names the deleted prompt: stored as it came,
@@ -624,8 +640,21 @@ pub(crate) fn reorder_views(app: AppHandle, state: State<Db>, order: Vec<String>
     webview_settings(&store.settings)
 }
 
-// Recolor saved data when the global palette changes: every prompt/view whose
-// color equals an old palette hex is moved to the new one (pairs = [[old,new],...]).
+// The settings half of a palette change. True when a colour moved.
+pub(crate) fn remap_settings_colors(settings: &mut Settings, map: &HashMap<String, String>) -> bool {
+    let mut changed = false;
+    let views = settings.views.iter_mut().map(|v| &mut v.color);
+    for color in views.chain(settings.tile_folders.iter_mut().map(|f| &mut f.color)) {
+        if let Some(nc) = map.get(color.as_str()) {
+            color.clone_from(nc);
+            changed = true;
+        }
+    }
+    changed
+}
+
+// Recolor saved data when the global palette changes: every prompt, view and grid folder
+// whose color equals an old palette hex is moved to the new one (pairs = [[old,new],...]).
 #[tauri::command(async)]
 pub(crate) fn remap_colors(app: AppHandle, state: State<Db>, pairs: Vec<(String, String)>) -> Result<(), String> {
     if pairs.is_empty() {
@@ -662,32 +691,26 @@ pub(crate) fn remap_colors(app: AppHandle, state: State<Db>, pairs: Vec<(String,
         restore_prompt_colors(&mut store);
         return Err(save_refusal(&store));
     }
-    let original_view_colors: Vec<(String, String)> = store
-        .settings
-        .views
-        .iter()
-        .filter(|v| map.contains_key(&v.color))
-        .map(|v| (v.id.clone(), v.color.clone()))
-        .collect();
-    let mut views_changed = false;
-    for v in &mut store.settings.views {
-        if let Some(nc) = map.get(&v.color) {
-            v.color = nc.clone();
-            views_changed = true;
-        }
-    }
-    if views_changed && !save_settings(&app, &store.settings) {
-        for (id, c) in original_view_colors {
-            if let Some(v) = store.settings.views.iter_mut().find(|v| v.id == id) {
-                v.color = c;
-            }
-        }
+    let original = (store.settings.views.clone(), store.settings.tile_folders.clone());
+    if remap_settings_colors(&mut store.settings, &map) && !save_settings(&app, &store.settings) {
+        (store.settings.views, store.settings.tile_folders) = original;
         // The prompts reached disk already: put their colours back there too.
         if prompts_changed {
             restore_prompt_colors(&mut store);
             note_failed_undo(save_prompts(&app, &store), "palette change");
         }
         return Err("save-failed".into());
+    }
+    let recoloured: Vec<Prompt> = store
+        .prompts
+        .iter()
+        .filter(|p| original_prompt_colors.iter().any(|(id, _)| *id == p.id))
+        .cloned()
+        .collect();
+    drop(store);
+    // Open pills and folder windows show the prompt colour too.
+    for p in recoloured {
+        let _ = app.emit("prompt-updated", update_payload(p));
     }
     Ok(())
 }
@@ -1029,9 +1052,10 @@ pub(crate) fn settle_lone_folder_members(views: &mut [View], folders: &[TileFold
         let cell = if in_grid && !taken { Some(folder.cell) } else { first_free_cell_excluding(view, &other_cells) };
         if let Some(cell) = cell {
             view.layouts.entry(key).or_default().insert(folder.members[0].clone(), cell);
-            if !view.members.contains(&folder.members[0]) {
-                view.members.push(folder.members[0].clone());
-            }
+        }
+        // Listed even without a cell: the overflow line counts members only.
+        if !view.members.contains(&folder.members[0]) {
+            view.members.push(folder.members[0].clone());
         }
     }
 }
@@ -1042,13 +1066,14 @@ pub(crate) fn settle_lone_folder_members(views: &mut [View], folders: &[TileFold
 pub(crate) fn seat_dissolved_members(view: &mut View, members: &[String], other_folder_cells: &[[u32; 2]]) {
     let key = grid_key(view.cols, view.rows);
     for member in members {
-        // Grid full: this and any remaining member stay library-only, same as a
-        // brand-new prompt would.
-        let Some(cell) = first_free_cell_excluding(view, other_folder_cells) else { break };
-        view.layouts.entry(key.clone()).or_default().insert(member.clone(), cell);
         if !view.members.contains(member) {
             view.members.push(member.clone());
         }
+    }
+    for member in members {
+        // Grid full: the rest stay members without a cell and show in the overflow line.
+        let Some(cell) = first_free_cell_excluding(view, other_folder_cells) else { break };
+        view.layouts.entry(key.clone()).or_default().insert(member.clone(), cell);
     }
 }
 

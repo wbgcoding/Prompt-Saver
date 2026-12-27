@@ -4,6 +4,7 @@ import json
 import re
 
 from .harness import REPO, unescape, run_chrome
+from .arprobe import make_ar_probe
 from .boots_startup import (
     SEAL_PROBE, TOUR_FIRSTRUN_PROBE, WRITE_FAIL_PROBE, UPDATE_CONSENT_PROBE,
     DATA_DIR_READONLY_PROBE, DATA_DIR_UNREACHABLE_PROBE, UPDATE_INTERVAL_PROBE,
@@ -12,7 +13,7 @@ from .boots_vault import (
     SECRET_PROBE, SECRET_RECOVERY_PROBE, EDITOR_DRAFT_PROBE, COMPOSER_DRAFT_PROBE, CHAIN_LOCK_PROBE,
 )
 from .boots_grid import (
-    DRAG_VIEW_PROBE, TILE_HOTKEY_BADGE_PROBE, DEMO_PROBE, FOLDER_WORDING_PROBE, PILL_WORDING_PROBE,
+    DRAG_VIEW_PROBE, ONE_VIEW_PROBE, TILE_HOTKEY_BADGE_PROBE, DEMO_PROBE, FOLDER_WORDING_PROBE, PILL_WORDING_PROBE,
     FOLDER_DRAGOUT_PROBE, FLOAT_SCALE_RACE_PROBE, PARKED_BADGE_PROBE, FLOAT_RECALL_PROBE,
     CAP_NEEDS_ADMIN_PROBE,
 )
@@ -31,7 +32,7 @@ def run(browser, tmp):
     side.write_text(
         (REPO / "ui" / "index.html").read_text(encoding="utf-8")
         .replace("<script",
-                 '<script>window.__DRAG_VIEW_TEST__ = true;</script>\n'
+                 '<script>window.__DRAG_VIEW_TEST__ = true; window.__SEED_SETTINGS__ = { ui_flags: { multiViewPrompt: true } };</script>\n'
                  '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", DRAG_VIEW_PROBE + "</body>"),
         encoding="utf-8")
@@ -42,6 +43,8 @@ def run(browser, tmp):
     for e in errs:
         print(f"   FAIL: {e}")
     failed += len(errs)
+    ar_probe = make_ar_probe(browser, tmp)
+    failed += ar_probe('v1', 'one view per prompt: Ctrl drop and "Add to view" move while multiple views are off', 'index', '1000x780', '', ONE_VIEW_PROBE)
     if not errs:
         print("   ok")
 

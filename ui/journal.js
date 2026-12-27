@@ -1,6 +1,6 @@
 // The copy history and the clipboard inbox.
 import { COPIED_MS, copyTextChecked } from "./floatShared.js";
-import { $, assignLibraryTab, assignSettings, debounced, errToast, errUndoToast, flag, ICON_ADD_SQUARE, ICON_EDIT, ICON_TRASH, invoke, journalThumbCache, LANG, libraryEl, libraryTab, listen, makeKeyboardActivatable, optFlag, prompts, putIcon, settings, t, toast, undoToast, val } from "./core.js";
+import { $, assignLibraryTab, assignSettings, debounced, errToast, errUndoToast, flag, ICON_ADD_SQUARE, ICON_EDIT, ICON_TRASH, invoke, journalThumbCache, LANG, libraryEl, libraryTab, listen, makeKeyboardActivatable, optFlag, prompts, putIcon, settings, failToast, t, toast, undoToast, val } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { flipRows, swapIcon } from "./motion.js";
 import { attachSelectPicker } from "./selectpop.js";
@@ -129,7 +129,7 @@ export function journalRow(p, meta, onClick) {
       // The command answers false (it does not reject) when the DELETE failed.
       let deleted = false;
       try { deleted = await invoke("delete_copy_entry", { rowid: meta.rowid }); } catch (err) { errToast(err); return; }
-      if (!deleted) { toast(t("persistFailed")); return; }
+      if (!deleted) { failToast(t("persistFailed")); return; }
       await flipRows($("journal-body"), loadJournal); // refetch: the entry (and only it) disappears
     });
     makeKeyboardActivatable(del);

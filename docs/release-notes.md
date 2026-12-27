@@ -14,7 +14,7 @@
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
 - **Smooth motion**: menus slide out of their button and back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
-- **Smoother folding**: sections, groups and lists open and close without stutter, and their arrows turn along with them. Rows that depend on another setting, such as "Start in the background" under autostart, unfold and fold up instead of popping in. "Advanced options" in the editor open in one single motion, and the About window no longer jumps in width when its license list closes.
+- **Smoother folding**: sections, groups and lists open and close without stutter, and their arrows turn along with them. Rows that depend on another setting, such as "Start in the background" under autostart, unfold and fold up instead of popping in. "Advanced options" in the editor open in one single motion, the editor glides to its new size when you switch "Rotation" on or off, and the About window no longer jumps in width when its license list closes.
 - **Movement that shows the way**: views and settings pages push each other aside while the window glides to its new size, a tile grows into its editor and goes back to its place, a new color theme fades in, and the tiles rise one after the other when the app starts.
 - **More room to read**: the header of the help and the settings shrinks as you scroll and shows how far down the page you are.
 - **Dropping files**: a folder opens as you drag a file closer and takes it in.
@@ -28,9 +28,17 @@
 
 - **Unreadable prompts**: if some prompts cannot be read, a banner now says so and leads to the backups, saving and exporting name that reason, and a failed settings write is tried again instead of being lost.
 - **Help and tooltips**: the texts on backups, the introduction, the Markdown preview, the statistics, the shortcut display and the copy history now say what really happens, and the expert menu names the switch for the library button in the top bar.
+- An error message now shows a warning sign in red instead of the check mark of a success.
+- A new screenshot always opens in front, also while a dialog or the picture view is open, and a file that is still loading asks before it replaces that screenshot. The crop view for text recognition no longer shows the tooltip of "Copy and close".
 - **Keyboard shortcuts**: with the prompt shortcuts switched off, their combinations are free for the app's own shortcuts and your prompts still save; holding a combination saves it once, and pressing the quick launcher shortcut twice in a row no longer brings the launcher back after you closed it.
 - **Show the introduction again** closes the settings first, so its hints point at controls you can see, and a button that is switched off gets no hint.
+- **Dictation ends with its switch**: switching voice input off, or "Rotation" on in the editor, while it listens now closes the microphone, the last sentence still arrives, and sentences about subtitles are no longer dropped.
+- A short read error no longer deletes a downloaded speech model, a move of the models to another folder that was cut short can be repeated, and a model that finishes loading too late no longer stays in memory.
 - **Grid and library stay current**: deleted prompts leave the grid and the selection count, rotating prompts show their new entry count after a sync, and comparing no longer reports success when the other entry is gone.
+- **Grid changes hold**: a tile moved while a sync runs or just before you switch views stays where you put it, renaming a grid folder keeps what was added to it meanwhile, and a folder pressed during a redraw opens at its tile.
+- **Color changes show everywhere at once**: floating buttons, folder windows, grid folders and the color row for several selected prompts follow a new color or color theme right away, and the color picker closes when you scroll.
+- **One view per prompt stays one**: with "Prompt in multiple views" off, a Ctrl drop on a view tab and "Add to view" in the library now move the prompt, and dissolving a folder on a full grid keeps every prompt in its view.
+- **Folder sync**: prompts you delete while the sync is switched off stay deleted when you switch it on again, also after a restart in between or when the folder was not reachable at first. A file you edited in the folder after deleting its prompt is kept as a copy.
 - **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.
 - **Backups page**: scrolling or a search hit no longer pushes the settings window up and out of view.
 - **Renamed backup folders**: the backups page still shows the newest and oldest backup when a folder name carries no date.
@@ -164,6 +172,8 @@
 - **Search everything**: picking a view now closes the library or the settings, so the view is in front.
 - **Search everything** finds settings when you type a capital letter, tells you when ten searches are already pinned, and keeps the keyboard in the search field after pinning or unpinning.
 - **Copy history**: the source filter is now as high as the search field and the time filter beside it.
+- **Export and import**: a prompt with Windows line breaks is no longer cut off or split when it is read back from a TXT, CSV or Markdown file, and a prompt without a name is kept in a CSV import, also when it holds only a file or a picture. Text and CSV files with old Mac line breaks are read completely.
+- **Statistics export**: the copies per day are the same numbers the statistics window shows.
 
 ## Prompt Saver 4.0.0
 

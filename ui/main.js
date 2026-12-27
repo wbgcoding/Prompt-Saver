@@ -4,7 +4,7 @@ import EN from "./i18n/en.js";
 import { FOLDER_SVG, trapTabWithin, blockNativeContextMenu } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, failToast, t, toast, wireColorPop } from "./core.js";
 import { glide } from "./motion.js";
 import { prepareRise } from "./scenes.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, updateExamplesBanner, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
@@ -164,7 +164,8 @@ function bind() {
   // The screenshot editor owns Tab and Escape while it is open, except when the text recognition
   // dialogs (or the new-button dialog behind them) are up over it.
   const editorOwnsKeys = () => captureOpen("snip-edit")
-    && !["ocr-modal", "ocr-langs-modal", "modal", "rec-modal", "whisper-models-modal", "compare-modal"].some((id) => !$(id).classList.contains("hidden"));
+    && !["ocr-modal", "ocr-langs-modal", "modal", "rec-modal", "whisper-models-modal", "compare-modal"]
+      .some((id) => !$(id).classList.contains("hidden") && !$(id).classList.contains("under-editor"));
 
   // Keeps Tab from leaking past whichever overlay is currently topmost,
   // into the (visually dimmed) page behind it. Mirrors the Escape dispatcher's
@@ -288,7 +289,7 @@ function bind() {
   listen("backup-done", () => toast(t("backupDone")));
   // Same shape, the failure side: an automatic backup that silently never ran
   // again would otherwise leave the user unprotected with nothing telling them.
-  listen("backup-failed", () => toast(t("autoBackupFailed")));
+  listen("backup-failed", () => failToast(t("autoBackupFailed")));
   // A pill can unpin ITSELF (its own "Remove" action) without this window ever
   // being told: the tile context menu's pin/unpin label then kept reading a
   // stale settings.floating and could re-open a pill the label said to remove.
@@ -317,7 +318,7 @@ function bind() {
       warnSettingsWriteFailed();
       if (!$("settings-expert").classList.contains("hidden")) renderExpert();
     } else if (e.payload !== "database") {
-      toast(t("persistFailed"));
+      failToast(t("persistFailed"));
     }
   });
   // Every write path the backend gates on the data-folder lock (save_prompts,
@@ -327,7 +328,7 @@ function bind() {
   listen("data-dir-readonly-write-blocked", (e) => {
     const [host, newerDatabase] = e.payload;
     const key = newerDatabase ? "errNewerDatabase" : "dataDirReadOnlyToast";
-    toast(t(key).replace("{host}", () => host || dataDirLockStatus.otherHost || "?"));
+    failToast(t(key).replace("{host}", () => host || dataDirLockStatus.otherHost || "?"));
   });
   // This process took the data folder over from a machine that went away, and the backend
   // reloaded the library from disk: drop the read-only banner (the grid itself refetches on the

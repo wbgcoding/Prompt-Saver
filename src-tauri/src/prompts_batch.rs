@@ -214,6 +214,7 @@ pub(crate) async fn batch_prompts(
 ) -> Result<Settings, String> {
     let idset: std::collections::HashSet<&str> = ids.iter().map(|s| s.as_str()).collect();
     let mut store = lock(&state);
+    let mut recoloured: Vec<Prompt> = Vec::new();
     match action.as_str() {
         "delete" => {
             // Move to trash, same as the single-prompt delete_prompt command:
@@ -273,6 +274,7 @@ pub(crate) async fn batch_prompts(
                 }
                 return Err(save_refusal(&store));
             }
+            recoloured = store.prompts.iter().filter(|p| idset.contains(p.id.as_str())).cloned().collect();
         }
         "addView" | "removeView" => {
             let vid = view_id.unwrap_or_default();
@@ -332,6 +334,10 @@ pub(crate) async fn batch_prompts(
     // in place, so we never re-serialise every prompt's base64 image over IPC.
     let settings = webview_settings(&store.settings);
     drop(store); // never re-arm shortcuts while the store mutex is held
+    // Open pills and folder windows show the prompt colour too.
+    for p in recoloured {
+        let _ = app.emit("prompt-updated", update_payload(p));
+    }
     if action == "delete" {
         // Tauri window calls stay outside the store mutex (deadlock trap), and only
         // after the save succeeded: a failed one returned above with the prompts still

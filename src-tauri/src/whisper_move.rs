@@ -258,6 +258,20 @@ fn sha256_of(path: &Path, step: &mut dyn FnMut(u64)) -> io::Result<String> {
     Ok(crate::ffmpeg::hex_lower(hasher.finish().as_ref()))
 }
 
+// Whether `to` already holds this very file, as a move that was cut short leaves it. Only a pinned
+// hash can prove that; anything else under the name is somebody's file.
+fn same_copy(to: &Path, entry: &Entry, progress: &mut dyn FnMut(Phase, u64, u64)) -> bool {
+    if entry.sha256.is_empty() || !fs::metadata(to).is_ok_and(|m| m.is_file() && m.len() == entry.bytes) {
+        return false;
+    }
+    let mut read = 0u64;
+    let sum = sha256_of(to, &mut |n| {
+        read += n;
+        progress(Phase::Verify, read, entry.bytes)
+    });
+    sum.is_ok_and(|sum| sum == entry.sha256)
+}
+
 // Files that arrived in the new folder and the old ones still waiting to be let go.
 #[derive(Debug)]
 pub(crate) struct Staged {
@@ -266,6 +280,8 @@ pub(crate) struct Staged {
     created_dir: bool,
     renamed: Vec<String>,
     copied: Vec<String>,
+    // Identical copies the new folder held before this move: kept by a rollback.
+    present: Vec<String>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -295,13 +311,13 @@ impl Staged {
     // folder goes too once nothing is left in it.
     pub(crate) fn commit(self) -> Finished {
         let mut left = 0;
-        for name in &self.copied {
+        for name in self.copied.iter().chain(&self.present) {
             if fs::remove_file(self.old.join(name)).is_err() {
                 left += 1;
             }
         }
         let _ = fs::remove_dir(&self.old);
-        Finished { moved: self.renamed.len() + self.copied.len(), left }
+        Finished { moved: self.renamed.len() + self.copied.len() + self.present.len(), left }
     }
 }
 
@@ -319,7 +335,8 @@ pub(crate) fn stage(
     progress: &mut dyn FnMut(Phase, u64, u64),
 ) -> Result<Staged, MoveError> {
     let created_dir = !new.exists();
-    let mut staged = Staged { old: old.to_path_buf(), new: new.to_path_buf(), created_dir, renamed: Vec::new(), copied: Vec::new() };
+    let (old, new) = (old.to_path_buf(), new.to_path_buf());
+    let mut staged = Staged { old, new, created_dir, renamed: Vec::new(), copied: Vec::new(), present: Vec::new() };
     match stage_files(&mut staged, entries, ops, progress) {
         Ok(()) => Ok(staged),
         Err(e) => {
@@ -333,9 +350,24 @@ fn stage_files(staged: &mut Staged, entries: &[Entry], ops: &Ops, progress: &mut
     let fail = |what: &str, e: &dyn std::fmt::Display| MoveError::Failed(format!("{what}: {e}"));
     fs::create_dir_all(&staged.new).map_err(|_| MoveError::NotWritable)?;
     let probe = staged.new.join(".write-check");
-    fs::write(&probe, b"x").and_then(|_| fs::remove_file(&probe)).map_err(|_| MoveError::NotWritable)?;
-    if entries.iter().any(|e| staged.new.join(&e.name).exists()) {
+    fs::write(&probe, b"x").map_err(|_| MoveError::NotWritable)?;
+    // The old folder under another name: its files would pass for copies and then be removed.
+    let same_folder = staged.old.join(".write-check").exists();
+    fs::remove_file(&probe).map_err(|_| MoveError::NotWritable)?;
+    if same_folder {
         return Err(MoveError::Conflict);
+    }
+    for entry in entries {
+        // Half a copy from a move that was cut short.
+        let _ = fs::remove_file(staged.new.join(format!("{}.moving", entry.name)));
+        let to = staged.new.join(&entry.name);
+        if !to.exists() {
+            continue;
+        }
+        if !same_copy(&to, entry, progress) {
+            return Err(MoveError::Conflict);
+        }
+        staged.present.push(entry.name.clone());
     }
     let total = total_bytes(entries);
     let mut done = 0u64;
@@ -343,6 +375,11 @@ fn stage_files(staged: &mut Staged, entries: &[Entry], ops: &Ops, progress: &mut
     for entry in entries {
         let from = staged.old.join(&entry.name);
         let to = staged.new.join(&entry.name);
+        if staged.present.contains(&entry.name) {
+            done += entry.bytes;
+            progress(Phase::Copy, done, total);
+            continue;
+        }
         match (ops.rename)(&from, &to) {
             Ok(()) => {
                 staged.renamed.push(entry.name.clone());

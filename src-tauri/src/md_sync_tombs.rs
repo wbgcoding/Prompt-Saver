@@ -125,12 +125,25 @@ pub(super) fn sync_tomb_expired(path: &Path, content: &str) -> bool {
     }
 }
 
+// How many deletes made while the feature is off are remembered; the oldest drop out first.
+const SYNC_OFF_DELETES_MAX: usize = 2000;
+
 // A prompt that goes to the trash while the feature is on owes the folder a delete marker. The
 // sweep writes it later and in the background, so the debt is kept with the settings: a restart
 // before the sweep ran must still know the file left in the folder is this delete's leftover.
+// While the feature is off only the id is kept; switching it on turns it into that debt when the
+// folder still holds the file.
 pub(crate) fn sync_owe_marker(settings: &mut Settings, p: &Prompt) {
-    if sync_enabled(settings) && !p.secret && sync_safe_id(&p.id) {
+    if p.secret || !sync_safe_id(&p.id) {
+        return;
+    }
+    if sync_enabled(settings) {
         settings.sync_trash_marks.insert(p.id.clone(), 0);
+    } else if !settings.sync_off_deletes.contains(&p.id) {
+        settings.sync_off_deletes.push(p.id.clone());
+        if settings.sync_off_deletes.len() > SYNC_OFF_DELETES_MAX {
+            settings.sync_off_deletes.remove(0);
+        }
     }
 }
 

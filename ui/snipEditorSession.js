@@ -1,8 +1,8 @@
 // Screenshot editor: open, close, export, the resize popover and the action bar.
 import { numberField } from "./floatShared.js";
 import { placePopover } from "./popover.js";
-import { $, closeColorPop, errToast, getCurrentWindow, ResizeDirection, t, toast, txt, withShortcut } from "./core.js";
-import { closeShortcutsModal, openShortcutsModal } from "./windowChrome.js";
+import { $, closeColorPop, errToast, getCurrentWindow, ResizeDirection, failToast, t, txt, withShortcut } from "./core.js";
+import { clearTip, closeLightbox, closeShortcutsModal, openShortcutsModal } from "./windowChrome.js";
 import { normScreenshotFormat } from "./expertConfig.js";
 import { recordToolUsage } from "./management.js";
 import { insertWinButtons, wireWinButtons } from "./winButtons.js";
@@ -40,7 +40,7 @@ export function initSnipSession(ctx) {
     if (ocr) {
       apply.removeAttribute("data-i18n-title");
       apply.removeAttribute("data-shortcut");
-      apply.removeAttribute("title");
+      clearTip(apply);
     } else {
       apply.dataset.i18nTitle = "snipEditCloseTip";
       apply.dataset.shortcut = "snipCancel";
@@ -54,12 +54,17 @@ export function initSnipSession(ctx) {
     // path as a user cancel, so nothing is left half-open.
     img.onerror = () => {
       if (seq !== snipEditOpenSeq) return;
-      toast(t("snipEditOpenFailed"));
+      failToast(t("snipEditOpenFailed"));
       onCancel?.();
     };
     img.onload = () => {
       if (seq !== snipEditOpenSeq) return;
       snipEditDropCloseRun();
+      ctx.snipEditCancelTextInput(); // an open text box belongs to the picture that leaves
+      // Nothing that was up before this picture may cover it.
+      closeLightbox();
+      closeShortcutsModal();
+      ctx.snipEditNoteDialogsBehind();
       SE.mode = mode === "ocr" ? "ocr" : "";
       if (SE.mode !== "ocr") recordToolUsage("screenshot_editor");
       ctx.snipEditCancelLiveCopy();

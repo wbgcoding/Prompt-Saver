@@ -532,6 +532,7 @@ const ORDERED_KEYS = {
   set_view_grid: () => "views",
   rename_view: () => "views",
   set_view_color: () => "views",
+  set_layout: () => "views",
 };
 
 // The window's invoke: ordered commands go through serialInvoke, the rest straight on.
