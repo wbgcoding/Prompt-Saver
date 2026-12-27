@@ -495,4 +495,8 @@ pub trait GraphicsCaptureApiHandler: Sized {
     fn on_closed(&mut self) -> Result<(), Self::Error> {
         Ok(())
     }
+
+    /// Called when the capture itself fails (lost graphics device, refused resize). The capture
+    /// ends afterwards and the returned error is its result.
+    fn on_capture_error(&mut self, why: &str) -> Self::Error;
 }

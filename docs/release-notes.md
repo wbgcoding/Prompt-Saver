@@ -2,6 +2,9 @@
 
 ### Fixed
 
+- A recording on a slow PC no longer copies pictures the video encoder cannot take, and stops with a message if a picture cannot be handed to it.
+- A recording stops with a notice when the screen capture fails, for example after a graphics driver reset, instead of going on with a frozen picture.
+- A screen recording starts when the data folder lies on a network share or mapped drive.
 - **Window recordings**: no more black strip along the right and bottom edge.
 - **Recording and sleep**: if the PC sleeps during a recording, the time asleep is left out instead of filling memory and freezing the picture.
 - **Recording**: if the graphics driver stops delivering pictures, the recording ends with a message instead of going on with a frozen picture.

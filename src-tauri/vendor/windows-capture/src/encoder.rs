@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::path::Path;
-use std::sync::atomic::{self, AtomicBool};
+use std::sync::atomic::{self, AtomicBool, AtomicUsize};
 use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -183,6 +183,43 @@ impl ImageEncoder {
 /// Video frames that wait for the transcoder at most. One more is refused, so an encoder that
 /// cannot keep up never piles up raw frames in memory.
 pub const FRAME_QUEUE_LEN: usize = 4;
+
+/// The plain spelling of an extended-length path, the only one `StorageFile` accepts:
+/// `\\?\UNC\server\share` becomes `\\server\share`, `\\?\C:\` becomes `C:\`.
+pub fn plain_winrt_path(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{rest}");
+    }
+    path.strip_prefix(r"\\?\").unwrap_or(path).to_string()
+}
+
+/// Takes a place in the video queue for one more frame. `false` when the queue is full, so the
+/// caller never copies a frame that would be refused.
+pub fn claim_queue_slot(queued: &AtomicUsize) -> bool {
+    // One sender at a time, and the reading side only ever takes places back.
+    let free = queued.load(atomic::Ordering::Acquire) < FRAME_QUEUE_LEN;
+    if free {
+        queued.fetch_add(1, atomic::Ordering::AcqRel);
+    }
+    free
+}
+
+/// Answers one sample request: it is completed on every way out, and a sample that could not be
+/// made ends the stream, so the transcoder is never left waiting for it.
+pub fn answer_sample_request<E>(
+    fill: impl FnOnce() -> Result<(), E>,
+    end_stream: impl FnOnce() -> Result<(), E>,
+    complete: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    let filled = fill();
+    if filled.is_err() {
+        let _ = end_stream();
+    }
+    let completed = complete();
+    filled.and(completed)
+}
+
+type SampleError = Arc<Mutex<Option<windows::core::Error>>>;
 
 #[derive(thiserror::Error, Debug)]
 /// Errors emitted by [`VideoEncoder`] during configuration, streaming, or finalization.
@@ -688,6 +725,11 @@ pub struct VideoEncoder {
     frame_sender: mpsc::SyncSender<Option<(VideoEncoderSource, TimeSpan)>>,
     audio_sender: mpsc::Sender<Option<(AudioEncoderSource, TimeSpan)>>,
 
+    // Video frames waiting in the channel
+    queued_frames: Arc<AtomicUsize>,
+    // A sample that could not be made, handed to the next send or finish
+    sample_error: SampleError,
+
     // MSS event tokens
     sample_requested: i64,
     media_stream_source: MediaStreamSource,
@@ -768,6 +810,8 @@ impl VideoEncoder {
         audio_receiver: AudioFrameReceiver,
         audio_block_align: u32,
         audio_sample_rate: u32,
+        queued_frames: Arc<AtomicUsize>,
+        sample_error: SampleError,
     ) -> Result<i64, VideoEncoderError> {
         let token = media_stream_source.SampleRequested(&TypedEventHandler::<
             MediaStreamSource,
@@ -784,76 +828,97 @@ impl VideoEncoder {
             // thread.
             let deferral = request.GetDeferral()?;
 
-            if is_audio {
-                if is_audio_disabled {
-                    request.SetSample(None)?;
-                    deferral.Complete()?;
-                } else {
-                    let request_clone = request;
-                    let audio_receiver = audio_receiver.clone();
-                    ThreadPool::RunWithPriorityAndOptionsAsync(
-                        &WorkItemHandler::new(move |_| {
-                            let value = audio_receiver.lock().recv();
-                            match value {
-                                Ok(Some((source, timestamp))) => {
-                                    let sample = match source {
-                                        AudioEncoderSource::Buffer(bytes) => {
-                                            let buf = CryptographicBuffer::CreateFromByteArray(&bytes)?;
-                                            let sample = MediaStreamSample::CreateFromBuffer(&buf, timestamp)?;
-                                            // Duration = (frames / sample_rate) in 100ns ticks
-                                            // frames = bytes / block_align
-                                            let frames = (bytes.len() as u32) / audio_block_align;
-                                            let duration_ticks =
-                                                (frames as i64) * 10_000_000i64 / (audio_sample_rate as i64);
-                                            sample.SetDuration(TimeSpan { Duration: duration_ticks })?;
-                                            sample
-                                        }
-                                    };
-                                    request_clone.SetSample(&sample)?;
-                                }
-                                Ok(None) | Err(_) => {
-                                    request_clone.SetSample(None)?;
-                                }
-                            }
-                            deferral.Complete()?;
-                            Ok(())
-                        }),
-                        WorkItemPriority::Normal,
-                        WorkItemOptions::None,
-                    )?;
-                }
-            } else if is_video_disabled {
+            if (is_audio && is_audio_disabled) || (!is_audio && is_video_disabled) {
                 request.SetSample(None)?;
                 deferral.Complete()?;
-            } else {
-                let request_clone = request;
-                let frame_receiver = frame_receiver.clone();
+                return Ok(());
+            }
+
+            // Kept for the case that no worker can be started.
+            let (unanswered, unanswered_deferral) = (request.clone(), deferral.clone());
+            let failed = sample_error.clone();
+            let request_clone = request;
+            let started = if is_audio {
+                let audio_receiver = audio_receiver.clone();
                 ThreadPool::RunWithPriorityAndOptionsAsync(
                     &WorkItemHandler::new(move |_| {
-                        let value = frame_receiver.lock().recv();
-                        match value {
-                            Ok(Some((source, timestamp))) => {
-                                let sample = match source {
-                                    VideoEncoderSource::DirectX(surface) => {
-                                        MediaStreamSample::CreateFromDirect3D11Surface(&surface.0, timestamp)?
+                        let value = audio_receiver.lock().recv();
+                        let answered = answer_sample_request(
+                            || -> windows::core::Result<()> {
+                                match value {
+                                    Ok(Some((source, timestamp))) => {
+                                        let sample = match source {
+                                            AudioEncoderSource::Buffer(bytes) => {
+                                                let buf = CryptographicBuffer::CreateFromByteArray(&bytes)?;
+                                                let sample = MediaStreamSample::CreateFromBuffer(&buf, timestamp)?;
+                                                // Duration = (frames / sample_rate) in 100ns ticks
+                                                // frames = bytes / block_align
+                                                let frames = (bytes.len() as u32) / audio_block_align;
+                                                let duration_ticks =
+                                                    (frames as i64) * 10_000_000i64 / (audio_sample_rate as i64);
+                                                sample.SetDuration(TimeSpan { Duration: duration_ticks })?;
+                                                sample
+                                            }
+                                        };
+                                        request_clone.SetSample(&sample)
                                     }
-                                    VideoEncoderSource::Buffer(bytes) => {
-                                        let buf = CryptographicBuffer::CreateFromByteArray(&bytes)?;
-                                        MediaStreamSample::CreateFromBuffer(&buf, timestamp)?
-                                    }
-                                };
-                                request_clone.SetSample(&sample)?;
-                            }
-                            Ok(None) | Err(_) => {
-                                request_clone.SetSample(None)?;
-                            }
+                                    Ok(None) | Err(_) => request_clone.SetSample(None),
+                                }
+                            },
+                            || request_clone.SetSample(None),
+                            || deferral.Complete(),
+                        );
+                        if let Err(e) = answered {
+                            failed.lock().get_or_insert(e);
                         }
-                        deferral.Complete()?;
                         Ok(())
                     }),
                     WorkItemPriority::Normal,
                     WorkItemOptions::None,
-                )?;
+                )
+            } else {
+                let frame_receiver = frame_receiver.clone();
+                let queued_frames = queued_frames.clone();
+                ThreadPool::RunWithPriorityAndOptionsAsync(
+                    &WorkItemHandler::new(move |_| {
+                        let value = frame_receiver.lock().recv();
+                        if matches!(value, Ok(Some(_))) {
+                            queued_frames.fetch_sub(1, atomic::Ordering::AcqRel);
+                        }
+                        let answered = answer_sample_request(
+                            || -> windows::core::Result<()> {
+                                match value {
+                                    Ok(Some((source, timestamp))) => {
+                                        let sample = match source {
+                                            VideoEncoderSource::DirectX(surface) => {
+                                                MediaStreamSample::CreateFromDirect3D11Surface(&surface.0, timestamp)?
+                                            }
+                                            VideoEncoderSource::Buffer(bytes) => {
+                                                let buf = CryptographicBuffer::CreateFromByteArray(&bytes)?;
+                                                MediaStreamSample::CreateFromBuffer(&buf, timestamp)?
+                                            }
+                                        };
+                                        request_clone.SetSample(&sample)
+                                    }
+                                    Ok(None) | Err(_) => request_clone.SetSample(None),
+                                }
+                            },
+                            || request_clone.SetSample(None),
+                            || deferral.Complete(),
+                        );
+                        if let Err(e) = answered {
+                            failed.lock().get_or_insert(e);
+                        }
+                        Ok(())
+                    }),
+                    WorkItemPriority::Normal,
+                    WorkItemOptions::None,
+                )
+            };
+            if let Err(e) = started {
+                sample_error.lock().get_or_insert(e);
+                unanswered.SetSample(None)?;
+                unanswered_deferral.Complete()?;
             }
 
             Ok(())
@@ -923,6 +988,8 @@ impl VideoEncoder {
             mpsc::sync_channel::<Option<(VideoEncoderSource, TimeSpan)>>(FRAME_QUEUE_LEN);
         let (audio_sender, audio_receiver_raw) = mpsc::channel::<Option<(AudioEncoderSource, TimeSpan)>>();
 
+        let queued_frames = Arc::new(AtomicUsize::new(0));
+        let sample_error = SampleError::default();
         let frame_receiver = Arc::new(Mutex::new(frame_receiver_raw));
         let audio_receiver = Arc::new(Mutex::new(audio_receiver_raw));
 
@@ -934,13 +1001,15 @@ impl VideoEncoder {
             audio_receiver,
             audio_block_align,
             audio_sr,
+            queued_frames.clone(),
+            sample_error.clone(),
         )?;
 
         let media_transcoder = MediaTranscoder::new()?;
         media_transcoder.SetHardwareAccelerationEnabled(true)?;
 
         File::create(path)?;
-        let path = fs::canonicalize(path)?.to_string_lossy()[4..].to_string();
+        let path = plain_winrt_path(&fs::canonicalize(path)?.to_string_lossy());
         let path = Path::new(&path);
         let path = &HSTRING::from(path.as_os_str().to_os_string());
 
@@ -973,6 +1042,8 @@ impl VideoEncoder {
             first_timestamp: None,
             frame_sender,
             audio_sender,
+            queued_frames,
+            sample_error,
             sample_requested,
             media_stream_source,
             starting,
@@ -1073,6 +1144,8 @@ impl VideoEncoder {
             mpsc::sync_channel::<Option<(VideoEncoderSource, TimeSpan)>>(FRAME_QUEUE_LEN);
         let (audio_sender, audio_receiver_raw) = mpsc::channel::<Option<(AudioEncoderSource, TimeSpan)>>();
 
+        let queued_frames = Arc::new(AtomicUsize::new(0));
+        let sample_error = SampleError::default();
         let frame_receiver = Arc::new(Mutex::new(frame_receiver_raw));
         let audio_receiver = Arc::new(Mutex::new(audio_receiver_raw));
 
@@ -1084,6 +1157,8 @@ impl VideoEncoder {
             audio_receiver,
             audio_block_align,
             audio_sr,
+            queued_frames.clone(),
+            sample_error.clone(),
         )?;
 
         let media_transcoder = MediaTranscoder::new()?;
@@ -1111,6 +1186,8 @@ impl VideoEncoder {
             first_timestamp: None,
             frame_sender,
             audio_sender,
+            queued_frames,
+            sample_error,
             sample_requested,
             media_stream_source,
             starting,
@@ -1180,6 +1257,7 @@ impl VideoEncoder {
     /// Sends a video frame (DirectX). Returns immediately.
     #[inline]
     pub fn send_frame(&mut self, frame: &Frame) -> Result<(), VideoEncoderError> {
+        self.take_sample_error()?;
         if self.is_video_disabled {
             return Err(VideoEncoderError::VideoDisabled);
         }
@@ -1199,6 +1277,7 @@ impl VideoEncoder {
             self.build_padded_surface(frame)?
         };
 
+        self.queued_frames.fetch_add(1, atomic::Ordering::AcqRel);
         self.frame_sender.send(Some((VideoEncoderSource::DirectX(surface), timestamp)))?;
 
         if self.error_notify.load(atomic::Ordering::Relaxed)
@@ -1214,6 +1293,7 @@ impl VideoEncoder {
     /// Audio timestamp is derived from total samples sent so far (monotonic).
     #[inline]
     pub fn send_frame_with_audio(&mut self, frame: &mut Frame, audio_buffer: &[u8]) -> Result<(), VideoEncoderError> {
+        self.take_sample_error()?;
         if self.is_video_disabled {
             return Err(VideoEncoderError::VideoDisabled);
         }
@@ -1237,6 +1317,7 @@ impl VideoEncoder {
             self.build_padded_surface(frame)?
         };
 
+        self.queued_frames.fetch_add(1, atomic::Ordering::AcqRel);
         self.frame_sender.send(Some((VideoEncoderSource::DirectX(surface), video_ts)))?;
 
         // Audio timestamp from running sample count
@@ -1263,6 +1344,7 @@ impl VideoEncoder {
     /// Windows expects BGRA and bottom-to-top layout for this path.
     #[inline]
     pub fn send_frame_buffer(&mut self, buffer: &[u8], timestamp: i64) -> Result<bool, VideoEncoderError> {
+        self.take_sample_error()?;
         if self.is_video_disabled {
             return Err(VideoEncoderError::VideoDisabled);
         }
@@ -1276,11 +1358,15 @@ impl VideoEncoder {
             }
         };
 
-        let taken = match self.frame_sender.try_send(Some((VideoEncoderSource::Buffer(buffer.to_vec()), timestamp))) {
-            Ok(()) => true,
-            Err(mpsc::TrySendError::Full(_)) => false,
-            Err(mpsc::TrySendError::Disconnected(frame)) => return Err(mpsc::SendError(frame).into()),
-        };
+        let taken = claim_queue_slot(&self.queued_frames)
+            && match self.frame_sender.try_send(Some((VideoEncoderSource::Buffer(buffer.to_vec()), timestamp))) {
+                Ok(()) => true,
+                Err(mpsc::TrySendError::Full(_)) => {
+                    self.queued_frames.fetch_sub(1, atomic::Ordering::AcqRel);
+                    false
+                }
+                Err(mpsc::TrySendError::Disconnected(frame)) => return Err(mpsc::SendError(frame).into()),
+            };
 
         // A transcoder that ended early never empties the queue again, so its error is
         // collected from a refusal too.
@@ -1302,6 +1388,7 @@ impl VideoEncoder {
         buffer: &[u8],
         _timestamp: i64, // ignored to guarantee monotonic audio timing
     ) -> Result<(), VideoEncoderError> {
+        self.take_sample_error()?;
         if self.is_audio_disabled {
             return Err(VideoEncoderError::AudioDisabled);
         }
@@ -1352,7 +1439,14 @@ impl VideoEncoder {
         self.media_stream_source.RemoveStarting(self.starting)?;
         self.media_stream_source.RemoveSampleRequested(self.sample_requested)?;
 
-        Ok(())
+        self.take_sample_error()
+    }
+
+    fn take_sample_error(&self) -> Result<(), VideoEncoderError> {
+        match self.sample_error.lock().take() {
+            Some(e) => Err(e.into()),
+            None => Ok(()),
+        }
     }
 }
 

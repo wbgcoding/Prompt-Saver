@@ -84,6 +84,19 @@ impl InternalCaptureControl {
     }
 }
 
+/// The end of a capture that failed on its own: halts it and hands the reason to `store`. `true`
+/// when the capture thread has to be told to quit; nothing happens on a capture already halted.
+pub fn end_on_capture_error(halt: &AtomicBool, failure: Option<String>, store: impl FnOnce(&str)) -> bool {
+    let Some(why) = failure else {
+        return false;
+    };
+    if halt.swap(true, atomic::Ordering::Relaxed) {
+        return false;
+    }
+    store(&why);
+    true
+}
+
 /// Manages a graphics capture session using the Windows Graphics Capture API.
 pub struct GraphicsCaptureApi {
     /// The [`windows::Graphics::Capture::GraphicsCaptureItem`] to be captured (e.g., a window or
@@ -234,71 +247,92 @@ impl GraphicsCaptureApi {
                     return Ok(());
                 }
 
-                // Get frame
-                let Some(frame_pool) = frame.as_ref() else {
-                    return Ok(());
-                };
-                let frame = frame_pool.TryGetNextFrame()?;
+                // A failure in here reaches no one through WinRT: it has to end the capture itself.
+                let step = || -> windows::core::Result<()> {
+                    // Get frame
+                    let Some(frame_pool) = frame.as_ref() else {
+                        return Ok(());
+                    };
+                    let frame = frame_pool.TryGetNextFrame()?;
 
-                // Get frame content size
-                let frame_content_size = frame.ContentSize()?;
+                    // Get frame content size
+                    let frame_content_size = frame.ContentSize()?;
 
-                // Recreate the pool when the capture content changes size. The current frame's
-                // surface still has the old pool dimensions, so release it and wait for a frame
-                // backed by a correctly sized surface before invoking the callback.
-                if frame_content_size.Width != last_size.0.load(atomic::Ordering::Relaxed)
-                    || frame_content_size.Height != last_size.1.load(atomic::Ordering::Relaxed)
-                {
-                    drop(frame);
-
-                    let direct3d_device_recreate = &direct3d_device_recreate;
-                    frame_pool_recreate.Recreate(&direct3d_device_recreate.0, pixel_format, 1, frame_content_size)?;
-
-                    last_size.0.store(frame_content_size.Width, atomic::Ordering::Relaxed);
-                    last_size.1.store(frame_content_size.Height, atomic::Ordering::Relaxed);
-
-                    return Ok(());
-                }
-
-                // Get frame surface
-                let frame_surface = frame.Surface()?;
-
-                // Convert surface to texture
-                let frame_dxgi_interface = frame_surface.cast::<IDirect3DDxgiInterfaceAccess>()?;
-                let frame_texture = unsafe { frame_dxgi_interface.GetInterface::<ID3D11Texture2D>()? };
-
-                // Get texture settings
-                let mut desc = D3D11_TEXTURE2D_DESC::default();
-                unsafe { frame_texture.GetDesc(&mut desc) }
-
-                // Create a frame
-                let mut frame = Frame::new(
-                    frame,
-                    &d3d_device_frame_pool,
-                    frame_surface,
-                    frame_texture,
-                    &context,
-                    desc,
-                    color_format,
-                    title_bar_height,
-                );
-
-                // Init internal capture control
-                let stop = Arc::new(AtomicBool::new(false));
-                let internal_capture_control = InternalCaptureControl::new(stop.clone());
-
-                // Send the frame to the callback struct
-                let result = callback_frame_pool.lock().on_frame_arrived(&mut frame, internal_capture_control);
-
-                // If the user signals to stop or an error occurs, halt the capture.
-                if stop.load(atomic::Ordering::Relaxed) || result.is_err() {
-                    if let Err(e) = result {
-                        *result_frame_pool.lock() = Some(e);
+                    // A window being torn down can report no size at all; the pool cannot take it.
+                    if frame_content_size.Width <= 0 || frame_content_size.Height <= 0 {
+                        return Ok(());
                     }
 
-                    halt_frame_pool.store(true, atomic::Ordering::Relaxed);
+                    // Recreate the pool when the capture content changes size. The current frame's
+                    // surface still has the old pool dimensions, so release it and wait for a frame
+                    // backed by a correctly sized surface before invoking the callback.
+                    if frame_content_size.Width != last_size.0.load(atomic::Ordering::Relaxed)
+                        || frame_content_size.Height != last_size.1.load(atomic::Ordering::Relaxed)
+                    {
+                        drop(frame);
 
-                    // Stop the message loop to allow the thread to exit gracefully.
+                        let direct3d_device_recreate = &direct3d_device_recreate;
+                        frame_pool_recreate.Recreate(&direct3d_device_recreate.0, pixel_format, 1, frame_content_size)?;
+
+                        last_size.0.store(frame_content_size.Width, atomic::Ordering::Relaxed);
+                        last_size.1.store(frame_content_size.Height, atomic::Ordering::Relaxed);
+
+                        return Ok(());
+                    }
+
+                    // Get frame surface
+                    let frame_surface = frame.Surface()?;
+
+                    // Convert surface to texture
+                    let frame_dxgi_interface = frame_surface.cast::<IDirect3DDxgiInterfaceAccess>()?;
+                    let frame_texture = unsafe { frame_dxgi_interface.GetInterface::<ID3D11Texture2D>()? };
+
+                    // Get texture settings
+                    let mut desc = D3D11_TEXTURE2D_DESC::default();
+                    unsafe { frame_texture.GetDesc(&mut desc) }
+
+                    // Create a frame
+                    let mut frame = Frame::new(
+                        frame,
+                        &d3d_device_frame_pool,
+                        frame_surface,
+                        frame_texture,
+                        &context,
+                        desc,
+                        color_format,
+                        title_bar_height,
+                    );
+
+                    // Init internal capture control
+                    let stop = Arc::new(AtomicBool::new(false));
+                    let internal_capture_control = InternalCaptureControl::new(stop.clone());
+
+                    // Send the frame to the callback struct
+                    let result = callback_frame_pool.lock().on_frame_arrived(&mut frame, internal_capture_control);
+
+                    // If the user signals to stop or an error occurs, halt the capture.
+                    if stop.load(atomic::Ordering::Relaxed) || result.is_err() {
+                        if let Err(e) = result {
+                            *result_frame_pool.lock() = Some(e);
+                        }
+
+                        halt_frame_pool.store(true, atomic::Ordering::Relaxed);
+
+                        // Stop the message loop to allow the thread to exit gracefully.
+                        unsafe {
+                            PostThreadMessageW(thread_id, WM_QUIT, WPARAM::default(), LPARAM::default())?;
+                        };
+                    }
+
+                    Ok(())
+                };
+                // A missing frame comes back as an error with a success code, which is none.
+                let failure = step().err().filter(|e| e.code().is_err()).map(|e| e.to_string());
+                let quit = end_on_capture_error(&halt_frame_pool, failure, |why| {
+                    let error = callback_frame_pool.lock().on_capture_error(why);
+                    *result_frame_pool.lock() = Some(error);
+                });
+                if quit {
                     unsafe {
                         PostThreadMessageW(thread_id, WM_QUIT, WPARAM::default(), LPARAM::default())?;
                     };

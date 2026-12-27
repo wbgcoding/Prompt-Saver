@@ -317,6 +317,22 @@ impl GraphicsCaptureApiHandler for RecHandler {
         note_capture_source_lost(&self.shared, self.window_target);
         Ok(())
     }
+
+    fn on_capture_error(&mut self, why: &str) -> Self::Error {
+        note_capture_failure(&self.shared, self.first_frame_signal.as_deref(), why);
+        why.into()
+    }
+}
+
+/// The capture broke off on its own, a window target included: the take stops instead of going
+/// on with a frozen picture. A handler a target switch has not taken over yet (`first_frame`
+/// still unset) leaves the running take alone.
+pub(crate) fn note_capture_failure(shared: &RecFeederShared, first_frame: Option<&AtomicBool>, why: &str) {
+    if shared.is_stopping() || first_frame.is_some_and(|seen| !seen.load(Ordering::Acquire)) {
+        return;
+    }
+    append_crash_log(&format!("recording: the capture failed: {why}"));
+    note_capture_source_lost(shared, false);
 }
 
 /// A monitor or region capture whose source vanished (display unplugged, mode change): the take
