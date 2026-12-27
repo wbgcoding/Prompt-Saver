@@ -1,5 +1,6 @@
 """The large movements leave the page as it was: nothing of an old page, a travelling tile or the
-drop folder stays behind, however fast one follows the other, and none of it takes a press. The
+drop folder stays behind, however fast one follows the other, and none of it takes a press. A
+dropped tile glides on from where it was held. The
 second boot runs with reduced motion, where nothing of all this may appear, the third one starts
 into the tray, where the tiles rise once the window is first shown and never again."""
 from .arprobe import make_ar_probe
@@ -308,6 +309,121 @@ ROWS = r"""
     }
 """
 
+# Carried tiles, scn07 with motion and scn08 without. Every drop is let go off the cell's middle, so
+# a tile that jumps and one that glides differ by 30 and 20 px.
+DROP = r"""
+    await bootReady();
+    const MOTION = %s;
+    const say = (ok, text) => { if (!ok) errs.push('%s: ' + text); };
+    await sleep(700);
+    const grid = document.getElementById('grid');
+    const ids = () => [...grid.querySelectorAll('.tile[data-id]')].map((t) => t.dataset.id);
+    const free = () => [...grid.querySelectorAll('.cell')].filter((c) => !c.firstElementChild);
+    const corner = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top]; };
+    const rest = (cell) => { const r = cell.getBoundingClientRect(); return [r.left + cell.clientLeft, r.top + cell.clientTop]; };
+    const near = (a, b) => Math.abs(a[0] - b[0]) < 2 && Math.abs(a[1] - b[1]) < 2;
+    const ghost = () => document.querySelector('.drag-ghost');
+    const finish = async () => { document.getAnimations().forEach((a) => a.finish()); await sleep(100); };
+    const clean = (what) => say(!ghost() && !grid.querySelector('.dragging') && !document.body.classList.contains('drag-active')
+      && !grid.querySelector('.drag-over'), what + ': the drag leaves something behind');
+    // Holds the tile off the middle of the cell and lets go; returns where the drag picture was.
+    const drop = async (id, cell) => {
+      const [x, y] = centre(cell);
+      await dragTo(tileEl(id), x + 30, y + 20);
+      const held = corner(ghost());
+      ptr('pointerup', x + 30, y + 20, window);
+      return held;
+    };
+    // The end of a drop, read in the same task: no picture left, the tile in its new cell and
+    // shown where the picture was, or at once at rest with reduced motion.
+    const landed = (what, id, cell, held) => {
+      const tile = tileEl(id);
+      say(tile.parentElement === cell, what + ': the tile is not in its cell');
+      clean(what);
+      const want = MOTION ? held : rest(cell);
+      say(near(corner(tile), want), what + ': the tile is at ' + corner(tile).map(Math.round) + ', not at ' + want.map(Math.round));
+      say(getComputedStyle(tile).opacity === '1', what + ': the tile is dimmed');
+      say(!MOTION || getComputedStyle(tile).zIndex === '5', what + ': the tile passes under its neighbours');
+      say(MOTION || !tile.getAnimations().length, what + ': the tile moves with reduced motion');
+    };
+
+    const [a, b, c, d, e] = ids();
+    let cell = free()[0];
+    landed('drop', a, cell, await drop(a, cell));
+    await finish();
+    say(near(corner(tileEl(a)), rest(cell)) && !tileEl(a).getAnimations().length, 'drop: the tile does not come to rest in its cell');
+
+    const from = tileEl(b).parentElement;
+    const to = tileEl(c).parentElement;
+    const before = rest(to);
+    landed('swap', b, to, await drop(b, to));
+    say(tileEl(c).parentElement === from, 'swap: the other tile did not take the free cell');
+    say(near(corner(tileEl(c)), MOTION ? before : rest(from)), 'swap: the other tile does not set off from its old cell');
+    await finish();
+    say(near(corner(tileEl(b)), rest(to)) && near(corner(tileEl(c)), rest(from)), 'swap: the tiles do not come to rest');
+
+    // Pressed while it still glides, near the far corner, and moved once the glide is over.
+    cell = free()[0];
+    await drop(d, cell);
+    const flying = tileEl(d).getBoundingClientRect();
+    const [px, py] = [flying.right - 3, flying.bottom - 3];
+    ptr('pointerdown', px, py, tileEl(d));
+    await finish();
+    ptr('pointermove', px + 8, py - 8, tileEl(d));
+    const picture = ghost().getBoundingClientRect();
+    say(picture.left <= px + 8 && px + 8 <= picture.right + 1 && picture.top <= py - 8 && py - 8 <= picture.bottom + 1,
+      'a drag begun during the glide: the pointer is beside the drag picture');
+    const next = free()[0];
+    const [nx, ny] = centre(next);
+    ptr('pointermove', nx + 30, ny + 20, window);
+    const held = corner(ghost());
+    ptr('pointerup', nx + 30, ny + 20, window);
+    landed('second drop', d, next, held);
+    await finish();
+    say(near(corner(tileEl(d)), rest(next)), 'second drop: the tile does not come to rest');
+    say(grid.querySelectorAll('.tile[data-id="' + d + '"]').length === 1, 'second drop: the tile is there twice');
+
+    // Onto a folder's cell without Shift: the folder is saved first and takes the cell left.
+    const folder = grid.querySelector('.folder-tile');
+    const spot = folder.parentElement;
+    const home = tileEl(e).parentElement;
+    let seen = null;
+    const watch = new MutationObserver(() => {
+      if (seen || tileEl(e)?.parentElement !== spot) return;
+      seen = { at: corner(tileEl(e)), picture: !!ghost() };
+    });
+    watch.observe(grid, { childList: true, subtree: true });
+    const inHand = await drop(e, spot);
+    say(!!ghost() === tileEl(e).classList.contains('dragging'), 'folder cell: while the folder is saved the tile shows beside its picture');
+    await sleep(400);
+    watch.disconnect();
+    say(!!seen && !seen.picture, 'folder cell: the tile did not take the cell, or the picture stayed');
+    if (seen) say(near(seen.at, MOTION ? inHand : rest(spot)), 'folder cell: the tile is at ' + seen.at.map(Math.round) + ', held at ' + inHand.map(Math.round));
+    say(folder.parentElement === home, 'folder cell: the folder did not take the cell left');
+    await finish();
+    say(near(corner(tileEl(e)), rest(spot)), 'folder cell: the tile does not come to rest');
+    clean('folder cell');
+
+    // A refused layout: the tile is back in its old cell and nothing of the drag is left.
+    const real = window.__TAURI__.core.invoke;
+    let refused = false;
+    window.__TAURI__.core.invoke = async (cmd, args, opts) => {
+      if (cmd === 'set_layout' && !refused) { refused = true; await sleep(60); throw new Error('denied'); }
+      return real(cmd, args, opts);
+    };
+    const id = ids()[0];
+    const back = () => [tileEl(id).parentElement.dataset.col, tileEl(id).parentElement.dataset.row].join();
+    const old = back();
+    await drop(id, free()[0]);
+    say(back() !== old, 'refused: the drop did not move the tile: nothing is tested');
+    await sleep(600);
+    await finish();
+    say(refused && back() === old, 'refused: the tile does not return');
+    say(near(corner(tileEl(id)), rest(tileEl(id).parentElement)), 'refused: the returned tile is not at rest');
+    clean('refused');
+    window.__TAURI__.core.invoke = real;
+"""
+
 
 def run(browser, tmp):
     ar_probe = make_ar_probe(browser, tmp)
@@ -321,5 +437,9 @@ def run(browser, tmp):
                        "index", "1000x780", "", LICENSES, motion=True)
     failed += ar_probe("scn06", "rows that a switch or a choice shows and hides fold both ways",
                        "index", "1000x780", "", ROWS, motion=True)
+    failed += ar_probe("scn07", "a dropped tile glides from the pointer into its cell and leaves no second picture",
+                       "index", "1000x780", "", DROP % ("true", "scn07"), motion=True)
+    failed += ar_probe("scn08", "with reduced motion a dropped tile is simply in its cell",
+                       "index", "1000x780", "", DROP % ("false", "scn08"))
     return failed + ar_probe("scn02", "large movements: with reduced motion the result is simply there",
                              "index", "1000x780", "", BODY % ("false", "scn02"))

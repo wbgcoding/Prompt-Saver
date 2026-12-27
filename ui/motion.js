@@ -647,9 +647,9 @@ function rowsInView(container) {
   return seen;
 }
 
-// Sends every row that moved from its old place to its new one. "still" names a row that has to
-// land at once.
-function glideRows(container, before, still) {
+// Sends every row that moved from its old place to its new one. The row "carried" was held by the
+// pointer: it sets off from "from", above the others, or without that lands at once.
+function glideRows(container, before, carried, from) {
   if (typing || !motionOn()) return;
   const css = getComputedStyle(container);
   const duration = durationMs(css.getPropertyValue("--motion-panel"));
@@ -658,15 +658,16 @@ function glideRows(container, before, still) {
   for (const el of container.querySelectorAll("[data-flip]")) flights.get(el)?.cancel();
   const moved = [];
   for (const [key, now] of rowsInView(container)) {
-    const was = before.get(key);
-    if (!was || key === still) continue;
+    const was = key === carried ? from : before.get(key);
+    if (!was) continue;
     const x = was.x - now.x;
     const y = was.y - now.y;
-    if (Math.abs(x) >= 1 || Math.abs(y) >= 1) moved.push({ el: now.el, x, y });
+    if (Math.abs(x) >= 1 || Math.abs(y) >= 1) moved.push({ el: now.el, x, y, lift: key === carried });
   }
   if (moved.length > FLIP_MAX) return;
   const easing = css.getPropertyValue("--ease-move").trim() || "ease";
-  for (const { el, x, y } of moved) {
+  for (const { el, x, y, lift } of moved) {
+    if (lift) el.animate([{ zIndex: 5 }, { zIndex: 5 }], { duration });
     // "add" keeps whatever offset the stylesheet gives the row.
     flights.set(el, el.animate(
       [{ translate: `${x}px ${y}px` }, { translate: "0px 0px" }],
@@ -678,16 +679,16 @@ function glideRows(container, before, still) {
 // Runs a change that reorders, adds or removes the rows of a list (elements with data-flip) and
 // lets those on screen glide to their new place. The change runs at once and its result is
 // handed back, a promise included.
-export function flipRows(container, change, still) {
+export function flipRows(container, change, carried, from) {
   if (!container || typing || !motionOn()) return change();
   const before = rowsInView(container);
   const result = change();
   if (typeof result?.then !== "function") {
-    glideRows(container, before, still);
+    glideRows(container, before, carried, from);
     return result;
   }
   return result.then((value) => {
-    glideRows(container, before, still);
+    glideRows(container, before, carried, from);
     return value;
   });
 }

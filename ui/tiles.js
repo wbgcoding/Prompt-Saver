@@ -806,8 +806,9 @@ export function moveTileDom(id, col, row) {
 
 // Place a tile at [col,row]; swaps with the occupant. Renders from local
 // state immediately; when the backend refuses a write the stored state is read back and redrawn,
-// and the result is false.
-export async function placeTile(id, col, row) {
+// and the result is false. "held" is the drag picture of a tile carried here: put() takes it away
+// in the step that moves the tile, and the tile glides on from where it was shown ("from").
+export async function placeTile(id, col, row, held) {
   // A grid folder is not part of the layout: a tile dropped on its cell takes the cell and the
   // folder moves to the cell the tile leaves. A tile with no cell yet leaves nothing to swap
   // with, so that drop is refused.
@@ -856,8 +857,8 @@ export async function placeTile(id, col, row) {
   if (!(view.members || []).includes(id)) (view.members ||= []).push(id);
   writes.push(invoke("set_layout", { viewId: view.id, cols: view.cols, rows: view.rows, layout }));
   const settled = writeState(() => Promise.allSettled(writes));
-  // The dropped tile lands at once; what it pushed out of the cell glides over.
-  const drawn = flipRows(gridEl, () => moveTileDom(id, col, row), id);
+  // The dropped tile and what it pushed out of the cell glide over.
+  const drawn = flipRows(gridEl, () => { held?.put(); return moveTileDom(id, col, row); }, id, held?.from);
   if (!drawn) await renderGrid(true);
   const failed = (await settled).find((r) => r.status === "rejected");
   if (!failed) return true;
@@ -909,8 +910,9 @@ export function wireTiles() {
       }
       // Live ghost: a clone of the tile follows the cursor.
       const r = drag.el.getBoundingClientRect();
-      drag.offX = drag.startX - r.left;
-      drag.offY = drag.startY - r.top;
+      // Kept within the tile: one still gliding may have left the point that was pressed.
+      drag.offX = Math.min(Math.max(drag.startX - r.left, 0), r.width);
+      drag.offY = Math.min(Math.max(drag.startY - r.top, 0), r.height);
       drag.ghost = drag.el.cloneNode(true);
       drag.ghost.classList.add("drag-ghost");
       drag.ghost.classList.remove("dragging");
@@ -930,8 +932,8 @@ export function wireTiles() {
       });
       document.body.appendChild(drag.ghost);
     }
-    drag.ghost.style.transform =
-      `translate(${e.clientX - drag.offX}px, ${e.clientY - drag.offY}px)`;
+    drag.at = { x: e.clientX - drag.offX, y: e.clientY - drag.offY };
+    drag.ghost.style.transform = `translate(${drag.at.x}px, ${drag.at.y}px)`;
     setHoverCell(cellAt(e.clientX, e.clientY));
     dragPoint = { clientX: e.clientX, clientY: e.clientY };
     armFolderDrop(e); // Hovering the middle of a tile with Shift held offers a folder
@@ -952,12 +954,21 @@ export function wireTiles() {
   window.addEventListener("keyup", onShiftKey);
   window.addEventListener("pointerup", async (e) => {
     if (!drag) return;
-    const { id, moved, el, ghost, folderId, viewTarget, viewTargetTitle } = drag;
+    const { id, moved, el, ghost, at, fromLibrary, folderId, viewTarget, viewTargetTitle } = drag;
+    // Looked up before the first write, while the styles are still those of the drag.
+    const cell = moved ? cellAt(e.clientX, e.clientY) : null;
     assignDrag(null);
-    ghost?.remove();
-    el.classList.remove("dragging");
+    let held = true;
+    // The drag picture goes and the tile is itself again, once.
+    const put = () => {
+      if (!held) return;
+      held = false;
+      ghost?.remove();
+      el.classList.remove("dragging");
+      // A drag begun since then owns these.
+      if (!drag) endDragVisuals();
+    };
     resumeDragVideos(el);
-    endDragVisuals();
     // A tile hovering a view tab never also reaches the grid below; restore the tab's own title
     // either way.
     if (viewTarget) {
@@ -967,13 +978,15 @@ export function wireTiles() {
     // What an armed centre would swallow, decided before the arm is dropped.
     const armed = folderArm && folderArm.armed ? folderArm.el : null;
     disarmFolder();
+    // A tile bound for a cell stays in the hand until it is moved there; the rest ends here.
+    const placing = cell && !folderId && !armed && !(viewTarget && flag("dragToView"));
+    if (!placing) put();
 
     // A folder tile: a click opens it, a drag moves it to another cell.
     if (folderId) {
       const f = folderById(folderId);
       if (!f) return;
       if (!moved) { openTileFolderPop(f, el); return; }
-      const cell = cellAt(e.clientX, e.clientY);
       if (!cell) return;
       const target = [Number(cell.dataset.col), Number(cell.dataset.row)];
       // Onto an occupied cell the folder stays put: a folder never swaps a tile away (dropping
@@ -1018,11 +1031,12 @@ export function wireTiles() {
       }
       return;
     }
-    const cell = cellAt(e.clientX, e.clientY);
     if (!cell) return;
     if (armed) { await dropIntoFolder(id, armed, cell); return; }
     // A move is undone by dragging the tile back, so it shows no toast.
-    await placeTile(id, Number(cell.dataset.col), Number(cell.dataset.row));
+    await placeTile(id, Number(cell.dataset.col), Number(cell.dataset.row),
+      { put, from: fromLibrary ? undefined : at });
+    put(); // a refused folder write leaves the tile where it was
   });
   window.addEventListener("pointercancel", () => {
     if (drag) {
