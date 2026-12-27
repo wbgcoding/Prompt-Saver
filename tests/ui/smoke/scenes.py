@@ -84,8 +84,13 @@ BODY = r"""
     document.getElementById('expert-open').click();
     await sleep(1500);
     const rows = document.getElementById('expert-flags');
-    document.querySelectorAll('#expert-tabs-bar .expert-tab')[2].click();
-    await sleep(40);
+    // Two tabs that both fill the window leave the dialog as it is: take the first that does not.
+    for (let i = 1; i < document.querySelectorAll('#expert-tabs-bar .expert-tab').length; i++) {
+      document.querySelectorAll('#expert-tabs-bar .expert-tab')[i].click();
+      await sleep(40);
+      if (!MOTION || frame.classList.contains('resizing')) break;
+      await sleep(1500);
+    }
     if (MOTION) {
       say(frame.classList.contains('resizing'), 'the chosen expert tab does not change the size of the dialog: nothing is tested');
       say(rows.style.height !== '', 'the expert page is laid out anew in every frame of the resize');
