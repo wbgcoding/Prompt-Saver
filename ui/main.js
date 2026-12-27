@@ -15,7 +15,7 @@ import { bindHelpView } from "./helpView.js";
 import { bindLibrary, hideLibrary, isArchived, markLibrarySearchStale, renderLibrary } from "./library.js";
 import { closeTagManager, wireTags } from "./tags.js";
 import { bindJournal } from "./journal.js";
-import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, wireTheme } from "./theme.js";
+import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, holdThemeForEditor, wireTheme } from "./theme.js";
 import { applySettingsCore, applySettingsUi, bindSettingsPanel, closeImportMenu, hideSettings, offerTakeover, runExportAll } from "./settingsPanel.js";
 import { bindHotkeys } from "./hotkeys.js";
 import { bindAbout } from "./about.js";
@@ -266,7 +266,11 @@ function bind() {
     else if (!settingsEl.classList.contains("hidden")) hideSettings();
   });
 
-  listen("theme-changed", (e) => applyTheme(e.payload?.theme, e.payload?.vars));
+  listen("theme-changed", (e) => {
+    // The theme editor's own preview comes back here, painted already.
+    if (e.payload?.preview || holdThemeForEditor(e.payload?.theme, e.payload?.vars)) return;
+    applyTheme(e.payload?.theme, e.payload?.vars);
+  });
   // "Edit prompt" chosen in a floating pill's right-click menu.
   listen("edit-prompt", (e) => editPrompt(String(e.payload)));
   // A prompt's global hotkey was pressed: run the same activation a tile does.

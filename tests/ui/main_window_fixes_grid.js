@@ -281,7 +281,7 @@ section(() => {
   const sb = run(code, {
     requestAnimationFrame: (fn) => { const id = nextFrame++; frames.set(id, fn); return id; },
     cancelAnimationFrame: (id) => { frames.delete(id); },
-    broadcastTheme: (theme, vars) => sent.push({ theme, vars }),
+    broadcastTheme: (theme, vars, preview) => sent.push({ theme, vars, preview }),
   });
   const vars = { "--bg": "#000" };
   for (let i = 0; i < 30; i++) { vars["--bg"] = "#" + i; sb.broadcastThemeSoon("dark", vars); }
@@ -294,6 +294,97 @@ section(() => {
   const preview = extractBlock(th, "export function previewThemeDraft(");
   check(/broadcastThemeSoon\(/.test(preview) && !/\bbroadcastTheme\(/.test(preview), "previewThemeDraft uses the throttled broadcast");
 });
+
+// 11b. The preview comes back to the main window without a second paint; a theme announced by
+// the backend while the editor is open is what Cancel returns to, except during save and delete.
+const themeEditor = () => {
+  const th = read("theme.js");
+  const main = read("main.js");
+  const at = main.indexOf('listen("theme-changed"');
+  const firstLine = main.slice(at, main.indexOf("\n", at));
+  const listener = firstLine.endsWith("{") ? main.slice(at, main.indexOf("\n  });", at) + 6) : firstLine;
+  const fns = ["export function previewThemeDraft(", "function broadcastThemeSoon(", "function cancelThemeBroadcast(",
+    "export function broadcastTheme(", "export function holdThemeForEditor(", "export function closeThemeEditor(",
+    "export async function saveThemeDraft(", "export async function deleteThemeDraft("]
+    .filter((marker) => th.includes(marker))
+    .map((marker) => extractBlock(th, marker).replace("export ", ""));
+  const code = ["var themeBroadcastFrame = 0, themeBroadcastPending = null, savingTheme = false, writingTheme = false;", ...fns, listener].join("\n");
+  const frames = new Map();
+  let nextFrame = 1;
+  const sent = [];
+  const applied = [];
+  let heard = null;
+  const el = { value: "Night", disabled: false, focus: () => {}, classList: { add: () => {}, contains: () => false } };
+  const sb = run(code, {
+    themeDraft: null, themeRestore: null, themeDraftStart: null,
+    settings: { theme: "custom:t1" },
+    requestAnimationFrame: (fn) => { const id = nextFrame++; frames.set(id, fn); return id; },
+    cancelAnimationFrame: (id) => { frames.delete(id); },
+    emit: (name, payload) => { sent.push(payload); return Promise.resolve(); },
+    listen: (name, fn) => { heard = fn; },
+    applyTheme: (theme, vars) => applied.push({ theme, vars }),
+    applyThemeVars: () => {},
+    themeColorScheme: () => "dark",
+    document: { documentElement: { setAttribute: () => {}, style: {} } },
+    $: () => el,
+    hideRestoringFocus: () => {}, closeColorPop: () => {}, fillThemeSelect: () => {},
+    assignSettings: () => {}, toast: () => {}, errToast: (e) => problems.push(`theme editor: ${e}`),
+    t: (key) => key, themeBase: () => "dark", customThemeId: () => "t1",
+    confirmDialog: async () => true,
+  });
+  sb.hear = (payload) => heard({ payload });
+  sb.open = () => {
+    sb.themeRestore = { theme: "light", vars: {} };
+    sb.themeDraft = { id: "t1", name: "Night", base: "dark", vars: { accent: "#111111" } };
+  };
+  sb.flush = () => { for (const [id, fn] of [...frames]) { frames.delete(id); fn(); } };
+  return { sb, sent, applied, frames };
+};
+
+section(() => {
+  const { sb, sent, applied, frames } = themeEditor();
+  sb.open();
+  sb.previewThemeDraft();
+  sb.flush();
+  check(sent.length === 1 && sent[0].preview === true, `a preview frame is marked as one (got ${JSON.stringify(sent)})`);
+  sb.hear(sent[0]);
+  check(applied.length === 0, "the main window ignores the echo of its own preview");
+
+  sb.hear({ theme: "ocean", vars: {} });
+  check(applied.length === 0, "a theme announced while the editor is open does not replace the preview");
+  sb.flush();
+  const again = sent[sent.length - 1];
+  check(again.preview === true && again.vars.accent === "#111111", "the other windows get the preview painted again");
+  sb.closeThemeEditor();
+  check(applied[applied.length - 1]?.theme === "ocean", `Cancel returns to the announced theme (got ${JSON.stringify(applied)})`);
+  check(!sent[sent.length - 1].preview && sent[sent.length - 1].theme === "ocean", "the revert is not a preview");
+
+  sb.hear({ theme: "neon", vars: {} });
+  check(applied[applied.length - 1]?.theme === "neon", "with the editor closed an announced theme is applied");
+
+  sb.open();
+  sb.previewThemeDraft();
+  sb.closeThemeEditor(false);
+  check(frames.size === 0, "closing after save or delete drops the queued preview frame");
+});
+
+for (const action of ["saveThemeDraft", "deleteThemeDraft"]) {
+  later(async () => {
+    const { sb, applied } = themeEditor();
+    sb.invoke = async (cmd) => {
+      if (cmd === "current_theme") return "light";
+      sb.hear({ theme: "programmer", vars: {} });
+      return {};
+    };
+    sb.open();
+    await sb[action]();
+    check(applied.some((a) => a.theme === "programmer"), `${action}: the backend's theme is applied, not held back by the draft`);
+    sb.open();
+    const before = applied.length;
+    sb.hear({ theme: "neon", vars: {} });
+    check(applied.length === before, `${action}: afterwards an open editor holds announcements again`);
+  });
+}
 
 // 12. A refused write puts the previous value back instead of leaving UI and backend apart.
 section(() => {
