@@ -79,6 +79,13 @@ pub(crate) fn strip_data_dir_prefix<'a>(dir: &Path, is_demo: bool, prompts: &'a 
     std::borrow::Cow::Owned(out)
 }
 
+// The error code of a command whose prompt save did not land. With rows the load could not read,
+// every prompt write is refused, and the disk is not the reason.
+pub(crate) fn save_refusal(store: &Store) -> String {
+    let unreadable = store.prompts_locked && UNREADABLE_ROWS.load(Ordering::Relaxed) > 0;
+    String::from(if unreadable { "prompts-locked" } else { "save-failed" })
+}
+
 // Returns whether the prompts made it to the database: callers that follow a save with a
 // destructive step (deleting an orphaned attachment file) must skip that step when this is
 // false, or the deletion can outlive the very change that made the file orphaned. A failed
@@ -477,11 +484,18 @@ impl SettingsDelay {
     }
 
     // After an immediate write of the whole block: written or refused leaves nothing owed; a
-    // failed one covers nothing, so the collected change stays owed.
+    // failed one is owed and retried like a collected write.
     pub(crate) fn settle_immediate(&self, outcome: SettingsWrite) {
-        if outcome != SettingsWrite::Failed {
+        if outcome == SettingsWrite::Failed {
+            self.failed();
+        } else {
             self.discard();
         }
+    }
+
+    // Owed because a write failed, not merely collected and waiting for its quiet moment.
+    pub(crate) fn failing(&self) -> bool {
+        self.owed() && self.retry_at.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     }
 
     // An immediate write of the same block has just happened: nothing left owed.
@@ -529,6 +543,20 @@ pub(crate) fn flush_settings_once(app: &AppHandle, settings: &Settings) {
 // the mark without carrying that spot.
 fn settings_owed() -> bool {
     SETTINGS_DELAY.owed() || float_pos_waiting()
+}
+
+// One quiet attempt at settings whose write failed, before a quit is allowed to go on. True when
+// they are still not on disk. A busy store is not waited for beyond `budget`.
+pub(crate) fn settings_still_unsaved(app: &AppHandle, budget: Duration) -> bool {
+    if !SETTINGS_DELAY.failing() || data_dir_write_blocked_quiet() {
+        return false;
+    }
+    if let Some(state) = app.try_state::<Db>() {
+        if let Some(store) = try_lock_within(&state, budget) {
+            flush_settings_once(app, &store.settings);
+        }
+    }
+    SETTINGS_DELAY.failing()
 }
 
 // The orderly exit's backstop: what is still owed goes out in one attempt.

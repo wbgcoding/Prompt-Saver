@@ -247,7 +247,18 @@ export let dataDirLockStatus = writableDataDirStatus;
 export async function refreshDataDirLock() {
   dataDirLockStatus = (await invoke("data_dir_lock_status").catch(() => null)) || writableDataDirStatus;
   renderDataDirReadOnlyBanner();
+  renderPromptsLockedBanner(await invoke("prompts_lock_status").catch(() => null));
   if (!$("settings-expert").classList.contains("hidden")) renderExpert();
+}
+// Prompts the last load could not read. Without a count the database did not open at all, which
+// the failed-write banner already says.
+export function renderPromptsLockedBanner(status) {
+  const banner = $("prompts-locked-banner");
+  if (!banner) return;
+  const n = status && status.promptsLocked ? status.unreadableRows : 0;
+  if (n) setStatusText($("prompts-locked-text"), n === 1 ? "promptsLockedMsgOne" : "promptsLockedMsg", "n", n);
+  banner.classList.toggle("hidden", !n);
+  syncBannerStack();
 }
 // The persistent line in the window itself, not only the expert-menu notice below: a user who
 // never opens the expert menu still has to know their edits are not being saved.
@@ -271,7 +282,7 @@ export function renderDataDirReadOnlyBanner() {
 
 // One slot above the grid for every notice: only the most important active one
 // shows, a counter beside it steps through the rest. Highest priority first.
-export const BANNER_PRIORITY = ["persist-failed-banner", "data-dir-unreachable-banner", "data-dir-readonly-banner", "demo-mode-banner", "grid-overflow", "examples-banner"];
+export const BANNER_PRIORITY = ["persist-failed-banner", "data-dir-unreachable-banner", "data-dir-readonly-banner", "prompts-locked-banner", "demo-mode-banner", "grid-overflow", "examples-banner"];
 export let bannerFront = 0; // which of the active notices is showing (index, wraps)
 export let bannerActiveKey = ""; // joined ids of the active set the index belongs to
 export function bannerIsActive(id) {

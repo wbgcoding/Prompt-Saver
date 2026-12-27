@@ -90,7 +90,7 @@ pub(crate) fn restore_trashed_core(store: &mut Store, id: &str, save: impl FnOnc
             store.trash.insert(at, p);
         }
         store.settings = original_settings;
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     Ok(())
 }
@@ -308,7 +308,7 @@ pub(crate) fn restore_placed_core(store: &mut Store, placements: &[PromptPlaceme
         store.prompts.truncate(original_prompts);
         store.trash = original_trash;
         store.settings = original_settings;
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     Ok(restored.len() + renamed)
 }
@@ -481,7 +481,7 @@ pub(crate) fn purge_ids(app: &AppHandle, store: &mut Store, ids: &[String]) -> R
         // in-memory copy so this session's trash view does not show them as gone.
         store.trash = before;
         store.settings = original_settings;
-        Err("save-failed".to_string())
+        Err(save_refusal(store))
     }
 }
 

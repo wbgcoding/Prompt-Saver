@@ -104,6 +104,7 @@ mod audio_convert_mix;
 mod rec_audio_real;
 mod frame_canvas_ops;
 mod export_paths_names;
+mod restore_unreadable;
 mod rec_start_stop_guards;
 mod window_show_state;
 mod prompts_voice_common;

@@ -15,7 +15,7 @@ import { fitAllTiles, fitCache } from "./tiles.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { remapPaletteColors } from "./expertMenuControls.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { refreshSettingsLocked } from "./expertMenuLive.js";
+import { refreshSettingsLocked, refreshDataDirLock } from "./expertMenuLive.js";
 import { collapsibleHead, maybeDupImportToast } from "./management.js";
 import { clearBackupPwDraft, openBackups } from "./backups.js";
 import { forgetBackupMonths } from "./backupList.js";
@@ -831,6 +831,7 @@ export function syncSettingsControls() {
 // the whole window, which reads as a flicker.
 export async function reloadEverything() {
   await refreshSettingsLocked(); // reset_settings/import_all may have just cleared the lock
+  await refreshDataDirLock(); // and the unreadable-prompts banner
   await applySettingsCore();
   await applySettingsUi(); // renderGrid() WITH the fetch: the prompts were replaced too
   // A wipe (delete_all_data) leaves the library empty, so the backend reseeds the

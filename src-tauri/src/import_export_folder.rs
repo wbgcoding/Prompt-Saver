@@ -213,7 +213,7 @@ pub(crate) async fn import_folder_files(app: AppHandle, state: State<'_, Db>, di
     let roots = crate::asset_scope::attachment_source_roots(&app, &store.settings);
     let outcome = append_imported_counted(&mut store, items, &roots);
     if !save_imported(&app, &mut store, before_len, marks_before) {
-        return Err("save-failed".into());
+        return Err(save_refusal(&store));
     }
     let settings = store.settings.clone();
     drop(store);

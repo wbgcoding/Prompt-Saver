@@ -290,7 +290,7 @@ section(() => {
 // 83. A restore with neither box checked restores nothing.
 section(() => {
   const src = read("backups.js");
-  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther) {").replace("export ", "");
+  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther, unreadable = 0) {").replace("export ", "");
   later(async () => {
     const run1 = async (data, settings) => {
       const calls = [];
@@ -320,6 +320,18 @@ section(() => {
     };
     check((await msg(true)) === "backupRestoreConfirm backupRestoreVaultOther", "another vault: the warning joins the confirm text");
     check((await msg(false)) === "backupRestoreConfirm", "same vault: no warning");
+    // A snapshot with entries this account cannot open says so, in the singular for one.
+    for (const [unreadable, key] of [[1, "backupUnreadableRowsOne"], [3, "backupUnreadableRows"]]) {
+      let text = "";
+      const helper = extractBlock(src, "function unreadableRowsText(n) {");
+      const sb = run("let restoreBusy = false;\n" + helper + "\n" + fn + "\nglobalThis.go = restoreBackup;", {
+        t: (k) => k, LANG: "en", confirmDialog: async (o) => { text = o.message; return false; },
+        $: () => ({ checked: true }), withTaskbarBusy: async (_k, f) => f(), invoke: async () => ({ unreadable }),
+        val: () => 5, errToast() {},
+      });
+      await sb.go("snap");
+      check(text === "backupRestoreConfirm\n\n" + key, "unreadable entries are named before the restore: " + unreadable);
+    }
   });
 });
 

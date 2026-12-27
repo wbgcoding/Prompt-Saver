@@ -612,6 +612,7 @@ pub(crate) fn stats_to_json(entries: &[StatsExportEntry], daily: &[DayCount], to
 pub(crate) async fn export_stats(app: AppHandle, state: State<'_, Db>, format: String, labels: Option<StatsTxtLabels>) -> Result<usize, String> {
     let (entries, tools, live) = {
         let store = lock(&state);
+        export_guard(&store)?;
         let entries = stats_export_entries(&store);
         // Every tool, not just the dashboard's top-N: the export holds everything, the dashboard
         // only the top slice.
