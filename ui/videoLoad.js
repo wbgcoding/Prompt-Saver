@@ -8,7 +8,7 @@ import { fitZoom, layoutTrack, loadStrip, scheduleWaves, setZoom } from "./video
 import { applyDefaultScale } from "./videoEditPanel.js";
 import { syncAudioButtons, updateAudioLabels } from "./videoPanels.js";
 import { resetForNewSource } from "./videoEvents.js";
-import { addAlignedCameraOverlay, pictureInfo, renderClipList, renderOverlayList } from "./videoOverlays.js";
+import { addAlignedCameraOverlay, pictureInfo, renderClipList, renderOverlayList, syncOverlayAddButtons } from "./videoOverlays.js";
 import { renderRects } from "./videoPreview.js";
 
 // ---------------------------------------------------------------- edit state
@@ -377,6 +377,7 @@ export function applyProbe(probe) {
   $("ve-crop-h").max = String(VE.h);
   $("ve-crop-w").numFieldRefresh?.();
   $("ve-crop-h").numFieldRefresh?.();
+  syncOverlayAddButtons();
   layoutTrack();
   renderRects();
 }

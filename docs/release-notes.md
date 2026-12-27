@@ -7,6 +7,8 @@
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.
 - **Resizing in the video editor**: a box dragged past the picture edge now stops there instead of moving its other side.
 - **Dragging in the video editor**: text typed just before a drag is kept, and a box held while another recording opens no longer lands in the new one.
+- **Overlays in the video editor**: the add buttons wait until the recording has loaded, and a replaced file shows its new name at once.
+- **Save as after an export**: the button waits for its dialog, and a late answer no longer points "Open file" at the previous recording.
 
 ### Changed
 

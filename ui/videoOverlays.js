@@ -81,7 +81,14 @@ async function isPicture(path) {
   });
 }
 
+const OV_ADD_BUTTONS = ["ve-ov-add-image", "ve-ov-add-frame", "ve-ov-add-text", "ve-ov-add-pixelate", "ve-ov-add-spotlight", "ve-ov-add-keys", "ve-add-video"];
+// Without the recording's length and size a new overlay would get an empty range and no box.
+export function syncOverlayAddButtons() {
+  for (const id of OV_ADD_BUTTONS) $(id).disabled = !VE.dur || !VE.w;
+}
+
 export async function addOverlay(kind) {
+  if (!VE.dur || !VE.w) return;
   // Same race as startAddVideo: a button live from first paint that builds text with t() at
   // click time needs the lazy i18n import landed first.
   if (!TXT_READY) await textsReady;
@@ -307,6 +314,7 @@ function showClipPositionMenu(picked, x, y, gen) {
 // first paint, before the lazy i18n import has necessarily landed, so a fast click would
 // otherwise freeze raw i18n keys into the toast and popup.
 export async function startAddVideo(x, y) {
+  if (!VE.dur || !VE.w) return;
   if (!TXT_READY) await textsReady;
   const gen = VE.loadGen;
   const picked = await pickExtraVideo();
@@ -724,6 +732,7 @@ function fillOverlayEditor(box, op) {
       const info = await pictureInfo(path);
       if (!overlayStillInEditor(op, gen)) return;
       commitOverlay(op, { path, ...info });
+      renderOverlayEditor();
     });
     box.appendChild(change);
     box.appendChild(fieldRow(t("veOvOpacity"), ovTrack("opacity", numberInput(op.opacity, 5, 100, 5, (v) => commitOverlay(op, { opacity: v }), [25, 50, 75, 100]), (o) => String(o.opacity))));
@@ -753,6 +762,7 @@ function fillOverlayEditor(box, op) {
         const probe = await invoke("probe_extra_video_source", { path });
         if (!overlayStillInEditor(op, gen)) return;
         commitOverlay(op, { path, hasAudio: !!probe.has_audio, videoDurationMs: Number(probe.duration_ms) || 0, rotQuarters: Number(probe.rotation_quarters) || 0, missing: false });
+        renderOverlayEditor();
       } catch (err) {
         if (!overlayStillInEditor(op, gen)) return;
         noteFfmpeg(err);

@@ -132,7 +132,81 @@ for (const [handle, to, wantX, wantW] of [["e", 1200, 100, 900], ["w", -200, 0, 
   expect("a video overlay that went missing is hidden and paused", el.hidden && el.paused, `${el.hidden}/${el.paused}`);
 }
 
-async function asyncChecks() {}
+// ---------------------------------------------------------------- overlay panel
+async function changeFileChecks() {
+  const src = read("videoOverlays.js");
+  const marker = 'change.addEventListener("click", async () => {';
+  const handlers = [];
+  for (let at = src.indexOf(marker); at !== -1; at = src.indexOf(marker, at + 1)) {
+    const end = src.indexOf("\n    box.appendChild(change);", at);
+    handlers.push(src.slice(at, end));
+  }
+  expect("both Change buttons found", handlers.length === 2, handlers.length);
+  for (const [i, handler] of handlers.entries()) {
+    const calls = [];
+    let click = null;
+    load({
+      VE: { loadGen: 1 }, change: { addEventListener: (type, fn) => { click = fn; } }, op: { id: "a" },
+      pickPath: async () => "C:/new", IMAGE_PICK: () => ({}), VIDEO_PICK: () => ({}), isPicture: async () => true,
+      pictureInfo: async () => ({}), invoke: async () => ({}), overlayStillInEditor: () => true, toast() {}, t: (k) => k,
+      commitOverlay: () => calls.push("commit"), renderOverlayEditor: () => calls.push("render"),
+    }, [handler]);
+    await click();
+    expect(`Change button ${i + 1} redraws the panel after the new file`, calls.join() === "commit,render", calls.join());
+  }
+}
+
+async function addButtonChecks() {
+  for (const fn of ["addOverlay", "startAddVideo"]) {
+    const done = [];
+    const sb = load({
+      VE: { dur: 0, w: 0, h: 0, loadGen: 1 }, TXT_READY: true, t: (k) => k, even: (v) => v, newId: () => "n",
+      defaultRange: () => ({ startMs: 0, endMs: 0 }), snapRect: (r) => r, pickExtraVideo: async () => { done.push("pick"); return null; },
+      pushOp: () => done.push("push"),
+    }, [block("videoOverlays.js", `export async function ${fn}(`)]);
+    try { await sb[fn]("frame"); } catch { done.push("went on"); }
+    expect(`${fn} waits for length and size`, done.length === 0, done.join());
+  }
+  const $ = dom();
+  const sb = load({ $, VE: { dur: 0, w: 0 } }, [
+    read("videoOverlays.js").includes("function syncOverlayAddButtons(")
+      ? line("videoOverlays.js", "const OV_ADD_BUTTONS") + "\n" + block("videoOverlays.js", "export function syncOverlayAddButtons(")
+      : "function syncOverlayAddButtons() {}",
+  ]);
+  sb.syncOverlayAddButtons();
+  expect("the add buttons are off while the recording loads", $("ve-ov-add-text").disabled && $("ve-add-video").disabled);
+  Object.assign(sb.VE, { dur: 5000, w: 1920 });
+  sb.syncOverlayAddButtons();
+  expect("the add buttons are on once it is loaded", !$("ve-ov-add-text").disabled && !$("ve-add-video").disabled);
+  for (const [file, fnMarker] of [["videoLoad.js", "export function applyProbe("], ["videoEvents.js", "export function resetForNewSource("]]) {
+    expect(`${file} keeps the add buttons in step`, block(file, fnMarker).includes("syncOverlayAddButtons();"));
+  }
+}
+
+// ---------------------------------------------------------------- "Save as" after an export
+async function saveAsChecks() {
+  const $ = dom();
+  const answers = [];
+  const sb = load({
+    $, VE: { loadGen: 1, lastExport: "C:/a.mp4", exporting: false }, t: () => "{path}", toast() {}, errMessageLogged() {},
+    invoke: () => new Promise((resolve) => answers.push(resolve)),
+  }, [listener("videoPanels.js", "ve-export-saveas", "click") ]);
+  const button = $("ve-export-saveas");
+  const first = button.on.click();
+  button.on.click();
+  expect("a second Save as waits for the first", answers.length === 1, answers.length);
+  Object.assign(sb.VE, { loadGen: 2, lastExport: "C:/b.mp4" });
+  for (const answer of answers) answer("C:/moved-a.mp4");
+  await first;
+  expect("a late Save as leaves the new recording alone", sb.VE.lastExport === "C:/b.mp4" && $("ve-export-status").textContent === "", sb.VE.lastExport);
+  expect("the button is usable again", !button.disabled);
+}
+
+async function asyncChecks() {
+  await changeFileChecks();
+  await addButtonChecks();
+  await saveAsChecks();
+}
 
 const finished = require("./finish_guard.js")();
 asyncChecks().then(() => {

@@ -3,7 +3,7 @@ import { normRecFormat } from "./floatShared.js";
 import { dismissConfirm } from "./dialog.js";
 import { updateExportNote, exportRun, setProgress } from "./videoExport.js";
 import { stopEditStateAutosave, armEditStateAutosave, saveEditStateNow, loadRecording, fillFromPlayer } from "./videoLoad.js";
-import { addAlignedCameraOverlay } from "./videoOverlays.js";
+import { addAlignedCameraOverlay, syncOverlayAddButtons } from "./videoOverlays.js";
 import { clampPan, applyPreviewTransform, renderRects, clearLiveOverlays, renderSnapGuides } from "./videoPreview.js";
 import { stopDragAutoscroll } from "./videoPlayback.js";
 import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, defaultAudio, invoke, listen, loadTexts, settings, t, toast, videoEl } from "./videoCore.js";
@@ -65,6 +65,7 @@ export function resetForNewSource() {
   VE.h = 0;
   VE.hasSys = true;
   VE.hasMic = false;
+  syncOverlayAddButtons();
   // With no data this only wipes the canvas, at the width of an empty track; a silent source
   // would otherwise keep the old curve.
   drawWave(0);
