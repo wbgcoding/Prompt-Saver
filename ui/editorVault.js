@@ -1,5 +1,5 @@
 // Editor vault: the confidential toggle and the vault password, recovery and renewal dialogs.
-import { errToast, flag, invoke, LANG, modal, modalState, PASSWORD_MIN_CHARS, prompts, t, toast } from "./core.js";
+import { errToast, flag, invoke, LANG, modal, modalState, PASSWORD_MIN_CHARS, prompts, failToast, t, toast } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { renderGrid } from "./views.js";
 import { modalSession, modalInitial, assignModalInitial } from "./editorKernel.js";
@@ -58,7 +58,7 @@ export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
   try {
     await invoke("secret_vault_unlock", { password: pw });
   } catch (e) {
-    if (String(e) === "wrong-password") toast(t("secretWrongPassword")); else errToast(e);
+    if (String(e) === "wrong-password") failToast(t("secretWrongPassword")); else errToast(e);
     return false;
   }
   // Refetch so the tiles drop their lock badges and the cache holds the

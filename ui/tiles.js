@@ -1,6 +1,6 @@
 // Grid tiles: building, auto-fit, images, video thumbs, drag-out and auto-paste.
 import { clearTip } from "./windowChrome.js";
-import { assignDrag, assignMemberDrag, assignSettings, cellKey, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, val, videoCache } from "./core.js";
+import { assignDrag, assignMemberDrag, assignSettings, cellKey, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, failToast, t, toast, txt, val, videoCache } from "./core.js";
 import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
@@ -782,8 +782,8 @@ export async function autoPasteNow(el) {
     if (el) showCopied(el, t("pasted")); else toast(t("pasted"));
   } catch (e) {
     const m = String(e);
-    if (m === "no-target") toast(t("pasteNoTarget"));
-    else if (m === "focus-failed") toast(t("pasteFocusFail"));
+    if (m === "no-target") failToast(t("pasteNoTarget"));
+    else if (m === "focus-failed") failToast(t("pasteFocusFail"));
     else errToast(e);
   }
 }

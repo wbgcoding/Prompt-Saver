@@ -1,5 +1,5 @@
 // Editor wiring: the modal's event handlers and the window drag and drop.
-import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, t, toast } from "./core.js";
+import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, failToast, t, toast } from "./core.js";
 import { enter, motionOn, unroll, unrollBox } from "./motion.js";
 import { folderFollows, folderLeaves, folderTakes } from "./dropFolder.js";
 import { ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
@@ -69,7 +69,7 @@ export function bindEditor() {
       const path = await invoke("get_clipboard_file_path").catch(() => "");
       if (session !== modalSession) return;
       if (path) await openFileCreate(path);
-      else toast(t("imagePasteFailed"));
+      else failToast(t("imagePasteFailed"));
     });
   });
   saveBtn.addEventListener("click", startCreate);
@@ -316,7 +316,7 @@ export function bindEditor() {
     if (!path || !modalState || session !== modalSession) return false;
     const kind = mediaKind(path);
     if (!kind) {
-      toast(t("unsupportedFile"));
+      failToast(t("unsupportedFile"));
       return false;
     }
     const req = ++previewReq;
@@ -324,7 +324,7 @@ export function bindEditor() {
       let shown = false;
       const work = loadFilePreview(path).then((data) => {
         if (req !== previewReq || !modalState || session !== modalSession) return;
-        if (!data) { toast(t("unsupportedFile")); return; }
+        if (!data) { failToast(t("unsupportedFile")); return; }
         modalState.image = data;
         modalState.iconPath = "";
         modalState.showImage = true;

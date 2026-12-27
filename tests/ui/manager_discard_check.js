@@ -45,7 +45,7 @@ const t = (k) => k;
 function makeSandbox(invokeFn) {
   const sb = {
     toasts: [], calls: [],
-    toast(msg, action) { sb.toasts.push({ msg, action }); },
+    toast(msg, action) { sb.toasts.push({ msg, action }); }, failToast(msg) { sb.toasts.push({ msg }); },
     errToast() {},
     invoke: (cmd, args) => { sb.calls.push([cmd, args]); return invokeFn(cmd, args, sb); },
     loadList: async () => { vm.runInContext('files = [{ name: "b" }];', sb); return true; },
@@ -204,7 +204,7 @@ const finished = require("../finish_guard.js")();
   {
     const sb = {
       toasts: [], calls: [], lists: [],
-      toast(msg, action) { sb.toasts.push({ msg, action }); },
+      toast(msg, action) { sb.toasts.push({ msg, action }); }, failToast(msg) { sb.toasts.push({ msg }); },
       errToast() {}, renderAll() {}, buildFilterOptions() {}, probeMissing() {}, loadDiscarded() {}, saveViewPrefs() {},
       preview: { sync() {} },
       invoke(cmd, args) {

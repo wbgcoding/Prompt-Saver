@@ -26,6 +26,7 @@
 
 ### Fixed
 
+- An error message now shows a warning sign in red instead of the check mark of a success.
 - A new screenshot always opens in front, also while a dialog or the picture view is open, and a file that is still loading asks before it replaces that screenshot. The crop view for text recognition no longer shows the tooltip of "Copy and close".
 - **Keyboard shortcuts**: with the prompt shortcuts switched off, their combinations are free for the app's own shortcuts and your prompts still save; holding a combination saves it once, and pressing the quick launcher shortcut twice in a row no longer brings the launcher back after you closed it.
 - **Show the introduction again** closes the settings first, so its hints point at controls you can see, and a button that is switched off gets no hint.

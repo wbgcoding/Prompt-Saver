@@ -157,13 +157,13 @@ const finished = require("./finish_guard.js")();
         confirmDialog: async () => "a password",
         recoveryDateSuffix: () => "",
         t: (k) => k,
-        toast: (m) => said.push(["toast", m]),
+        toast: (m) => said.push(["toast", m]), failToast: (m) => said.push(["failToast", m]),
         errToast: (e) => said.push(["errToast", String(e)]),
       };
       vm.createContext(sb);
       vm.runInContext(fn, sb);
       check(`${code}: not unlocked`, await sb.ensureSecretVaultUnlocked(), false);
-      check(`${code}: message`, said, [code === "wrong-password" ? ["toast", "secretWrongPassword"] : ["errToast", code]]);
+      check(`${code}: message`, said, [code === "wrong-password" ? ["failToast", "secretWrongPassword"] : ["errToast", code]]);
     }
   }
 

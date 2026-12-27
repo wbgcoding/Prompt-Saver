@@ -1,4 +1,4 @@
-import { flag, invoke, LANG, saveState, settings, stateText, t, toast, TOOLTIP_PREVIEW_CHARS, txt } from "./core.js";
+import { flag, invoke, LANG, saveState, settings, stateText, failToast, t, toast, TOOLTIP_PREVIEW_CHARS, txt } from "./core.js";
 import { activeThemeVars } from "./theme.js";
 import { varPreview, VAR_RE } from "./floatShared.js";
 
@@ -244,7 +244,7 @@ export async function resolveVarsList(texts, opts = {}) {
   }
   if (ask.length) {
     const filled = await promptVarsWindow(ask, opts);
-    if (filled === false) { toast(t("varsWindowFailed")); return null; }
+    if (filled === false) { failToast(t("varsWindowFailed")); return null; }
     if (!filled) return null;
     Object.assign(values, filled);
   }

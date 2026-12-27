@@ -82,7 +82,7 @@ async function checkCompareDates() {
   const doc = makeDoc();
   const els = {};
   const sb = run("var compareState = null;\n" + [extractBlock(src, "export async function openCompareView("), extractBlock(src, "export function renderCompareView(")].map(strip).join("\n"), {
-    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, toast() {}, errToast(e) { problems.push(String(e)); },
+    document: doc, $: (id) => els[id] || (els[id] = doc.createElement("div")), t: (k) => k, toast() {}, failToast() {}, errToast(e) { problems.push(String(e)); },
     invoke: async (_, { id }) => ({ id, name: id, text: "x" }), flag: () => true, LANG: "en", lastEdited: {},
     refreshLastEdited: async () => { sb.lastEdited = { a: 100, b: 200 }; }, compareEntryList: (p) => [p.text], splitDiffSides: () => null,
     rememberOpener() {}, takeCompareSide() {}, closeCompareView() {},
@@ -98,10 +98,10 @@ async function checkCompareTakesFile() {
   let sent = null;
   const sb = run(extractBlock(src, "async function takeCompareSideRun("), {
     invoke: async (_, args) => { sent = args; return null; }, errToast(e) { problems.push(String(e)); }, prompts: [],
-    closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, t: (k) => k,
+    closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, failToast() {}, t: (k) => k,
   });
   const said = [];
-  sb.toast = (text) => said.push(text);
+  sb.toast = sb.failToast = (text) => said.push(text);
   const source = { name: "doc", text: "doc", file_path: "C:/in/a.pdf", pdf_page: 2, icon_path: "C:/in/i.gif", caption: "cap", caption_size: 14 };
   await sb.takeCompareSideRun({ id: "t" }, source);
   const got = JSON.stringify([sent.filePath, sent.pdfPage, sent.iconPath, sent.caption, sent.captionSize]);
@@ -137,7 +137,7 @@ async function checkDirectWritesKeepTheRest() {
   const want = JSON.stringify([elsewhere.color, elsewhere.tags, elsewhere.notes]);
   const hot = read("hotkeys.js");
   const keys = run(["export async function commitPromptHotkeyDirect(", "export async function toggleRotateAutoDirect("].map((m) => strip(extractBlock(hot, m))).join("\n"), {
-    invoke: write, prompts: [{ ...loaded }], modalState: null, errToast(e) { problems.push(String(e)); }, toast() {}, t: (k) => k, renderPromptHotkey() {}, renderHotkeysList() {},
+    invoke: write, prompts: [{ ...loaded }], modalState: null, errToast(e) { problems.push(String(e)); }, toast() {}, failToast() {}, t: (k) => k, renderPromptHotkey() {}, renderHotkeysList() {},
   });
   await keys.commitPromptHotkeyDirect("p", "Ctrl+5");
   check(stored.hotkey === "Ctrl+5" && rest() === want, `setting a shortcut keeps the other fields (got ${rest()})`);
@@ -149,7 +149,7 @@ async function checkDirectWritesKeepTheRest() {
   const sides = [{ ...loaded }, { id: "s", name: "Source", text: "taken", color: "#333333", variants: [] }];
   const view = run(extractBlock(mg, "async function takeCompareSideRun("), {
     invoke: write, errToast(e) { problems.push(String(e)); }, prompts: [], invalidateLibrarySearch() {},
-    closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, t: (k) => k,
+    closeCompareView() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } }, toast() {}, failToast() {}, t: (k) => k,
   });
   await view.takeCompareSideRun(sides[0], sides[1]);
   const got = JSON.stringify([stored.name, stored.text, stored.color, stored.variants, stored.tags, stored.notes]);
@@ -164,7 +164,7 @@ async function checkCompareConflict() {
   const view = run(extractBlock(mg, "async function takeCompareSideRun("), {
     compareState: { prompts: [{ id: "t", text: "loaded", variants: ["b"] }, { id: "s", text: "taken" }] },
     invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd === "update_prompt") throw "edit-conflict"; return { id: "t", text: "elsewhere" }; },
-    errToast(e) { problems.push(String(e)); }, toast: (m) => said.push(m), t: (k) => k, renderCompareView() { draws++; }, closeCompareView() { closed++; },
+    errToast(e) { problems.push(String(e)); }, toast: (m) => said.push(m), failToast: (m) => said.push(m), t: (k) => k, renderCompareView() { draws++; }, closeCompareView() { closed++; },
     $: () => ({ lastElementChild: null }), prompts: [], invalidateLibrarySearch() {}, renderGrid: async () => {}, libraryEl: { classList: { contains: () => true } },
   });
   await view.takeCompareSideRun(view.compareState.prompts[0], view.compareState.prompts[1]);

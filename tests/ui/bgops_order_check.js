@@ -31,7 +31,7 @@ async function main() {
   const sandbox = {
     $: (id) => (els[id] ||= fakeEl()),
     invoke: () => new Promise((r) => replies.push(r)),
-    t: (k) => k, toast() {}, errToast() {}, bgKindNoun: () => "x",
+    t: (k) => k, toast() {}, failToast() {}, errToast() {}, bgKindNoun: () => "x",
     bgOpsPop: { classList: { contains: () => true } },
     renderBgOpsPop() {},
   };
@@ -50,7 +50,7 @@ async function main() {
   if (els["bg-ops-badge"].textContent !== "0") problems.push(`badge count ${els["bg-ops-badge"].textContent}, expected 0`);
   // A failed job says so, unless the window that shows its failure is in front.
   const told = [];
-  sandbox.toast = (m) => told.push(m);
+  sandbox.toast = sandbox.failToast = (m) => told.push(m);
   sandbox.t = (k) => (k === "bgJobFailed" ? "failed:{name}" : k);
   sandbox.bgKindNoun = (kind) => kind;
   const report = async (kind, state, at) => {

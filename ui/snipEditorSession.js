@@ -1,7 +1,7 @@
 // Screenshot editor: open, close, export, the resize popover and the action bar.
 import { numberField } from "./floatShared.js";
 import { placePopover } from "./popover.js";
-import { $, closeColorPop, errToast, getCurrentWindow, ResizeDirection, t, toast, txt, withShortcut } from "./core.js";
+import { $, closeColorPop, errToast, getCurrentWindow, ResizeDirection, failToast, t, txt, withShortcut } from "./core.js";
 import { clearTip, closeLightbox, closeShortcutsModal, openShortcutsModal } from "./windowChrome.js";
 import { normScreenshotFormat } from "./expertConfig.js";
 import { recordToolUsage } from "./management.js";
@@ -54,7 +54,7 @@ export function initSnipSession(ctx) {
     // path as a user cancel, so nothing is left half-open.
     img.onerror = () => {
       if (seq !== snipEditOpenSeq) return;
-      toast(t("snipEditOpenFailed"));
+      failToast(t("snipEditOpenFailed"));
       onCancel?.();
     };
     img.onload = () => {

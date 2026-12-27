@@ -1,5 +1,5 @@
 // Screen capture, recording, OCR and the editor hand-off.
-import { $, convertFileSrc, errText, errToast, flag, hideToast, invoke, LANG, listen, openVideoEditor, optFlag, settings, settingsEl, t, toast, txt, val } from "./core.js";
+import { $, convertFileSrc, errText, errToast, flag, hideToast, invoke, LANG, listen, openVideoEditor, optFlag, settings, settingsEl, failToast, t, toast, txt, val } from "./core.js";
 import { confirmDiscardOrProceed, openFileCreate, openModal, withDialog } from "./editor.js";
 import { placePopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
@@ -159,8 +159,8 @@ export function bindCapture() {
   // The answers open_file_in_editor gives for a file the editors cannot take.
   function openFileErrToast(err) {
     const msg = String(err);
-    if (msg === "not-media") toast(t("openFileNotMedia"));
-    else if (msg.startsWith("too-large:")) toast(t("openFileTooBig").replace("{mb}", () => msg.split(":")[1] || ""));
+    if (msg === "not-media") failToast(t("openFileNotMedia"));
+    else if (msg.startsWith("too-large:")) failToast(t("openFileTooBig").replace("{mb}", () => msg.split(":")[1] || ""));
     else errToast(err);
   }
   // Shared by the composer menu and the library's "Open in editor" on an image/video
@@ -381,7 +381,7 @@ export function bindCapture() {
     try {
       const [saved, failed] = await invoke("save_recording_parts", { besideSaveAs, take });
       if (saved > 0) toast(t("recContinuePartsSaved").replace("{n}", String(saved)));
-      if (failed > 0) toast(t("recPartsNotSaved").replace("{n}", String(failed)));
+      if (failed > 0) failToast(t("recPartsNotSaved").replace("{n}", String(failed)));
     } catch (err) {
       errToast(err);
     }
@@ -668,7 +668,7 @@ export function bindCapture() {
     const stopReason = e.payload?.encode_error;
     const stopKeys = { "low-disk-space": "recDiskStoppedMsg", "max-limit-reached": "recStoppedByLimit", "capture-source-lost": "recSourceLost" };
     recStopNote = stopReason ? t(stopKeys[stopReason] || "recEncodeError") : "";
-    if (recStopNote) toast(recStopNote);
+    if (recStopNote) (stopReason === "max-limit-reached" ? toast : failToast)(recStopNote);
     // A window recording whose canvas fell back below the "every display" default (too large for
     // the encoder, or a smaller mode picked) says so once; the default case stays silent. Only one
     // toast is on screen, so why a take was cut short must not be replaced by either canvas notice.
@@ -758,7 +758,7 @@ export function bindCapture() {
   recFolderOut.addEventListener("click", () => {
     if (!pendingRecPath) return;
     invoke("reveal_export_output", { path: pendingRecPath }).catch((err) => {
-      if (String(err).includes("export-not-found")) toast(t("errRecordingFileNotFound"));
+      if (String(err).includes("export-not-found")) failToast(t("errRecordingFileNotFound"));
       else errToast(err);
     });
   });
@@ -949,7 +949,7 @@ export function bindCapture() {
       if (gen === snipCaptureGen) pendingSnipPath = saved;
       return saved;
     }
-    if (gen === snipCaptureGen) toast(t("snipSaveFailed"));
+    if (gen === snipCaptureGen) failToast(t("snipSaveFailed"));
     return "";
   }
   // The actions of the editor's bottom bar. Each gets the image as edited so far.
@@ -1011,7 +1011,7 @@ export function bindCapture() {
     const lost = [];
     if (e.payload?.clipboard_failed) lost.push(errText("clipboard write failed"));
     if (e.payload?.save_failed) lost.push(t("snipSaveFailed"));
-    if (lost.length) toast(lost.join(". "));
+    if (lost.length) failToast(lost.join(". "));
     pendingSnipPath = e.payload?.path || "";
     // The backend names the shot in English; the leading word becomes the UI language's own.
     pendingSnipName = (e.payload?.name || "").replace(/^Screenshot/, () => t("snipTitle"));
@@ -1173,7 +1173,7 @@ export function bindCapture() {
       openFileErrToast(err);
       return;
     }
-    if (res.kind !== "image") { toast(t("openFileNotMedia")); return; }
+    if (res.kind !== "image") { failToast(t("openFileNotMedia")); return; }
     await openOcrCropOnDataUrl(res.data_url);
   }
   // The crop view for text recognition: only the chosen area of the picture is read.

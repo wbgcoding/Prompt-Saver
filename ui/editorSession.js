@@ -1,5 +1,5 @@
 // Editor session: opening, closing, saving and loading a prompt into the editor.
-import { $, assignModalState, autoGrow, closeColorPop, disarmButton, errToast, flag, gridEl, inputEl, invoke, libraryEl, modal, modalState, PDF_EXT, prompts, saveBtn, t, toast } from "./core.js";
+import { $, assignModalState, autoGrow, closeColorPop, disarmButton, errToast, flag, gridEl, inputEl, invoke, libraryEl, modal, modalState, PDF_EXT, prompts, saveBtn, failToast, t } from "./core.js";
 import { motionOn } from "./motion.js";
 import { growFrom, shrinkTo } from "./scenes.js";
 import { hasEmptyVarToken } from "./promptVars.js";
@@ -222,7 +222,7 @@ export function startCreate(dropped) {
 // "keep as button" saves here first): the focus stays there and a notice names what is missing.
 function pointAtMissing(focusField) {
   if ($("snip-edit").classList.contains("hidden")) focusField();
-  else toast(t("saveNeedsNameText"));
+  else failToast(t("saveNeedsNameText"));
 }
 
 export async function confirmModal() {
@@ -296,8 +296,8 @@ export async function confirmModal() {
     // save-failed has no hotkey involved: route it through the same message the persist-failed
     // event uses. Any other non-hotkey error goes through the shared mapper (errToast), not
     // hotkeyMessage's "hotkey failed" fallback. The modal stays open so nothing typed is lost.
-    if (HOTKEY_ERRORS[errStr]) toast(hotkeyMessage(errStr));
-    else if (errStr === "save-failed") toast(t("persistFailed"));
+    if (HOTKEY_ERRORS[errStr]) failToast(hotkeyMessage(errStr));
+    else if (errStr === "save-failed") failToast(t("persistFailed"));
     else errToast(err);
     // A binding the backend refused was never stored, so the field must not keep
     // showing it: drop it and name the reason where it was captured.
@@ -331,7 +331,7 @@ export async function confirmModal() {
   }
   // The backend hands back what it really stored. An empty hotkey where one
   // was sent means the OS refused the combination between the check and the save.
-  if (hotkey && saved && !saved.hotkey) toast(t("promptHotkeyFail"));
+  if (hotkey && saved && !saved.hotkey) failToast(t("promptHotkeyFail"));
   // The near-duplicate check the import path runs, also after creating a prompt by hand; it runs
   // before closeModal() clears modalState.
   const wasCreate = modalState.mode === "create" || modalState.mode === "image-create" || modalState.mode === "file-create";

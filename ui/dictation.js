@@ -1,5 +1,5 @@
 // Voice dictation and the OCR and speech language packs.
-import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, hideToast, inputEl, invoke, LANG, listen, modal, modalState, OCR_LANG_NOTICE_MS, settings, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
+import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, hideToast, inputEl, invoke, LANG, listen, modal, modalState, OCR_LANG_NOTICE_MS, settings, failToast, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { fmtCopyTime } from "./journal.js";
 import { copyTextChecked, fmtBytes } from "./floatShared.js";
@@ -400,7 +400,7 @@ export function openVoiceLangsModal() { openLangsModal("speech"); }
 // at every call site that would otherwise show them as a bare errToast().
 export function ocrErrToast(err) {
   if (String(err) === "ocr-no-language") {
-    toast(t("ocrNoLanguageMsg"), { label: t("ocrLangsManage"), onClick: openOcrLangsModal });
+    failToast(t("ocrNoLanguageMsg"), { label: t("ocrLangsManage"), onClick: openOcrLangsModal });
     return;
   }
   errToast(err);
@@ -744,7 +744,7 @@ export function routeVoiceError(err) {
   // Windows registry value), so the same dialog fixes it.
   if (code === "voice-online-required" || code === "voice-privacy-off") { openVoiceOnlineConsent(); return; }
   if (code === "voice-denied") {
-    toast(t("voiceDeniedMsg"), { label: t("voiceOpenPrivacy"), onClick: () => invoke("open_privacy_mic").catch(() => {}) });
+    failToast(t("voiceDeniedMsg"), { label: t("voiceOpenPrivacy"), onClick: () => invoke("open_privacy_mic").catch(() => {}) });
     return;
   }
   if (code === "voice-nothing-heard") {
@@ -752,7 +752,7 @@ export function routeVoiceError(err) {
     // and offer its sound settings. Without any default microphone the message is the
     // microphone-unavailable one.
     const msg = payload.mic ? t("voiceErrNothingHeard").replace("{mic}", () => payload.mic) : t("voiceErrMic");
-    toast(msg, { label: t("voiceOpenSoundSettings"), onClick: () => invoke("open_sound_settings").catch((e) => errToast(e)) });
+    failToast(msg, { label: t("voiceOpenSoundSettings"), onClick: () => invoke("open_sound_settings").catch((e) => errToast(e)) });
     return;
   }
   // A model too big for this PC's memory: the same text the manager shows, with the GB it needs.
@@ -761,7 +761,7 @@ export function routeVoiceError(err) {
   const ram = /^voice-whisper-ram(?::(\d+))?$/.exec(code);
   if (ram) {
     const need = Number(ram[1]) || whisperCatalogCache?.models.find((m) => m.id === settings.ui_texts?.whisperModel)?.min_ram_gb;
-    toast(need ? lowRamText(need) : t("voiceWhisperLoad"), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
+    failToast(need ? lowRamText(need) : t("voiceWhisperLoad"), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
     return;
   }
   const key = {
@@ -782,8 +782,8 @@ export function routeVoiceError(err) {
   if (code === "voice-whisper-no-model") { openWhisperModels(); return; }
   // Other model trouble is fixed in the same window, so its messages open it.
   const modelFix = ["voice-whisper-load", "voice-whisper-damaged", "voice-whisper-custom-missing"].includes(code);
-  if (key && modelFix) toast(t(key), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
-  else if (key) toast(t(key)); else errToast(code);
+  if (key && modelFix) failToast(t(key), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
+  else if (key) failToast(t(key)); else errToast(code);
 }
 // Joins a new recognized chunk onto the target: one space, except right after a newline or an
 // opening bracket, and never a second space next to one already there.

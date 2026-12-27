@@ -35,7 +35,7 @@ function sandbox(over) {
       sb.calls.push([cmd, args.srcPath]);
       return "C:/saved/first.mp4";
     },
-    toast: (m) => sb.toasts.push(m), errToast: (e) => sb.errs.push(String(e)), t: (k) => k,
+    toast: (m) => sb.toasts.push(m), failToast: (m) => sb.toasts.push(m), errToast: (e) => sb.errs.push(String(e)), t: (k) => k,
   }, over || {});
   vm.createContext(sb);
   vm.runInContext("var recHandoff = Promise.resolve(), recStopNote = globalThis.recStopNote || '';" + extractBlock("function trackRecAction(work) {") + extractBlock("function besideStopNote(msg) {") + extractBlock("async function keepRecParts(besideSaveAs, take = recTakeKey) {") + extractBlock("async function keepUndecidedRecording() {"), sb);
@@ -156,7 +156,7 @@ async function capturedToasts(payload) {
   let handler = null;
   const toasts = [];
   const sb = {
-    onCapture: (_, fn) => { handler = fn; }, setRecordBtnState() {}, toast: (m) => toasts.push(m), t: (k) => k,
+    onCapture: (_, fn) => { handler = fn; }, setRecordBtnState() {}, toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m), t: (k) => k,
     flag: () => true, requestAnimationFrame: (f) => f(), setTimeout() {}, settings: {}, invoke: async () => {},
   };
   vm.createContext(sb);
@@ -246,7 +246,7 @@ const finished = require("./finish_guard.js")();
       confirmDialog: () => new Promise((r) => { answer = r; }),
       invoke: async (cmd, args) => { sb.calls.push([cmd, args && (args.path || args.take)]); return null; },
       closeRecMorePop() {}, setPendingRec(p) { sb.pendingRecPath = p; },
-      toast: (m) => sb.toasts.push(m), t: (k) => k,
+      toast: (m) => sb.toasts.push(m), failToast: (m) => sb.toasts.push(m), t: (k) => k,
     };
     vm.createContext(sb);
     vm.runInContext(extractBlock("async function closeRecModal() {"), sb);
@@ -283,7 +283,7 @@ const finished = require("./finish_guard.js")();
           await sb.gate;
           return "C:/saved/a.mp4";
         },
-        toast: (m) => sb.toasts.push(m), errToast: (e) => sb.errs.push(String(e)), t: (k) => k,
+        toast: (m) => sb.toasts.push(m), failToast: (m) => sb.toasts.push(m), errToast: (e) => sb.errs.push(String(e)), t: (k) => k,
       }, over || {});
       vm.createContext(sb);
       vm.runInContext(extractBlock("async function keepRecParts(besideSaveAs, take = recTakeKey) {") + extractBlock("async function saveRecNow() {") + extractBlock("async function saveRecAs() {") + extractBlock("async function editRecTake() {") + extractBlock("async function copyRecToClipboard() {"), sb);

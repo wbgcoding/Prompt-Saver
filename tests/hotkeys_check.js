@@ -37,7 +37,7 @@ const ctx = {
   invoke: (cmd, args) => { calls.push([cmd, args]); return Promise.resolve(ctx.__ret ? ctx.__ret(cmd, args) : undefined); },
   modal: {}, modalState: null, prompts: [], settings: {},
   t: (k) => EN[k] || "K:" + k,
-  toast: (m) => toasts.push(m),
+  toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m),
   hotkeyClearX() {}, openAllShortcuts() {}, showSettingsPage() {},
 };
 vm.createContext(ctx);

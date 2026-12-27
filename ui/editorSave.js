@@ -1,7 +1,7 @@
 // What a save of the editor writes. An edit sends only what was changed here, so a change made
 // elsewhere while the editor was open (another window, the command line, folder sync) stays; a
 // text changed on both sides asks which one to keep.
-import { errToast, flag, invoke, modal, modalState, t, toast } from "./core.js";
+import { errToast, flag, invoke, modal, modalState, failToast, t } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { mediaKind } from "./media.js";
 import { rotationActive, rotationUiOn } from "./editorRotate.js";
@@ -110,7 +110,7 @@ async function putBack(id, stored, saved, derived) {
     if (derived) args.name = stored.name;
     return (await invoke("update_prompt", args)) || saved;
   } catch (err) {
-    if (String(err) === "save-failed") toast(t("persistFailed"));
+    if (String(err) === "save-failed") failToast(t("persistFailed"));
     else errToast(err);
     return saved;
   }
