@@ -143,6 +143,18 @@ fn a_failed_settings_write_keeps_the_old_settings_and_the_corrupt_row_lock_on_re
 }
 
 #[test]
+fn a_refused_expert_reset_keeps_the_settings() {
+    let mut settings = Settings::default();
+    settings.migrate();
+    settings.ui_flags.insert("tooltips".into(), false);
+    let mut store = Store { prompts: Vec::new(), trash: Vec::new(), settings, prompts_locked: false, search_index: Default::default(), written: Default::default() };
+    assert_eq!(reset_expert_core(&mut store, |_| false), Err("save-failed".to_string()));
+    assert_eq!(store.settings.ui_flags.get("tooltips"), Some(&false), "memory keeps what the file still holds");
+    assert!(reset_expert_core(&mut store, |_| true).is_ok());
+    assert!(!store.settings.ui_flags.contains_key("tooltips"));
+}
+
+#[test]
 fn a_failed_trash_restore_keeps_the_receiver_secrets_in_the_live_settings() {
     let mut settings = Settings::default();
     settings.migrate();

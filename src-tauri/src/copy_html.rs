@@ -33,7 +33,8 @@ fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
 
 fn fence_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    re(&R, r"^\s{0,3}(`{3,}|~{3,})\s*([A-Za-z0-9+#._-]*)\s*$")
+    // Anything after the language word (a title, line numbers) is accepted and ignored.
+    re(&R, r"^\s{0,3}(`{3,}|~{3,})\s*([A-Za-z0-9+#._-]*)(?:[\s{][^`]*)?$")
 }
 fn head_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
@@ -51,6 +52,11 @@ fn ul_re() -> &'static Regex {
 fn ol_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     re(&R, r"^\s{0,3}\d{1,9}[.)]\s+(.*)$")
+}
+// A line indented by at least two spaces or a tab continues the list item above it.
+fn list_cont_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    re(&R, r"^(?: {2,}|\t)\S")
 }
 fn inline_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
@@ -77,6 +83,7 @@ fn word_char(c: char) -> bool {
 
 // The inline matches of an escaped line, in order. Underscore emphasis needs a word
 // boundary on both sides, so snake_case names and placeholder names keep their underscores.
+// No marker may face a space on its inner side: "2 * 3 * 4" and "*.js and *.ts" are plain text.
 fn inline_matches(s: &str) -> Vec<(usize, usize, regex::Captures<'_>)> {
     let mut found = Vec::new();
     let mut pos = 0;
@@ -84,13 +91,16 @@ fn inline_matches(s: &str) -> Vec<(usize, usize, regex::Captures<'_>)> {
         let Some(caps) = inline_re().captures_at(s, pos) else { break };
         let m = caps.get(0).expect("whole match");
         let (start, end) = (m.start(), m.end());
+        let marked = (3..=6).find_map(|g| caps.get(g)).map(|m| m.as_str());
+        let mut skip = marked.is_some_and(|t| t.starts_with(char::is_whitespace) || t.ends_with(char::is_whitespace));
         if caps.get(4).is_some() || caps.get(6).is_some() {
             let before = s[..start].chars().next_back();
             let after = s[end..].chars().next();
-            if before.is_some_and(word_char) || after.is_some_and(word_char) {
-                pos = start + s[start..].chars().next().map_or(1, char::len_utf8);
-                continue;
-            }
+            skip |= before.is_some_and(word_char) || after.is_some_and(word_char);
+        }
+        if skip {
+            pos = start + s[start..].chars().next().map_or(1, char::len_utf8);
+            continue;
         }
         found.push((start, end, caps));
         pos = end;
@@ -214,8 +224,26 @@ pub(crate) fn markdown_to_html(text: &str) -> Option<String> {
         }
         i += 1;
         if line.trim().is_empty() {
-            flush(&mut out, &mut para, &mut quote, &mut list, 7);
+            // A blank line between two items of the same list, or before an indented line that
+            // continues the item, keeps the list open: closing it here would restart a numbered
+            // list for every item.
+            let next = lines[i..].iter().copied().find(|l| !l.trim().is_empty()).unwrap_or("");
+            let same_kind = match list {
+                "ul" => ul_re().is_match(next),
+                "ol" => !ul_re().is_match(next) && ol_re().is_match(next),
+                _ => false,
+            };
+            let stays = !list.is_empty() && (same_kind || list_cont_re().is_match(next));
+            flush(&mut out, &mut para, &mut quote, &mut list, if stays { 3 } else { 7 });
             continue;
+        }
+        // An indented line right under a list item belongs to that item.
+        if !list.is_empty() && list_cont_re().is_match(line) && !ul_re().is_match(line) && !ol_re().is_match(line) {
+            if let Some(last) = out.last_mut().filter(|l| l.ends_with("</li>")) {
+                last.truncate(last.len() - "</li>".len());
+                last.push_str(&format!("<br>{}</li>", inline(line.trim())));
+                continue;
+            }
         }
         if let Some(h) = head_re().captures(line) {
             flush(&mut out, &mut para, &mut quote, &mut list, 7);
@@ -240,7 +268,12 @@ pub(crate) fn markdown_to_html(text: &str) -> Option<String> {
             let want = if ul.is_some() { "ul" } else { "ol" };
             if list != want {
                 flush(&mut out, &mut para, &mut quote, &mut list, 4);
-                out.push(format!("<{want}>"));
+                // A numbered list keeps its first number, so one cut by a paragraph counts on.
+                let digits: String = line.trim_start().chars().take_while(char::is_ascii_digit).collect();
+                out.push(match digits.parse::<u32>() {
+                    Ok(first) if want == "ol" && first != 1 => format!("<ol start=\"{first}\">"),
+                    _ => format!("<{want}>"),
+                });
                 list = want;
             }
             // Task list markers become check boxes; plain HTML has no list syntax for them.

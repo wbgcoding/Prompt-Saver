@@ -454,12 +454,17 @@ export function bindGridMenus() {
       const key = tagKey(tag);
       const already = (p.tags || []).some((x) => tagKey(x) === key);
       try {
-        assignSettings(await invoke("batch_prompts", {
+        assignSettings(await writeState(() => invoke("batch_prompts", {
           ids: [id], action: already ? "tag-remove" : "tag-add",
           color: null, favorite: null, viewId: null, tag,
-        }));
+        })));
       } catch (e) { errToast(e); return; }
-      p.tags = already ? (p.tags || []).filter((x) => tagKey(x) !== key) : [...(p.tags || []), tag];
+      // The list may have been fetched anew while the write ran.
+      const now = prompts.find((x) => x.id === id);
+      if (now) {
+        const rest = (now.tags || []).filter((x) => tagKey(x) !== key);
+        now.tags = already ? rest : [...rest, tag];
+      }
       invalidateLibrarySearch();
       await renderGrid(true);
       if (!libraryEl.classList.contains("hidden")) glideLibrary({ keepPlace: true });

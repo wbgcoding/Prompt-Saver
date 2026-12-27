@@ -473,6 +473,8 @@ export function bindEditor() {
   listen("rotation-auto-blocked", () => {
     toast(t("rotateAutoBlocked"));
   });
+  // A rotating copy is written after the copy was reported: a refused write is told here.
+  listen("clipboard-write-failed", () => failToast(t("errClipboardFailed")));
 
   attachSelectPicker(modal.sizeSel);
   attachSelectPicker(modal.captionSize);

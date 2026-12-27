@@ -320,3 +320,31 @@ fn messages_of_an_older_paste_session_leave_a_newer_one_alone() {
     assert!(open.contains("g.as_mut().filter(|s| s.epoch == epoch) else"));
     assert!(body_of("fn end_session_with_plain_write(").contains("vault_is_live("), "a timed out vault hands out nothing");
 }
+
+#[cfg(windows)]
+#[test]
+fn the_last_own_copies_are_remembered_not_only_the_newest() {
+    let mut own = std::collections::VecDeque::new();
+    for h in 0..20u64 {
+        clipwatch::remember_own(&mut own, h);
+    }
+    assert_eq!(own.len(), clipwatch::LAST_OWN_KEPT);
+    assert!(own.contains(&18) && own.contains(&19) && !own.contains(&0));
+    clipwatch::remember_own(&mut own, 15);
+    assert_eq!(own.back(), Some(&15), "a repeated copy moves to the newest place");
+    assert_eq!(own.len(), clipwatch::LAST_OWN_KEPT);
+}
+
+// Needs a clipboard held by another program, so the wiring is pinned in the source.
+#[test]
+fn a_first_arm_retries_a_busy_clipboard_and_a_lost_copy_is_reported() {
+    let src = source!("../clipwatch.rs");
+    let open = &src[src.find("fn open_and_promise").unwrap()..];
+    let open = &open[..open.find("\n}\n").unwrap()];
+    assert!(!open.contains("if !is_first {"), "the first arm retries like a re-arm");
+    assert!(open.contains("REARM_FIRST.store(is_first"));
+    assert!(src.contains("open_and_promise(hwnd, REARM_FIRST.load(Ordering::Acquire)"));
+    let end = &src[src.find("fn end_session_with_plain_write").unwrap()..];
+    let end = &end[..end.find("\n}\n").unwrap()];
+    assert!(end.contains("clipboard-write-failed"));
+}

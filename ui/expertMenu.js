@@ -557,8 +557,8 @@ export async function resetExpertGroup(group, changed, count) {
 
 export async function onResetExpert() {
   // The backend keeps the demo marker in the same write that clears the other flags
-  // (RESET_KEEPS_FLAGS in update.rs): a running demo session stays one, and the local copy
-  // below mirrors that.
+  // (RESET_KEEPS_FLAGS in settings_cmds.rs): a running demo session stays one, and the local
+  // copy below mirrors that until the answer brings everything the reset kept.
   const keep = demoActive() ? ["demoMode"] : [];
   const snapshot = { ui_flags: settings.ui_flags, ui_values: settings.ui_values, ui_texts: settings.ui_texts };
   const oldHues = COLORS.slice(1);
@@ -577,8 +577,9 @@ export async function onResetExpert() {
   }
   if (!refused) {
     try {
-      // The reset keeps some values and texts (retention windows, keys): read what it left.
+      // The reset keeps some switches, values and texts (retention windows, keys): read what it left.
       const left = await invoke("get_settings");
+      settings.ui_flags = left.ui_flags || {};
       settings.ui_values = left.ui_values || {};
       settings.ui_texts = left.ui_texts || {};
     } catch (err) {

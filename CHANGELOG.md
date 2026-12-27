@@ -19,6 +19,13 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Main window**: its last size and position are no longer lost when Windows signs out or shuts down, and a window hanging a little over a screen edge is no longer moved back to the middle.
 - **Floating buttons**: a button whose screen comes back while the app is running now returns to its place by itself, and one whose screen goes away is shown as parked right away.
 - **Floating buttons**: no more second copy of a button that nothing can close, and a button removed or hidden while the others are still opening stays away.
+- **Pasting into Word and other rich editors**: a numbered list with blank lines between its items stays one list, a list that starts at 5 starts at 5, text after a titled code block is no longer swallowed, and `2 * 3 * 4` keeps its asterisks.
+- **Resetting the expert menu**: switches the reset keeps, such as a clean-up you turned off, are shown as they are, and a reset that cannot be saved puts everything back.
+- **Copying a rotating prompt**: if another program holds the clipboard for a moment, the copy is tried again, and a copy that fails is reported.
+- **Key display in recordings**: a key pressed before a pause or a protected field no longer stays on screen for the rest of the video, and keys are kept even if another program stops answering.
+- **Archiving, folder colors, new color palettes and quick clicks on a switch**: the grid shows and keeps what you chose, also while a sync is running.
+- **Floating button menu**: a right-click right after closing it no longer opens a cut-off menu.
+- **Search everything**: a locked confidential prompt is no longer found by the path of its attached file.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Text recognition**: a frame around a single line of text now reads it, instead of answering that no text was found.
 - **Language pack notice**: "Later" now brings the notice back after a week, instead of hiding that update for good.

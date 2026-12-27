@@ -213,7 +213,7 @@ test("chain follows deletions", async () => {
   const sb = load({
     prompts: [{ id: "a" }, { id: "b" }], chainSel: ["a", "b", "locked"], chainSecret: new Set(["locked"]),
     chainTexts: new Map([["a", "A"], ["b", "B"], ["locked", "L"]]), chainRaw: new Map([["a", "A"]]),
-    refreshChainUi: () => log.push("ui"), pushChainClipboard: () => log.push("copied"),
+    lockedSteps: () => [], drawnLocked: "", refreshChainUi: () => log.push("ui"), pushChainClipboard: () => log.push("copied"),
   }, fn("chain.js", "pruneChain"));
   sb.pruneChain();
   check(log.length === 0 && sb.chainSel.length === 3, "nothing deleted, nothing copied again");
@@ -234,7 +234,7 @@ test("keyboard copy of a folder member", async () => {
     flag: () => true, prompts: [{ id: "m" }], gridEl: { querySelector: () => null }, CSS: { escape: (s) => s }, chainMode: false,
     blockedByCooldown: () => false, dialogTokens: () => [], peekRotatedText: async () => "", copyResolved: async () => true,
     showCopied: (el) => log.push("shown:" + el.id), recordCopy() {}, autoPasteNow: async (el) => log.push("paste:" + el.id), maybeCloseOnCopy() {},
-  }, fn("copyFlow.js", "activateTile"));
+  }, fn("copyFlow.js", "tellCopied") + "\n" + fn("copyFlow.js", "activateTile"));
   await sb.activateTile("m", true, btn);
   check(log.join() === "shown:btn,paste:btn", `the member shows the copy and it is pasted (got ${log})`);
 });

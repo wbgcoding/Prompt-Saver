@@ -78,6 +78,8 @@ pub(super) const EVENTS_CAP: usize = 200_000;
 pub(super) struct Recorder {
     pub(super) sidecar: KeySidecar,
     in_gap: bool,
+    // How many pauses have already released the keys held when they began.
+    pauses_seen: usize,
     // Whether the latest down of each (vk, scan) was accepted. An up is stored only for a
     // down accepted here; unknown or tainted pairs are treated as blocked. Removed on the
     // matching up.
@@ -88,11 +90,58 @@ pub(super) struct Recorder {
 pub(super) const OPEN_DOWNS_CAP: usize = 4_096;
 
 impl Recorder {
+    // Releases a stored key whose own release is not stored, or the overlay would show it held
+    // for the rest of the take. The time is where the current gap began, so nothing about the
+    // blocked key press itself is kept.
+    fn release_stored(&mut self, vk: u32, t_ms: u64) {
+        let at = match self.sidecar.gaps.last() {
+            Some(gap) if self.in_gap => gap.start_ms,
+            _ => t_ms,
+        };
+        if self.sidecar.events.len() < EVENTS_CAP {
+            self.sidecar.events.push(KeyEvent { vk, down: false, t_ms: at });
+        }
+    }
+
+    // Releases every key still held, at `t_ms` (or where the current gap began).
+    fn release_all(&mut self, t_ms: u64) {
+        let mut held: Vec<(u32, u32)> = self.open_downs.drain().filter(|(_, accepted)| *accepted).map(|(key, _)| key).collect();
+        held.sort_unstable();
+        for (vk, _) in held {
+            self.release_stored(vk, t_ms);
+        }
+    }
+
+    // Nothing is captured during a pause, so a key held when one began has no release of its own.
+    // Called with everything that happened before `until_ms` already recorded.
+    pub(super) fn release_at_pauses(&mut self, clock: &ActiveClock, until_ms: u64) {
+        while let Some((start, _)) = clock.pauses.get(self.pauses_seen).filter(|(start, _)| *start <= until_ms) {
+            self.release_all(clock.active_ms(*start));
+            self.pauses_seen += 1;
+        }
+    }
+
+    // What is known when the capture ends without its consumer: everything stored so far, and a
+    // gap from there to the end, since nobody can say what was pressed in it.
+    pub(super) fn cut_short(&mut self, end_ms: u64) -> KeySidecar {
+        let known = self.sidecar.events.last().map_or(0, |e| e.t_ms).max(self.sidecar.gaps.last().map_or(0, |g| g.end_ms));
+        self.release_all(known);
+        let end_ms = end_ms.max(known);
+        match self.sidecar.gaps.last_mut() {
+            Some(gap) if self.in_gap => gap.end_ms = end_ms,
+            _ => self.sidecar.gaps.push(Gap { start_ms: known, end_ms }),
+        }
+        self.in_gap = true;
+        std::mem::take(&mut self.sidecar)
+    }
+
     pub(super) fn record(&mut self, vk: u32, scan: u32, down: bool, t_ms: u64, blocked: bool) {
         let final_blocked = if down {
             if blocked {
                 // A blocked down is removed, not stored; a missing entry already reads as tainted.
-                self.open_downs.remove(&(vk, scan));
+                if self.open_downs.remove(&(vk, scan)) == Some(true) {
+                    self.release_stored(vk, t_ms);
+                }
             } else {
                 self.open_downs.insert((vk, scan), true);
                 if self.open_downs.len() > OPEN_DOWNS_CAP {
@@ -102,6 +151,9 @@ impl Recorder {
             blocked
         } else {
             let down_accepted = self.open_downs.remove(&(vk, scan)).unwrap_or(false);
+            if blocked && down_accepted {
+                self.release_stored(vk, t_ms);
+            }
             blocked || !down_accepted
         };
         // At the event cap every further key extends the open gap instead of adding an event.
@@ -855,9 +907,14 @@ pub(super) fn resolve_pending(
         let Some(v) = v else { break };
         let raw = pending.pop_front().expect("front already confirmed present above");
         let gap = resolve_verdict(v, shortcuts_only, KeyId { vk: raw.vk, scan: raw.scan, extended: raw.extended, ctrl: raw.ctrl, alt: raw.alt, win: raw.win });
-        let t_ms = clock.lock().unwrap_or_else(|e| e.into_inner()).active_ms(raw.t_ms);
-        rec.record(raw.vk, raw.scan, raw.down, t_ms, gap);
+        record_raw(rec, clock, &raw, gap);
     }
+}
+
+fn record_raw(rec: &mut Recorder, clock: &Mutex<ActiveClock>, raw: &RawKey, gap: bool) {
+    let clock = clock.lock().unwrap_or_else(|e| e.into_inner());
+    rec.release_at_pauses(&clock, raw.t_ms);
+    rec.record(raw.vk, raw.scan, raw.down, clock.active_ms(raw.t_ms), gap);
 }
 
 // UI Automation classes to try in order: CUIAutomation8 serves IUIAutomation2
@@ -871,7 +928,13 @@ pub(crate) fn first_ready_uia<T>(classes: &[windows::core::GUID], try_class: imp
     classes.iter().find_map(try_class)
 }
 
-fn consumer_thread_main(rx: Receiver<RawKey>, clock: Arc<Mutex<ActiveClock>>, cutoff: Arc<Mutex<Option<u64>>>, shortcuts_only: bool) -> KeySidecar {
+fn lock_recorder(rec: &Mutex<Recorder>) -> std::sync::MutexGuard<'_, Recorder> {
+    rec.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// `rec` is shared with the capture, which reads what was resolved so far when this thread hangs
+// in a call to another program. It is therefore never locked across such a call.
+fn consumer_thread_main(rx: Receiver<RawKey>, clock: Arc<Mutex<ActiveClock>>, cutoff: Arc<Mutex<Option<u64>>>, shortcuts_only: bool, rec: Arc<Mutex<Recorder>>) {
     // MTA, not STA: an STA object needs a message pump for cross-thread calls (the
     // focus-changed event fires from another thread), and this thread pumps nothing but its
     // channel.
@@ -918,7 +981,6 @@ fn consumer_thread_main(rx: Receiver<RawKey>, clock: Arc<Mutex<ActiveClock>>, cu
         }
     }
 
-    let mut rec = Recorder::default();
     // Keys not yet resolved by the verdict algorithm (see resolve_pending). A key waits until
     // a check has started SETTLE_MS after it.
     let mut pending: VecDeque<RawKey> = VecDeque::new();
@@ -1034,7 +1096,7 @@ fn consumer_thread_main(rx: Receiver<RawKey>, clock: Arc<Mutex<ActiveClock>>, cu
             // A completed poll is a real observation, whatever it found.
             last_observed_at = now;
         }
-        resolve_pending(&mut pending, &mut rec, &clock, &cutoff, &ledger, shortcuts_only);
+        resolve_pending(&mut pending, &mut lock_recorder(&rec), &clock, &cutoff, &ledger, shortcuts_only);
         // Nothing before the oldest pending key's GUARD_MS lookback is read again (see
         // Ledger::prune).
         let prune_before = pending.front().map(|k| k.t_ms).unwrap_or_else(mono_ms).saturating_sub(GUARD_MS);
@@ -1054,9 +1116,9 @@ fn consumer_thread_main(rx: Receiver<RawKey>, clock: Arc<Mutex<ActiveClock>>, cu
             let ledger = ledger.lock().unwrap_or_else(|e| e.into_inner());
             verdict_at_stop(&ledger, raw.t_ms, raw.injected, KeyId { vk: raw.vk, scan: raw.scan, extended: raw.extended, ctrl: raw.ctrl, alt: raw.alt, win: raw.win }, shortcuts_only)
         };
-        let t_ms = clock.lock().unwrap_or_else(|e| e.into_inner()).active_ms(raw.t_ms);
-        rec.record(raw.vk, raw.scan, raw.down, t_ms, gap);
+        record_raw(&mut lock_recorder(&rec), &clock, &raw, gap);
     }
+    lock_recorder(&rec).release_at_pauses(&clock.lock().unwrap_or_else(|e| e.into_inner()), u64::MAX);
     if let (Some(uia), Some(handler)) = (&uia, &focus_handler) {
         if unsafe { uia.RemoveFocusChangedEventHandler(handler) }.is_err() {
             append_crash_log("key overlay: could not remove the UI Automation focus-changed handler cleanly");
@@ -1071,7 +1133,6 @@ fn consumer_thread_main(rx: Receiver<RawKey>, clock: Arc<Mutex<ActiveClock>>, cu
             CoUninitialize();
         }
     }
-    rec.sidecar
 }
 
 // The hook half of a capture, torn down on pause and rebuilt on resume (see
@@ -1112,7 +1173,8 @@ pub struct KeyCapture {
     // catching events. The consumer thread, Recorder, pending queue, Ledger and UIA
     // registration stay alive across pause and resume.
     hook: Option<HookHandle>,
-    consumer_thread: JoinHandle<KeySidecar>,
+    consumer_thread: JoinHandle<()>,
+    recorder: Arc<Mutex<Recorder>>,
     hold_ms: u32,
     clock: Arc<Mutex<ActiveClock>>,
     cutoff: Arc<Mutex<Option<u64>>>,
@@ -1134,9 +1196,11 @@ fn start(hold_ms: u32, start_abs_ms: u64, shortcuts_only: bool) -> Option<KeyCap
     };
     let clock2 = clock.clone();
     let cutoff2 = cutoff.clone();
+    let recorder = Arc::new(Mutex::new(Recorder::default()));
+    let recorder2 = recorder.clone();
     // If the consumer cannot start, the hook must come down the way stop() brings it down;
     // otherwise it would run forever with nothing reading it.
-    let consumer_thread = match thread::Builder::new().name("key-overlay-consumer".into()).spawn(move || consumer_thread_main(raw_rx, clock2, cutoff2, shortcuts_only)) {
+    let consumer_thread = match thread::Builder::new().name("key-overlay-consumer".into()).spawn(move || consumer_thread_main(raw_rx, clock2, cutoff2, shortcuts_only, recorder2)) {
         Ok(t) => t,
         Err(_) => {
             uninstall_hook(hook);
@@ -1144,7 +1208,7 @@ fn start(hold_ms: u32, start_abs_ms: u64, shortcuts_only: bool) -> Option<KeyCap
             return None;
         }
     };
-    Some(KeyCapture { hook: Some(hook), consumer_thread, hold_ms, clock, cutoff, id })
+    Some(KeyCapture { hook: Some(hook), consumer_thread, recorder, hold_ms, clock, cutoff, id })
 }
 
 // How long stop() waits for the consumer thread: generous for a real UIA round trip, but
@@ -1152,6 +1216,7 @@ fn start(hold_ms: u32, start_abs_ms: u64, shortcuts_only: bool) -> Option<KeyCap
 const STOP_JOIN_BOUND_MS: u64 = 5_000;
 
 fn stop(mut capture: KeyCapture) -> KeySidecar {
+    let stopped_at = mono_ms();
     // Already unhooked when a paused capture is stopped; the consumer waits in recv() for the
     // channel to close.
     if let Some(hook) = capture.hook.take() {
@@ -1160,13 +1225,17 @@ fn stop(mut capture: KeyCapture) -> KeySidecar {
     // Dropping the sender closes the channel and ends the consumer's recv() loop, unless it is
     // stuck outside it, which is what the bound below is for.
     clear_raw_tx_if_owner(capture.id);
-    let mut sidecar = match join_bounded(capture.consumer_thread, Duration::from_millis(STOP_JOIN_BOUND_MS)) {
-        Some(sidecar) => sidecar,
-        None => {
-            append_crash_log("key overlay: consumer thread did not stop in time, detaching it and reporting no captured keys");
-            KeySidecar::default()
-        }
+    let ended = join_bounded(capture.consumer_thread, Duration::from_millis(STOP_JOIN_BOUND_MS)).is_some();
+    let mut rec = lock_recorder(&capture.recorder);
+    let mut sidecar = if ended {
+        std::mem::take(&mut rec.sidecar)
+    } else {
+        append_crash_log("key overlay: consumer thread did not stop in time, detaching it and keeping the keys judged so far");
+        let clock = capture.clock.lock().unwrap_or_else(|e| e.into_inner());
+        let cutoff = *capture.cutoff.lock().unwrap_or_else(|e| e.into_inner());
+        rec.cut_short(clock.active_ms(cutoff.unwrap_or(stopped_at)))
     };
+    drop(rec);
     sidecar.hold_ms = capture.hold_ms;
     sidecar
 }

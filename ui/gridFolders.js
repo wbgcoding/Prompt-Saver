@@ -136,8 +136,11 @@ export function pickTileFolderColor(f, anchor) {
     // Re-read the folder on write: the settings object was replaced in between.
     folderColorTimer = setTimeout(async () => {
       const now = folderById(f.id);
-      // A refused write already toasted: show the colour the store kept, not the painted one.
-      if (now && !(await saveFolder(now, { color: hex }))) await renderGrid(); // no skipFetch: refetch the stored state
+      if (!now) return;
+      // A redraw since the pick may have rebuilt the tile in the old colour. A refused write
+      // already toasted: refetch, to show the colour the store kept, not the painted one.
+      if (await saveFolder(now, { color: hex })) await renderGrid(true);
+      else await renderGrid();
     }, 300);
   });
 }

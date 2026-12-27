@@ -86,7 +86,7 @@ later(async () => {
       loadPalette: () => { if (reset) sb.COLORS = ["", "#222222"]; }, reloadEverything: async () => { sb.loadPalette(); },
       invoke: async (cmd, args) => { calls.push([cmd, args]); if (cmd.startsWith("reset_")) reset = true; return { ui_values: {}, ui_texts: {}, prompts: [] }; },
       assignPrompts() {}, assignSettings() {}, errToast() {}, refreshColorUI() {}, applyFlags() {}, renderExpert() {}, syncSettingsControls() {},
-      renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k, $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {},
+      renderViews() {}, renderGrid: async () => {}, writeState: (write) => write(), toast() {}, t: (k) => k, $: () => ({}), armButton: () => true, clearTimeout() {}, disarmButton() {},
       maybeBackupBeforeWipe: async () => true, resetSettingsTimer: null,
     });
     await sb.go();
@@ -183,6 +183,20 @@ later(async () => {
   sb.go("voiceEngine", "dropdowns");
   check(drawnWith === '["otherGroup"]', "the page is drawn with the target category open, got " + drawnWith);
   check(String(writes) === 'expertCollapsed=["otherGroup"]', "the opened category is stored, got " + writes);
+});
+
+// The reset keeps some switches (a clean-up turned off): the page takes over what is stored.
+later(async () => {
+  const code = block("export async function onResetExpert(") + ";globalThis.go = onResetExpert;";
+  const settings = { ui_flags: { cleanupFiles: false, other: true }, ui_values: {}, ui_texts: {} };
+  const none = () => {};
+  const sb = run(code, {
+    settings, demoActive: () => false, COLORS: [""], errToast: none, loadPalette: none, remapPaletteColors: async () => false,
+    refreshColorUI: none, applyFlags: none, renderExpert: none, syncSettingsControls: none, renderViews: none, renderGrid: async () => {},
+    toast: none, t: (k) => k, invoke: async (cmd) => (cmd === "get_settings" ? { ui_flags: { cleanupFiles: false } } : undefined),
+  });
+  await sb.go();
+  check(JSON.stringify(settings.ui_flags) === '{"cleanupFiles":false}', "the kept switches are shown after a reset, got " + JSON.stringify(settings.ui_flags));
 });
 
 // A switch that gates a colour row rebuilds the menu like any other gating switch.
