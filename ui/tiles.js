@@ -979,20 +979,22 @@ export function wireTiles() {
     const armed = folderArm && folderArm.armed ? folderArm.el : null;
     disarmFolder();
     // A tile bound for a cell stays in the hand until it is moved there; the rest ends here.
-    const placing = cell && !folderId && !armed && !(viewTarget && flag("dragToView"));
+    const taken = cell?.firstElementChild && cell.firstElementChild !== el;
+    const placing = cell && !armed && (folderId ? !taken : !(viewTarget && flag("dragToView")));
     if (!placing) put();
 
     // A folder tile: a click opens it, a drag moves it to another cell.
     if (folderId) {
       const f = folderById(folderId);
-      if (!f) return;
+      if (!f) { put(); return; }
       if (!moved) { openTileFolderPop(f, el); return; }
       if (!cell) return;
       const target = [Number(cell.dataset.col), Number(cell.dataset.row)];
       // Onto an occupied cell the folder stays put: a folder never swaps a tile away (dropping
       // into it does that).
-      if (cell.firstElementChild && cell.firstElementChild !== el) return;
-      if (await saveFolder(f, { cell: target })) await renderGrid(true);
+      if (taken) return;
+      if (await saveFolder(f, { cell: target })) await flipRows(gridEl, () => { put(); return renderGrid(true); }, folderId, at);
+      put(); // a refused write leaves the folder where it was
       return;
     }
 

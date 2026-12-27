@@ -309,7 +309,7 @@ ROWS = r"""
     }
 """
 
-# Carried tiles, scn07 with motion and scn08 without. Every drop is let go off the cell's middle, so
+# Carried tiles, scn12 with motion and scn13 without. Every drop is let go off the cell's middle, so
 # a tile that jumps and one that glides differ by 30 and 20 px.
 DROP = r"""
     await bootReady();
@@ -404,6 +404,29 @@ DROP = r"""
     say(near(corner(tileEl(e)), rest(spot)), 'folder cell: the tile does not come to rest');
     clean('folder cell');
 
+    // The folder tile itself, onto a free cell: held until it is saved, then it glides on.
+    const folderTile = () => grid.querySelector('.folder-tile');
+    const open = free()[0];
+    const [ox, oy] = centre(open);
+    let shown = null;
+    const look = new MutationObserver(() => {
+      if (shown || folderTile()?.parentElement !== open) return;
+      shown = { at: corner(folderTile()), picture: !!ghost() };
+    });
+    look.observe(grid, { childList: true, subtree: true });
+    await dragTo(folderTile(), ox + 30, oy + 20);
+    const carried = corner(ghost());
+    ptr('pointerup', ox + 30, oy + 20, window);
+    await sleep(60);
+    const early = folderTile().parentElement === open ? corner(folderTile()) : null;
+    await sleep(400);
+    look.disconnect();
+    say(!!shown && !shown.picture, 'folder drop: the folder did not take the cell, or the picture stayed');
+    if (MOTION && early) say(!near(early, rest(open)) || near(carried, rest(open)), 'folder drop: the folder jumps into its cell');
+    await finish();
+    say(near(corner(folderTile()), rest(open)), 'folder drop: the folder does not come to rest');
+    clean('folder drop');
+
     // A refused layout: the tile is back in its old cell and nothing of the drag is left.
     const real = window.__TAURI__.core.invoke;
     let refused = false;
@@ -437,9 +460,9 @@ def run(browser, tmp):
                        "index", "1000x780", "", LICENSES, motion=True)
     failed += ar_probe("scn06", "rows that a switch or a choice shows and hides fold both ways",
                        "index", "1000x780", "", ROWS, motion=True)
-    failed += ar_probe("scn07", "a dropped tile glides from the pointer into its cell and leaves no second picture",
-                       "index", "1000x780", "", DROP % ("true", "scn07"), motion=True)
-    failed += ar_probe("scn08", "with reduced motion a dropped tile is simply in its cell",
-                       "index", "1000x780", "", DROP % ("false", "scn08"))
+    failed += ar_probe("scn12", "a dropped tile glides from the pointer into its cell and leaves no second picture",
+                       "index", "1000x780", "", DROP % ("true", "scn12"), motion=True)
+    failed += ar_probe("scn13", "with reduced motion a dropped tile is simply in its cell",
+                       "index", "1000x780", "", DROP % ("false", "scn13"))
     return failed + ar_probe("scn02", "large movements: with reduced motion the result is simply there",
                              "index", "1000x780", "", BODY % ("false", "scn02"))

@@ -1231,6 +1231,7 @@ body.chain-mode:not(.grid-selecting) .tile .tile-select { opacity: 0; pointer-ev
   pointer-events: none;
   box-shadow: var(--shadow);
   transition: none; /* follow the cursor 1:1, no elastic lag */
+  will-change: transform; /* painted once, then only moved */
   transform-origin: top left;
 }
 /* Ctrl held over a view tab copies instead of moving: the ghost is a
