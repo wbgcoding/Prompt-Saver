@@ -135,7 +135,7 @@ pub(crate) const TXT_META_KEYS: [&str; 12] = [
 // True for a body line that would read as metadata or as the block rule once
 // written out: "@..." or a bare "---", behind any number of escaping backslashes.
 pub(crate) fn txt_line_needs_escape(line: &str) -> bool {
-    let bare = line.trim_start_matches('\\');
+    let bare = line.trim_start_matches('\\').trim_end_matches('\r');
     bare.starts_with('@') || bare == "---"
 }
 
@@ -263,7 +263,8 @@ pub(crate) fn parse_txt(content: &str) -> ImportData {
 pub(crate) fn parse_csv_data(content: &str) -> ImportData {
     let mut data = ImportData::default();
     for row in parse_csv(content).into_iter().skip(1) {
-            if row.is_empty() || row[0].trim().is_empty() {
+            // Only a row with neither a name nor a text is no prompt.
+            if row.iter().take(2).all(|c| c.trim().is_empty()) {
                 continue;
             }
             // A legacy block row has two cells, or empty ones behind them after a spreadsheet saved
@@ -290,7 +291,7 @@ pub(crate) fn parse_csv_data(content: &str) -> ImportData {
                 continue;
             }
             // Entries 2..n ride along inside the text cell (column 1).
-            let (text, variants) = split_variants(&row[1]);
+            let (text, variants) = split_variants(&unix_line_breaks(&row[1]));
             data.prompts.push(ImportedPrompt {
                 name: row[0].trim().to_string(),
                 text,
@@ -324,8 +325,10 @@ pub(crate) fn parse_csv_data(content: &str) -> ImportData {
 // trailing whitespace: a block of a TXT file ends at the next separator, so the line breaks a
 // prompt text ended with are not part of what it reads back as.
 pub(crate) fn import_sig(name: &str, text: &str, file: &str, image: &str, copy: bool, variants: &[String]) -> String {
+    // Line breaks count alike: a stored Windows break comes back from its export as a plain one.
+    let text = unix_line_breaks(text);
     let text = text.trim_end();
-    let variants = variants.join(VARIANT_SEP);
+    let variants = unix_line_breaks(&variants.join(VARIANT_SEP));
     let variants = variants.trim_end();
     format!("{name}\u{1}{text}\u{1}{file}\u{1}{image}\u{1}{copy}\u{1}{variants}")
 }

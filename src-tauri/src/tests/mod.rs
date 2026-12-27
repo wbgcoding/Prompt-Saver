@@ -196,6 +196,7 @@ mod hotkeys_common;
 mod hotkeys_prompt;
 mod settings_load_prune;
 mod clip_history_writes;
+mod export_import_roundtrips;
 mod export_roundtrip_formats;
 mod stats_tool_usage;
 mod vars_tags_notes_themes;

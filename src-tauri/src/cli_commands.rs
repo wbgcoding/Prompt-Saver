@@ -342,7 +342,7 @@ pub(super) fn cmd_add(store: &mut Store, name: &str, text: &str, tags: &[String]
     let prompt = Prompt {
         id: gen_id(),
         name: crate::md_sync::sync_clean_name(name),
-        text: upgrade_placeholders(text),
+        text: unix_line_breaks(&upgrade_placeholders(text)),
         color,
         image: String::new(),
         show_image: false,
@@ -407,7 +407,7 @@ pub(super) fn cmd_edit(store: &mut Store, id: &str, name: Option<&str>, text: Op
         p.name = crate::md_sync::sync_clean_name(n);
     }
     if let Some(t) = text {
-        p.text = upgrade_placeholders(t);
+        p.text = unix_line_breaks(&upgrade_placeholders(t));
     }
     // Only a real change to the name or text leaves a restore point, like the app's own save. A
     // confidential entry keeps its sealed text as stored, which is what the app writes for it too.

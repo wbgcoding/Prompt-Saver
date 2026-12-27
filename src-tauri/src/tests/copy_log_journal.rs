@@ -165,7 +165,7 @@ fn daily_copies_are_zero_filled_and_bucketed() {
         db_append_copy(&conn, &CopyEntry { id: format!("c{i}"), ts: today - 2 * DAY + i }, 100, None).unwrap();
     }
     db_append_copy(&conn, &CopyEntry { id: "old".into(), ts: today - 20 * DAY }, 100, None).unwrap();
-    let daily = db_daily_copies(&conn, 14, 0);
+    let daily = export_daily(&conn, 14, 0, &["a", "b", "c0", "c1", "c2", "old"].into());
     assert_eq!(daily.len(), 14, "must always return exactly `days` buckets");
     assert_eq!(daily.last().unwrap().ts, today, "the newest bucket is today");
     assert_eq!(daily.last().unwrap().count, 2);
@@ -178,7 +178,7 @@ fn daily_copies_are_zero_filled_and_bucketed() {
 fn daily_copies_with_zero_days_is_empty() {
     let conn = Connection::open_in_memory().unwrap();
     conn.execute_batch("CREATE TABLE copy_log(ts INTEGER NOT NULL, id TEXT NOT NULL);").unwrap();
-    assert!(db_daily_copies(&conn, 0, 0).is_empty());
+    assert!(export_daily(&conn, 0, 0, &Default::default()).is_empty());
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn daily_copies_bucket_by_the_local_day() {
     db_append_copy(&conn, &CopyEntry { id: "a".into(), ts: just_after_midnight }, 100, None).unwrap();
     // A minute before local midnight, the day before.
     db_append_copy(&conn, &CopyEntry { id: "b".into(), ts: just_after_midnight - 91 }, 100, None).unwrap();
-    let daily = db_daily_copies(&conn, 3, offset);
+    let daily = export_daily(&conn, 3, offset, &["a", "b"].into());
     assert_eq!(daily.len(), 3);
     assert_eq!(daily[2].ts, local_today);
     assert_eq!(daily[2].count, 1, "booked on the local day, not the UTC one");

@@ -89,8 +89,8 @@ pub(crate) async fn add_prompt(
 ) -> Result<Prompt, String> {
     // Text from outside (a pasted prompt, an old client) may still use the retired
     // placeholder spelling; the stored prompt never does.
-    let text = upgrade_placeholders(&text);
-    let variants = variants.map(|v| v.iter().map(|s| upgrade_placeholders(s)).collect::<Vec<String>>());
+    let text = unix_line_breaks(&upgrade_placeholders(&text));
+    let variants = variants.map(|v| v.iter().map(|s| unix_line_breaks(&upgrade_placeholders(s))).collect::<Vec<String>>());
     // The slow steps (copying a large attachment, ffmpeg, OCR) run before the store lock is
     // taken so other windows keep working; the lock is retaken only to validate and insert.
     let (store_files, ocr_index_on, max_chars) = {
@@ -423,8 +423,8 @@ pub(crate) async fn update_prompt(
     base_variants: Option<Vec<String>>,
 ) -> Result<Option<SlimPrompt>, String> {
     // Upgraded before anything below (the version snapshot included) sees the text.
-    let text = text.map(|t| upgrade_placeholders(&t));
-    let variants = variants.map(|v| sanitize_variants(v.iter().map(|s| upgrade_placeholders(s)).collect()));
+    let text = text.map(|t| unix_line_breaks(&upgrade_placeholders(&t)));
+    let variants = variants.map(|v| sanitize_variants(v.iter().map(|s| unix_line_breaks(&upgrade_placeholders(s))).collect()));
     // Copying an attachment, probing it and OCR-ing a new picture happen before the store lock,
     // against a short snapshot of what the prompt holds. The locked section uses those results
     // only if the prompt still holds exactly that; a concurrent edit falls back to doing the
