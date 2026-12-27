@@ -352,15 +352,24 @@ pub(crate) fn extract_still_frame_blocking(ffmpeg: &Path, src: &Path, at_ms: u64
     let tmp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
     fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
     let tmp = tmp_dir.join(format!("{}-still-{}-{}.{}", brand::TEMP_PREFIX, std::process::id(), stamp, screenshot_format_ext(format)));
-    let seek = ["-ss".to_string(), format!("{:.3}", at_ms as f64 / 1000.0)];
-    match run_still_ffmpeg(ffmpeg, src, &seek, &["-frames:v", "1"], format, &tmp) {
-        Ok(bytes) => Ok(bytes),
-        // A playhead parked on the very end (the clip just played through) seeks past the last
-        // frame, and ffmpeg writes nothing. Fall back to the last frame: decode the final second
-        // and let each frame overwrite the same file.
-        Err(_) if at_ms > 0 => run_still_ffmpeg(ffmpeg, src, &["-sseof".to_string(), "-1".to_string()], &["-update", "1"], format, &tmp),
-        Err(e) => Err(e),
+    // The player shows the last frame at or before the position, while a plain seek delivers the
+    // first one after it. So decode from a little before and keep the last frame up to there. The
+    // longer leads cover clips with very few frames and a position behind the last one.
+    let at = at_ms as f64 / 1000.0;
+    for lead in [1.0, 30.0, at] {
+        let from = (at - lead).max(0.0);
+        let seek = ["-ss".to_string(), format!("{from:.3}")];
+        let length = format!("{:.4}", at - from + 0.0005);
+        let found = run_still_ffmpeg(ffmpeg, src, &seek, &["-t", &length], format, &tmp);
+        if found.is_ok() {
+            return found;
+        }
+        if from == 0.0 {
+            break;
+        }
     }
+    // A picture track that starts late has nothing that early: its first frame is on screen.
+    run_still_ffmpeg(ffmpeg, src, &[], &["-frames:v", "1"], format, &tmp)
 }
 
 pub(super) fn run_still_ffmpeg(ffmpeg: &Path, src: &Path, seek: &[String], pick: &[&str], format: &str, tmp: &Path) -> Result<Vec<u8>, String> {
@@ -373,10 +382,11 @@ pub(super) fn run_still_ffmpeg(ffmpeg: &Path, src: &Path, seek: &[String], pick:
         .args(pick);
     match format {
         "jpeg" => { cmd.args(["-q:v", "2"]); }
-        "webp" => { cmd.args(["-lossless", "1"]); }
+        "webp" => { cmd.args(["-c:v", "libwebp", "-lossless", "1"]); }
         _ => {}
     }
-    cmd.arg(tmp);
+    // One file, each frame over the last; the muxer by name, or .webp would collect an animation.
+    cmd.args(["-f", "image2", "-update", "1"]).arg(tmp);
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd.stdin(std::process::Stdio::null());
     cmd.stdout(std::process::Stdio::null());

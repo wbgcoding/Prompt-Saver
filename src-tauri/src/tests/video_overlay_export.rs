@@ -485,3 +485,36 @@ fn export_video_real_ffmpeg_a_phone_photo_stands_upright() {
     assert_blue(sample_pixel_rgb24_at(&ffmpeg, &dest, 0.2, 20, 36), "the bottom of the photo");
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A caption starts at the font's ascent, as in the preview, so letters of different height stand
+// on one line.
+#[test]
+fn export_video_real_ffmpeg_captions_of_different_letters_share_a_baseline() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-ovtest-baseline-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    use std::os::windows::process::CommandExt;
+    let src = dir.join("black.mp4");
+    let status = std::process::Command::new(&ffmpeg)
+        .args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=200x200:r=15:d=1", "-pix_fmt", "yuv420p"])
+        .arg(&src)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let baseline = |text: &str| {
+        let dest = dir.join(format!("{text}.mp4"));
+        run_overlay_export(&ffmpeg, &src, &dest, test_graph_source(1000, 200, 200, false), test_edit_op(serde_json::json!({"type":"text","startMs":0,"endMs":1000,"x":20,"y":40,"text":text,"font":"segoeui","fontPx":100,"color":"#ffffff","back":"none"})));
+        let out = std::process::Command::new(&ffmpeg)
+            .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-i"])
+            .arg(&dest)
+            .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .unwrap();
+        out.stdout.chunks_exact(200).rposition(|row| row.iter().any(|&p| p > 128)).expect("the caption is drawn")
+    };
+    let (small, tall) = (baseline("x"), baseline("H"));
+    let _ = fs::remove_dir_all(&dir);
+    assert!(small.abs_diff(tall) <= 1, "x ends on row {small}, H on row {tall}");
+}

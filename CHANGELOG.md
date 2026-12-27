@@ -26,6 +26,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **The export matches the preview**: "Save frame" stores the picture you see, a WebP screenshot is always a still image, and text sits where the preview shows it.
 - **Sound and picture stay together** in exported videos, also when one track is shorter or starts later than the other.
 - **10-bit and full-color videos**, for example from a phone, now export and convert to a format that common players can show.
 - **Pictures on a video**: an animated GIF or APNG keeps playing for as long as it shows, and a phone photo stands upright in the exported video.

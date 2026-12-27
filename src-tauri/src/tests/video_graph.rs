@@ -363,3 +363,23 @@ fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
     together("overlay with a shifted clock", export("shifted-overlay-out.mp4", &black, overlay(&shifted), 6000), 3.0);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// Without it drawtext puts the top of the tallest letter of each text at y, so captions of
+// different letters stand on different lines.
+#[test]
+fn every_caption_at_a_fixed_place_starts_at_the_font_ascent() {
+    let source = serde_json::from_value(json!({
+        "durationMs": 5000, "width": 640, "height": 480, "fps": 30,
+        "keySidecar": {"hold_ms": 100, "events": [{"vk": 190, "t_ms": 100, "down": true}, {"vk": 190, "t_ms": 200, "down": false}]},
+    })).unwrap();
+    let ops: Vec<EditOp> = serde_json::from_value(json!([
+        {"type": "text", "startMs": 0, "endMs": 5000, "x": 20, "y": 40, "text": "x", "fontPx": 40, "color": "#ffffff", "back": "none"},
+        {
+            "type": "keys", "startMs": 0, "endMs": 5000, "rect": {"x": 0, "y": 100, "w": 200, "h": 30},
+            "opacity": 100, "preset": "pressed", "color": "#ffffff", "activeColor": "#000000",
+        },
+    ])).unwrap();
+    let video = build_graphs(&source, &ops, "mp4", "C:/fonts").unwrap().video.unwrap();
+    assert_eq!(video.matches("drawtext=").count(), 2, "{video}");
+    assert_eq!(video.matches(":y_align=font:").count(), 2, "{video}");
+}

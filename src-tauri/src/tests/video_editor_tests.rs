@@ -981,3 +981,69 @@ fn a_ten_bit_or_full_colour_source_comes_out_as_eight_bit_four_two_zero() {
     let _ = fs::remove_dir_all(&dir);
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+// The frames of a file, or the one picture of a still, as raw RGB.
+fn rgb_frames(ffmpeg: &Path, file: &Path, len: usize) -> Vec<Vec<u8>> {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new(ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-i"])
+        .arg(file)
+        .args(["-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    out.stdout.chunks_exact(len).map(<[u8]>::to_vec).collect()
+}
+
+// The player shows the last frame at or before the position, so that is the one a saved frame holds.
+#[test]
+fn a_saved_frame_is_the_one_on_screen_and_always_a_still_picture() {
+    let Some(ffmpeg) = super::rec_conversion::test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-still-shown-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let clip = dir.join("clip.mp4");
+    use std::os::windows::process::CommandExt;
+    let made = std::process::Command::new(&ffmpeg)
+        .args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=30:duration=2", "-pix_fmt", "yuv420p"])
+        .arg(&clip)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let len = 64 * 64 * 3;
+    let frames = rgb_frames(&ffmpeg, &clip, len);
+    assert_eq!(frames.len(), 60);
+    let mut wrong = Vec::new();
+    let cases = [("png", 0, 0), ("png", 50, 1), ("png", 67, 2), ("png", 1034, 31), ("jpeg", 1034, 31), ("png", 2000, 59), ("webp", 2000, 59), ("webp", 50, 1)];
+    for (format, at_ms, shown) in cases {
+        let bytes = extract_still_frame_blocking(&ffmpeg, &clip, at_ms, format)
+            .unwrap_or_else(|e| panic!("{format} at {at_ms} ms: {e}"));
+        if format == "webp" && bytes.windows(4).any(|chunk| chunk == b"ANMF") {
+            wrong.push(format!("{format} at {at_ms} ms is an animation"));
+            continue;
+        }
+        let still = dir.join(format!("still.{}", screenshot_format_ext(format)));
+        std::fs::write(&still, &bytes).unwrap();
+        let got = rgb_frames(&ffmpeg, &still, len).remove(0);
+        let distance = |frame: &Vec<u8>| frame.iter().zip(&got).map(|(a, b)| u64::from(a.abs_diff(*b))).sum::<u64>();
+        let nearest = (0..frames.len()).min_by_key(|&i| distance(&frames[i])).unwrap();
+        if nearest != shown {
+            wrong.push(format!("{format} at {at_ms} ms holds frame {nearest}, the player shows {shown}"));
+        }
+    }
+    // Very few frames: the one on screen started long before the position.
+    let slides = dir.join("slides.mp4");
+    let made = std::process::Command::new(&ffmpeg)
+        .args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=1/5:duration=15", "-pix_fmt", "yuv420p"])
+        .arg(&slides)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    if let Err(e) = extract_still_frame_blocking(&ffmpeg, &slides, 9000, "png") {
+        wrong.push(format!("a slide show at 9 s: {e}"));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

@@ -845,7 +845,7 @@ fn video_overlay(
             };
             let ink = color.ff(100.0);
             // Captions can contain literal percent characters.
-            cur = graph.chain(&cur, &format!("drawtext=fontfile='{font}':x={x}:y={y}:fontsize={font_px}:fontcolor={ink}:expansion=none{background}:{enable}:text='{}'", text_arg(text)));
+            cur = graph.chain(&cur, &format!("drawtext=fontfile='{font}':x={x}:y={y}:y_align=font:fontsize={font_px}:fontcolor={ink}:expansion=none{background}:{enable}:text='{}'", text_arg(text)));
         }
         EditOp::Pixelate { rect, block_px, shape, .. } => {
             cur = pixelate(graph, &cur, *rect, *block_px, shape, &enable);

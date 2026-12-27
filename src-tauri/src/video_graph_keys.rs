@@ -181,8 +181,8 @@ pub(super) fn filters(
             let h = (round(row_h) - 4.0).max(12.0);
             let font_size = round(h * 0.6).max(10.0);
             filters.push(format!("drawbox=x={x}:y={y}:w={w}:h={h}:color={active}:t=fill:{enable}"));
-            filters.push(format!("drawtext=fontfile='{font}':x={}:y={}:fontsize={font_size}:fontcolor=0xffffff@1.00:expansion=none:{enable}:text='{}'",
-                x + 8.0, y + round(h / 4.0), text_arg(&label)));
+            filters.push(format!("drawtext=fontfile='{font}':x={}:y={}:y_align=font:fontsize={font_size}:fontcolor=0xffffff@1.00:expansion=none:{enable}:text='{}'",
+                x + 8.0, y + round(h / 10.0), text_arg(&label)));
         }
         return filters;
     }

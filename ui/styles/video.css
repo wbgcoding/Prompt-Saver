@@ -144,9 +144,8 @@ body.video-body {
 .ve-live-keys-note { position: relative; }
 .ve-live-text {
   white-space: pre;
-  line-height: 1.2;
+  line-height: normal; /* drawtext starts at the font's ascent and steps by its line height */
   paint-order: stroke fill;
-  transform: translateY(-0.15em); /* drawtext's y is the glyph top, a CSS box's is its padding edge */
 }
 .ve-live-pixelate { image-rendering: pixelated; }
 
