@@ -205,7 +205,7 @@ section(() => {
 // as it is after the write, not on an object a refetch has replaced.
 later(async () => {
   const gm = read("gridMenus.js");
-  const from = gm.indexOf("const p = prompts.find((x) => x.id === id);\n      if (!p) return;\n      const tag = await ensureArchiveTagName();");
+  const from = gm.indexOf("if (!prompts.some((x) => x.id === id)) return;\n      const tag = await ensureArchiveTagName();");
   const body = gm.slice(from, gm.indexOf("invalidateLibrarySearch();", from));
   const prompts = [{ id: "a", tags: ["x"] }];
   let guarded = false;
@@ -330,7 +330,7 @@ section(() => {
 // 83. A restore with neither box checked restores nothing.
 section(() => {
   const src = read("backups.js");
-  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther, unreadable = 0) {").replace("export ", "");
+  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther, unreadable = 0, button = null) {").replace("export ", "");
   later(async () => {
     const run1 = async (data, settings) => {
       const calls = [];
@@ -817,7 +817,7 @@ section(() => {
   const page = { "#input": el(1), "#grid .tile:not(.folder-tile)": el(1), "#library-btn": el(0) };
   const sb = run(extractBlock(tour, "export async function openTour(").replace("export ", ""), {
     TOUR_STEPS: steps, tourSteps: [], tourStep: 0, tourWatch: null, tourKeydown: () => {},
-    MutationObserver: class { observe() {} }, renderTourStep: () => {},
+    MutationObserver: class { observe() {} }, placeTourHint() {}, renderTourStep: () => {},
     $: () => ({ classList: { remove: () => {} } }),
     document: { querySelector: (s) => page[s] || null, addEventListener: () => {} },
   });

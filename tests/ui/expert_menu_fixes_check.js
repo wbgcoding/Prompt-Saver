@@ -70,7 +70,7 @@ function rows({ flags = {}, texts = {}, values = {}, invoke, onlyChanged = false
     EXPERT_SELECTS: { keepDays: { label: "keep", def: 7, options: [1, 7, 30], unit: "d" } },
     GRID_DOM_VALUES: new Set(), TILE_DOM_FLAGS: new Set(), GATING_FLAGS: new Set(), EXPERT_COLORS: {},
     SELECT_CUSTOM_MIN: 1, SELECT_CUSTOM_MAX: 999, ICON_UNDO: "", TIME_UNITS: {},
-    putIcon() {}, errToast() {}, failToast() {}, applyFlags() {}, applyValues() {}, renderViews() {}, fitAllTiles() {},
+    tellShadowedHotkeys() {}, putIcon() {}, errToast() {}, failToast() {}, applyFlags() {}, applyValues() {}, renderViews() {}, fitAllTiles() {},
     renderGrid: async () => {}, attachSelectPicker() {}, unrollBox: (row, fn) => fn(), formatStub: null,
     fmtUnit: (v) => String(v), fmtUnitName: () => "d", sizeUnit: () => "MB",
     renderExpert: () => { log.renders++; },
@@ -209,7 +209,7 @@ async function importedPalette() {
   const remapped = [];
   const sandbox = {
     COLORS, EXPERT_ACTIONS: {}, t: (k) => k, toast() {}, errToast(e) { problems.push(`palette: ${e}`); }, failToast() {},
-    confirmDialog: async () => true,
+    writeState: (write) => write(), confirmDialog: async () => true,
     invoke: async (cmd) => (cmd === "pick_settings_import_file" ? "s.json" : cmd === "preview_settings_import" ? [1, 1, 0] : cmd === "get_state" ? {} : null),
     loadPalette: () => { COLORS[2] = "#333333"; },
     remapPaletteColors: async (old) => { remapped.push(old.filter((h, i) => h !== COLORS[i + 1]).join()); },

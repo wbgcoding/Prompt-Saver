@@ -778,7 +778,7 @@ section(() => {
 section(() => {
   const src = read("manager.js");
   const discard = extractBlock(src, "async function discardNames(names) {");
-  const restore = extractBlock(src, "async function restoreNames(names, announce) {");
+  const restore = extractBlock(src, "async function restoreNames(entries, announce) {");
   const del = extractBlock(src, "async function deleteNow(name) {");
   const calls = [];
   const errs = [];
@@ -796,7 +796,7 @@ section(() => {
     invoke: async (cmd, args) => {
       if (cmd === "media_discard" && failMove) throw new Error("move failed");
       calls.push([cmd, args]);
-      return cmd === "media_discard" ? [1, 24] : true;
+      return cmd === "media_discard" ? [args.names.map((n) => ({ name: n, held: n })), 24] : true;
     },
     errToast: (e) => errs.push(String(e.message || e)),
     toast: (m) => toasts.push(m),

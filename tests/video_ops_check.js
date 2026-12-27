@@ -88,6 +88,7 @@ function makeSandbox(extra) {
       extractBlock("setScaleOp", "function setScaleOp(w, h) {"),
       extractBlock("restoreRemoved", "function restoreRemoved(marker) {"),
       extractLine("rectsEqual", "const rectsEqual = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;"),
+      extractLine("draggedOp", "const draggedOp = (op) => (op.tool === \"overlay\" ? liveOverlay(op) : op);"),
       extractBlock("endRectDrag", "function endRectDrag() {"),
       extractBlock("bringForward", "async function bringForward() {"),
       extractLine("closeAsking", "let closeAsking = false;"),
@@ -1886,7 +1887,7 @@ async function waveResetCheck() {
   const sb = vm.createContext({
     VE: { dur: 60000, peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
     veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {}, syncAudioButtons() {}, showPanel() {},
-    applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
+    stopDragAutoscroll() {}, applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
   });
   vm.runInContext(extractBlock("resetForNewSource", "function resetForNewSource() {"), sb);
   sb.resetForNewSource();

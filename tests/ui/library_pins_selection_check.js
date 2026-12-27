@@ -47,7 +47,7 @@ const sandbox = {
   prompts: [], settings: {}, flag: (k) => !!flags[k], val: () => 10, toast() {}, errToast(e) { problems.push(String(e)); },
   stateText: (k) => state[k] || "", saveState: (k, v) => { state[k] = v; },
   t: (k) => (k.startsWith("selectedCount") ? `${k} {n} {h}` : k), txt: () => "",
-  invoke: async () => ({}), assignSettings() {}, undoToast: (msg, fn) => { toastUndo = fn; },
+  invoke: async () => ({}), writeState: (write) => write(), assignSettings() {}, undoToast: (msg, fn) => { toastUndo = fn; },
   tagsOn: () => flags.tags, tagKey: (n) => String(n).trim().toLowerCase(), allTags: () => [...new Set(sandbox.prompts.flatMap((p) => p.tags || []))],
   tagUsage: () => new Map(), tagChipEl: (name) => { const c = el(); c.textContent = name; return c; }, openTagManager() {},
   putIcon() {}, ICON_EDIT: "", ICON_MERGE: "", ICON_TRASH: "", confirmDialog: async () => answer,

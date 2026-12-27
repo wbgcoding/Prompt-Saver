@@ -1,6 +1,6 @@
 use super::*;
 use crate::audio::MicDevice;
-use crate::mic_choice::{plain_name, remember, resolve, stored};
+use crate::mic_choice::{is_the_choice, plain_name, remember, resolve, stored};
 
 fn devices(list: &[(&str, &str)]) -> Vec<MicDevice> {
     list.iter().map(|(id, name)| MicDevice { id: id.to_string(), name: name.to_string() }).collect()
