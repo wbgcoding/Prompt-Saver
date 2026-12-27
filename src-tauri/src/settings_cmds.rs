@@ -738,14 +738,26 @@ pub(crate) fn reset_expert_settings(settings: &mut Settings) {
     settings.ui_texts = fresh.ui_texts;
 }
 
+// The store half of the expert reset. A refused write puts the old settings back, so what the
+// windows show and what the next start reads stay the same. Ok says whether the picture-text
+// index was on.
+pub(crate) fn reset_expert_core(store: &mut Store, write: impl FnOnce(&Store) -> bool) -> Result<bool, String> {
+    let old = store.settings.clone();
+    let ocr_was_on = ocr_index_flag_on(store);
+    reset_expert_settings(&mut store.settings);
+    if !write(store) {
+        store.settings = old;
+        return Err("save-failed".into());
+    }
+    Ok(ocr_was_on)
+}
+
 // Clear all expert overrides back to the shipped defaults.
 #[tauri::command(async)]
-pub(crate) fn reset_expert(app: AppHandle, state: State<Db>) {
+pub(crate) fn reset_expert(app: AppHandle, state: State<Db>) -> Result<(), String> {
     {
         let mut store = lock(&state);
-        let ocr_was_on = ocr_index_flag_on(&store);
-        reset_expert_settings(&mut store.settings);
-        save_settings(&app, &store.settings);
+        let ocr_was_on = reset_expert_core(&mut store, |st| save_settings(&app, &st.settings))?;
         // The reset turned the picture-text index back off: its text goes with it.
         if ocr_was_on && clear_ocr_index_text(&mut store) {
             write_ocr_wipe(&app, &store, "expert reset");
@@ -768,6 +780,7 @@ pub(crate) fn reset_expert(app: AppHandle, state: State<Db>) {
         let on = keylog::enabled(&lock(&state).settings.ui_flags);
         keylog::flag_changed(on);
     }
+    Ok(())
 }
 
 // The settings a reset leaves behind: every default, plus what is no preference. That is

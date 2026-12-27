@@ -185,6 +185,20 @@ later(async () => {
   check(String(writes) === 'expertCollapsed=["otherGroup"]', "the opened category is stored, got " + writes);
 });
 
+// The reset keeps some switches (a clean-up turned off): the page takes over what is stored.
+later(async () => {
+  const code = block("export async function onResetExpert(") + ";globalThis.go = onResetExpert;";
+  const settings = { ui_flags: { cleanupFiles: false, other: true }, ui_values: {}, ui_texts: {} };
+  const none = () => {};
+  const sb = run(code, {
+    settings, demoActive: () => false, COLORS: [""], errToast: none, loadPalette: none, remapPaletteColors: async () => false,
+    refreshColorUI: none, applyFlags: none, renderExpert: none, syncSettingsControls: none, renderViews: none, renderGrid: async () => {},
+    toast: none, t: (k) => k, invoke: async (cmd) => (cmd === "get_settings" ? { ui_flags: { cleanupFiles: false } } : undefined),
+  });
+  await sb.go();
+  check(JSON.stringify(settings.ui_flags) === '{"cleanupFiles":false}', "the kept switches are shown after a reset, got " + JSON.stringify(settings.ui_flags));
+});
+
 // A switch that gates a colour row rebuilds the menu like any other gating switch.
 later(async () => {
   const code = extractBlock(read("expertMenuRows.js"), "export function flagRow(").replace(/^export /, "") + ";globalThis.go = flagRow;";
