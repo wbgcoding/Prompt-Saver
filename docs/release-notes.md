@@ -48,6 +48,10 @@
 - **Folder sync, switching folders**: an old copy in another folder no longer brings a deleted prompt back from the trash.
 - **Folder sync, renamed files**: a file renamed only in upper or lower case no longer turns into a second prompt.
 - **Folder sync, note in the folder**: a newly written AGENTS.md also says to leave the delete markers and the folder id file in place.
+- **Uninstall**: the data page now names a data folder you moved and the downloaded tools and speech models that stay.
+- **Reinstall over a newer version**: removing the old version no longer fails when its install folder is only recorded in quotes.
+- **Setup languages**: on Windows in Russian, Korean, Hindi, Indonesian, Vietnamese, Czech, Ukrainian or Swedish the setup is now fully English instead of partly blank.
+- **Setup texts**: a running app that the setup may not close is now explained in German, French, Polish and Romanian, the reinstall page has its subtitle again, and German says "du" throughout.
 
 ### Changed
 

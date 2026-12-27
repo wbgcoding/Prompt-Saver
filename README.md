@@ -135,7 +135,7 @@ It can check for new versions, but only after you agree on first start, and you 
 Yes, with the offline Whisper models and Windows' own text recognizer. Only the optional online speech recognition of Windows sends your voice to Microsoft, after you agree to it.
 
 **How do I reset or uninstall it cleanly?**
-Settings has separate buttons to reset the settings and to delete all data, both with an optional safety backup first. Uninstalling keeps the data folder unless you choose to delete it on the uninstaller's data page. For the portable version, delete the exe and the data files next to it.
+Settings has separate buttons to reset the settings and to delete all data, both with an optional safety backup first. Uninstalling keeps the data folder unless you choose to delete it on the uninstaller's data page. A data folder you moved elsewhere stays either way; that page names it so you can delete it by hand. Downloaded tools and speech models are removed only together with your data. For the portable version, delete the exe and the data files next to it.
 
 ## Build from source
 

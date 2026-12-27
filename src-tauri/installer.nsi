@@ -270,7 +270,7 @@ Function PageReinstall
     StrCpy $R1 "$(olderOrUnknownVersionInstalled)"
     StrCpy $R2 "$(uninstallBeforeInstalling)"
     StrCpy $R3 "$(dontUninstall)"
-    !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(choowHowToInstall)"
+    !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseHowToInstall)"
   ; Downgrading
   ${ElseIf} $R0 = -1
     StrCpy $R1 "$(newerVersionInstalled)"
@@ -280,7 +280,7 @@ Function PageReinstall
     !else
       StrCpy $R3 "$(dontUninstallDowngrade)"
     !endif
-    !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(choowHowToInstall)"
+    !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseHowToInstall)"
   ${Else}
     Abort
   ${EndIf}
@@ -327,6 +327,22 @@ Function PageReinstall
     nsDialogs::Show
   ${EndIf}
 FunctionEnd
+; Takes a path from the stack and gives it back without the quotes around it.
+Function UnquotePath
+  Exch $0
+  Push $1
+  StrCpy $1 $0 1
+  ${If} $1 == '"'
+    StrCpy $0 $0 "" 1
+  ${EndIf}
+  StrCpy $1 $0 "" -1
+  ${If} $1 == '"'
+    StrCpy $0 $0 -1
+  ${EndIf}
+  Pop $1
+  Exch $0
+FunctionEnd
+
 Function PageReinstallUpdateSelection
   ${NSD_GetState} $R2 $R1
   ${If} $R1 == ${BST_CHECKED}
@@ -391,6 +407,9 @@ Function PageLeaveReinstall
         ; installer's own target dir; if even that is somehow empty, skip the
         ; automatic uninstall instead of running it blind with no directory.
         ReadRegStr $4 SHCTX "${UNINSTKEY}" "InstallLocation"
+        Push $4
+        Call UnquotePath
+        Pop $4
         ${IfThen} $4 == "" ${|} StrCpy $4 "$INSTDIR" ${|}
       ${EndIf}
       ${If} $4 == ""
@@ -570,6 +589,9 @@ Var DataSizeStr
 Var KeepDataRadio
 Var DeleteDataRadio
 Var DeleteDataState
+Var MovedDirPath
+Var ToolsDirPath
+Var ToolsSizeStr
 UninstPage custom un.PageData un.PageDataLeave
 
 Function un.FormatSizeKB
@@ -591,6 +613,46 @@ Function un.FormatSizeKB
   ${EndIf}
 FunctionEnd
 
+; The folder the "datapath" pointer file names, when it lies outside the one the page measures.
+; While demo mode is on, the pointer to the real folder is the saved one.
+Function un.ReadMovedDataDir
+  StrCpy $MovedDirPath ""
+  StrCpy $1 "$APPDATA\${DATAFOLDER}\datapath.before-demo"
+  ${IfNot} ${FileExists} "$1"
+    StrCpy $1 "$APPDATA\${DATAFOLDER}\datapath"
+  ${EndIf}
+  ClearErrors
+  FileOpen $1 "$1" r
+  ${If} ${Errors}
+    Return
+  ${EndIf}
+  ; The app writes UTF-8, which FileRead would take for the system code page.
+  System::Alloc 4096 ; zeroed, so the text ends where the file does
+  Pop $2
+  System::Call 'kernel32::ReadFile(p r1, p r2, i 4095, *i .r3, p 0)'
+  FileClose $1
+  System::Call 'kernel32::MultiByteToWideChar(i 65001, i 0, p r2, i -1, w .r0, i ${NSIS_MAX_STRLEN})'
+  System::Free $2
+  ${Do}
+    StrCpy $1 $0 1 -1
+    ${If} $1 != " "
+    ${AndIf} $1 != "$\r"
+    ${AndIf} $1 != "$\n"
+    ${AndIf} $1 != "$\t"
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $0 $0 -1
+  ${Loop}
+  ; A folder inside the measured one goes or stays with it.
+  StrCpy $1 "$APPDATA\${DATAFOLDER}\"
+  StrLen $2 $1
+  StrCpy $3 "$0\" $2
+  ${If} $0 != ""
+  ${AndIf} $3 != $1
+    StrCpy $MovedDirPath $0
+  ${EndIf}
+FunctionEnd
+
 Function un.PageData
   ${IfThen} $PassiveMode = 1 ${|} Abort ${|}
   SetShellVarContext current
@@ -601,6 +663,18 @@ Function un.PageData
   ${If} ${FileExists} "$DataDirPath\*.*"
     ${GetSize} "$DataDirPath" "/S=0K" $0 $1 $2
   ${EndIf}
+  Call un.FormatSizeKB
+  StrCpy $DataSizeStr $0
+  Call un.ReadMovedDataDir
+  StrCpy $ToolsSizeStr ""
+  ${If} ${FileExists} "$LOCALAPPDATA\${DATAFOLDER}\ffmpeg.exe"
+  ${OrIf} ${FileExists} "$LOCALAPPDATA\${DATAFOLDER}\whisper\*.*"
+    ${GetSize} "$LOCALAPPDATA\${DATAFOLDER}" "/S=0K" $0 $1 $2
+    Call un.FormatSizeKB
+    StrCpy $ToolsSizeStr $0
+    StrCpy $ToolsDirPath "$LOCALAPPDATA\${DATAFOLDER}"
+  ${EndIf}
+
   ; Back to the install's own context: SHCTX in the uninstall section must
   ; still point at HKLM for an all-users install, or its uninstall entry,
   ; Start menu shortcut and install-location key stay behind.
@@ -611,9 +685,6 @@ Function un.PageData
   !else if "${INSTALLMODE}" == "perMachine"
     SetShellVarContext all
   !endif
-  Call un.FormatSizeKB
-  StrCpy $DataSizeStr $0
-
   !insertmacro MUI_HEADER_TEXT "$(dataDirTitle)" "$(dataDirSubtitle)"
   nsDialogs::Create 1018
   Pop $0
@@ -627,8 +698,18 @@ Function un.PageData
   ; Keep is the standing default; only an explicit choice below changes it.
   SendMessage $KeepDataRadio ${BM_SETCHECK} ${BST_CHECKED} 0
 
-  ${NSD_CreateLabel} 10u 66u -10u 30u "$(dataDirFolderLabel) $DataDirPath ($DataSizeStr)"
+  ${NSD_CreateLabel} 10u 63u -10u 26u "$(dataDirFolderLabel) $DataDirPath ($DataSizeStr)"
   Pop $0
+  StrCpy $1 "91u"
+  ${If} $MovedDirPath != ""
+    ${NSD_CreateLabel} 10u $1 -10u 24u "$(dataDirMoved) $MovedDirPath"
+    Pop $0
+    StrCpy $1 "116u"
+  ${EndIf}
+  ${If} $ToolsSizeStr != ""
+    ${NSD_CreateLabel} 10u $1 -10u 24u "$(dataDirTools) $ToolsDirPath ($ToolsSizeStr)"
+    Pop $0
+  ${EndIf}
 
   nsDialogs::Show
 FunctionEnd
@@ -641,8 +722,8 @@ FunctionEnd
 !insertmacro MUI_UNPAGE_INSTFILES
 
 ;Languages
-; Explicit list: a superset of bundle.windows.nsis.languages in tauri.conf.json.
-; Turkish/Korean/Romanian stock NSIS files lack the MultiUser install-mode
+; Exactly the languages of bundle.windows.nsis.languages in tauri.conf.json: the bundler writes
+; strings for those only. Turkish/Romanian stock NSIS files lack the MultiUser install-mode
 ; strings, so we pre-define them right before those languages load: the
 ; English fallback then finds them defined and stays silent (no compile
 ; warnings), while LANGFILE still builds a properly localized LangString.
@@ -653,7 +734,6 @@ FunctionEnd
 !insertmacro MUI_LANGUAGE "Italian"
 !insertmacro MUI_LANGUAGE "PortugueseBR"
 !insertmacro MUI_LANGUAGE "Polish"
-!insertmacro MUI_LANGUAGE "Russian"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro MUI_LANGUAGE "Japanese"
 !insertmacro MUI_LANGUAGE "Dutch"
@@ -663,18 +743,6 @@ FunctionEnd
 !define MULTIUSER_INNERTEXT_INSTALLMODE_ALLUSERS "Bu bilgisayarı kullanan herkes (tüm kullanıcılar)"
 !define MULTIUSER_INNERTEXT_INSTALLMODE_CURRENTUSER "Yalnızca benim için"
 !insertmacro MUI_LANGUAGE "Turkish"
-!define MULTIUSER_TEXT_INSTALLMODE_TITLE "사용자 선택"
-!define MULTIUSER_TEXT_INSTALLMODE_SUBTITLE "$(^NameDA)을(를) 설치할 사용자를 선택하세요."
-!define MULTIUSER_INNERTEXT_INSTALLMODE_TOP "$(^NameDA)을(를) 나만을 위해 설치할지 이 컴퓨터의 모든 사용자를 위해 설치할지 선택하세요. $(^ClickNext)"
-!define MULTIUSER_INNERTEXT_INSTALLMODE_ALLUSERS "이 컴퓨터를 사용하는 모든 사용자"
-!define MULTIUSER_INNERTEXT_INSTALLMODE_CURRENTUSER "나만"
-!insertmacro MUI_LANGUAGE "Korean"
-!insertmacro MUI_LANGUAGE "Hindi"
-!insertmacro MUI_LANGUAGE "Indonesian"
-!insertmacro MUI_LANGUAGE "Vietnamese"
-!insertmacro MUI_LANGUAGE "Czech"
-!insertmacro MUI_LANGUAGE "Ukrainian"
-!insertmacro MUI_LANGUAGE "Swedish"
 !define MULTIUSER_TEXT_INSTALLMODE_TITLE "Alegeți utilizatorii"
 !define MULTIUSER_TEXT_INSTALLMODE_SUBTITLE "Alegeți pentru ce utilizatori doriți să instalați $(^NameDA)."
 !define MULTIUSER_INNERTEXT_INSTALLMODE_TOP "Alegeți dacă doriți să instalați $(^NameDA) doar pentru dvs. sau pentru toți utilizatorii acestui computer. $(^ClickNext)"
@@ -692,7 +760,7 @@ LangString dirInfo ${LANG_ENGLISH} "Select the folder to install ${PRODUCTNAME} 
 LangString portableCheck ${LANG_ENGLISH} "Portable installation"
 LangString portableInfo ${LANG_ENGLISH} "Portable mode skips the Start menu, registry entries and the uninstaller; the app is simply placed in the folder above. Leave unchecked for a normal installation."
 LangString dirTitle ${LANG_GERMAN} "Speicherort wählen"
-LangString dirInfo ${LANG_GERMAN} "Wählen Sie den Ordner für die Installation von ${PRODUCTNAME}:"
+LangString dirInfo ${LANG_GERMAN} "Wähle den Ordner für die Installation von ${PRODUCTNAME}:"
 LangString portableCheck ${LANG_GERMAN} "Portable Installation"
 LangString portableInfo ${LANG_GERMAN} "Der portable Modus verzichtet auf Startmenü, Registry-Einträge und den Deinstaller; die App wird einfach im oben gewählten Ordner abgelegt. Für eine normale Installation nicht ankreuzen."
 
@@ -716,10 +784,6 @@ LangString dirTitle ${LANG_POLISH} "Wybierz lokalizację"
 LangString dirInfo ${LANG_POLISH} "Wybierz folder instalacji:"
 LangString portableCheck ${LANG_POLISH} "Instalacja przenośna"
 LangString portableInfo ${LANG_POLISH} "Tryb przenośny nie tworzy skrótów ani wpisów rejestru - aplikacja jest tylko umieszczana w wybranym folderze."
-LangString dirTitle ${LANG_RUSSIAN} "Выбор расположения"
-LangString dirInfo ${LANG_RUSSIAN} "Выберите папку установки:"
-LangString portableCheck ${LANG_RUSSIAN} "Портативная установка"
-LangString portableInfo ${LANG_RUSSIAN} "Портативный режим не создаёт ярлыков и записей реестра - приложение просто помещается в выбранную папку."
 LangString dirTitle ${LANG_SIMPCHINESE} "选择位置"
 LangString dirInfo ${LANG_SIMPCHINESE} "选择安装文件夹："
 LangString portableCheck ${LANG_SIMPCHINESE} "便携安装"
@@ -736,34 +800,6 @@ LangString dirTitle ${LANG_TURKISH} "Konum seç"
 LangString dirInfo ${LANG_TURKISH} "Kurulum klasörünü seçin:"
 LangString portableCheck ${LANG_TURKISH} "Taşınabilir kurulum"
 LangString portableInfo ${LANG_TURKISH} "Taşınabilir mod kısayol veya kayıt defteri girdisi oluşturmaz - uygulama yalnızca seçilen klasöre yerleştirilir."
-LangString dirTitle ${LANG_KOREAN} "위치 선택"
-LangString dirInfo ${LANG_KOREAN} "설치 폴더 선택:"
-LangString portableCheck ${LANG_KOREAN} "포터블 설치"
-LangString portableInfo ${LANG_KOREAN} "포터블 모드는 바로 가기나 레지스트리 항목을 만들지 않고 앱을 선택한 폴더에 둡니다."
-LangString dirTitle ${LANG_HINDI} "स्थान चुनें"
-LangString dirInfo ${LANG_HINDI} "इंस्टॉल फ़ोल्डर चुनें:"
-LangString portableCheck ${LANG_HINDI} "पोर्टेबल इंस्टॉलेशन"
-LangString portableInfo ${LANG_HINDI} "पोर्टेबल मोड कोई शॉर्टकट या रजिस्ट्री प्रविष्टि नहीं बनाता - ऐप बस चुने हुए फ़ोल्डर में रखा जाता है।"
-LangString dirTitle ${LANG_INDONESIAN} "Pilih lokasi"
-LangString dirInfo ${LANG_INDONESIAN} "Pilih folder instalasi:"
-LangString portableCheck ${LANG_INDONESIAN} "Instalasi portabel"
-LangString portableInfo ${LANG_INDONESIAN} "Mode portabel tidak membuat pintasan atau entri registri - aplikasi hanya ditempatkan di folder yang dipilih."
-LangString dirTitle ${LANG_VIETNAMESE} "Chọn vị trí"
-LangString dirInfo ${LANG_VIETNAMESE} "Chọn thư mục cài đặt:"
-LangString portableCheck ${LANG_VIETNAMESE} "Cài đặt di động"
-LangString portableInfo ${LANG_VIETNAMESE} "Chế độ di động không tạo lối tắt hay mục registry - ứng dụng chỉ được đặt vào thư mục đã chọn."
-LangString dirTitle ${LANG_CZECH} "Vybrat umístění"
-LangString dirInfo ${LANG_CZECH} "Vyberte instalační složku:"
-LangString portableCheck ${LANG_CZECH} "Přenosná instalace"
-LangString portableInfo ${LANG_CZECH} "Přenosný režim nevytváří zástupce ani záznamy v registru - aplikace se pouze umístí do zvolené složky."
-LangString dirTitle ${LANG_UKRAINIAN} "Вибір розташування"
-LangString dirInfo ${LANG_UKRAINIAN} "Виберіть папку встановлення:"
-LangString portableCheck ${LANG_UKRAINIAN} "Портативне встановлення"
-LangString portableInfo ${LANG_UKRAINIAN} "Портативний режим не створює ярликів і записів реєстру - застосунок лише розміщується у вибраній папці."
-LangString dirTitle ${LANG_SWEDISH} "Välj plats"
-LangString dirInfo ${LANG_SWEDISH} "Välj installationsmapp:"
-LangString portableCheck ${LANG_SWEDISH} "Portabel installation"
-LangString portableInfo ${LANG_SWEDISH} "Portabelt läge skapar inga genvägar eller registerposter - appen placeras bara i den valda mappen."
 LangString dirTitle ${LANG_ROMANIAN} "Alegeți locația"
 LangString dirInfo ${LANG_ROMANIAN} "Selectați folderul de instalare:"
 LangString portableCheck ${LANG_ROMANIAN} "Instalare portabilă"
@@ -777,8 +813,8 @@ LangString dataDirQuestion ${LANG_ENGLISH} "Keep your saved prompts and settings
 LangString dataDirKeep ${LANG_ENGLISH} "Keep my data (recommended)"
 LangString dataDirDelete ${LANG_ENGLISH} "Delete my data too"
 LangString dataDirFolderLabel ${LANG_ENGLISH} "Folder:"
-LangString dataDirTitle ${LANG_GERMAN} "Ihre Daten"
-LangString dataDirSubtitle ${LANG_GERMAN} "Wählen Sie, was mit Ihren gespeicherten Prompts und Einstellungen geschieht"
+LangString dataDirTitle ${LANG_GERMAN} "Deine Daten"
+LangString dataDirSubtitle ${LANG_GERMAN} "Wähle, was mit deinen gespeicherten Prompts und Einstellungen geschieht"
 LangString dataDirQuestion ${LANG_GERMAN} "Gespeicherte Prompts und Einstellungen behalten oder ebenfalls löschen?"
 LangString dataDirKeep ${LANG_GERMAN} "Daten behalten (empfohlen)"
 LangString dataDirDelete ${LANG_GERMAN} "Daten ebenfalls löschen"
@@ -813,12 +849,6 @@ LangString dataDirQuestion ${LANG_POLISH} "Zachować zapisane prompty i ustawien
 LangString dataDirKeep ${LANG_POLISH} "Zachowaj moje dane (zalecane)"
 LangString dataDirDelete ${LANG_POLISH} "Usuń również moje dane"
 LangString dataDirFolderLabel ${LANG_POLISH} "Folder:"
-LangString dataDirTitle ${LANG_RUSSIAN} "Ваши данные"
-LangString dataDirSubtitle ${LANG_RUSSIAN} "Выберите, что сделать с сохранёнными запросами и настройками"
-LangString dataDirQuestion ${LANG_RUSSIAN} "Сохранить запросы и настройки, или удалить их тоже?"
-LangString dataDirKeep ${LANG_RUSSIAN} "Сохранить мои данные (рекомендуется)"
-LangString dataDirDelete ${LANG_RUSSIAN} "Удалить мои данные тоже"
-LangString dataDirFolderLabel ${LANG_RUSSIAN} "Папка:"
 LangString dataDirTitle ${LANG_SIMPCHINESE} "您的数据"
 LangString dataDirSubtitle ${LANG_SIMPCHINESE} "选择如何处理已保存的提示词和设置"
 LangString dataDirQuestion ${LANG_SIMPCHINESE} "保留已保存的提示词和设置，还是一并删除？"
@@ -843,54 +873,36 @@ LangString dataDirQuestion ${LANG_TURKISH} "Kaydedilen istemler ve ayarlar korun
 LangString dataDirKeep ${LANG_TURKISH} "Verilerimi koru (önerilen)"
 LangString dataDirDelete ${LANG_TURKISH} "Verilerimi de sil"
 LangString dataDirFolderLabel ${LANG_TURKISH} "Klasör:"
-LangString dataDirTitle ${LANG_KOREAN} "내 데이터"
-LangString dataDirSubtitle ${LANG_KOREAN} "저장된 프롬프트와 설정을 어떻게 할지 선택하세요"
-LangString dataDirQuestion ${LANG_KOREAN} "저장된 프롬프트와 설정을 유지할까요, 아니면 함께 삭제할까요?"
-LangString dataDirKeep ${LANG_KOREAN} "데이터 유지 (권장)"
-LangString dataDirDelete ${LANG_KOREAN} "데이터도 함께 삭제"
-LangString dataDirFolderLabel ${LANG_KOREAN} "폴더:"
-LangString dataDirTitle ${LANG_HINDI} "आपका डेटा"
-LangString dataDirSubtitle ${LANG_HINDI} "चुनें कि सहेजे गए प्रॉम्प्ट और सेटिंग्स का क्या होगा"
-LangString dataDirQuestion ${LANG_HINDI} "सहेजे गए प्रॉम्प्ट और सेटिंग्स रखें, या उन्हें भी हटा दें?"
-LangString dataDirKeep ${LANG_HINDI} "मेरा डेटा रखें (अनुशंसित)"
-LangString dataDirDelete ${LANG_HINDI} "मेरा डेटा भी हटाएं"
-LangString dataDirFolderLabel ${LANG_HINDI} "फ़ोल्डर:"
-LangString dataDirTitle ${LANG_INDONESIAN} "Data Anda"
-LangString dataDirSubtitle ${LANG_INDONESIAN} "Pilih apa yang terjadi pada prompt dan pengaturan yang tersimpan"
-LangString dataDirQuestion ${LANG_INDONESIAN} "Simpan prompt dan pengaturan yang tersimpan, atau hapus juga?"
-LangString dataDirKeep ${LANG_INDONESIAN} "Simpan data saya (disarankan)"
-LangString dataDirDelete ${LANG_INDONESIAN} "Hapus data saya juga"
-LangString dataDirFolderLabel ${LANG_INDONESIAN} "Folder:"
-LangString dataDirTitle ${LANG_VIETNAMESE} "Dữ liệu của bạn"
-LangString dataDirSubtitle ${LANG_VIETNAMESE} "Chọn điều gì xảy ra với các prompt và cài đặt đã lưu"
-LangString dataDirQuestion ${LANG_VIETNAMESE} "Giữ lại các prompt và cài đặt đã lưu, hay xóa luôn?"
-LangString dataDirKeep ${LANG_VIETNAMESE} "Giữ dữ liệu của tôi (khuyên dùng)"
-LangString dataDirDelete ${LANG_VIETNAMESE} "Xóa luôn dữ liệu của tôi"
-LangString dataDirFolderLabel ${LANG_VIETNAMESE} "Thư mục:"
-LangString dataDirTitle ${LANG_CZECH} "Vaše data"
-LangString dataDirSubtitle ${LANG_CZECH} "Vyberte, co se stane s uloženými prompty a nastavením"
-LangString dataDirQuestion ${LANG_CZECH} "Zachovat uložené prompty a nastavení, nebo je také smazat?"
-LangString dataDirKeep ${LANG_CZECH} "Zachovat má data (doporučeno)"
-LangString dataDirDelete ${LANG_CZECH} "Smazat i má data"
-LangString dataDirFolderLabel ${LANG_CZECH} "Složka:"
-LangString dataDirTitle ${LANG_UKRAINIAN} "Ваші дані"
-LangString dataDirSubtitle ${LANG_UKRAINIAN} "Виберіть, що станеться зі збереженими запитами та налаштуваннями"
-LangString dataDirQuestion ${LANG_UKRAINIAN} "Зберегти збережені запити та налаштування, чи видалити їх також?"
-LangString dataDirKeep ${LANG_UKRAINIAN} "Зберегти мої дані (рекомендовано)"
-LangString dataDirDelete ${LANG_UKRAINIAN} "Видалити також мої дані"
-LangString dataDirFolderLabel ${LANG_UKRAINIAN} "Папка:"
-LangString dataDirTitle ${LANG_SWEDISH} "Din data"
-LangString dataDirSubtitle ${LANG_SWEDISH} "Välj vad som ska hända med sparade promptar och inställningar"
-LangString dataDirQuestion ${LANG_SWEDISH} "Behåll sparade promptar och inställningar, eller ta bort dem också?"
-LangString dataDirKeep ${LANG_SWEDISH} "Behåll min data (rekommenderas)"
-LangString dataDirDelete ${LANG_SWEDISH} "Ta bort min data också"
-LangString dataDirFolderLabel ${LANG_SWEDISH} "Mapp:"
 LangString dataDirTitle ${LANG_ROMANIAN} "Datele dumneavoastră"
 LangString dataDirSubtitle ${LANG_ROMANIAN} "Alegeți ce se întâmplă cu prompturile și setările salvate"
 LangString dataDirQuestion ${LANG_ROMANIAN} "Păstrați prompturile și setările salvate, sau le ștergeți și pe acestea?"
 LangString dataDirKeep ${LANG_ROMANIAN} "Păstrează datele mele (recomandat)"
 LangString dataDirDelete ${LANG_ROMANIAN} "Șterge și datele mele"
 LangString dataDirFolderLabel ${LANG_ROMANIAN} "Folder:"
+LangString dataDirMoved ${LANG_ENGLISH} "This data folder was moved and stays; delete it by hand:"
+LangString dataDirMoved ${LANG_GERMAN} "Dieser verschobene Datenordner bleibt, lösche ihn von Hand:"
+LangString dataDirMoved ${LANG_SPANISH} "Esta carpeta de datos movida se conserva; bórrela a mano:"
+LangString dataDirMoved ${LANG_FRENCH} "Ce dossier de données déplacé est conservé ; supprimez-le à la main :"
+LangString dataDirMoved ${LANG_ITALIAN} "Questa cartella dati spostata rimane; eliminala a mano:"
+LangString dataDirMoved ${LANG_PORTUGUESEBR} "Esta pasta de dados movida permanece; apague-a manualmente:"
+LangString dataDirMoved ${LANG_POLISH} "Ten przeniesiony folder danych pozostaje; usuń go ręcznie:"
+LangString dataDirMoved ${LANG_SIMPCHINESE} "已移动的数据文件夹会保留，请手动删除："
+LangString dataDirMoved ${LANG_JAPANESE} "移動したデータフォルダーは残ります。手動で削除してください:"
+LangString dataDirMoved ${LANG_DUTCH} "Deze verplaatste gegevensmap blijft staan; verwijder hem handmatig:"
+LangString dataDirMoved ${LANG_TURKISH} "Taşınan bu veri klasörü kalır; elle silin:"
+LangString dataDirMoved ${LANG_ROMANIAN} "Acest folder de date mutat rămâne; ștergeți-l manual:"
+LangString dataDirTools ${LANG_ENGLISH} "Downloaded tools and speech models stay unless you delete your data too:"
+LangString dataDirTools ${LANG_GERMAN} "Geladene Werkzeuge und Sprachmodelle bleiben, außer du löschst auch deine Daten:"
+LangString dataDirTools ${LANG_SPANISH} "Las herramientas y los modelos de voz descargados se conservan salvo que borre también sus datos:"
+LangString dataDirTools ${LANG_FRENCH} "Les outils et modèles vocaux téléchargés sont conservés, sauf si vous supprimez aussi vos données :"
+LangString dataDirTools ${LANG_ITALIAN} "Gli strumenti e i modelli vocali scaricati rimangono, a meno che tu non elimini anche i dati:"
+LangString dataDirTools ${LANG_PORTUGUESEBR} "As ferramentas e os modelos de voz baixados permanecem, a menos que você apague também os dados:"
+LangString dataDirTools ${LANG_POLISH} "Pobrane narzędzia i modele mowy pozostają, chyba że usuniesz także swoje dane:"
+LangString dataDirTools ${LANG_SIMPCHINESE} "已下载的工具和语音模型会保留，除非同时删除你的数据："
+LangString dataDirTools ${LANG_JAPANESE} "ダウンロードしたツールと音声モデルは、データも削除しない限り残ります:"
+LangString dataDirTools ${LANG_DUTCH} "Gedownloade hulpmiddelen en spraakmodellen blijven staan, tenzij u ook uw gegevens verwijdert:"
+LangString dataDirTools ${LANG_TURKISH} "İndirilen araçlar ve konuşma modelleri, verilerinizi de silmediğiniz sürece kalır:"
+LangString dataDirTools ${LANG_ROMANIAN} "Instrumentele și modelele vocale descărcate rămân dacă nu ștergeți și datele:"
 
 ; Shown while the previous version is silently removed: a chosen uninstall or a
 ; WiX install on the reinstall page, an upgrade into another folder during install.
@@ -901,18 +913,10 @@ LangString removingPrevious ${LANG_FRENCH} "Suppression de la version précéden
 LangString removingPrevious ${LANG_ITALIAN} "Rimozione della versione precedente"
 LangString removingPrevious ${LANG_PORTUGUESEBR} "Removendo a versão anterior"
 LangString removingPrevious ${LANG_POLISH} "Usuwanie poprzedniej wersji"
-LangString removingPrevious ${LANG_RUSSIAN} "Удаление предыдущей версии"
 LangString removingPrevious ${LANG_SIMPCHINESE} "正在删除旧版本"
 LangString removingPrevious ${LANG_JAPANESE} "以前のバージョンを削除しています"
 LangString removingPrevious ${LANG_DUTCH} "Vorige versie wordt verwijderd"
 LangString removingPrevious ${LANG_TURKISH} "Önceki sürüm kaldırılıyor"
-LangString removingPrevious ${LANG_KOREAN} "이전 버전 제거 중"
-LangString removingPrevious ${LANG_HINDI} "पिछला संस्करण हटाया जा रहा है"
-LangString removingPrevious ${LANG_INDONESIAN} "Menghapus versi sebelumnya"
-LangString removingPrevious ${LANG_VIETNAMESE} "Đang gỡ bỏ phiên bản trước"
-LangString removingPrevious ${LANG_CZECH} "Odebírání předchozí verze"
-LangString removingPrevious ${LANG_UKRAINIAN} "Видалення попередньої версії"
-LangString removingPrevious ${LANG_SWEDISH} "Tar bort tidigare version"
 LangString removingPrevious ${LANG_ROMANIAN} "Se elimină versiunea anterioară"
 
 Function .onInit
@@ -1091,16 +1095,10 @@ Section Install
   ${AndIf} $PortableMode <> 1
     ReadRegStr $OldInstallDir SHCTX "${MANUPRODUCTKEY}" ""
     ${If} $OldInstallDir == ""
-      ; Stored quoted.
       ReadRegStr $OldInstallDir SHCTX "${UNINSTKEY}" "InstallLocation"
-      StrCpy $4 $OldInstallDir 1
-      ${If} $4 == '"'
-        StrCpy $OldInstallDir $OldInstallDir "" 1
-      ${EndIf}
-      StrCpy $4 $OldInstallDir "" -1
-      ${If} $4 == '"'
-        StrCpy $OldInstallDir $OldInstallDir -1
-      ${EndIf}
+      Push $OldInstallDir
+      Call UnquotePath
+      Pop $OldInstallDir
     ${EndIf}
     ; A trailing backslash does not make it another folder.
     StrCpy $4 $OldInstallDir "" -1

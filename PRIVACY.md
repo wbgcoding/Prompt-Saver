@@ -12,7 +12,9 @@ per-account encryption so other standard accounts on the same PC cannot open it 
 Confidential prompts are additionally encrypted with their own vault password.
 Installed, the data lives in `%APPDATA%\Prompt-Saver\`; the portable version
 keeps it next to its exe. Uninstalling keeps this folder unless you choose to
-delete it on the uninstaller's data page.
+delete it on the uninstaller's data page. A data folder you moved elsewhere
+stays either way; that page names it so you can delete it by hand. Downloaded
+ffmpeg and speech models are removed only together with your data.
 
 ## When the app connects to the internet
 
