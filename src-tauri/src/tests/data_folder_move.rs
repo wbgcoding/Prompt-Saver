@@ -461,3 +461,21 @@ fn a_move_takes_the_copies_of_an_unreadable_database_along() {
     assert_eq!(old_folder_offered(), None);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_move_that_cannot_write_the_pointer_leaves_no_library_to_adopt() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = scratch_dir("move", "pointer-refused");
+    let (old, new) = (root.join("old"), root.join("new"));
+    touch(&old.join("data.db"));
+    std::fs::create_dir_all(&new).unwrap();
+    // A file where the pointer folder should be.
+    let nowhere = root.join("gone");
+    touch(&nowhere);
+    let moved = move_store_dir(&old, &new, &nowhere, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    assert!(moved.is_err());
+    assert!(!new.join("data.db").exists(), "a retry would adopt it over newer changes");
+    assert!(old.join("data.db").exists());
+    assert_eq!(old_folder_offered(), None);
+    let _ = std::fs::remove_dir_all(&root);
+}

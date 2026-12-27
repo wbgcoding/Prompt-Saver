@@ -148,16 +148,20 @@ fn copy_store_files_from(
 // The store copy of a data folder move. The target held no data.db (otherwise the move adopts
 // it), so on a failure everything that arrived is taken back out: a leftover data.db would be
 // adopted by the retry as the user's library.
-fn copy_store_files_or_undo(src: &Path, dst: &Path) -> Result<(), String> {
+fn copy_store_files_or_undo(src: &Path, dst: &Path) -> Result<Vec<&'static str>, String> {
     let mut landed = false;
     let mut placed = Vec::new();
     let copied = copy_store_files_from(src, dst, &mut landed, false, &mut placed);
     if copied.is_err() {
-        for f in placed {
-            let _ = fs::remove_file(dst.join(f));
-        }
+        remove_placed(dst, &placed);
     }
-    copied
+    copied.map(|_| placed)
+}
+
+fn remove_placed(dst: &Path, placed: &[&'static str]) {
+    for f in placed {
+        let _ = fs::remove_file(dst.join(f));
+    }
 }
 
 // Folds the WAL into data.db. A busy answer (another connection still reads an old
@@ -341,6 +345,7 @@ pub(crate) fn move_store_dir(
     // because delete_data_dir removes the app's data from the old folder right after.
     let adopted = new.join("data.db").exists();
     let mut all_copied = true;
+    let mut placed = Vec::new();
     if !adopted {
         // Checked before the large folders are copied; the store copy below checks again.
         store_files_to_copy(current, new).map_err(|e| format!("copy store: {e}"))?;
@@ -385,13 +390,18 @@ pub(crate) fn move_store_dir(
                 all_copied = false;
             }
         }
-        copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
+        placed = copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
     }
     rebind();
     // Point future launches at the new folder (pointer lives in the canonical dir).
     let pointer_written = write_bytes_atomic(&pointer_dir.join("datapath"), new.to_string_lossy().as_bytes());
     drop(gate);
-    pointer_written.map_err(|e| e.to_string())?;
+    if let Err(e) = pointer_written {
+        // The app stays in the old folder: the copy would be adopted by a retry in place of
+        // whatever is changed until then.
+        remove_placed(new, &placed);
+        return Err(e.to_string());
+    }
     // Everything the move consists of has landed, so the folder we came from is now
     // a redundant copy: and the only one delete_data_dir is allowed to clean. An adopted
     // library took nothing along, so the old folder stays the only copy of what is in it.
