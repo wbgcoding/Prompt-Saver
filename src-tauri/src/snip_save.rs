@@ -2,16 +2,13 @@ use super::*;
 
 // Saving, replacing and deleting screenshots, and putting image data on the clipboard.
 
-// Target folder for saved screenshots: a custom expert path, else Pictures\Screenshots.
+// Target folder for saved screenshots: a custom expert path, else Screenshots under Pictures.
 pub(crate) fn screenshot_dir(custom: &str) -> PathBuf {
     let c = custom.trim();
     if !c.is_empty() {
         return PathBuf::from(c);
     }
-    let base = std::env::var("USERPROFILE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir());
-    base.join("Pictures").join("Screenshots")
+    default_media_dir(MediaHome::Pictures)
 }
 
 // Save already-encoded screenshot bytes into the given folder as "<stem>.<ext>".

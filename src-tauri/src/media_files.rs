@@ -284,7 +284,7 @@ pub(crate) fn next_openedit_seq() -> u64 {
     SEQ.fetch_add(1, Ordering::Relaxed)
 }
 
-// Target folder for a plain "Save": a custom expert path, else Videos\<app>. Mirrors
+// Target folder for a plain "Save": a custom expert path, else <app> under Videos. Mirrors
 // screenshot_dir. The raw capture stays in <data>/recordings until explicitly saved or
 // copied, and the sweep stays in charge of whatever is undecided there.
 pub(crate) fn recording_dir(custom: &str) -> PathBuf {
@@ -292,10 +292,7 @@ pub(crate) fn recording_dir(custom: &str) -> PathBuf {
     if !c.is_empty() {
         return PathBuf::from(c);
     }
-    let base = std::env::var("USERPROFILE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir());
-    base.join("Videos").join(brand::DISPLAY_NAME)
+    default_media_dir(MediaHome::Videos)
 }
 
 // Default recording folder path (shown greyed in the expert menu and the result window's

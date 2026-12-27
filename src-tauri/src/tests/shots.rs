@@ -179,6 +179,30 @@ fn a_refusing_folder_ends_the_name_search() {
     assert!(!try_next_shot_name(NotFound, false));
 }
 
+// ---- the default folders follow the folder Windows names ----
+
+#[test]
+fn default_folders_follow_the_known_folder_unless_the_old_one_holds_files() {
+    let root = scratch_dir("shots", "media-home");
+    let profile = root.join("user");
+    let moved = root.join("moved");
+    let pick = |known: Option<&Path>| default_media_dir_from(known.map(Path::to_path_buf), Some(profile.clone()), MediaHome::Pictures, "Screenshots");
+    let old = profile.join("Pictures").join("Screenshots");
+
+    assert_eq!(pick(Some(&moved)), moved.join("Screenshots"));
+    assert_eq!(pick(None), old, "no answer from Windows");
+    fs::create_dir_all(old.join("empty")).unwrap();
+    fs::write(old.join("desktop.ini"), b"x").unwrap();
+    assert_eq!(pick(Some(&moved)), moved.join("Screenshots"), "nothing of the user's in the old folder");
+    fs::write(old.join("empty").join("Screenshot-1.png"), b"x").unwrap();
+    assert_eq!(pick(Some(&moved)), old, "a file one folder down counts");
+    fs::write(old.join("Screenshot-2.png"), b"x").unwrap();
+    assert_eq!(pick(Some(&moved)), old);
+    assert_eq!(media_home_from(Some(moved.clone()), Some(profile.clone()), MediaHome::Videos), moved);
+    assert_eq!(media_home_from(None, Some(profile.clone()), MediaHome::Videos), profile.join("Videos"));
+    let _ = fs::remove_dir_all(&root);
+}
+
 // ---- a saved file's bytes match the extension it was saved under ----
 
 #[test]
