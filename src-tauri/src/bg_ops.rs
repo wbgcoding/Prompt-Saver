@@ -266,20 +266,37 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+// What to send to the taskbar now, or None when it already shows that. The registry is read at
+// the moment of the decision, so a job that ended meanwhile is never overwritten by an older
+// reading. Lock order: the throttle first (held by the caller), then the registry.
+pub(crate) fn taskbar_decision(
+    ops: &Mutex<HashMap<String, BgOp>>,
+    throttle: &mut TaskbarThrottle,
+    retry: &AtomicBool,
+    hwnd: isize,
+    enabled: bool,
+) -> Option<(&'static str, Option<u8>)> {
+    let (state, value) = if enabled {
+        aggregate_taskbar_state(&ops.lock().unwrap_or_else(|e| e.into_inner()))
+    } else {
+        ("off", None)
+    };
+    throttle.decide(retry, hwnd, state, value).then_some((state, value))
+}
+
 #[cfg(windows)]
-pub(crate) fn apply_taskbar_state(app: &AppHandle, state: &str, value: Option<u8>) {
+pub(crate) fn apply_taskbar_state(app: &AppHandle, enabled: bool) {
     let Some(win) = app.get_webview_window("main") else { return };
     let Ok(hwnd) = win.hwnd() else { return };
     let key = hwnd.0 as isize;
-    let state = state.to_string();
     // Decide and queue under one lock so two workers cannot reach the UI thread
     // in a different order than their decisions.
     let mut throttle = TASKBAR_THROTTLE.lock().unwrap_or_else(|e| e.into_inner());
-    if !throttle.decide(&TASKBAR_RETRY, key, &state, value) {
+    let Some((state, value)) = taskbar_decision(bg_ops(), &mut throttle, &TASKBAR_RETRY, key, enabled) else {
         return;
-    }
+    };
     let queued = app.run_on_main_thread(move || {
-        if !apply_taskbar_on_main(key, &state, value) {
+        if !apply_taskbar_on_main(key, state, value) {
             TASKBAR_RETRY.store(true, Ordering::SeqCst);
         }
     });
@@ -359,12 +376,12 @@ pub(crate) async fn set_taskbar_progress(app: AppHandle, op: String, state: Stri
 // registry key; `kind` is the feature grouping shown to the frontend.
 pub(crate) fn push_bg_op(app: &AppHandle, id: &str, kind: &str, state: &str, value: Option<u32>, target: Option<String>) {
     let enabled = app.try_state::<Db>().map(|s| bg_taskbar_progress_if_free(&s)).unwrap_or(true);
-    let (agg_state, agg_value) = record_bg_op(id, kind, state, value, target, BG_DONE_KEEP_MIN);
+    record_bg_op(id, kind, state, value, target, BG_DONE_KEEP_MIN);
     // One broadcast point for every state change (running tick, done, error): the header
     // popover listens instead of polling, so a job finishing shows even when the window that
     // started it (the video editor, say) is the one whose own promise resolves.
     let _ = app.emit("bg-ops-changed", ());
-    apply_taskbar_aggregate(app, enabled, agg_state, agg_value);
+    apply_taskbar_state(app, enabled);
     // The red icon ends with the failed job's keep time.
     if state == "error" {
         let app = app.clone();
@@ -375,23 +392,11 @@ pub(crate) fn push_bg_op(app: &AppHandle, id: &str, kind: &str, state: &str, val
     }
 }
 
-fn apply_taskbar_aggregate(app: &AppHandle, enabled: bool, state: &str, value: Option<u8>) {
-    if enabled {
-        apply_taskbar_state(app, state, value);
-    } else {
-        apply_taskbar_state(app, "off", None);
-    }
-}
-
 // The main window's taskbar button starts without progress whenever it is created
 // anew (shown again after hiding to the tray), and a failure's keep time runs out without
 // any report. Applies the current state once more regardless of what was applied before.
 pub(crate) fn reapply_taskbar_state(app: &AppHandle) {
-    let (state, value) = {
-        let mut ops = bg_ops().lock().unwrap_or_else(|e| e.into_inner());
-        prune_finished_ops(&mut ops, BG_DONE_KEEP_MIN);
-        aggregate_taskbar_state(&ops)
-    };
+    prune_finished_ops(&mut bg_ops().lock().unwrap_or_else(|e| e.into_inner()), BG_DONE_KEEP_MIN);
     let enabled = app
         .try_state::<Db>()
         // Runs on the event-loop thread (show_main): a store held by a backup or
@@ -401,7 +406,7 @@ pub(crate) fn reapply_taskbar_state(app: &AppHandle) {
         })
         .unwrap_or(true);
     TASKBAR_RETRY.store(true, Ordering::SeqCst);
-    apply_taskbar_aggregate(app, enabled, state, value);
+    apply_taskbar_state(app, enabled);
 }
 
 #[tauri::command(async)]
@@ -421,6 +426,19 @@ pub(crate) fn cancel_all_bg_ops() {
     cancel_ocr_index_backfill();
 }
 
+// Explorer splits its command line at commas and Rust only quotes for spaces, so the folder is
+// quoted here. A Windows path cannot hold a quote.
+pub(crate) fn explorer_folder_arg(dir: &std::path::Path) -> String {
+    format!("\"{}\"", dir.display())
+}
+
+pub(crate) fn explorer_folder_command(dir: &std::path::Path) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    let mut cmd = std::process::Command::new(crate::webview2::windows_dir_exe("explorer.exe"));
+    cmd.raw_arg(explorer_folder_arg(dir));
+    cmd
+}
+
 // Opens `path` itself if it is a folder, otherwise its parent: shared by
 // every "open folder" button whose path was computed by this app itself
 // (a job's own recorded target, a storage-breakdown row's own location),
@@ -431,8 +449,7 @@ pub(crate) fn open_explorer_at(path: &str) -> Result<(), String> {
     if !dir.is_dir() {
         return Err("folder not found".to_string());
     }
-    std::process::Command::new(crate::webview2::windows_dir_exe("explorer.exe"))
-        .arg(&dir)
+    explorer_folder_command(&dir)
         .spawn()
         .map(|_| ())
         .map_err(|e| e.to_string())

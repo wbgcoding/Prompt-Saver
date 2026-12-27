@@ -150,7 +150,7 @@ fn a_failed_job_past_its_keep_time_leaves_the_taskbar() {
     let src = include_str!("../bg_ops.rs").replace("\r\n", "\n");
     let body = |name: &str| src.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
     let reapply = body("pub(crate) fn reapply_taskbar_state(");
-    assert!(reapply.find("prune_finished_ops(").expect("prunes") < reapply.find("aggregate_taskbar_state(").unwrap());
+    assert!(reapply.find("prune_finished_ops(").expect("prunes") < reapply.find("apply_taskbar_state(").unwrap());
     let push = body("pub(crate) fn push_bg_op(");
     assert!(push.contains("reapply_taskbar_state("), "a failure is looked at again after its keep time");
 }
@@ -913,4 +913,26 @@ fn a_cancelled_job_is_marked_in_the_list_and_stays_off_the_error_icon() {
     assert!(row.finished_at_ms.is_some());
     let ops = std::collections::HashMap::from([(id.clone(), bg_op(OpPhase::Cancelled))]);
     assert_eq!(aggregate_taskbar_state(&ops), ("off", None));
+}
+
+// Two jobs end at once: whichever thread applies last still sends the registry as it is then.
+#[test]
+fn a_late_taskbar_apply_never_brings_back_an_ended_job() {
+    let ops = std::sync::Mutex::new(HashMap::from([("a".to_string(), bg_op(OpPhase::Running(50)))]));
+    let retry = AtomicBool::new(false);
+    let mut t = bg_ops::TaskbarThrottle::default();
+    assert_eq!(bg_ops::taskbar_decision(&ops, &mut t, &retry, 1, true), Some(("normal", Some(50))));
+    // A records its end, B records its end, then B applies before A does.
+    ops.lock().unwrap().insert("a".to_string(), bg_op(OpPhase::Done));
+    ops.lock().unwrap().insert("b".to_string(), bg_op(OpPhase::Done));
+    assert_eq!(bg_ops::taskbar_decision(&ops, &mut t, &retry, 1, true), Some(("off", None)));
+    assert_eq!(bg_ops::taskbar_decision(&ops, &mut t, &retry, 1, true), None, "nothing older follows");
+}
+
+#[test]
+fn a_folder_with_a_comma_reaches_explorer_quoted() {
+    assert_eq!(bg_ops::explorer_folder_arg(std::path::Path::new(r"D:\clips,2026")), r#""D:\clips,2026""#);
+    for src in [include_str!("../bg_ops.rs"), include_str!("../backups.rs"), include_str!("../whisper_cmds.rs")] {
+        assert!(!src.contains(r#"windows_dir_exe("explorer.exe")).arg("#), "folders go through explorer_folder_command");
+    }
 }

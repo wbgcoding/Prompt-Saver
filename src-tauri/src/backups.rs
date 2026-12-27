@@ -1073,7 +1073,7 @@ pub(crate) async fn list_backups(app: AppHandle) -> Result<Vec<BackupInfo>, Stri
 pub(crate) fn open_backups_folder(app: AppHandle) -> Result<(), String> {
     let dir = backups_dir(&app);
     let opened = fs::create_dir_all(&dir).and_then(|_| {
-        std::process::Command::new(crate::webview2::windows_dir_exe("explorer.exe")).arg(&dir).spawn().map(|_| ())
+        crate::bg_ops::explorer_folder_command(&dir).spawn().map(|_| ())
     });
     opened.map_err(|e| {
         append_crash_log(&format!("backup folder could not be opened: {e}"));

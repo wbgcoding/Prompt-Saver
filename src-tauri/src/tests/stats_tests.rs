@@ -306,3 +306,11 @@ fn the_day_chart_has_one_entry_per_day_of_the_period() {
     assert_eq!(days.len(), 7);
     assert_eq!(days.iter().map(|d| d.count).collect::<Vec<_>>(), [1, 0, 0, 0, 0, 0, 3]);
 }
+
+#[test]
+fn duplicate_groups_of_equal_score_keep_library_order() {
+    let group = |first: usize, score: f64| (first, DupGroup { score, members: Vec::new() });
+    let mut groups = vec![group(8, 1.0), group(2, 1.0), group(0, 0.9), group(6, 1.0), group(4, 1.0)];
+    sort_dup_groups(&mut groups);
+    assert_eq!(groups.iter().map(|g| g.0).collect::<Vec<_>>(), vec![2, 4, 6, 8, 0]);
+}
