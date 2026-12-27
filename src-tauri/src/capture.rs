@@ -173,7 +173,8 @@ pub(crate) async fn finalize_capture(app: &AppHandle, gen: u64, crop: image::Rgb
 // OCR settings live in the expert-menu ui_values/ui_flags. Other OCR commands get them from
 // the frontend; capture_region's OCR branch has no such call site, so it reads them from the
 // Db state here, as finalize_capture does for screenshotSave and screenshotDir.
-// A crop smaller than this (either side) is upscaled before recognition.
+// A crop whose longer side is below this is upscaled 2x before recognition; a side too short
+// for the recognizer is enlarged whatever the other one measures (ocr_resize_target).
 pub(crate) const OCR_UPSCALE_UNDER_PX: u32 = 300;
 
 pub(crate) fn ocr_settings_from(app: &AppHandle) -> (bool, String) {

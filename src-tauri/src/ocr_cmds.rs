@@ -174,11 +174,32 @@ pub(crate) fn ocr_resize_target(w: u32, h: u32, max_dim: u32, upscale_below_px: 
         let nw = ((w as f64 * scale).round() as u32).max(1);
         let nh = ((h as f64 * scale).round() as u32).max(1);
         Some((nw, nh))
-    } else if w.max(h) < upscale_below_px {
-        Some((w * 2, h * 2))
     } else {
-        None
+        // Windows' recognizer returns nothing for a picture with a side under 40 px: a flat
+        // strip is enlarged until its shorter side reaches it, as far as max_dim allows.
+        let base: f64 = if w.max(h) < upscale_below_px { 2.0 } else { 1.0 };
+        let need = OCR_MIN_SIDE_PX as f64 / w.min(h).max(1) as f64;
+        let scale = base.max(need).min(max_dim as f64 / w.max(h).max(1) as f64);
+        let grown = |side: u32| ((side as f64 * scale).ceil() as u32).min(max_dim);
+        (scale > 1.0).then(|| (grown(w), grown(h)))
     }
+}
+
+// The smallest side handed to the recognizer: its own limit of 40 px plus a margin.
+pub(crate) const OCR_MIN_SIDE_PX: u32 = 48;
+
+// Where max_dim stopped the enlargement, the picture is centred on a canvas of its corner
+// colour that has the minimum size. None when both sides already reach it.
+pub(crate) fn ocr_pad_to_min(img: &image::DynamicImage) -> Option<image::DynamicImage> {
+    let (w, h) = (img.width(), img.height());
+    if w == 0 || h == 0 || (w >= OCR_MIN_SIDE_PX && h >= OCR_MIN_SIDE_PX) {
+        return None;
+    }
+    let small = img.to_rgba8();
+    let (cw, ch) = (w.max(OCR_MIN_SIDE_PX), h.max(OCR_MIN_SIDE_PX));
+    let mut canvas = image::RgbaImage::from_pixel(cw, ch, *small.get_pixel(0, 0));
+    image::imageops::replace(&mut canvas, &small, ((cw - w) / 2) as i64, ((ch - h) / 2) as i64);
+    Some(image::DynamicImage::ImageRgba8(canvas))
 }
 
 // The file types WinRT's BitmapDecoder reads on every Windows install. Anything else the picker
@@ -840,8 +861,8 @@ pub(crate) fn ocr_install_result(name: String) -> Option<OcrInstallResult> {
     }
 }
 
-// The "Later" button on the background update notice is an answer: the notice counts as seen and
-// the next automatic notice waits OCR_LANG_SNOOZE_H hours.
+// The "Later" button on the background update notice is a snooze: the update stays due and the
+// next automatic notice waits OCR_LANG_SNOOZE_H hours.
 #[tauri::command(async)]
 pub(crate) fn ocr_lang_snooze(app: AppHandle, state: State<Db>) {
     #[cfg(windows)]
@@ -951,12 +972,13 @@ pub(crate) fn lang_settle_round(settings: &mut Settings, kind: ocr::CapKind, now
     true
 }
 
-// The user answered the notice: the stored snapshot moves to what the notice reported, and the
-// next notice waits a check interval, or the snooze time for "Later". The check cadence and a
-// manual check (force: true) are unaffected.
+// The user answered the notice. Opening the manage dialog moves the stored snapshot to what the
+// notice reported and waits a check interval; "Later" keeps the snapshot, so the same notice
+// returns after the snooze time. The check cadence and a manual check (force: true) are
+// unaffected.
 #[cfg(windows)]
 pub(crate) fn lang_settle_answer(settings: &mut Settings, kind: ocr::CapKind, now: u64, seen: Option<&HashMap<String, OcrCapSnapshot>>, later: bool) {
-    if let Some(snapshots) = seen {
+    if let Some(snapshots) = seen.filter(|_| !later) {
         lang_save_snapshots(settings, kind, snapshots);
     }
     let hours = if later { lang_snooze_hours(kind) } else { lang_check_hours(kind) };

@@ -2043,6 +2043,7 @@ export default {
     storageKeyCrashLog: "Jurnal de erori",
     whatsNewTitle: "Noutăți",
     whatsNewToast: "Această versiune aduce ceva nou.",
+    updateNotInstalled: "Actualizarea la {v} nu a fost instalată. Folosești în continuare versiunea anterioară.",
     whatsNewBtn: "Noutăți",
     whatsNewOnGithub: "Vezi pe GitHub",
     floatRecallAction: "Adu toate ferestrele flotante pe ecranul principal",

@@ -2043,6 +2043,7 @@ export default {
     storageKeyCrashLog: "エラーログ",
     whatsNewTitle: "新機能",
     whatsNewToast: "このバージョンには新しい機能が含まれています。",
+    updateNotInstalled: "{v} への更新はインストールされませんでした。以前のバージョンのままです。",
     whatsNewBtn: "新機能",
     whatsNewOnGithub: "GitHub で見る",
     floatRecallAction: "すべてのフローティングウィンドウをメイン画面に戻す",

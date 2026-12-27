@@ -270,8 +270,23 @@ export function bindAbout() {
       errToast(err);
     }
   });
+  // An update that left this version in place (prompt declined, setup aborted) is said once.
+  let failedVersion = "";
+  invoke("take_failed_update")
+    .then((version) => {
+      if (!version) return;
+      failedVersion = version;
+      toast(t("updateNotInstalled").replace("{v}", () => version), {
+        label: t("whatsNewOnGithub"),
+        onClick: () => invoke("open_repo", { page: "releases" }).catch((e) => errToast(e)),
+      }, "", null, 15000, true);
+    })
+    .catch(() => {});
+
   listen("update-available", (e) => {
     offerUpdate(e.payload);
+    // The notice about the failed install stays readable.
+    if (e.payload.version === failedVersion) return;
     const icon =
       '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>';
     toast(t("updateAvailable").replace("{v}", () => e.payload.version), {

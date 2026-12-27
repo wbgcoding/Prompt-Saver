@@ -2043,6 +2043,7 @@ export default {
     storageKeyCrashLog: "错误日志",
     whatsNewTitle: "更新内容",
     whatsNewToast: "此版本带来了一些新内容。",
+    updateNotInstalled: "未能安装 {v} 更新。你仍在使用之前的版本。",
     whatsNewBtn: "更新内容",
     whatsNewOnGithub: "在 GitHub 上查看",
     floatRecallAction: "将所有悬浮窗口带回主屏幕",

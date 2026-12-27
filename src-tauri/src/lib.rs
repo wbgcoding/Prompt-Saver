@@ -611,6 +611,7 @@ pub fn run() {
             settings_cmds::reset_expert,
             update::skip_version,
             update::whats_new_check,
+            update::take_failed_update,
             update::whats_new_current,
             snip::open_snip,
             snip::open_picker,

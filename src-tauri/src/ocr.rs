@@ -146,7 +146,8 @@ fn resize_for_ocr(path: &Path, max_dim: u32, upscale_below_px: u32) -> Result<(P
     let (w, h) = img.dimensions();
     let resized = super::ocr_resize_target(w, h, max_dim, upscale_below_px)
         .map(|(nw, nh)| img.resize(nw, nh, FilterType::Lanczos3))
-        .or_else(|| (orientation != image::metadata::Orientation::NoTransforms || super::ocr_needs_png_copy(path)).then_some(img));
+        .or_else(|| (orientation != image::metadata::Orientation::NoTransforms || super::ocr_needs_png_copy(path)).then(|| img.clone()));
+    let resized = super::ocr_pad_to_min(resized.as_ref().unwrap_or(&img)).or(resized);
     match resized {
         None => Ok((path.to_path_buf(), TempFileGuard(None))),
         Some(im) => {

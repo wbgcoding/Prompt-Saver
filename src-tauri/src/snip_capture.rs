@@ -181,8 +181,14 @@ pub(crate) fn format_for_extension(path: &std::path::Path) -> Option<&'static st
 }
 // The bytes to write under a picked file name: the ones already encoded in the editor's format
 // when the name agrees with it (or has no format of its own), else the source image encoded in
-// the format the name's extension asks for.
+// the format the name's extension asks for. A picture ending the app cannot write is refused:
+// the file would hold another format than its name says.
 pub(crate) fn bytes_for_picked_path(path: &std::path::Path, chosen_ext: &str, chosen: Vec<u8>, source: &[u8], quality: u8) -> Result<Vec<u8>, String> {
+    const UNWRITABLE: [&str; 10] = ["gif", "tif", "tiff", "ico", "avif", "heic", "heif", "jxl", "svg", "tga"];
+    let ending = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
+    if ending.is_some_and(|e| UNWRITABLE.contains(&e.as_str())) {
+        return Err("unsupported image type".to_string());
+    }
     match format_for_extension(path).filter(|f| screenshot_format_ext(f) != chosen_ext) {
         Some(f) => reencode_screenshot_bytes(source, f, quality),
         None => Ok(chosen),

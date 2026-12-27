@@ -315,17 +315,22 @@ fn lang_quiet_round_saves_the_snapshot_and_waits_a_check_interval() {
     assert_eq!(next, 1_000 + (VOICE_LANG_CHECK_H * 3600.0) as u64);
 }
 
-// The user's answer records the notice as seen; Later waits the snooze time, opening the manage
-// dialog the check interval; with no remembered notice only the next-check time changes.
+// Later only waits the snooze time: the update is still due afterwards. Opening the manage dialog
+// records the notice as seen and waits the check interval; with no remembered notice only the
+// next-check time changes.
 #[cfg(windows)]
 #[test]
 fn lang_answer_records_the_snapshot_and_sets_the_next_notice_time() {
     let mut settings = Settings::default();
     lang_save_snapshots(&mut settings, ocr::CapKind::Ocr, &lang_snap("0.0.1.0"));
     lang_settle_answer(&mut settings, ocr::CapKind::Ocr, 5_000, Some(&lang_snap("0.0.2.0")), true);
-    assert_eq!(lang_load_snapshots(&settings, ocr::CapKind::Ocr)["de-DE"].version, "0.0.2.0");
+    let kept = lang_load_snapshots(&settings, ocr::CapKind::Ocr);
+    assert!(ocr_lang_needs_update(kept.get("de-DE"), "Installed", "0.0.2.0"), "Later keeps the update due");
     let next: u64 = settings.ui_texts[&lang_next_check_key(ocr::CapKind::Ocr)].parse().unwrap();
     assert_eq!(next, 5_000 + (OCR_LANG_SNOOZE_H * 3600.0) as u64, "Later snoozes for the snooze time");
+
+    lang_settle_answer(&mut settings, ocr::CapKind::Ocr, 5_000, Some(&lang_snap("0.0.2.0")), false);
+    assert_eq!(lang_load_snapshots(&settings, ocr::CapKind::Ocr)["de-DE"].version, "0.0.2.0", "the manage dialog records it");
 
     let mut settings = Settings::default();
     lang_save_snapshots(&mut settings, ocr::CapKind::Ocr, &lang_snap("0.0.1.0"));
@@ -364,6 +369,26 @@ fn winrt_file_path_flattens_slashes_and_verbatim_prefixes() {
     assert_eq!(winrt_file_path(r"\\?\C:\x\a.jpg"), r"C:\x\a.jpg");
     assert_eq!(winrt_file_path(r"\\?\UNC\srv\share\a.jpg"), r"\\srv\share\a.jpg");
     assert_eq!(winrt_file_path(r"\\srv/share/a.jpg"), r"\\srv\share\a.jpg");
+}
+
+#[test]
+fn ocr_resize_target_enlarges_a_flat_strip_to_the_recognizers_minimum() {
+    for (w, h) in [(420, 24), (420, 39), (160, 16), (24, 420), (800, 20)] {
+        let (nw, nh) = ocr_resize_target(w, h, 10000, 300).unwrap_or_else(|| panic!("{w}x{h} passed on unchanged"));
+        assert!(nw.min(nh) >= 40, "{w}x{h} -> {nw}x{nh}");
+        assert!(nw.max(nh) <= 10000, "{w}x{h} -> {nw}x{nh}");
+    }
+}
+
+#[test]
+fn ocr_pad_to_min_fills_what_the_size_cap_leaves_short() {
+    let (nw, nh) = ocr_resize_target(4000, 10, 4200, 300).unwrap();
+    assert!(nw <= 4200 && nh < 40);
+    let strip = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(nw, nh, image::Rgba([10, 20, 30, 255])));
+    let padded = ocr_pad_to_min(&strip).unwrap().to_rgba8();
+    assert!(padded.width() == nw && padded.height() >= 40);
+    assert_eq!(padded.get_pixel(0, 0).0, [10, 20, 30, 255]);
+    assert!(ocr_pad_to_min(&image::DynamicImage::new_rgba8(300, 48)).is_none());
 }
 
 #[test]

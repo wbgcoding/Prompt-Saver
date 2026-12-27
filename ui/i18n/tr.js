@@ -2043,6 +2043,7 @@ export default {
     storageKeyCrashLog: "Hata günlüğü",
     whatsNewTitle: "Yenilikler",
     whatsNewToast: "Bu sürüm yeni bir şeyler getiriyor.",
+    updateNotInstalled: "{v} güncellemesi yüklenmedi. Hâlâ önceki sürümü kullanıyorsunuz.",
     whatsNewBtn: "Yenilikler",
     whatsNewOnGithub: "GitHub'da görüntüle",
     floatRecallAction: "Tüm yüzen pencereleri ana ekrana geri getir",

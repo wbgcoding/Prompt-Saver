@@ -2043,6 +2043,7 @@ export default {
     storageKeyCrashLog: "Dziennik błędów",
     whatsNewTitle: "Co nowego",
     whatsNewToast: "Ta wersja przynosi coś nowego.",
+    updateNotInstalled: "Aktualizacja do wersji {v} nie została zainstalowana. Nadal używasz poprzedniej wersji.",
     whatsNewBtn: "Co nowego",
     whatsNewOnGithub: "Zobacz na GitHubie",
     floatRecallAction: "Przywróć wszystkie pływające okna na główny ekran",

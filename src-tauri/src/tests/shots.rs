@@ -170,6 +170,39 @@ fn own_screenshot_gate_only_passes_our_files_in_a_save_folder() {
     let _ = fs::remove_dir_all(&nested);
 }
 
+#[test]
+fn a_refusing_folder_ends_the_name_search() {
+    use std::io::ErrorKind::{AlreadyExists, NotFound, PermissionDenied};
+    assert!(try_next_shot_name(AlreadyExists, false));
+    assert!(try_next_shot_name(PermissionDenied, true), "a directory of that name");
+    assert!(!try_next_shot_name(PermissionDenied, false), "no file may be created here");
+    assert!(!try_next_shot_name(NotFound, false));
+}
+
+// ---- the default folders follow the folder Windows names ----
+
+#[test]
+fn default_folders_follow_the_known_folder_unless_the_old_one_holds_files() {
+    let root = scratch_dir("shots", "media-home");
+    let profile = root.join("user");
+    let moved = root.join("moved");
+    let pick = |known: Option<&Path>| default_media_dir_from(known.map(Path::to_path_buf), Some(profile.clone()), MediaHome::Pictures, "Screenshots");
+    let old = profile.join("Pictures").join("Screenshots");
+
+    assert_eq!(pick(Some(&moved)), moved.join("Screenshots"));
+    assert_eq!(pick(None), old, "no answer from Windows");
+    fs::create_dir_all(old.join("empty")).unwrap();
+    fs::write(old.join("desktop.ini"), b"x").unwrap();
+    assert_eq!(pick(Some(&moved)), moved.join("Screenshots"), "nothing of the user's in the old folder");
+    fs::write(old.join("empty").join("Screenshot-1.png"), b"x").unwrap();
+    assert_eq!(pick(Some(&moved)), old, "a file one folder down counts");
+    fs::write(old.join("Screenshot-2.png"), b"x").unwrap();
+    assert_eq!(pick(Some(&moved)), old);
+    assert_eq!(media_home_from(Some(moved.clone()), Some(profile.clone()), MediaHome::Videos), moved);
+    assert_eq!(media_home_from(None, Some(profile.clone()), MediaHome::Videos), profile.join("Videos"));
+    let _ = fs::remove_dir_all(&root);
+}
+
 // ---- a saved file's bytes match the extension it was saved under ----
 
 #[test]
@@ -204,6 +237,10 @@ fn a_picked_file_name_decides_the_format_written() {
     assert_eq!(bytes_for_picked_path(Path::new("shot.JPEG"), "jpg", jpeg.clone(), &png, 90).unwrap(), jpeg);
     assert_eq!(bytes_for_picked_path(Path::new("shot"), "jpg", jpeg.clone(), &png, 90).unwrap(), jpeg);
     assert_eq!(bytes_for_picked_path(Path::new("shot.dat"), "jpg", jpeg.clone(), &png, 90).unwrap(), jpeg);
+    // a picture ending that cannot be written is refused, never filled with another format
+    for name in ["shot.gif", "shot.TIFF"] {
+        assert!(bytes_for_picked_path(Path::new(name), "png", png.clone(), &png, 90).is_err(), "{name}");
+    }
 }
 
 // ---- a stale preview encode never lands in the slot ----
