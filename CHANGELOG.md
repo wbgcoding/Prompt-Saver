@@ -72,6 +72,15 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Dragging**: Escape now ends the drag of a tile, a grid folder or a library row, instead of the release still moving it.
 - **Grid folders**: releasing a member over its own open folder now leaves it inside, instead of moving it to the cell underneath.
 - **Grid folders**: dragging a prompt that sits in a folder from the library onto the grid now takes it out and places it, instead of nothing happening.
+- **Frame counter and waveform**: the editor's counter names the frame on screen and never passes the last one, and quick zooming no longer leaves a coarse waveform.
+- **Play button**: a video that cannot be played no longer leaves the button on "Pause".
+- **Typed overlay text**: text or times typed into an overlay field are no longer lost when you drag the overlay on the timeline or on the picture without leaving the field first.
+- **Camera picture in the editor**: a camera take that arrives while its recording is still loading is no longer lost.
+- **Camera window**: microphone and resolution are locked as soon as Start is clicked, and Pause works only while the take is running, so the clock stays right.
+- **Missing video in a restored edit**: total length, export note and preview now leave it out at once.
+- **Unfinished edits**: they are offered again after the microphone track is merged into the recording, also when the only change was removing the default size, and "Cancel" at that question keeps them until you edit anew.
+- **Overlay over an inserted video**: an overlay starting in a trimmed or cut part no longer shows on the video inserted there in the export.
+- **"Small" quality**: a short or uncut recording with a high bit rate is now encoded again, instead of being copied at its full size.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Text recognition**: a frame around a single line of text now reads it, instead of answering that no text was found.
 - **Language pack notice**: "Later" now brings the notice back after a week, instead of hiding that update for good.

@@ -109,7 +109,11 @@ listen("video-editor-load", async (e) => {
   if (!path || path === VE.src) {
     // The recording is already open; a camera recording opened for it afterwards only adds its
     // overlay.
-    if (path && overlayPath && VE.dur > 0 && VE.w > 0) addAlignedCameraOverlay(overlayPath, VE.loadGen);
+    if (path && overlayPath) {
+      // A load still running knows no length yet; it reads this and adds the overlay at its end.
+      VE.overlayPath = overlayPath;
+      if (VE.dur > 0 && VE.w > 0) addAlignedCameraOverlay(overlayPath, VE.loadGen);
+    }
     ack(path ? "accepted" : "refused");
     return;
   }

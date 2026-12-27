@@ -436,7 +436,11 @@ impl<'a> Timeline<'a> {
                 Entry::Clip(clip) => pending += clip.duration_ms / self.rate,
                 Entry::Main(range) => {
                     // A clip at the start of a range precedes it. A clip at its end follows it.
+                    // A range that opens in front of it (trimmed or cut away) opens with it.
                     if src_ms < range.start_ms || (at_end && src_ms == range.start_ms) {
+                        if !at_end {
+                            elapsed += pending;
+                        }
                         break;
                     }
                     elapsed += pending;

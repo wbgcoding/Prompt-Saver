@@ -159,7 +159,8 @@ async function pickExtraVideo() {
 // awaits below is pending must not receive this overlay.
 export async function addAlignedCameraOverlay(path, gen) {
   if (!path) return;
-  if (VE.ops.some((o) => o.tool === "overlay" && o.kind === "video" && o.path === path)) return;
+  const added = () => VE.ops.some((o) => o.tool === "overlay" && o.kind === "video" && o.path === path);
+  if (added()) return;
   let probe;
   try {
     probe = await invoke("probe_extra_video_source", { path });
@@ -177,7 +178,8 @@ export async function addAlignedCameraOverlay(path, gen) {
     // No sidecar: 0 (both at the same point) is still a sane fallback,
     // never a missing overlay.
   }
-  if (VE.loadGen !== gen) return;
+  // The load and a second hand-over of the same take can both be waiting here.
+  if (VE.loadGen !== gen || added()) return;
   // A sidecar start at or past the end would leave an overlay shorter than the minimum.
   if (startMs > VE.dur - OV_MIN_MS) return;
   const durationMs = Number(probe.duration_ms) || 0;

@@ -127,6 +127,10 @@ export const VE = {
   // loadRecording(). edit_state matches on this exact triple and it is never re-stat'd
   // mid-session, so a transient touch elsewhere cannot invalidate it.
   editStateSize: 0,
+  // A stored draft the restore question neither continued nor dropped.
+  draftKept: false,
+  // Size of the file on disk, what the "Small" quality measures its bit rate by. 0 = unknown.
+  srcBytes: 0,
   editStateMtime: 0,
   loadGen: 0,           // bumped on every loadRecording() call; a stale call's
                          // own late-arriving results check this before applying
@@ -267,7 +271,12 @@ export function parseTime(text) {
   return Math.round(mins * 60000 + sec * 1000);
 }
 
-export const frameOf = (ms) => Math.round((ms / 1000) * VE.fps);
+// The frame on screen at this time, counted from zero; the very end still shows the last one.
+// The small offset keeps a frame edge of a broken frame rate in its own frame.
+export function frameOf(ms) {
+  const last = Math.max(0, Math.ceil((VE.dur / 1000) * VE.fps - 0.01) - 1);
+  return Math.min(Math.floor((ms / 1000) * VE.fps + 0.01), last);
+}
 export const frameMs = () => 1000 / (VE.fps || 30);
 
 // This window's toast stays longer than the main window's (the editor reports export
