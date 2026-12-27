@@ -133,7 +133,7 @@ fn headless_writes_are_refused_while_a_leftover_json_file_waits() {
     let _g = DdlockGuard::capture();
     let dir = cli_store_fixture("cli-leftover-json", "old", &Settings::default());
     for file in ["prompts.json", "settings.json"] {
-        fs::write(dir.join(file), "x").unwrap();
+        fs::write(dir.join(file), format!("{ENC_PREFIX}x")).unwrap();
         assert_eq!(cli_run(&dir, &["edit", "p1", "--text", "new", "--yes"]), 3, "{file} waits for the app");
         assert_eq!(cli_run(&dir, &["settings", "set", "theme", "dark", "--yes"]), 3, "{file}");
         assert_eq!(cli_run(&dir, &["get", "p1"]), 0, "a read still works");

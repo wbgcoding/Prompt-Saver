@@ -342,7 +342,7 @@ pub(super) fn cmd_add(store: &mut Store, name: &str, text: &str, tags: &[String]
     let prompt = Prompt {
         id: gen_id(),
         name: crate::md_sync::sync_clean_name(name),
-        text: upgrade_placeholders(text),
+        text: unix_line_breaks(&upgrade_placeholders(text)),
         color,
         image: String::new(),
         show_image: false,
@@ -407,7 +407,7 @@ pub(super) fn cmd_edit(store: &mut Store, id: &str, name: Option<&str>, text: Op
         p.name = crate::md_sync::sync_clean_name(n);
     }
     if let Some(t) = text {
-        p.text = upgrade_placeholders(t);
+        p.text = unix_line_breaks(&upgrade_placeholders(t));
     }
     // Only a real change to the name or text leaves a restore point, like the app's own save. A
     // confidential entry keeps its sealed text as stored, which is what the app writes for it too.
@@ -682,9 +682,12 @@ pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, sco
     let backups_root = crate::backups_dir_for(dir, settings);
     let backup_db = backup_db_file(&backups_root.join(name)).ok_or_else(|| "missing".to_string())?;
     let gfs = gfs_from_settings(settings);
-    crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name, !store.prompts_locked)
-        .map_err(|e| format!("safety-snapshot-failed: {e}"))?;
-    let staged = stage_and_validate_backup(&backup_db, dir)?;
+    // Before the safety snapshot: a refused backup leaves the store and the backup list as they are.
+    let staged = stage_restorable_backup(&backup_db, dir, scope)?;
+    if let Err(e) = crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name, !store.prompts_locked) {
+        let _ = std::fs::remove_file(&staged);
+        return Err(format!("safety-snapshot-failed: {e}"));
+    }
     if scope == "all" {
         if let Err(e) = crate::keep_machine_in_staged(&target, &staged) {
             let _ = std::fs::remove_file(&staged);
@@ -778,7 +781,7 @@ pub(super) fn cmd_settings_get(store: &Store, key: &str, json: bool) -> Outcome 
 // leave a row nothing reads.
 fn is_typed_settings_key(key: &str) -> bool {
     // Left out of the default object while empty.
-    const UNLISTED: [&str; 7] = ["sync_agreed", "sync_file_cells", "sync_float_members", "sync_trash_marks", "sync_tomb_seen", "sync_restore_owed", "untrusted_paths"];
+    const UNLISTED: [&str; 8] = ["sync_agreed", "sync_file_cells", "sync_float_members", "sync_off_deletes", "sync_trash_marks", "sync_tomb_seen", "sync_restore_owed", "untrusted_paths"];
     let camel = |name: &str| {
         let mut parts = name.split('_');
         let mut out = parts.next().unwrap_or_default().to_string();
@@ -804,7 +807,8 @@ pub(super) fn cmd_settings_set(store: &mut Store, key: &str, value: &str) -> Out
     if crate::is_protected_folder_key(key)
         || crate::is_vault_key(key)
         || key == crate::BACKUP_PW_KEY
-        || crate::is_import_denied_flag(key)
+        // The key display is closed to files only; the command line still sets it.
+        || (crate::is_import_denied_flag(key) && !matches!(key, "keyOverlay" | "keyOverlayShortcutsOnly"))
         || crate::is_import_denied_value(key)
         // `varDefaults` is an on/off switch as well as the remembered text.
         || (crate::is_machine_text_key(key) && !(key == "varDefaults" && matches!(value, "true" | "false")))

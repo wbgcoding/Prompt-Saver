@@ -3,11 +3,12 @@ use super::{
     scale_to_fit_and_flip_into, rec_filename, free_rec_path, now_ms,
     AudioQueueShared, RecWavWriter,
     RecFeederShared, RecFrameItem, RecPhase, RecordClock, REC_AUDIO_CHANNELS, REC_AUDIO_SAMPLE_RATE,
-    canvas_within_ceiling, external_window_rect, monitor_rect_for_window, place_and_flip_into, visible_canvas_rect,
+    canvas_within_ceiling, external_window_rect, window_is_minimized, monitor_rect_for_window, place_and_flip_into, visible_canvas_rect,
     scale_bitrate_to_used_area, virtual_screen_bounds, recording_limit_reached,
     estimate_recording_seconds_remaining, recording_audio_kbps, active_tick_secs, DISK_CHECK_SECS, UsedAreaTracker,
 };
 use crate::keylog;
+use crate::win_windows::frame_bounds;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -161,10 +162,40 @@ pub(crate) fn outline_rect_for_target(target: RecTarget) -> Option<(i32, i32, u3
 // crop. Absent for Monitor/Region targets and the "window's own size" tier.
 struct WindowPlacement {
     hwnd: isize,
-    // The canvas' top-left in GetWindowRect's coordinate space (virtual-screen pixels),
-    // subtracted from the window's live position to get its offset inside the canvas.
+    // The canvas' top-left in virtual-screen pixels, subtracted from the window's live
+    // position to get its offset inside the canvas.
     canvas_origin: (i32, i32),
+    // Where the window was last seen.
+    last_origin: Option<(i32, i32)>,
     used_area: Arc<UsedAreaTracker>,
+}
+
+// The top-left corner of the picture WGC delivers for a window: its visible frame (x, y, w, h).
+// The outer rectangle (left, top, right, bottom) adds the invisible resize border, -8,-8 for a
+// maximized window, and only stands in where the frame cannot be read.
+pub(crate) fn visible_origin(
+    frame: Option<(i32, i32, i32, i32)>,
+    outer: Option<(i32, i32, i32, i32)>,
+) -> Option<(i32, i32)> {
+    frame.or(outer).map(|(left, top, ..)| (left, top))
+}
+
+fn window_origin(hwnd: isize) -> Option<(i32, i32)> {
+    visible_origin(frame_bounds(hwnd), external_window_rect(hwnd))
+}
+
+// Where a window's frame goes, and whether that place was read just now. A closed window has no
+// position and a minimized one reports one far off-screen: both keep the last slot. None before
+// the first readable position.
+pub(crate) fn placed_origin(
+    live: Option<(i32, i32)>,
+    minimized: bool,
+    last: Option<(i32, i32)>,
+) -> Option<((i32, i32), bool)> {
+    match live {
+        Some(at) if !minimized => Some((at, true)),
+        _ => last.map(|at| (at, false)),
+    }
 }
 
 pub(crate) struct RecHandler {
@@ -196,7 +227,7 @@ impl GraphicsCaptureApiHandler for RecHandler {
 
     fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
         let (clock, shared, crop, enc_size, placement, first_frame_signal, window_target) = ctx.flags;
-        let placement = placement.map(|(hwnd, canvas_origin, used_area)| WindowPlacement { hwnd, canvas_origin, used_area });
+        let placement = placement.map(|(hwnd, canvas_origin, used_area)| WindowPlacement { hwnd, canvas_origin, last_origin: None, used_area });
         Ok(Self { clock, shared, crop, enc_size, placement, window_target, first_frame_signal })
     }
 
@@ -211,17 +242,20 @@ impl GraphicsCaptureApiHandler for RecHandler {
         let ts = self.clock.now_ticks();
         let mut fb = frame.buffer()?;
         let (width, height, stride) = (fb.width() as usize, fb.height() as usize, fb.row_pitch() as usize);
-        let bytes = if let Some(placement) = &self.placement {
-            // Place this window's frame at its live screen position inside the fixed canvas. If the
-            // rect cannot be read this instant (e.g. the window just closed), keep the last slot rather
-            // than dropping the frame.
-            let live_origin = external_window_rect(placement.hwnd)
-                .map(|(l, t, _, _)| (l, t))
-                .unwrap_or(placement.canvas_origin);
-            let at_x = (live_origin.0 - placement.canvas_origin.0) as i64;
-            let at_y = (live_origin.1 - placement.canvas_origin.1) as i64;
+        let bytes = if let Some(placement) = &mut self.placement {
+            // Place this window's frame at its live screen position inside the fixed canvas. A frame
+            // with no place yet is left out.
+            let live = window_origin(placement.hwnd);
+            let minimized = window_is_minimized(placement.hwnd);
+            let Some((origin, fresh)) = placed_origin(live, minimized, placement.last_origin) else {
+                return Ok(());
+            };
+            placement.last_origin = Some(origin);
+            let at_x = (origin.0 - placement.canvas_origin.0) as i64;
+            let at_y = (origin.1 - placement.canvas_origin.1) as i64;
             let (ew, eh) = (self.enc_size.0 as usize, self.enc_size.1 as usize);
-            if let Some((vx, vy, vw, vh)) = visible_canvas_rect(at_x, at_y, width, height, ew, eh) {
+            let seen = if fresh { visible_canvas_rect(at_x, at_y, width, height, ew, eh) } else { None };
+            if let Some((vx, vy, vw, vh)) = seen {
                 placement.used_area.update(vx, vy, vw, vh);
             }
             let mut out = self.shared.frames.take(ew * eh * 4);
@@ -330,7 +364,13 @@ fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder, clock: A
             note_first_video_frame(&shared);
         }
         let ts = strictly_increasing_ts(&mut last_sent, item.ts);
-        if let Err(e) = encoder.send_frame_buffer(&item.bytes, ts) {
+        // No audio waits on this thread, so a refused picture is offered again until a newer
+        // one is there: a screen that stays still from here on still shows it.
+        let sent = shared.hand_over(
+            || encoder.send_frame_buffer(&item.bytes, ts),
+            || !shared.has_queued() && !shared.is_stopping(),
+        );
+        if let Err(e) = sent {
             append_crash_log(&format!("recording: send_frame_buffer failed: {e}"));
             shared.set_encode_error(e.to_string());
             shared.request_stop(); // further frames would just fail the same way
@@ -343,13 +383,23 @@ fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder, clock: A
     }
     if let (false, Some(bytes)) = (failed, &last_frame) {
         let ts = strictly_increasing_ts(&mut last_sent, clock.now_ticks());
-        if let Err(e) = encoder.send_frame_buffer(bytes, ts) {
-            append_crash_log(&format!("recording: send_frame_buffer (final hold) failed: {e}"));
-            shared.set_encode_error(e.to_string());
-        }
+        send_closing_frame(&shared, &mut encoder, bytes, ts);
     }
     if let Err(e) = encoder.finish() {
         append_crash_log(&format!("recording: encoder finish failed: {e}"));
+        shared.set_encode_error(e.to_string());
+    }
+}
+
+// How long the closing picture of a take waits for room in a busy encoder.
+const CLOSING_FRAME_WAIT: Duration = Duration::from_secs(5);
+
+// The picture as it stands at the stop: waited for, so the take is neither cut short nor left
+// ending on an older one.
+fn send_closing_frame(shared: &RecFeederShared, encoder: &mut VideoEncoder, bytes: &[u8], ts: i64) {
+    let until = Instant::now() + CLOSING_FRAME_WAIT;
+    if let Err(e) = shared.hand_over(|| encoder.send_frame_buffer(bytes, ts), || Instant::now() < until) {
+        append_crash_log(&format!("recording: send_frame_buffer (final hold) failed: {e}"));
         shared.set_encode_error(e.to_string());
     }
 }
@@ -394,7 +444,9 @@ fn drain_pending_frames(
             }
         }
         let ts = strictly_increasing_ts(last_sent, item.ts);
-        if let Err(e) = encoder.send_frame_buffer(&item.bytes, ts) {
+        // Never waited for: this thread also feeds the audio the encoder may be waiting on. A
+        // refused picture stays the last one and goes out with a later hold resend.
+        if let Err(e) = shared.hand_over(|| encoder.send_frame_buffer(&item.bytes, ts), || false) {
             append_crash_log(&format!("recording: send_frame_buffer failed: {e}"));
             shared.set_encode_error(e.to_string());
             shared.request_stop(); // further frames would just fail the same way
@@ -451,6 +503,10 @@ fn feeder_loop_with_audio(
         // A frame that arrived during the sleep carries an older timestamp than the hold resend
         // below would get, so it goes out first.
         drain_pending_frames(&shared, &mut encoder, &queues, &mut video_started, &mut last_frame, &mut last_frame_at, &mut last_sent);
+        // What is heard during a pause is no part of the take.
+        if clock.is_paused() {
+            queues.iter().for_each(|q| q.clear());
+        }
         // After the first encoder error nothing more is fed: every further send would fail the same way.
         if video_started && !clock.is_paused() && shared.peek_encode_error().is_none() {
             if let (Some(bytes), Some(at)) = (&last_frame, last_frame_at) {
@@ -489,12 +545,18 @@ fn feeder_loop_with_audio(
     // when the capture callback saw the stop signal, as in the plain feeder_loop.
     while let Some(item) = shared.pop_or_stop() {
         let ts = strictly_increasing_ts(&mut last_sent, item.ts);
-        if let Err(e) = encoder.send_frame_buffer(&item.bytes, ts) {
+        if let Err(e) = shared.hand_over(|| encoder.send_frame_buffer(&item.bytes, ts), || false) {
             append_crash_log(&format!("recording: send_frame_buffer failed: {e}"));
             shared.set_encode_error(e.to_string());
             break;
         }
-        shared.frames.give(item.bytes);
+        if let Some(old) = last_frame.replace(item.bytes) {
+            shared.frames.give(old);
+        }
+    }
+    if let (None, Some(bytes)) = (shared.peek_encode_error(), &last_frame) {
+        let ts = strictly_increasing_ts(&mut last_sent, clock.now_ticks());
+        send_closing_frame(&shared, &mut encoder, bytes, ts);
     }
     if let Err(e) = encoder.finish() {
         append_crash_log(&format!("recording: encoder finish failed: {e}"));
@@ -545,6 +607,7 @@ pub(crate) fn mic_wav_writer_loop(
             }
         }
         if clock.is_paused() {
+            queue.clear();
             continue;
         }
         let chunk = queue.drain(samples_per_tick);
@@ -648,7 +711,7 @@ fn window_canvas_candidates(
     hwnd: isize, native_w: u32, native_h: u32, mode: &str, ceiling: (u32, u32),
 ) -> Vec<CanvasCandidate> {
     let window_rect = external_window_rect(hwnd);
-    let native_origin = window_rect.map(|(l, t, _, _)| (l, t)).unwrap_or((0, 0));
+    let native_origin = window_origin(hwnd).unwrap_or((0, 0));
     let mut out = Vec::new();
     if mode != "window" {
         if mode != "monitor" {

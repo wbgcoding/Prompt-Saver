@@ -173,3 +173,95 @@ fn packed_24_bit_and_8_bit_samples_become_floats() {
     let u = uint8_to_f32(&[128, 255, 1]);
     assert_eq!(u, vec![0.0, 1.0, -1.0]);
 }
+
+// One drain of the feeder: 20 ms.
+const TICK: usize = (REC_AUDIO_SAMPLE_RATE as usize / 50) * REC_AUDIO_CHANNELS as usize;
+
+#[test]
+fn late_samples_take_the_place_of_the_silence_written_for_them() {
+    let q = AudioQueueShared::new();
+    for _ in 0..10 {
+        q.drain(TICK);
+    }
+    for i in 1..=11 {
+        q.push(&vec![i; TICK]);
+    }
+    assert_eq!(q.drain_available(usize::MAX), vec![11; TICK]);
+}
+
+#[test]
+fn a_source_that_was_quiet_loses_nothing_when_it_starts_again() {
+    let q = AudioQueueShared::new();
+    for _ in 0..500 {
+        q.drain(TICK);
+    }
+    for _ in 0..5 {
+        q.push(&vec![3; TICK / 2]);
+        q.push(&vec![3; TICK / 2]);
+        assert_eq!(q.drain(TICK), vec![3; TICK]);
+    }
+}
+
+#[test]
+fn muting_and_clearing_owe_no_silence() {
+    let q = AudioQueueShared::new();
+    q.set_muted(true);
+    for _ in 0..10 {
+        q.drain(TICK);
+    }
+    q.set_muted(false);
+    q.push(&vec![4; TICK * 5]);
+    assert_eq!(q.drain_available(usize::MAX).len(), TICK * 5);
+    for _ in 0..10 {
+        q.drain(TICK);
+    }
+    q.clear();
+    q.push(&vec![4; TICK * 5]);
+    assert_eq!(q.drain_available(usize::MAX).len(), TICK * 5);
+}
+
+// The samples left after `drains` rounds of one push and one drain on a standing backlog.
+fn left_after(backlog: usize, drains: usize) -> usize {
+    let q = AudioQueueShared::new();
+    q.push(&vec![1; backlog]);
+    for _ in 0..drains {
+        q.push(&vec![1; TICK]);
+        q.drain(TICK);
+    }
+    q.drain_available(usize::MAX).len()
+}
+
+#[test]
+fn a_delay_that_stays_for_a_second_is_trimmed() {
+    assert_eq!(left_after(TICK * 5, 49), TICK * 5, "not before a second has passed");
+    assert_eq!(left_after(TICK * 5, 50), TICK, "100 ms standing for a second");
+    assert_eq!(left_after(TICK * 3, 500), TICK * 3, "60 ms is normal");
+}
+
+#[test]
+fn a_delay_that_dips_in_between_is_left_alone() {
+    let q = AudioQueueShared::new();
+    q.push(&vec![1; TICK * 5]);
+    for _ in 0..2 {
+        for _ in 0..40 {
+            q.push(&vec![1; TICK]);
+            q.drain(TICK);
+        }
+        q.drain(TICK * 2); // down to 60 ms once
+        q.push(&vec![1; TICK * 2]);
+    }
+    assert_eq!(q.drain_available(usize::MAX).len(), TICK * 5);
+}
+
+#[cfg(windows)]
+#[test]
+fn the_capture_follows_the_default_device_but_never_swaps_a_picked_one() {
+    use crate::audio::reopen_on_default;
+    assert!(!reopen_on_default("", "speakers", Some("speakers"), false));
+    assert!(reopen_on_default("", "speakers", Some("headset"), false));
+    assert!(!reopen_on_default("", "speakers", None, false), "no answer keeps the stream");
+    assert!(reopen_on_default("", "speakers", Some("speakers"), true));
+    assert!(reopen_on_default("", "speakers", None, true), "unplugged: try the default first");
+    assert!(!reopen_on_default("mic", "mic", Some("other"), false));
+    assert!(!reopen_on_default("mic", "mic", Some("other"), true));
+}

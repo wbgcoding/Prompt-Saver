@@ -3,6 +3,7 @@ import { $, EXPERT_ACTIONS, t, toast } from "./core.js";
 import { TOUR_STEPS } from "./tourContent.js";
 import { trapTabWithin } from "./floatShared.js";
 import { placePopover } from "./popover.js";
+import { hideSettings } from "./settingsPanel.js";
 import { saveUiState } from "./backups.js";
 
 // ---- Welcome hints ----
@@ -62,6 +63,8 @@ export function tourKeydown(e) {
   // A confirmation dialog on top owns every key while it is open --
   // otherwise Escape would close both it and the hints underneath on one press.
   if (!$("confirm-modal").classList.contains("hidden")) return;
+  // The screenshot editor covers the hints and owns the keys until it closes.
+  if (!$("snip-edit").classList.contains("hidden")) return;
   if (e.key === "Tab") { trapTabWithin($("tour-pop"), e); return; }
   if (e.key === "Escape") { e.preventDefault(); tourSkipWithNotice(); return; }
   if (e.key === "ArrowLeft") { e.preventDefault(); tourGoto(tourStep - 1); return; }
@@ -75,7 +78,8 @@ export function tourKeydown(e) {
 }
 
 export async function openTour() {
-  tourSteps = TOUR_STEPS.filter((s) => document.querySelector(s.target));
+  // A control that is switched off stays in the page but takes no room: no hint for it.
+  tourSteps = TOUR_STEPS.filter((s) => document.querySelector(s.target)?.getClientRects().length > 0);
   if (!tourSteps.length) return;
   tourStep = 0;
   $("tour-modal").classList.remove("hidden");
@@ -106,5 +110,7 @@ export async function tourFinish() {
 }
 
 export function wireTour() {
-  EXPERT_ACTIONS["tour-open"] = () => openTour();
+  // Closed first: the hints point at the main window, and closing hands the focus back before
+  // the first hint takes it.
+  EXPERT_ACTIONS["tour-open"] = () => { hideSettings(); return openTour(); };
 }

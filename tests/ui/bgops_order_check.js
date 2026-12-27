@@ -31,7 +31,7 @@ async function main() {
   const sandbox = {
     $: (id) => (els[id] ||= fakeEl()),
     invoke: () => new Promise((r) => replies.push(r)),
-    t: (k) => k, toast() {}, errToast() {}, bgKindNoun: () => "x",
+    t: (k) => k, toast() {}, failToast() {}, errToast() {}, bgKindNoun: () => "x",
     bgOpsPop: { classList: { contains: () => true } },
     renderBgOpsPop() {},
   };
@@ -48,6 +48,30 @@ async function main() {
   await first;
   if (!els["bg-ops-btn"].classList.contains("hidden")) problems.push("a stale running answer showed the badge again after the job finished");
   if (els["bg-ops-badge"].textContent !== "0") problems.push(`badge count ${els["bg-ops-badge"].textContent}, expected 0`);
+  // A failed job says so, unless the window that shows its failure is in front.
+  const told = [];
+  sandbox.toast = sandbox.failToast = (m) => told.push(m);
+  sandbox.t = (k) => (k === "bgJobFailed" ? "failed:{name}" : k);
+  sandbox.bgKindNoun = (kind) => kind;
+  const report = async (kind, state, at) => {
+    const call = sandbox.refreshBgOps();
+    replies.at(-1)([{ id: kind, kind, state, started_at_ms: at }]);
+    await call;
+  };
+  await report("export", "running", 10);
+  await report("export", "error", 10);
+  await report("export", "error", 10);
+  if (told.join() !== "failed:export") problems.push(`a failed export told ${JSON.stringify(told)}`);
+  told.length = 0;
+  sandbox.$("rec-modal").classList.toggle("hidden", false);
+  await report("convert", "error", 20);
+  if (told.join() !== "") problems.push("a failed conversion under its open result dialog was told twice");
+  sandbox.$("rec-modal").classList.toggle("hidden", true);
+  await report("convert", "error", 21);
+  if (told.join() !== "failed:convert") problems.push(`a failed conversion without its dialog told ${JSON.stringify(told)}`);
+  told.length = 0;
+  await report("backup", "error", 30);
+  if (told.length) problems.push("a backup is told by its own window, not twice");
   finished();
   if (problems.length) {
     console.error("bgops_order_check: FAILED\n  " + problems.join("\n  "));

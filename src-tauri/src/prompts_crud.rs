@@ -89,8 +89,8 @@ pub(crate) async fn add_prompt(
 ) -> Result<Prompt, String> {
     // Text from outside (a pasted prompt, an old client) may still use the retired
     // placeholder spelling; the stored prompt never does.
-    let text = upgrade_placeholders(&text);
-    let variants = variants.map(|v| v.iter().map(|s| upgrade_placeholders(s)).collect::<Vec<String>>());
+    let text = unix_line_breaks(&upgrade_placeholders(&text));
+    let variants = variants.map(|v| v.iter().map(|s| unix_line_breaks(&upgrade_placeholders(s))).collect::<Vec<String>>());
     // The slow steps (copying a large attachment, ffmpeg, OCR) run before the store lock is
     // taken so other windows keep working; the lock is retaken only to validate and insert.
     let (store_files, ocr_index_on, max_chars) = {
@@ -154,10 +154,7 @@ pub(crate) async fn add_prompt(
         let hotkey = hotkey.unwrap_or_default();
         // The conflict list is only read for a non-empty binding; walking every prompt for none is wasted.
         let others: Vec<&Prompt> = if hotkey.trim().is_empty() { Vec::new() } else { store.prompts.iter().collect() };
-        let rec_stop_hk = active_rec_hotkey(&store.settings.rec_stop_hotkey, "recStopHotkey", &store.settings.ui_flags);
-        let rec_pause_hk = active_rec_hotkey(&store.settings.rec_pause_hotkey, "recPauseHotkey", &store.settings.ui_flags);
-        let voice_hk = active_voice_hotkey(&store.settings.voice_hotkey, &store.settings.ui_flags);
-        let hotkey = sanitize_hotkey(&hotkey, &store.settings.hotkey, voice_hk, rec_stop_hk, rec_pause_hk, &others)?;
+        let hotkey = prompt_hotkey(&hotkey, &store.settings, &others)?;
         let hotkey_paste = if hotkey.is_empty() {
             String::new() // no binding, no action to remember for it
         } else {
@@ -248,7 +245,7 @@ pub(crate) fn add_placed_prompt_core(store: &mut Store, prompt: &Prompt, save: i
         // Reported instead of handing back an id the editor believes is saved.
         store.prompts.pop();
         store.settings = original_settings;
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     Ok(())
 }
@@ -423,8 +420,8 @@ pub(crate) async fn update_prompt(
     base_variants: Option<Vec<String>>,
 ) -> Result<Option<SlimPrompt>, String> {
     // Upgraded before anything below (the version snapshot included) sees the text.
-    let text = text.map(|t| upgrade_placeholders(&t));
-    let variants = variants.map(|v| sanitize_variants(v.iter().map(|s| upgrade_placeholders(s)).collect()));
+    let text = text.map(|t| unix_line_breaks(&upgrade_placeholders(&t)));
+    let variants = variants.map(|v| sanitize_variants(v.iter().map(|s| unix_line_breaks(&upgrade_placeholders(s))).collect()));
     // Copying an attachment, probing it and OCR-ing a new picture happen before the store lock,
     // against a short snapshot of what the prompt holds. The locked section uses those results
     // only if the prompt still holds exactly that; a concurrent edit falls back to doing the
@@ -526,10 +523,7 @@ pub(crate) async fn update_prompt(
         let hotkey = match hotkey {
             Some(raw) => {
                 let others: Vec<&Prompt> = if raw.trim().is_empty() { Vec::new() } else { store.prompts.iter().filter(|p| p.id != id).collect() };
-                let rec_stop_hk = active_rec_hotkey(&store.settings.rec_stop_hotkey, "recStopHotkey", &store.settings.ui_flags);
-                let rec_pause_hk = active_rec_hotkey(&store.settings.rec_pause_hotkey, "recPauseHotkey", &store.settings.ui_flags);
-                let voice_hk = active_voice_hotkey(&store.settings.voice_hotkey, &store.settings.ui_flags);
-                Some(sanitize_hotkey(&raw, &store.settings.hotkey, voice_hk, rec_stop_hk, rec_pause_hk, &others)?)
+                Some(prompt_hotkey(&raw, &store.settings, &others)?)
             }
             None => None,
         };
@@ -645,7 +639,7 @@ pub(crate) async fn update_prompt(
                     if let Some(slot) = store.prompts.iter_mut().find(|x| x.id == id) {
                         *slot = original;
                     }
-                    return Err("save-failed".into());
+                    return Err(save_refusal(&store));
                 }
                 staged_copies.commit();
                 // A file the user picked again is theirs now: the mark an import left on its path goes.

@@ -8,7 +8,6 @@ use super::*;
 // matter, and it would add a length side channel.
 pub(crate) const SECRET_MAGIC: &[u8; 4] = b"PSE1";
 pub(crate) const SECRET_PEPPER: &[u8] = b"prompt-saver::secret::pepper::v1";
-pub(crate) const SECRET_PW_MAX: usize = 128;
 // ui_texts slots: the vault's own salt and a ciphertext of a known marker, used to check a
 // password before trusting it. Never the password itself, and never DPAPI-sealed on top, since
 // neither value is a secret on its own.

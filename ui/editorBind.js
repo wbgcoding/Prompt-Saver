@@ -1,6 +1,7 @@
 // Editor wiring: the modal's event handlers and the window drag and drop.
-import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, t, toast } from "./core.js";
-import { motionOn, unroll, unrollBox } from "./motion.js";
+import { $, autoGrow, errToast, flag, inputEl, invoke, libraryEl, listen, modal, modalState, PDF_EXT, saveBtn, failToast, t, toast } from "./core.js";
+import { enter, motionOn, unroll, unrollBox } from "./motion.js";
+import { settleSize, sizeOf } from "./scenes.js";
 import { folderFollows, folderLeaves, folderTakes } from "./dropFolder.js";
 import { ROTATE_MAX_ENTRIES } from "./copyDefaults.js";
 import { EXPERT_DROPDOWNS } from "./expertMenuRegistry.js";
@@ -18,6 +19,7 @@ import { modalSession, mdEditing, assignMdEditing, assignVarsRevealed } from "./
 import { updateCaptionPreview } from "./editorFields.js";
 import { openModal, closeModal, confirmDiscardIfDirty, confirmDiscardOrProceed, startCreate, confirmModal, trackFilePreview } from "./editorSession.js";
 import { onModalSecretToggle } from "./editorVault.js";
+import { bindEditorLock } from "./editorLock.js";
 import { updateLenCounter, scheduleLenCounter, scheduleMdPreview, syncMdUi, syncVarsUi, setNotesOpen, fitEditorTextHeight, scheduleFitText } from "./editorMd.js";
 import { loadHistory } from "./editorHistory.js";
 import { syncModalImageUi, withDialog, loadFilePreview, openFileCreate } from "./editorFile.js";
@@ -29,6 +31,7 @@ import { glideLibrary } from "./libraryList.js";
 const HISTORY_WAIT = 60;
 
 export function bindEditor() {
+  bindEditorLock();
   inputEl.addEventListener("input", () => {
     autoGrow(inputEl);
     saveBtn.disabled = !inputEl.value.trim();
@@ -69,7 +72,7 @@ export function bindEditor() {
       const path = await invoke("get_clipboard_file_path").catch(() => "");
       if (session !== modalSession) return;
       if (path) await openFileCreate(path);
-      else toast(t("imagePasteFailed"));
+      else failToast(t("imagePasteFailed"));
     });
   });
   saveBtn.addEventListener("click", startCreate);
@@ -87,6 +90,8 @@ export function bindEditor() {
   // Rotating prompts.
   modal.rotateSwitch.addEventListener("change", async () => {
     if (modal.rotateSwitch.checked) {
+      // The field is about to hide: a dictation into it ends first.
+      if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
       modalState.rotateEntries = [modal.text.value];
       // Only a prompt that never rotated before takes the shipped/expert default:
       // re-checking the box mid-edit must not clobber a mode already chosen.
@@ -107,6 +112,8 @@ export function bindEditor() {
       modal.text.value = (modalState.rotateEntries || [])[0] ?? modal.text.value;
       modalState.rotateEntries = [];
     }
+    const dialog = modal.root.querySelector(".modal");
+    const was = sizeOf(dialog);
     renderRotateUi();
     // The switch row only exists for a text prompt, so textVisible is true here. Flipping it has
     // to move the same three surfaces syncModalImageUi does: hiding only the textarea left the
@@ -117,7 +124,10 @@ export function bindEditor() {
     $("modal-text-label").classList.toggle("hidden", rotating);
     syncVarsUi(true, rotating);
     syncMdUi(true, rotating);
-    scheduleFitText();
+    // The dialog travels to its new width and height, and what takes the place fades in meanwhile.
+    enter(rotating ? modal.rotateList : modal.text);
+    fitEditorTextHeight(); // the text needs its height before the way is measured
+    settleSize(dialog, was);
     if (!modal.rotateSwitch.checked) modal.text.focus();
     // Must hide/show the readout on the same tick as the toggle: a rAF-deferred
     // scheduleLenCounter() left it visible for one frame.
@@ -314,7 +324,7 @@ export function bindEditor() {
     if (!path || !modalState || session !== modalSession) return false;
     const kind = mediaKind(path);
     if (!kind) {
-      toast(t("unsupportedFile"));
+      failToast(t("unsupportedFile"));
       return false;
     }
     const req = ++previewReq;
@@ -322,7 +332,7 @@ export function bindEditor() {
       let shown = false;
       const work = loadFilePreview(path).then((data) => {
         if (req !== previewReq || !modalState || session !== modalSession) return;
-        if (!data) { toast(t("unsupportedFile")); return; }
+        if (!data) { failToast(t("unsupportedFile")); return; }
         modalState.image = data;
         modalState.iconPath = "";
         modalState.showImage = true;

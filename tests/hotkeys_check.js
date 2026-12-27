@@ -37,7 +37,7 @@ const ctx = {
   invoke: (cmd, args) => { calls.push([cmd, args]); return Promise.resolve(ctx.__ret ? ctx.__ret(cmd, args) : undefined); },
   modal: {}, modalState: null, prompts: [], settings: {},
   t: (k) => EN[k] || "K:" + k,
-  toast: (m) => toasts.push(m),
+  toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m),
   hotkeyClearX() {}, openAllShortcuts() {}, showSettingsPage() {},
 };
 vm.createContext(ctx);
@@ -159,6 +159,8 @@ async function main() {
     ctx.off = [off];
     check("with " + off + " off its combination is free", H.hotkeyOwner(combo), null);
   }
+  ctx.off = ["promptHotkeys"];
+  check("with prompt hotkeys off a stored combination is free", H.hotkeyOwner("Ctrl+1", null, "app"), null);
   ctx.off = [];
   ctx.settings = {};
   check("an unset global hotkey owns nothing", H.hotkeyOwner("Alt+V"), null);

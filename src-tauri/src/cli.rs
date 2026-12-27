@@ -16,8 +16,8 @@ use crate::{
     db_write_prompts, db_write_prompts_and_trash, db_write_settings, do_backup_at, gen_id,
     gfs_from_settings, history_cap, history_enabled, list_backups_impl_at, lock, migrate_prompts, parse_import_bytes,
     parse_ui_text_map, read_file_capped, resolved_for_export, restore_selective, sanitize_notes,
-    sanitize_tags, show_main, stage_and_validate_backup, tag_key, to_csv, to_json, to_txt,
-    upgrade_placeholders, valid_backup_name, valid_scope, valid_tag_color, valid_tag_name, Db, Prompt,
+    sanitize_tags, show_main, stage_restorable_backup, tag_key, to_csv, to_json, to_txt,
+    unix_line_breaks, upgrade_placeholders, valid_backup_name, valid_scope, valid_tag_color, valid_tag_name, Db, Prompt,
     Store, WrittenRows, MAX_IMPORT_BYTES, ui_value, ui_value_stored,
 };
 use std::path::{Path, PathBuf};

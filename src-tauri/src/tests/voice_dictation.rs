@@ -195,6 +195,27 @@ fn a_shutdown_during_voice_prepare_cancels_the_pending_start() {
     assert!(!cancel.load(Ordering::SeqCst), "no pending start, nothing to cancel");
 }
 
+#[test]
+fn ending_dictation_signals_the_live_session_and_a_start_still_preparing() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    for ended in [false, true] {
+        let (stop, rx) = std::sync::mpsc::channel();
+        let handle = VoiceHandle { id: 1, stop, ended: Arc::new(AtomicBool::new(ended)) };
+        let state = VoiceState(Mutex::new(Some(handle)), AtomicBool::new(false), AtomicBool::new(false));
+        voice_cmds::end_voice(&state, "manual");
+        assert_eq!(rx.try_recv().ok(), (!ended).then_some("manual"));
+    }
+    let state = VoiceState(Mutex::new(None), AtomicBool::new(true), AtomicBool::new(false));
+    voice_cmds::end_voice(&state, "manual");
+    assert!(state.2.load(Ordering::SeqCst), "a start that is still preparing must be cancelled");
+    // The switch itself needs an app handle, so its wiring is read from the source.
+    let src = include_str!("../settings_cmds.rs").replace("\r\n", "\n");
+    let body = &src[src.find("pub(crate) fn apply_flag_effects(").unwrap()..];
+    let body = &body[..body.find("\n}\n").unwrap()];
+    assert!(body.contains("key == \"voice\"") && body.contains("end_voice("), "switching dictation off ends the session");
+}
+
 // Structural (the start needs an app handle and a microphone): voice_shutdown sets the cancel flag
 // while holding the handle slot, so the start has to read the flag, spawn the session and store
 // the handle under one hold of that same slot. A check outside it leaves a window in which the

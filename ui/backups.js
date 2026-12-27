@@ -1,17 +1,18 @@
 // Backup dialog: storage and retention panels, restore and selective restore.
-import { $, armButton, DISARM_MS, PASSWORD_MIN_CHARS, disarmButton, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
-import { revealPassword, unroll } from "./motion.js";
+import { $, PASSWORD_MIN_CHARS, EMPTY_VALUE, errText, errToast, flag, gateOpen, invoke, LANG, LOCK_SVG, optFlag, saveState, settings, settingsEl, failToast, t, toast, undoToast, val, withTaskbarBusy } from "./core.js";
+import { revealPassword } from "./motion.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { rowResetBtn, syncRowReset, withTip } from "./expertMenuRows.js";
+import { labelControl, rowResetBtn, syncRowReset, withTip } from "./expertMenuRows.js";
 import { countRange, dataHint, keepSection, nextHintId, retRow, retStepper } from "./backupRetention.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openCaptureManager } from "./captureUi.js";
+import { fillBackupList, revealNewestMonth } from "./backupList.js";
 import { collapsibleHead, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
 import { fmtBytes, fmtUnit } from "./floatShared.js";
 import { restoreClipInbox } from "./journal.js";
 import { dynLocale } from "./promptVars.js";
-import { fmtBackupParts, fmtAge, fmtMonth } from "./timeFmt.js";
+import { fmtBackupParts } from "./timeFmt.js";
 import { runExportAll, runExportForOtherPc, runImportAll } from "./settingsPanel.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { confirmDialog, EYE_SVG } from "./dialog.js";
@@ -72,11 +73,10 @@ export function openBackups() {
   settingsEl.classList.remove("hidden");
   const backups = renderBackupPanel($("backup-panel"));
   showSettingsPage("backup", backups);
-  // Storage, error log and the restore list sit under one section that starts closed.
-  const slot = $("troubleshooting-head-slot");
-  troubleshootHead = collapsibleHead(t("troubleshooting"), $("troubleshooting-body"), "troubleshootingOpen", false);
-  troubleshootHead.classList.add("backup-split");
-  slot.replaceChildren(troubleshootHead);
+  // Storage and error log sit under one section that starts closed.
+  const head = collapsibleHead(t("troubleshooting"), $("troubleshooting-body"), "troubleshootingOpen", false);
+  head.classList.add("backup-split");
+  $("troubleshooting-head-slot").replaceChildren(head);
   // The promise lets a caller (settings search) wait until every section is drawn.
   return Promise.all([
     renderStoragePanel($("storage-panel")),
@@ -84,16 +84,6 @@ export function openBackups() {
     backups,
   ]);
 }
-// Opens the troubleshooting section (and remembers it), e.g. to show a backup that was just made.
-let troubleshootHead = null;
-function revealTroubleshooting() {
-  const box = $("troubleshooting-body");
-  if (!box || !box.classList.contains("hidden")) return;
-  box.classList.remove("hidden");
-  troubleshootHead?.classList.add("open");
-  saveUiState("troubleshootingOpen", true);
-}
-
 // Remembered UI state (which panel sections are expanded, tour seen). Kept in settings.state, so
 // it survives a restart and never shows up as an expert toggle. The write failure is swallowed
 // on purpose (see saveState).
@@ -218,19 +208,18 @@ export async function renderStoragePanel(root, force) {
 // removes it; fixed, so its row has a number but no setting behind it.
 const VIDEO_CLIP_TTL_MIN = 60;
 
-// One row per kept-data category. Each entry names its own value/select key (for the
-// in-place control that edits it) and its own on-demand cleanup action. `group` sorts a row
-// under "by number" or "by age"; `wording` is its unit: a plain count for copy
-// history/clipboard inbox, days for trash/recordings/edit states, hours for discarded
-// recordings, minutes for temporary exports.
+// One row per kept-data category, in the order the table shows them. Each entry names its own
+// value/select key (for the in-place control that edits it) and its own on-demand cleanup
+// action; `wording` is its unit: a plain count for copy history/clipboard inbox, days for
+// trash/recordings/edit states, hours for discarded recordings, minutes for temporary exports.
 export const RETENTION_ROWS = [
-  { key: "trash", nameKey: "trashTitle", settingKey: "trashRetentionDays", settingKind: "selects", wording: "days", group: "age" },
-  { key: "copyHistory", nameKey: "retentionCatCopyHistory", settingKey: "historyMax", settingKind: "values", wording: "count", group: "count" },
-  { key: "clipInbox", nameKey: "flagClipWatcher", settingKey: "clipInboxMax", settingKind: "values", wording: "count", group: "count" },
-  { key: "recordings", nameKey: "storageKeyRecordings", settingKey: "recordingRetentionDays", settingKind: "selects", wording: "days", group: "age" },
-  { key: "discardedRecordings", nameKey: "storageKeyDiscardedRecordings", settingKey: "recDiscardKeepH", settingKind: "values", wording: "hours", group: "age", presets: [0, 6, 12, 24, 48, 168, 720] },
-  { key: "tempExports", nameKey: "retentionCatTempExports", fixed: VIDEO_CLIP_TTL_MIN, wording: "minutes", group: "age" },
-  { key: "editStates", nameKey: "storageKeyEditStates", settingKey: "editStateKeepDays", settingKind: "values", wording: "days", group: "age", presets: [0, 7, 14, 30, 90, 365] },
+  { key: "trash", nameKey: "trashTitle", settingKey: "trashRetentionDays", settingKind: "selects", wording: "days" },
+  { key: "copyHistory", nameKey: "retentionCatCopyHistory", settingKey: "historyMax", settingKind: "values", wording: "count" },
+  { key: "clipInbox", nameKey: "retentionCatClipInbox", settingKey: "clipInboxMax", settingKind: "values", wording: "count" },
+  { key: "recordings", nameKey: "storageKeyRecordings", settingKey: "recordingRetentionDays", settingKind: "selects", wording: "days" },
+  { key: "discardedRecordings", nameKey: "storageKeyDiscardedRecordings", settingKey: "recDiscardKeepH", settingKind: "values", wording: "hours", presets: [0, 6, 12, 24, 48, 168, 720] },
+  { key: "tempExports", nameKey: "retentionCatTempExports", fixed: VIDEO_CLIP_TTL_MIN, wording: "minutes" },
+  { key: "editStates", nameKey: "storageKeyEditStates", settingKey: "editStateKeepDays", settingKind: "values", wording: "days", presets: [0, 7, 14, 30, 90, 365] },
 ];
 
 export async function retentionCleanupResult(promise, nothingKey) {
@@ -276,7 +265,16 @@ function retentionControl(row, hintId, onValue, rerender) {
   const label = t(row.nameKey);
   const save = (v) => saveBackupSetting("value", row.settingKey, v);
   if (row.wording === "count") {
-    return retStepper({ key: row.settingKey, ...countRange(cfg), label, hintId, save, onValue, after: rerender });
+    const stepper = retStepper({ key: row.settingKey, ...countRange(cfg), label, hintId, save, onValue, after: rerender });
+    const field = stepper.querySelector(".numfield");
+    const fill = document.createElement("span");
+    fill.className = "ret-fill";
+    const unit = document.createElement("span");
+    unit.className = "ret-unit";
+    unit.textContent = t("retentionUnitEntries");
+    field.replaceWith(fill);
+    fill.append(field, unit);
+    return stepper;
   }
   const sel = document.createElement("select");
   sel.className = "modal-input retention-keep";
@@ -307,8 +305,6 @@ function retentionControl(row, hintId, onValue, rerender) {
   return wrap;
 }
 
-const RETENTION_GROUPS = [["count", "retentionGroupCount"], ["age", "retentionGroupAge"]];
-
 export async function renderRetentionPanel(root, force) {
   const refocus = holdFocus(root);
   await drawRetentionPanel(root, force);
@@ -327,56 +323,81 @@ async function drawRetentionPanel(root, force) {
   head.classList.add("backup-split");
   root.append(head, panel);
 
-  head.title = t("retentionIntro");
+  const intro = document.createElement("p");
+  intro.className = "ret-intro";
+  const introText = document.createElement("span");
+  introText.textContent = t("retentionIntro");
   const measuredEl = document.createElement("span");
   measuredEl.className = "storage-measured";
   measuredEl.textContent = t("storageMeasured").replace("{when}", () => new Date(data.measured_at * 1000).toLocaleString(LANG));
-  panel.append(measuredEl);
+  intro.append(introText, measuredEl);
+
+  const table = document.createElement("div");
+  table.className = "ret-table";
+  const colHead = document.createElement("div");
+  colHead.className = "ret-colhead";
+  colHead.setAttribute("aria-hidden", "true");
+  const colName = document.createElement("span");
+  colName.textContent = t("retentionColData");
+  const colSide = document.createElement("div");
+  colSide.className = "ret-side";
+  const colKept = document.createElement("span");
+  colKept.className = "ret-cell";
+  colKept.textContent = t("retentionColKept");
+  colSide.append(colKept);
+  colHead.append(colName, colSide);
+  table.append(colHead);
+  panel.append(intro, table);
 
   const rerender = () => renderRetentionPanel(root);
-  for (const [group, titleKey] of RETENTION_GROUPS) {
-    const section = document.createElement("section");
-    section.className = "ret-group";
-    const title = document.createElement("h4");
-    title.className = "ret-group-title";
-    title.textContent = t(titleKey);
-    section.append(title);
-    for (const row of RETENTION_ROWS.filter((r) => r.group === group)) {
-      const item = byKey[row.key] || { count: 0, bytes: 0 };
-      const hint = document.createElement("p");
-      const hintId = nextHintId();
-      hint.textContent = dataHint(row, row.fixed ?? val(row.settingKey));
-      const amount = document.createElement("span");
-      amount.className = "storage-size ret-meta";
-      amount.textContent = t("retentionAmount").replace("{n}", String(item.count)).replace("{size}", fmtBytes(item.bytes, LANG));
+  for (const row of RETENTION_ROWS) {
+    const item = byKey[row.key] || { count: 0, bytes: 0 };
+    const hint = document.createElement("p");
+    const hintId = nextHintId();
+    hint.textContent = dataHint(row, row.fixed ?? val(row.settingKey));
+    const amount = document.createElement("span");
+    amount.className = "storage-size ret-meta";
+    amount.textContent = amountText(item);
 
-      const side = document.createElement("div");
-      side.className = "ret-side";
-      const ctl = retentionControl(row, hintId, (v) => { hint.textContent = dataHint(row, v); }, rerender);
-      const cleanBtn = document.createElement("button");
-      cleanBtn.type = "button";
-      cleanBtn.className = "ghost-btn retention-clean";
-      cleanBtn.textContent = t("recSweepNowAction");
-      // Nothing stored means nothing to sweep: the button is off and says why. The recordings row
-      // stays live because it opens the manager rather than deleting by itself. A re-render
-      // after the count changes turns it back on.
-      const nothingToClean = item.count === 0 && row.key !== "recordings";
-      cleanBtn.disabled = nothingToClean;
-      if (nothingToClean) cleanBtn.title = t("recSweepNothing");
-      cleanBtn.addEventListener("click", async () => {
-        await RETENTION_CLEANUP[row.key](() => renderRetentionPanel(root, true));
-        if (row.key !== "recordings") renderRetentionPanel(root, true);
-      });
-      if (ctl) side.append(ctl);
-      side.append(cleanBtn);
+    const side = document.createElement("div");
+    side.className = "ret-side";
+    const cell = document.createElement("div");
+    cell.className = "ret-cell";
+    const ctl = retentionControl(row, hintId, (v) => {
+      hint.textContent = dataHint(row, v);
+      hint.parentElement.parentElement.title = hint.textContent;
+    }, rerender);
+    if (ctl) cell.append(ctl);
+    else cell.textContent = row.fixed ? fmtUnit(row.fixed, "minute", LANG, 0, "long") : t("valOff");
+    const cleanBtn = document.createElement("button");
+    cleanBtn.type = "button";
+    cleanBtn.className = "ghost-btn retention-clean";
+    cleanBtn.textContent = t("recSweepNowAction");
+    // Nothing stored means nothing to sweep: the button is off and says why. The recordings row
+    // stays live because it opens the manager rather than deleting by itself. A re-render
+    // after the count changes turns it back on.
+    const nothingToClean = item.count === 0 && row.key !== "recordings";
+    cleanBtn.disabled = nothingToClean;
+    if (nothingToClean) cleanBtn.title = t("recSweepNothing");
+    cleanBtn.addEventListener("click", async () => {
+      await RETENTION_CLEANUP[row.key](() => renderRetentionPanel(root, true));
+      if (row.key !== "recordings") renderRetentionPanel(root, true);
+    });
+    side.append(cell, cleanBtn);
 
-      const el = retRow({ label: t(row.nameKey), hint, hintId, meta: amount, side, settingRow: `retention-${row.key}` });
-      if (["recordings", "discardedRecordings", "tempExports", "editStates"].includes(row.key)) el.dataset.captureControl = "";
-      section.append(el);
-    }
-    panel.append(section);
+    const el = retRow({ label: t(row.nameKey), hint, asTip: true, hintId, meta: amount, side, extraClass: "ret-item", settingRow: `retention-${row.key}` });
+    if (["recordings", "discardedRecordings", "tempExports", "editStates"].includes(row.key)) el.dataset.captureControl = "";
+    table.append(el);
   }
   wireClearButtons(panel); // the number fields get the same clear-X as the ones of the schedule cards
+}
+
+// What a category holds right now: how many items and how much room they take.
+function amountText({ count, bytes }) {
+  if (!count) return t("retentionAmountNone");
+  return t(count === 1 ? "retentionAmountOne" : "retentionAmount")
+    .replace("{n}", () => count.toLocaleString(LANG))
+    .replace("{size}", () => fmtBytes(bytes, LANG));
 }
 
 // A path that shortens in the middle: the drive end gives way, the last folder stays readable.
@@ -404,7 +425,7 @@ async function backupFolderRow(body) {
     try {
       const res = await invoke("set_backup_dir", { dir });
       if (res && res.moved) toast(t("backupFolderMoved").replace("{n}", () => res.moved));
-      if (res && res.left) toast(t("backupFolderLeft").replace("{n}", () => res.left));
+      if (res && res.left) failToast(t("backupFolderLeft").replace("{n}", () => res.left));
     } catch (e) { errToast(e); }
     renderBackupPanel(body);
   };
@@ -450,8 +471,6 @@ function holdFocus(root) {
 }
 
 const renderGen = new WeakMap();
-// From this many snapshots on, the list is split by month.
-const BACKUP_GROUP_FROM = 8;
 
 export async function renderBackupPanel(body) {
   const refocus = holdFocus(body);
@@ -516,8 +535,10 @@ async function drawBackupPanel(body) {
     c.appendChild(h);
     return c;
   };
-  const newest = backups.length ? parseStamp(backups[0].name) : null;
-  const oldest = backups.length ? parseStamp(backups[backups.length - 1].name) : null;
+  // A renamed backup folder carries no date: newest and oldest come from the names that do.
+  const dated = backups.filter((b) => parseStamp(b.name));
+  const newest = dated.length ? parseStamp(dated[0].name) : null;
+  const oldest = dated.length ? parseStamp(dated[dated.length - 1].name) : null;
   const total = backups.reduce((s, b) => s + b.size, 0);
 
   // ---- Overview: where things stand at a glance, then the four actions in one row ----
@@ -601,9 +622,9 @@ async function drawBackupPanel(body) {
       await withTaskbarBusy("backup", () => invoke("create_backup", { keep: Math.round(val("backupKeep")) }));
       recordToolUsage("backup_create");
       toast(t("backupDone"));
+      revealNewestMonth();
+      await saveUiState("backupListOpen", true); // show the fresh backup right away
     } catch (e) { errToast(e); } finally { nowBtn.disabled = false; }
-    await saveUiState("backupListOpen", true); // reveal the fresh backup right away
-    revealTroubleshooting();
     renderBackupPanel(body);
   });
   actions.appendChild(nowBtn);
@@ -644,6 +665,7 @@ async function drawBackupPanel(body) {
     const ivs = document.createElement("select"); ivs.className = "modal-input backup-interval";
     for (const h of [6, 12, 24, 48, 168]) { const o = document.createElement("option"); o.value = String(h); o.textContent = fmtInterval(h); ivs.appendChild(o); }
     ivs.value = String(val("backupIntervalH"));
+    labelControl(iv, ivs);
     ivs.addEventListener("change", async () => { await saveBackupSetting("value", "backupIntervalH", Number(ivs.value)); renderBackupPanel(body); });
     attachSelectPicker(ivs); // themed popup instead of the native OS dropdown
     const ivRight = document.createElement("span"); ivRight.className = "numrow-right";
@@ -672,7 +694,7 @@ async function drawBackupPanel(body) {
   const pwLabel = document.createElement("span"); pwLabel.textContent = t("backupPasswordLabel");
   const pwWrap = document.createElement("div"); pwWrap.className = "backup-pw-wrap";
   const pwIn = document.createElement("input");
-  pwIn.type = "password"; pwIn.className = "modal-input"; pwIn.maxLength = 128;
+  pwIn.type = "password"; pwIn.className = "modal-input";
   pwIn.autocomplete = "new-password";
   let hasPw = hadPw; // placeholder + the remove button follow this (syncPwButtons)
   pwIn.value = backupPwDraft; // survives the re-render a setting change triggers
@@ -680,7 +702,7 @@ async function drawBackupPanel(body) {
   // The repeat field is never kept as a draft: a re-render asks for it again.
   const pwWrap2 = document.createElement("div"); pwWrap2.className = "backup-pw-wrap";
   const pwIn2 = document.createElement("input");
-  pwIn2.type = "password"; pwIn2.className = "modal-input"; pwIn2.maxLength = 128;
+  pwIn2.type = "password"; pwIn2.className = "modal-input";
   pwIn2.autocomplete = "new-password";
   pwIn2.placeholder = t("pwConfirmPh");
   pwWrap2.appendChild(pwIn2);
@@ -712,9 +734,9 @@ async function drawBackupPanel(body) {
   };
   save.addEventListener("click", async () => {
     const pw = pwIn.value;
-    if (!pw) { toast(t("backupPasswordEmpty")); return; }
-    if ([...pw].length < PASSWORD_MIN_CHARS) { toast(t("errPasswordTooShort")); return; }
-    if (pw !== pwIn2.value) { toast(t("errPasswordMismatch")); return; }
+    if (!pw) { failToast(t("backupPasswordEmpty")); return; }
+    if ([...pw].length < PASSWORD_MIN_CHARS) { failToast(t("errPasswordTooShort")); return; }
+    if (pw !== pwIn2.value) { failToast(t("errPasswordMismatch")); return; }
     try {
       await invoke("set_backup_password", { password: pw, confirm: pwIn2.value });
       toast(t("backupPasswordWarn"));
@@ -774,7 +796,7 @@ async function drawBackupPanel(body) {
   const details = document.createElement("div"); details.className = "backup-details";
   if (backups.length) {
     const parts = [
-      [t("backupOldest"), oldest ? prettyStamp(backups[backups.length - 1].name) : EMPTY_VALUE],
+      [t("backupOldest"), oldest ? prettyStamp(dated[dated.length - 1].name) : EMPTY_VALUE],
       [t("backupSpan"), newest && oldest ? fmtUnit(Math.max(0, Math.round((newest - oldest) / 86400000)), "day", LANG, 0, "long") : EMPTY_VALUE],
       [t("backupLargest"), fmtBytes(Math.max(...sizes), LANG)],
       [t("backupSmallest"), fmtBytes(Math.min(...sizes), LANG)],
@@ -792,6 +814,7 @@ async function drawBackupPanel(body) {
   const list = document.createElement("div"); list.className = "backups-list";
   const listHead = collapseHead(`${t("backupList")} (${backups.length})`, list, "backupListOpen");
   listHead.classList.add("backup-split");
+  listHead.dataset.settingRow = "backup-list";
   if (details.childElementCount) list.appendChild(details);
   if (!backups.length) {
     // Nothing to list yet: say what shows up here and offer the one action that fills it.
@@ -804,111 +827,7 @@ async function drawBackupPanel(body) {
     empty.append(emptyTitle, emptyHint, emptyBtn);
     list.appendChild(empty);
   } else {
-    // A long list gets a heading per month; a short one stays a plain list.
-    const monthKey = (d) => `${d.getFullYear()}-${d.getMonth()}`;
-    const stamps = backups.map((b) => parseStamp(b.name));
-    const grouped = backups.length > BACKUP_GROUP_FROM && stamps.every(Boolean);
-    const perMonth = new Map();
-    if (grouped) for (const d of stamps) perMonth.set(monthKey(d), (perMonth.get(monthKey(d)) || 0) + 1);
-    let shownMonth = "";
-    for (const [idx, b] of backups.entries()) {
-      const when = stamps[idx];
-      if (grouped && monthKey(when) !== shownMonth) {
-        shownMonth = monthKey(when);
-        const gh = document.createElement("div"); gh.className = "backup-group-head";
-        gh.setAttribute("role", "heading"); gh.setAttribute("aria-level", "4");
-        const gl = document.createElement("span"); gl.textContent = fmtMonth(when, dynLocale());
-        const gc = document.createElement("span"); gc.className = "backup-group-count"; gc.textContent = nf(perMonth.get(shownMonth));
-        gh.append(gl, gc);
-        list.appendChild(gh);
-      }
-      const row = document.createElement("div"); row.className = "backup-row";
-      // Date and time on top, how long ago below; the exact stamp (seconds included) is the tooltip.
-      const name = document.createElement("span"); name.className = "backup-name";
-      if (when) {
-        const parts = fmtBackupParts(when, dynLocale());
-        const main = document.createElement("span"); main.className = "backup-when"; main.textContent = `${parts.date} ${parts.time}`;
-        const age = document.createElement("span"); age.className = "backup-age"; age.textContent = fmtAge(when, dynLocale());
-        name.title = when.toLocaleString(dynLocale());
-        name.append(main);
-        if (idx === 0) {
-          const badge = document.createElement("span"); badge.className = "backup-badge"; badge.textContent = t("backupNewest");
-          name.append(badge);
-        }
-        name.append(age);
-      } else { name.textContent = prettyStamp(b.name); }
-      // What is actually in that snapshot: read from the snapshot itself, not guessed.
-      const count = document.createElement("span"); count.className = "backup-count";
-      count.textContent = b.prompts === null || b.prompts === undefined ? EMPTY_VALUE
-        : b.prompts === 1 ? t("tagUsedOne") : t("tagUsedMany").replace("{n}", () => nf(b.prompts));
-      count.title = t("backupPrompts");
-      // Names are read from the snapshot (DPAPI-sealed like the live library; a local
-      // snapshot is never password-protected, only the manual export-to-file is), so
-      // nothing needs asking. An empty list means an older backup made before names were
-      // stored.
-      let namesBox = null;
-      if (b.items && b.items.length) {
-        namesBox = document.createElement("ul");
-        namesBox.className = "backup-names-list hidden";
-        for (const item of b.items) {
-          const li = document.createElement("li"); li.className = "backup-name-row";
-          const nm = document.createElement("span"); nm.className = "backup-name-row-name"; nm.textContent = item.name;
-          const kind = document.createElement("span");
-          kind.className = "backup-name-row-kind";
-          kind.textContent = t(PROMPT_TYPE_LABELS[item.kind] || item.kind);
-          const chars = document.createElement("span");
-          chars.className = "backup-name-row-chars";
-          chars.textContent = item.chars ? nf(item.chars) : EMPTY_VALUE;
-          li.append(nm, kind, chars);
-          namesBox.appendChild(li);
-        }
-        count.classList.add("backup-count-toggle");
-        count.setAttribute("role", "button");
-        count.tabIndex = 0;
-        count.title = t("backupNamesToggle");
-        count.setAttribute("aria-expanded", "false");
-        const toggle = () => {
-          const open = namesBox.classList.contains("hidden");
-          unroll(namesBox, open);
-          count.setAttribute("aria-expanded", String(open));
-        };
-        count.addEventListener("click", toggle);
-        count.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
-        });
-      }
-      const size = document.createElement("span"); size.className = "backup-size"; size.textContent = fmtBytes(b.size, LANG);
-      // Opens the read rail restoring uses (stage, validate, read), but never writes the
-      // result anywhere (see backup_contents).
-      const contentBox = document.createElement("div");
-      contentBox.className = "backup-content hidden";
-      let contentLoaded = false;
-      const viewContent = document.createElement("button");
-      viewContent.type = "button"; viewContent.className = "ghost-btn"; viewContent.textContent = t("backupViewContent");
-      viewContent.addEventListener("click", async () => {
-        const opening = contentBox.classList.toggle("hidden") === false;
-        if (opening && !contentLoaded) {
-          contentLoaded = true; // set before the await: a double click must not start a second load
-          contentLoaded = await renderBackupContent(contentBox, b.name) !== false; // a failed load retries on the next open
-        }
-      });
-      const restore = document.createElement("button"); restore.type = "button"; restore.className = "ghost-btn"; restore.textContent = t("backupRestore");
-      restore.addEventListener("click", () => restoreBackup(b.name));
-      const del = document.createElement("button"); del.type = "button"; del.className = "ghost-btn danger-btn"; del.textContent = t("delete");
-      del.addEventListener("click", async () => {
-        if (!armButton(del, t("deleteConfirmArmed"))) { setTimeout(() => disarmButton(del, t("delete")), DISARM_MS); return; }
-        await invoke("delete_backup", { name: b.name }).catch((e) => errToast(e));
-        await saveUiState("backupListOpen", true); // stay in the list after delete
-        revealTroubleshooting();
-        renderBackupPanel(body);
-      });
-      const acts = document.createElement("div"); acts.className = "backup-row-acts";
-      acts.append(viewContent, restore, del);
-      row.append(name, count, size, acts);
-      list.appendChild(row);
-      if (namesBox) list.appendChild(namesBox);
-      list.appendChild(contentBox);
-    }
+    fillBackupList(list, backups, () => renderBackupPanel(body));
   }
   $("backup-list-host").replaceChildren(listHead, list);
   wireClearButtons(body); // clear-X on the number fields
@@ -917,20 +836,28 @@ async function drawBackupPanel(body) {
 // second one in parallel would rotate the chosen snapshot away and relaunch twice. A cancel
 // or an error clears the flag so the user can retry.
 let restoreBusy = false;
+// Says how many entries of a snapshot this Windows account cannot open.
+function unreadableRowsText(n) {
+  return t(n === 1 ? "backupUnreadableRowsOne" : "backupUnreadableRows").replace("{n}", () => n.toLocaleString(LANG));
+}
+
 // `vaultOther` (the content viewer already knows it) says the snapshot holds a different vault
-// than this PC has now; undefined = ask.
-export async function restoreBackup(name, vaultOther) {
+// than this PC has now; undefined = ask, which also brings the count of unreadable entries.
+export async function restoreBackup(name, vaultOther, unreadable = 0) {
   if (restoreBusy) return;
   restoreBusy = true;
   try {
     if (vaultOther === undefined) {
-      vaultOther = await invoke("backup_contents", { name }).then((d) => !!(d && d.vault_other)).catch(() => false);
+      const contents = await invoke("backup_contents", { name }).catch(() => null);
+      vaultOther = !!(contents && contents.vault_other);
+      unreadable = (contents && contents.unreadable) || 0;
     }
+    const question = vaultOther ? `${t("backupRestoreConfirm")} ${t("backupRestoreVaultOther")}` : t("backupRestoreConfirm");
     // Both checked (the default) = full "all" restore; only one checked = selective merge;
     // the dialog refuses zero checked.
     const ok = await confirmDialog({
       title: t("backupRestore"),
-      message: vaultOther ? `${t("backupRestoreConfirm")} ${t("backupRestoreVaultOther")}` : t("backupRestoreConfirm"),
+      message: unreadable > 0 ? `${question}\n\n${unreadableRowsText(unreadable)}` : question,
       confirmLabel: t("backupRestore"),
       checkboxes: [
         { key: "data", label: t("backupRestoreData"), checked: true },
@@ -968,6 +895,11 @@ export async function renderBackupContent(box, name) {
     statCard(data.encrypted ? t("backupContentEncryptedYes") : t("backupContentEncryptedNo"), t("backupContentEncrypted")),
   );
   box.appendChild(cards);
+  if (data.unreadable > 0) {
+    const missing = document.createElement("p"); missing.className = "modal-hint backup-unreadable";
+    missing.textContent = unreadableRowsText(data.unreadable);
+    box.appendChild(missing);
+  }
 
   const toolbar = document.createElement("div"); toolbar.className = "backup-content-toolbar";
   const search = document.createElement("input");
@@ -975,7 +907,7 @@ export async function renderBackupContent(box, name) {
   search.placeholder = t("backupContentSearch");
   const restoreBtn = document.createElement("button");
   restoreBtn.type = "button"; restoreBtn.className = "ghost-btn"; restoreBtn.textContent = t("backupRestore");
-  restoreBtn.addEventListener("click", () => restoreBackup(name, !!data.vault_other));
+  restoreBtn.addEventListener("click", () => restoreBackup(name, !!data.vault_other, data.unreadable || 0));
   toolbar.append(search, restoreBtn);
   box.appendChild(toolbar);
 

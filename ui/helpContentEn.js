@@ -68,7 +68,7 @@ export const HELP_EN = [
       "First launch: opens on its own, right after the example prompts are seeded.",
       "Later: reopen it with the expert menu's \"Show the introduction again\" action.",
       "Next, Enter or → goes on, ← goes back.",
-      "ESC or \"Skip\" leaves any time; ESC shows an Undo notice that reopens the hints.",
+      "ESC or \"Skip\" leaves any time; ESC also shows where to reopen the hints.",
     ],
     whatHappens:
       "The hints change no setting; the last one's button and Skip only mark them as seen. A first-launch data-folder or WebView2 prompt always takes priority; the hints just wait for their turn. A hint whose control is not on screen (no tile yet) is left out.",
@@ -82,7 +82,7 @@ export const HELP_EN = [
       "Drag a tile to any empty cell.",
       "Drop a tile on an occupied cell to swap the two.",
       "Drop a tile on a view tab above the grid to move it into that view instead.",
-      "Hold Ctrl while dropping on a view tab to copy the tile there, so it stays in both places.",
+      "With \"Prompt in multiple views\" on, hold Ctrl while dropping on a view tab to show the tile in both views.",
       "Change the grid size by right-clicking a view tab or an empty spot of the grid and choosing Grid size.",
     ],
     whatHappens:
@@ -277,7 +277,7 @@ export const HELP_EN = [
       "Move a tab with \"move further left\" or \"move further right\" in its menu, or drag it onto another tab.",
     ],
     whatHappens: "A tile normally sits in exactly one view (adding it elsewhere moves it there) unless \"Prompt in multiple views\" is on. Deleting a view does not delete the tiles placed on it; a tile also shown in another view keeps working there.",
-    settings: ["Multiple views, tile in several views, maximum views: Expert menu → Features → Views and quick grid"],
+    settings: ["Multiple views, tile in several views, drag onto a view tab, maximum views: Expert menu → Features → Views and quick grid"],
   },
   {
     section: "features",
@@ -441,7 +441,7 @@ export const HELP_EN = [
     ],
     whatHappens: "These are interaction and looks only; none of them change what a tile copies.",
     settings: [
-      "Tile menu, drag-to-reorder: Expert menu → Tiles → Tiles",
+      "Tile menu: Expert menu → Tiles → Tiles",
       "Dim until hovered, lift on hover: Expert menu → Tiles → Tiles",
       "Type badges, shadows, rounded corners, tile style (bold, uppercase, monospace, italic, shadowed names, compact, gradient): Expert menu → Tiles → Tile appearance",
     ],
@@ -463,7 +463,7 @@ export const HELP_EN = [
     whatItIs: "A star marks a tile as a favorite for quick access later.",
     howTo: ["Use \"Add to favorites\" from a tile's right-click menu, or the star in the library.", "A favorite tile shows a small star in its top-right corner.", "Filter the library by the star chip to see only favorites."],
     whatHappens: "Starred prompts can be filtered in the library with the star chip.",
-    settings: ["Star badge on tiles: Expert menu → Tiles → Favorites"],
+    settings: ["Star badge on tiles: Expert menu → Tiles → Tiles"],
   },
   {
     section: "tiles",
@@ -532,6 +532,7 @@ export const HELP_EN = [
     howTo: [
       "Click the magnifier in the toolbar, or press Ctrl+K.",
       "Type at least two characters; hits appear in groups.",
+      "The chips under the field limit the search to one kind, for example only settings.",
       "Move with the arrow keys and press Enter, or click a hit.",
     ],
     whatHappens:
@@ -596,7 +597,7 @@ export const HELP_EN = [
       "Hide the top bar or the input bar: right-click the gear or the top bar.",
     ],
     whatHappens: "Hiding a button only hides it; the feature behind it, if any, keeps working through its own hotkey or menu entry.",
-    settings: ["Library button and double-click on the bar buttons: Expert menu → System & data → Toolbar; logo, title and bar buttons: right-click the top bar.", "Quick grid-size control and showing it on hover only, multiple views: Expert menu → Features → Views and quick grid"],
+    settings: ["Library button in the top bar and double-click on the bar buttons: Expert menu → System & data → System; logo, title and bar buttons: right-click the top bar.", "Quick grid-size control and showing it on hover only, multiple views: Expert menu → Features → Views and quick grid"],
   },
   {
     section: "system",
@@ -690,12 +691,12 @@ export const HELP_EN = [
       "Set automatic backups under Schedule and how many to keep under Keep backups, or create one manually.",
       "The overview shows the newest and next backup, their count and size, plus Back up now, Open in Explorer, Export backup and Import backup.",
       "Under Windows account, \"Back up for another PC\" saves a password-protected file for a Windows reinstall or another PC.",
-      "Restore from the snapshot list, choosing data only, settings only, or both.",
+      "Restore from the list under \"Backups\", choosing data only, settings only, or both.",
     ],
     whatHappens:
-      "Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically. The same window has a storage breakdown of what takes up disk space. One row per kind of kept data (trash, copy history, copies from other apps, recordings, temporary exports, edit states) shows its size and retention. It jumps to its setting and can clean it up on the spot. Each snapshot can open its contents: counts, the newest change, the version that made it, and every tile it holds, searchable and sortable, with a button to restore one tile on its own. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.",
+      "Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically. The same page has a storage breakdown of what takes up disk space. One row per kind of kept data (trash, copy history, copies from other apps, recordings, temporary exports, edit states) shows its size and retention. The retention can be changed right there, and a button cleans up on the spot. Each snapshot can open its contents: counts, the newest change, the version that made it, and every tile it holds, searchable and sortable. Restoring always covers the whole snapshot. A long backup list folds by month; an open month shows its three newest snapshots, and a button shows the rest. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.",
     settings: [
-      "Interval, retention tiers, password, restore scope: Backup manager (its own window, opened from Settings)",
+      "Interval, retention tiers, password, restore scope: Backup manager (a page of the settings)",
     ],
   },
   {
@@ -706,7 +707,7 @@ export const HELP_EN = [
     howTo: [
       "Use Import or Export in Settings → Data.",
       "Pick a format from the dropdown next to the Export button (JSON keeps the most); a CSV or JSON import shows a name and duplicate status per item first.",
-      "A full backup is restored from its own window.",
+      "A full backup is restored in the Backup manager.",
       "Confirm to actually import, or cancel and nothing changes.",
       "Import → \"From folder…\" in Settings turns a folder of .md or .txt files into tiles, one per file, after a preview with a checkbox per file.",
     ],
@@ -780,7 +781,7 @@ export const HELP_EN = [
       "Click a never used prompt to find it in the library.",
     ],
     whatHappens:
-      "Everything stays on this computer. The export button saves the full numbers, including daily counts and tool use, as CSV, TXT or JSON. The most used tools are always counted over all time.",
+      "Everything stays on this computer. The export button saves the full numbers, including daily counts and tool use, as CSV, TXT or JSON. The most used tools cover all time, but uses count only while the statistics are on.",
     settings: [],
   },
   {

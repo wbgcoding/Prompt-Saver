@@ -257,3 +257,31 @@ fn a_moved_spot_the_user_did_not_choose_is_ignored() {
     assert!(keeps_moved_spot((100, 100), Some("unplugged"), false, &[]), "a failed probe");
     assert_eq!(floating_source().matches(".minimizable(false)").count(), 2);
 }
+
+#[test]
+fn an_arrow_key_move_off_a_gone_screen_is_kept() {
+    let left = [("main".to_string(), 0, 0, 1920, 1080)];
+    let now = std::time::Instant::now();
+    let mut notes = Vec::new();
+    note_nudge(&mut notes, "float-p", now);
+    assert!(!take_nudge(&mut notes, "folder-p", now), "another window's note");
+    let announced = take_nudge(&mut notes, "float-p", now);
+    assert!(keeps_moved_spot((100, 100), Some("unplugged"), announced, &left));
+    // The note is used up: what Windows moves afterwards is dropped again.
+    let announced = take_nudge(&mut notes, "float-p", now);
+    assert!(!keeps_moved_spot((100, 100), Some("unplugged"), announced, &left));
+    // A step against the edge brings no Moved event, so its note runs out.
+    note_nudge(&mut notes, "float-p", now);
+    assert!(!take_nudge(&mut notes, "float-p", now + std::time::Duration::from_millis(1100)));
+    assert!(notes.is_empty());
+}
+
+#[test]
+fn ending_a_parking_reports_the_change_once() {
+    let mut map = std::collections::HashMap::new();
+    assert!(!set_parked(&mut map, "p", false), "never parked");
+    assert!(set_parked(&mut map, "p", true));
+    assert!(!set_parked(&mut map, "p", true), "still parked");
+    assert!(set_parked(&mut map, "p", false));
+    assert!(!set_parked(&mut map, "p", false));
+}

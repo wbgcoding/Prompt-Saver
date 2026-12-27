@@ -330,13 +330,14 @@ fn video_folder_stats_counts_only_the_apps_own_known_video_files() {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, vec![b'x'; *size]).unwrap();
         }
-        assert_eq!(video_folder_stats_impl(&dir.to_string_lossy(), &dir), case.expected, "{}: {}", case.tag, case.why);
+        assert_eq!(video_folder_stats_impl(&dir.to_string_lossy(), &dir), Ok(case.expected), "{}: {}", case.tag, case.why);
         let _ = fs::remove_dir_all(&dir);
     }
 
     let missing = scratch_dir("video-stats", "missing");
     let _ = fs::remove_dir_all(&missing); // guarantee it really does not exist
-    assert_eq!(video_folder_stats_impl(&missing.to_string_lossy(), &missing), (0, 0));
+    let gone = video_folder_stats_impl(&missing.to_string_lossy(), &missing);
+    assert!(gone.is_err(), "a chosen folder that is gone is not an empty one: {gone:?}");
 }
 
 // The working copy of a file opened for editing keeps its folder time from the moment it was
@@ -378,4 +379,24 @@ fn the_pdfium_sweep_removes_only_old_dll_copies_directly_in_the_folder() {
     assert!(dir.join("nested").join("pdfium-9.dll").exists(), "never recursive");
     remove_old_pdfium_copies_in(&dir.join("missing")); // a missing folder is not an error
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_attachment_sweep_removes_only_the_apps_own_copies() {
+    let base = staging_test_dir("own-copies");
+    let files = base.join("files");
+    fs::create_dir_all(&files).unwrap();
+    let own = files.join("p1760000000000000000_3_holiday.jpg");
+    let mine = ["holiday.jpg", "photo_2024_01.jpg", "p_1_a.png", "p1_x_a.png", "p1_0.png"];
+    fs::write(&own, b"x").unwrap();
+    for name in mine {
+        fs::write(files.join(name), b"x").unwrap();
+    }
+    let empty = std::collections::HashSet::new();
+    sweep_orphan_files_in(&files, &empty, || Some(std::collections::HashSet::new()), SnapshotRefs::default);
+    assert!(!own.exists(), "an unreferenced copy of the app goes");
+    for name in mine {
+        assert!(files.join(name).exists(), "{name} is the user's and stays");
+    }
+    let _ = fs::remove_dir_all(&base);
 }

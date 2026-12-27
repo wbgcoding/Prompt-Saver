@@ -134,6 +134,36 @@ section(() => {
   });
 });
 
+// An over-long restore password is answered with the limit, not with "wrong password", and the
+// password fields never cut a paste short.
+section(() => {
+  const sp = read("settingsPanel.js");
+  const errors = run(read("errors.js").replace(/^export /gm, "").replace(/^import .*$/gm, ""), {});
+  const t = (k) => (k === "errPasswordTooLong" ? "limit {n}" : k);
+  const refusal = "password too long (limit 128 bytes)";
+  const asked = [];
+  const answers = ["needed", refusal];
+  const sb = run(extractBlock(sp, "export async function runImportAll(").replace("export ", ""), {
+    withDialog: (f) => f(), $: () => ({ checked: true }), LANG: "en", LOCK_SVG: "", Number, t,
+    errText: (e) => errors.errMessage(e, t),
+    invoke: async (cmd) => {
+      if (cmd === "pick_backup_file") return "p.zip";
+      throw answers.shift() === "needed" ? "password-required" : refusal;
+    },
+    confirmDialog: async (o) => {
+      if (!o.input) return true;
+      asked.push(o.message);
+      return asked.length > 1 ? null : "typed";
+    },
+    withTaskbarBusy: async (_k, f) => f(),
+  });
+  later(async () => {
+    await sb.runImportAll();
+    check(asked.join("|") === "backupPwBody|limit 128", "the retry dialog names the limit, got " + asked.join("|"));
+    check(!/pwIn2?\.maxLength/.test(read("backups.js")), "the backup password fields do not truncate");
+  });
+});
+
 // 76. The compare view's keep-one and take-side actions run once per click burst.
 section(() => {
   const mg = read("management.js");
@@ -260,7 +290,7 @@ section(() => {
 // 83. A restore with neither box checked restores nothing.
 section(() => {
   const src = read("backups.js");
-  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther) {").replace("export ", "");
+  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther, unreadable = 0) {").replace("export ", "");
   later(async () => {
     const run1 = async (data, settings) => {
       const calls = [];
@@ -290,6 +320,18 @@ section(() => {
     };
     check((await msg(true)) === "backupRestoreConfirm backupRestoreVaultOther", "another vault: the warning joins the confirm text");
     check((await msg(false)) === "backupRestoreConfirm", "same vault: no warning");
+    // A snapshot with entries this account cannot open says so, in the singular for one.
+    for (const [unreadable, key] of [[1, "backupUnreadableRowsOne"], [3, "backupUnreadableRows"]]) {
+      let text = "";
+      const helper = extractBlock(src, "function unreadableRowsText(n) {");
+      const sb = run("let restoreBusy = false;\n" + helper + "\n" + fn + "\nglobalThis.go = restoreBackup;", {
+        t: (k) => k, LANG: "en", confirmDialog: async (o) => { text = o.message; return false; },
+        $: () => ({ checked: true }), withTaskbarBusy: async (_k, f) => f(), invoke: async () => ({ unreadable }),
+        val: () => 5, errToast() {},
+      });
+      await sb.go("snap");
+      check(text === "backupRestoreConfirm\n\n" + key, "unreadable entries are named before the restore: " + unreadable);
+    }
   });
 });
 
@@ -309,7 +351,7 @@ section(() => {
         updateModal: { skip: { addEventListener: (_e, f) => { fn = f; } } },
         invoke: async () => { if (fail) throw "no"; }, errToast: () => { seen.toasts++; },
         setStatusText() {}, updateVersion: { classList: { remove() {} } }, appVersion: "1",
-        closeUpdateModal: () => { seen.closed++; }, toast() {}, t: (k) => k,
+        closeUpdateModal: () => { seen.closed++; }, toast() {}, failToast() {}, t: (k) => k,
         $: (id) => ({ classList: { add: () => { if (id === "update-result") seen.resultHidden = true; } } }),
       };
       const sb = run("let updateInfo = ctx.updateInfo; const updateModal = ctx.updateModal;\n" + handler + "\nglobalThis.info = () => updateInfo;", { ...ctx, ctx });
@@ -405,7 +447,7 @@ section(() => {
     const settings = { ui_flags: { a: true }, ui_values: { historyDays: 0, b: 1 }, ui_texts: { c: "x" } };
     const sb = run(fn, {
       settings, demoActive: () => false, flag: () => false, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
-      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k, COLORS: [], remapPaletteColors: async () => false,
+      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast() {}, failToast() {}, t: (k) => k, COLORS: [], remapPaletteColors: async () => false,
       invoke: async (cmd) => (cmd === "get_settings" ? { ui_values: { historyDays: 0 }, ui_texts: { salt: "s" } } : undefined),
     });
     await sb.onResetExpert();
@@ -428,7 +470,7 @@ section(() => {
     const log = [];
     const sb = run(fn + ";globalThis.clipInbox = clipInbox;", {
       invoke: async (cmd) => { log.push(cmd); if (cmd === "clip_inbox_list") throw new Error("boom"); },
-      errToast: (e) => log.push("err:" + e.message), toast: (m) => log.push("toast:" + m), undoToast() {}, restoreClipInbox() {}, t: (k) => k,
+      errToast: (e) => log.push("err:" + e.message), toast: (m) => log.push("toast:" + m), failToast: (m) => log.push("toast:" + m), undoToast() {}, restoreClipInbox() {}, t: (k) => k,
     });
     await sb.clipInbox();
     check(log.includes("err:boom") && !log.some((l) => l.startsWith("toast:")) && !log.includes("clip_inbox_clear"), "a failed inbox listing shows the error and clears nothing");
@@ -450,7 +492,7 @@ section(() => {
       settings: { ui_flags: {}, ui_values: {} }, TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: {}, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {}, EXPERT_PATHS: {},
       shipsOn: () => false,
       invoke: async (cmd, a) => { if (refuse && cmd === "set_ui_flag") throw refuse; },
-      errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), t: (k) => k,
+      errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), failToast: (m) => log.push("toast:" + m), t: (k) => k,
       offerClipInboxCleanup: async () => { log.push("inbox"); },
       applyFlags() {}, applyValues() {}, renderViews: () => log.push("views"), renderGrid: async () => {}, fitAllTiles() {}, renderExpert() {}, savePalette: async () => {},
       confirmDialog: async () => true, changedKeysInGroup: () => ({}),
@@ -516,7 +558,7 @@ section(() => {
     + ";globalThis.api = { clearHotkeyField };";
   later(async () => {
     const toasts = [];
-    const sb = run(code, { prettyAccel: (a) => a, hotkeyMessage: (e) => "msg:" + e, toast: (m) => toasts.push(m) });
+    const sb = run(code, { prettyAccel: (a) => a, hotkeyMessage: (e) => "msg:" + e, toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m) });
     const input = { value: "F9" };
     await sb.api.clearHotkeyField(input, { onCommit: async () => { throw "hotkey-system"; } });
     check(input.value === "F9" && toasts.join() === "msg:hotkey-system", "a refused clear keeps the old hotkey text and shows the reason");
@@ -560,7 +602,7 @@ section(() => {
   const log = [];
   let shown;
   const sb = run(code, {
-    t: (k) => k, toast: (...a) => { shown = a; }, hideToast: () => log.push("hide"),
+    t: (k) => k, toast: (...a) => { shown = a; }, failToast: (...a) => { shown = a; }, hideToast: () => log.push("hide"),
     invoke: (c) => { log.push("invoke:" + c); return Promise.resolve(); },
   });
   const manage = () => log.push("manage");
@@ -671,4 +713,31 @@ section(() => {
   check(!read("index.html").includes("grid-tag"), "index.html still has the grid tag button");
   check(!read("gridMenus.js").includes("grid-tag"), "gridMenus.js still has the grid tag popover");
   check(!read("tiles.js").includes("tile-dimmed"), "tiles.js still dims tiles");
+});
+
+// The introduction leaves out a hint whose control is not on screen, and the expert action closes
+// the settings before it starts.
+section(() => {
+  const tour = read("tour.js");
+  const steps = run(read("tourContent.js").replace("export const", "var"), {}).TOUR_STEPS;
+  const el = (rects) => ({ getClientRects: () => Array(rects).fill({}) });
+  const page = { "#input": el(1), "#grid .tile:not(.folder-tile)": el(1), "#library-btn": el(0) };
+  const sb = run(extractBlock(tour, "export async function openTour(").replace("export ", ""), {
+    TOUR_STEPS: steps, tourSteps: [], tourStep: 0, tourKeydown: () => {}, renderTourStep: () => {},
+    $: () => ({ classList: { remove: () => {} } }),
+    document: { querySelector: (s) => page[s] || null, addEventListener: () => {} },
+  });
+  later(async () => {
+    await sb.openTour();
+    const targets = sb.tourSteps.map((s) => s.target);
+    check(targets.length === 2 && !targets.includes("#library-btn"),
+      "the hidden library button gets no hint, got " + targets.join(", "));
+  });
+  const calls = [];
+  const wired = run(extractBlock(tour, "export function wireTour(").replace("export ", ""), {
+    EXPERT_ACTIONS: {}, hideSettings: () => calls.push("hide"), openTour: () => calls.push("open"),
+  });
+  wired.wireTour();
+  wired.EXPERT_ACTIONS["tour-open"]();
+  check(calls.join() === "hide,open", "tour-open closes the settings before the introduction, got " + calls.join());
 });

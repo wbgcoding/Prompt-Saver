@@ -366,3 +366,87 @@ fn a_window_copy_of_the_settings_has_no_vault_rows() {
     }
     assert!(copy.ui_texts.contains_key("copyFont"));
 }
+
+// ---- the key display in recordings follows the machine, never a file ----
+
+const KEY_DISPLAY: [&str; 2] = ["keyOverlay", "keyOverlayShortcutsOnly"];
+
+fn key_display(on: bool) -> Settings {
+    let mut s = Settings::default();
+    for k in KEY_DISPLAY {
+        s.ui_flags.insert(k.into(), on);
+    }
+    s
+}
+
+fn assert_key_display(s: &Settings, want: Option<bool>, what: &str) {
+    for k in KEY_DISPLAY {
+        assert_eq!(s.ui_flags.get(k).copied(), want, "{what}: {k}");
+    }
+}
+
+#[test]
+fn a_settings_file_neither_switches_nor_carries_the_key_display() {
+    for local in [false, true] {
+        let mut live = key_display(local);
+        let mut file = SettingsOnlyExport { ui_flags: key_display(!local).ui_flags, ..Default::default() };
+        assert_eq!(strip_denied_import_keys(&mut file), 2, "both rows count as skipped");
+        merge_settings_only(&mut live, file, |_| true).unwrap();
+        assert_key_display(&live, Some(local), "settings import");
+        let payload = settings_only_payload(&live);
+        assert!(KEY_DISPLAY.iter().all(|k| !payload.ui_flags.contains_key(*k)), "a settings export leaves them out");
+    }
+}
+
+#[test]
+fn a_full_restore_keeps_the_key_display_of_this_machine() {
+    let _pick = PICK_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    for local in [false, true] {
+        let mut store = Store { prompts: vec![], trash: Vec::new(), settings: key_display(local), prompts_locked: false, search_index: Default::default(), written: Default::default() };
+        apply_import(&mut store, Backup { prompts: vec![], settings: key_display(!local) }, false, true, &[]);
+        assert_key_display(&store.settings, Some(local), "full import");
+        let (target, staged) = consent_restore_pair(&format!("keys-all-{local}"), &key_display(local), Some(&key_display(!local)));
+        keep_machine_in_staged(&target, &staged).unwrap();
+        let after = read_settings_row(&Connection::open(&staged).unwrap(), "main").unwrap();
+        assert_key_display(&after, Some(local), "whole-snapshot restore");
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staged);
+    }
+}
+
+#[test]
+fn a_settings_only_restore_keeps_the_key_display_of_this_machine() {
+    for local in [false, true] {
+        let (target, staged) = consent_restore_pair(&format!("keys-sel-{local}"), &key_display(local), Some(&key_display(!local)));
+        restore_selective(&target, &staged, "settings").unwrap();
+        let after = read_settings_row(&Connection::open(&target).unwrap(), "main").unwrap();
+        assert_key_display(&after, Some(local), "settings-only restore");
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staged);
+    }
+}
+
+#[test]
+fn a_first_start_restore_leaves_the_key_display_unset() {
+    let dir = std::env::temp_dir();
+    for theirs in [false, true] {
+        for way in ["settings", "all"] {
+            let target = dir.join(format!("{}-test-keys-first-{way}-{theirs}-target-{}.db", brand::SLUG, std::process::id()));
+            let staged = dir.join(format!("{}-test-keys-first-{way}-{theirs}-staged-{}.db", brand::SLUG, std::process::id()));
+            drop(full_schema_db(&target, "target"));
+            let s = full_schema_db(&staged, "staged");
+            db_write_settings(&s, &key_display(theirs)).unwrap();
+            drop(s);
+            let after = if way == "all" {
+                keep_machine_in_staged(&target, &staged).unwrap();
+                read_settings_row(&Connection::open(&staged).unwrap(), "main").unwrap()
+            } else {
+                restore_selective(&target, &staged, way).unwrap();
+                read_settings_row(&Connection::open(&target).unwrap(), "main").unwrap()
+            };
+            assert_key_display(&after, None, way);
+            let _ = std::fs::remove_file(&target);
+            let _ = std::fs::remove_file(&staged);
+        }
+    }
+}

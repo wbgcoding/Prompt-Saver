@@ -154,7 +154,7 @@ pub(crate) async fn set_float_bounds(
     clamp: Option<bool>,
     app_move: Option<bool>,
     nudge: Option<bool>,
-) -> Result<(), String> {
+) -> Result<Option<(f64, f64)>, String> {
     if [x, y, width, height].iter().all(|v| v.is_finite()) {
         if let Some(win) = app.get_webview_window(&flabel(&id)) {
             // Never waits for the store: the menu and the arrow-key nudge call this on every
@@ -171,13 +171,22 @@ pub(crate) async fn set_float_bounds(
             let (x, y) = if nudge.unwrap_or(false) {
                 let dpi = win.scale_factor().unwrap_or(1.0);
                 let to = (x * dpi, y * dpi);
-                let (cx, cy) = window_rect(&win).map_or(to, |cur| nudge_spot(&work_rects(&app), cur, to));
+                let cur = window_rect(&win);
+                let (cx, cy) = cur.map_or(to, |cur| nudge_spot(&work_rects(&app), cur, to));
+                announce_nudge(&flabel(&id), cur, (cx, cy));
                 (cx / dpi, cy / dpi)
             } else if clamp.unwrap_or(false) {
                 let dpi = win.scale_factor().unwrap_or(1.0);
-                let work = work_rect_at(&app, x * dpi, y * dpi);
-                let (cx, cy) = clamp_to_work(work, w * dpi, h * dpi, x * dpi, y * dpi);
-                (cx / dpi, cy / dpi)
+                let asked = (x * dpi, y * dpi);
+                // The screen the pill is on, not the one under the asked corner: a menu wider than
+                // the pill asks for a corner past the edge, on the neighbour or on no screen.
+                let (cx, cy) = window_rect(&win).map_or(asked, |cur| {
+                    let (mx, my) = cur.center();
+                    let work = home_work(&work_rects(&app), cur).unwrap_or_else(|| work_rect_at(&app, mx, my));
+                    clamp_to_work(work, w * dpi, h * dpi, asked.0, asked.1)
+                });
+                // Whole pixels: the caller gets back the corner the window really takes.
+                (cx.round() / dpi, cy.round() / dpi)
             } else {
                 (x, y)
             };
@@ -188,13 +197,14 @@ pub(crate) async fn set_float_bounds(
             }
             #[cfg(windows)]
             if set_float_bounds_native(&win, x, y, w, h) {
-                return Ok(());
+                return Ok(Some((x, y)));
             }
             let _ = win.set_position(tauri::LogicalPosition::new(x, y));
             let _ = win.set_size(tauri::LogicalSize::new(w, h));
+            return Ok(Some((x, y)));
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 // ---- Free edge/corner resize ----

@@ -78,6 +78,59 @@ fn a_click_joins_the_background_load_and_follows_its_progress() {
 }
 
 #[test]
+fn a_click_marks_the_background_load_as_urgent() {
+    let slot = Slot::new();
+    let held = slot.begin().unwrap();
+    let run = held.run();
+    assert!(!run.is_urgent(), "a load nobody waits for stays in the background");
+    slot.join(&mut |_, _| {}, &|| true);
+    assert!(run.is_urgent());
+}
+
+#[cfg(windows)]
+fn this_thread_priority() -> i32 {
+    use windows::Win32::System::Threading::{GetCurrentThread, GetThreadPriority};
+    // SAFETY: the pseudo handle of the calling thread needs no closing.
+    unsafe { GetThreadPriority(GetCurrentThread()) }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_click_lifts_the_loading_thread_to_normal_priority() {
+    use windows::Win32::System::Threading::{THREAD_PRIORITY_LOWEST, THREAD_PRIORITY_NORMAL};
+    let slot: &'static Slot = Box::leak(Box::new(Slot::new()));
+    let held = slot.begin().unwrap();
+    let run = held.run();
+    let (low_tx, low_rx) = std::sync::mpsc::channel();
+    let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+    let loader = std::thread::spawn(move || {
+        run.lower_this_thread();
+        low_tx.send(this_thread_priority()).unwrap();
+        let _ = go_rx.recv();
+        this_thread_priority()
+    });
+    assert_eq!(low_rx.recv_timeout(Duration::from_secs(10)).unwrap(), THREAD_PRIORITY_LOWEST.0);
+    slot.join(&mut |_, _| {}, &|| true);
+    go_tx.send(()).unwrap();
+    assert_eq!(loader.join().unwrap(), THREAD_PRIORITY_NORMAL.0);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_thread_that_starts_after_the_click_is_not_lowered() {
+    use windows::Win32::System::Threading::THREAD_PRIORITY_NORMAL;
+    let slot = Slot::new();
+    let held = slot.begin().unwrap();
+    let run = held.run();
+    slot.join(&mut |_, _| {}, &|| true);
+    let priority = std::thread::spawn(move || {
+        run.lower_this_thread();
+        this_thread_priority()
+    });
+    assert_eq!(priority.join().unwrap(), THREAD_PRIORITY_NORMAL.0);
+}
+
+#[test]
 fn a_click_that_is_given_up_stops_waiting() {
     let slot = Slot::new();
     let _held = slot.begin().unwrap();

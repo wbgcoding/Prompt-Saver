@@ -94,7 +94,7 @@ pub(crate) fn import_folder_rel_path(base: &Path, path: &Path) -> String {
 // rest is the prompt text. A long first line, or a file with nothing after it, stays the
 // whole text with no note.
 pub(crate) fn split_folder_note(content: &str) -> (String, String) {
-    let content = content.replace("\r\n", "\n");
+    let content = unix_line_breaks(content);
     let mut lines = content.splitn(2, '\n');
     let first = lines.next().unwrap_or("");
     let rest = lines.next();
@@ -213,7 +213,7 @@ pub(crate) async fn import_folder_files(app: AppHandle, state: State<'_, Db>, di
     let roots = crate::asset_scope::attachment_source_roots(&app, &store.settings);
     let outcome = append_imported_counted(&mut store, items, &roots);
     if !save_imported(&app, &mut store, before_len, marks_before) {
-        return Err("save-failed".into());
+        return Err(save_refusal(&store));
     }
     let settings = store.settings.clone();
     drop(store);
@@ -244,7 +244,7 @@ pub(crate) fn folder_file_item(name: String, tags: Vec<String>, content: &str) -
     // The rotation split runs FIRST, on the whole file: the note is only
     // ever pulled off entry 0 (the plain text), never off a later variant,
     // so a short line right after the separator is never mistaken for it.
-    let content = content.replace("\r\n", "\n");
+    let content = unix_line_breaks(content);
     let (raw_text, variants) = split_variants(&content);
     let (text, note) = split_folder_note(&raw_text);
     ImportedPrompt {

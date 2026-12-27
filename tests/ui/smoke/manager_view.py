@@ -79,6 +79,32 @@ def run(browser, tmp):
     await until(() => document.querySelector('#mm-view-stage .mm-view-msg'), 40);
     if (!document.querySelector('#mm-view-stage .mm-view-msg button')) errs.push('bmv03: an mkv shows no way to open it in the player');
     """)
+    # A missing poster is no sign of a missing ffmpeg, and an unreachable folder is not an empty one.
+    failed += ar_probe('bmv13', 'manager: a damaged video shows no ffmpeg note, an unreachable folder keeps its list and says so', 'manager', '880x600',
+        '<script>window.IntersectionObserver = class { constructor(cb) { this.cb = cb; this.on = true; }'
+        ' observe(t) { setTimeout(() => this.on && this.cb([{ isIntersecting: true, target: t }]), 0); }'
+        ' unobserve() {} disconnect() { this.on = false; } };</script>', BOOT + r"""
+    const real = window.__TAURI__.core.invoke;
+    let gone = false;
+    window.__TAURI__.core.invoke = (cmd, args) => {
+      if (cmd === 'media_poster') return Promise.resolve(null);
+      if (gone && (cmd === 'list_media' || cmd === 'media_list_discarded')) return Promise.reject('folder-unreachable:X:\\recs');
+      return real(cmd, args);
+    };
+    await kindReady('recordings');
+    await sleep(400);
+    if (!document.getElementById('mm-note').classList.contains('hidden')) errs.push('bmv13: a video without a poster brought up the ffmpeg note');
+    const shown = tiles().length;
+    gone = true;
+    await sleep(2300);
+    window.dispatchEvent(new Event('focus'));
+    await sleep(300);
+    if (tiles().length !== shown) errs.push('bmv13: the list was dropped, ' + tiles().length + ' of ' + shown + ' tiles left');
+    window.__FIRE__('manager-kind', 'screenshots');
+    await sleep(500);
+    const text = document.getElementById('mm-empty-text').textContent;
+    if (document.getElementById('mm-empty').classList.contains('hidden') || !text.includes('X:\\recs')) errs.push('bmv13: an unreachable folder reads as: ' + text);
+    """)
     # Delete in the large view moves the file away and shows the next one; the last one closes the view.
     failed += ar_probe('bmv04', 'manager: Delete in the large view moves on to the next file', 'manager', '880x600', '', BOOT + r"""
     await kindReady('screenshots');

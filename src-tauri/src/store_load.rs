@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::atomic::AtomicUsize;
 
 // The raw copies kept while writes were locked by an unreadable row. Each incident gets its own
 // timestamped copy (`data.db.locked.<unix seconds>.bak`); the newest two stay and anything older
@@ -10,7 +11,7 @@ const LOCKED_BAK_SAME_INCIDENT_SECS: u64 = 3600;
 
 // (timestamp, path) of every locked copy, newest first. The legacy un-numbered name takes its
 // file time.
-fn locked_backups(dir: &Path) -> Vec<(u64, PathBuf)> {
+pub(crate) fn locked_backups(dir: &Path) -> Vec<(u64, PathBuf)> {
     let mut out: Vec<(u64, PathBuf)> = Vec::new();
     let Ok(rd) = fs::read_dir(dir) else { return out };
     for e in rd.flatten() {
@@ -83,9 +84,57 @@ pub(crate) struct StartupWrites {
     pub(crate) quarantine: Vec<&'static str>,
 }
 
-// True when the file is there and not empty (an empty one never held an edit).
-fn fallback_has_content(path: &Path) -> bool {
-    fs::metadata(path).map(|m| m.len() > 0).unwrap_or(true)
+// Who a prompts.json / settings.json belongs to. The name proves nothing: the data folder of a
+// portable copy is the exe's own folder, or one the user picked, and another program may keep a
+// file of that name there. This app's files carry its sealed prefix; an unsealed one counts only
+// with the app's own keys. A foreign file is never read as data, renamed, overwritten or removed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum FallbackFile {
+    Absent,
+    Own,
+    Foreign,
+    // There but not readable just now: not to be touched, and still counted as pending.
+    Unread,
+}
+
+pub(crate) fn fallback_file(path: &Path) -> FallbackFile {
+    let raw = match fs::read(path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return FallbackFile::Absent,
+        Err(_) if path.is_dir() => return FallbackFile::Foreign,
+        Err(_) => return FallbackFile::Unread,
+    };
+    let text = String::from_utf8_lossy(&raw);
+    if is_sealed(&text) || has_own_keys(path, &text) {
+        FallbackFile::Own
+    } else {
+        FallbackFile::Foreign
+    }
+}
+
+fn has_own_keys(path: &Path, text: &str) -> bool {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else { return false };
+    if path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("prompts.json")) {
+        let rows = value.as_array().is_some_and(|rows| !rows.is_empty() && rows.iter().all(|r| r.get("id").is_some() && r.get("text").is_some()));
+        rows && serde_json::from_value::<Vec<Prompt>>(value).is_ok()
+    } else {
+        let keys = value.get("floating").is_some() && value.get("ui_flags").is_some();
+        keys && serde_json::from_value::<Settings>(value).is_ok()
+    }
+}
+
+// Whether a file of the app's may still be waiting under this name.
+pub(crate) fn fallback_pending(path: &Path) -> bool {
+    matches!(fallback_file(path), FallbackFile::Own | FallbackFile::Unread)
+}
+
+// read_sealed_json for these two names: another program's file reads as not there.
+pub(crate) fn read_fallback<T: for<'de> Deserialize<'de>>(path: &PathBuf) -> SealedRead<T> {
+    if fallback_file(path) == FallbackFile::Foreign {
+        SealedRead::Missing
+    } else {
+        read_sealed_json(path)
+    }
 }
 
 // Renames an unreadable fallback file to `<name>.unreadable-<ms>`. Returns whether the rename
@@ -103,8 +152,8 @@ pub(crate) fn quarantine_fallback(dir: &Path, file: &str) -> bool {
 
 // Reads the leftover prompts.json / settings.json beside a filled database into the plan.
 // Removable at the legacy cutoff together with the rest of this file reconcile: builds from then
-// on never write these files. A readable file is the truth (the database never got that change);
-// an unreadable one, or a non-empty one that reads back as nothing, is only set aside.
+// on never write these files. A readable file of the app's is the truth (the database never got
+// that change); one of its own that cannot be read back is only set aside.
 pub(crate) fn plan_fallback_reconcile(
     dir: &Path,
     prompts: &mut Vec<Prompt>,
@@ -113,7 +162,7 @@ pub(crate) fn plan_fallback_reconcile(
     startup: &mut StartupWrites,
 ) {
     let pj = dir.join("prompts.json");
-    if pj.exists() {
+    if fallback_file(&pj) == FallbackFile::Own {
         match read_sealed_json::<Vec<Prompt>>(&pj) {
             SealedRead::Loaded(fallback) => {
                 *prompts = fallback;
@@ -121,12 +170,11 @@ pub(crate) fn plan_fallback_reconcile(
                 startup.prompts_fallback = Some(prompts.clone());
             }
             SealedRead::Unreadable => startup.quarantine.push("prompts.json"),
-            SealedRead::Missing if fallback_has_content(&pj) => startup.quarantine.push("prompts.json"),
             SealedRead::Missing => {}
         }
     }
     let sj = dir.join("settings.json");
-    if sj.exists() {
+    if fallback_file(&sj) == FallbackFile::Own {
         match read_sealed_json::<Settings>(&sj) {
             SealedRead::Loaded(s) => {
                 *settings = s;
@@ -134,7 +182,6 @@ pub(crate) fn plan_fallback_reconcile(
                 startup.settings_fallback = Some(settings.clone());
             }
             SealedRead::Unreadable => startup.quarantine.push("settings.json"),
-            SealedRead::Missing if fallback_has_content(&sj) => startup.quarantine.push("settings.json"),
             SealedRead::Missing => {}
         }
     }
@@ -144,7 +191,7 @@ pub(crate) fn plan_fallback_reconcile(
 // another machine) and never while a prompts.json is still pending, because the tables are then
 // not the whole library.
 pub(crate) fn version_sweep_allowed(dir: &Path, read_only: bool) -> bool {
-    !read_only && !dir.join("prompts.json").exists()
+    !read_only && !fallback_pending(&dir.join("prompts.json"))
 }
 
 // Leftover files whose database write failed at startup. The file stays (it holds the only copy
@@ -156,9 +203,21 @@ fn leftovers_pending() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
     LEFTOVERS_PENDING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// Whether this file's content is already in the database and only its removal is still owed. True
+// for every pending file once the prompts and settings have been saved.
+pub(crate) fn leftover_is_owed_removal(path: &Path) -> bool {
+    leftovers_pending().iter().any(|f| f == path)
+}
+
 // Removes a leftover file; true once it is gone. A file another process still holds open stays,
 // and the caller keeps it pending so the next successful save tries again.
 fn remove_leftover(path: &Path) -> bool {
+    match fallback_file(path) {
+        // Nothing of the app's is left under this name.
+        FallbackFile::Absent | FallbackFile::Foreign => return true,
+        FallbackFile::Unread => return false,
+        FallbackFile::Own => {}
+    }
     match fs::remove_file(path) {
         Ok(()) => true,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
@@ -305,6 +364,28 @@ pub(crate) fn load_store_without_sweeps(app: &AppHandle) -> Store {
     load_store(app)
 }
 
+// Prompt and trash rows the last load could not read. The window announces them, and a refused
+// save names them as its reason.
+pub(crate) static UNREADABLE_ROWS: AtomicUsize = AtomicUsize::new(0);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PromptsLockStatus {
+    pub(crate) prompts_locked: bool,
+    pub(crate) unreadable_rows: usize,
+}
+
+// `locked` is the store's own flag: a wipe or a full import lifts it, and the rows counted at
+// load are then gone.
+pub(crate) fn prompts_lock_view(locked: bool) -> PromptsLockStatus {
+    PromptsLockStatus { prompts_locked: locked, unreadable_rows: if locked { UNREADABLE_ROWS.load(Ordering::Relaxed) } else { 0 } }
+}
+
+#[tauri::command]
+pub(crate) async fn prompts_lock_status(state: State<'_, Db>) -> Result<PromptsLockStatus, String> {
+    Ok(prompts_lock_view(lock(&state).prompts_locked))
+}
+
 pub(crate) fn load_store(app: &AppHandle) -> Store {
     // The search index is built in the background after start (search_index::warm_up), or by the
     // first search, so a large library does not wait for it here.
@@ -332,6 +413,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
             db_load(&conn, &mut written);
         let (mut trash, trash_fails, trash_plain) = db_load_trash(&conn, &mut written);
         let decrypt_fails = prompt_fails + trash_fails;
+        UNREADABLE_ROWS.store(decrypt_fails, Ordering::Relaxed);
         // A row (prompts, trash or settings) could not be read back or decrypted: preserve the raw
         // DB and lock the affected writes (prompts_locked, SETTINGS_LOCKED).
         let store_locked = decrypt_fails > 0 || settings_unreadable;
@@ -352,8 +434,8 @@ fn load_store_inner(app: &AppHandle) -> Store {
         // A newer database may hold data in places this version cannot read, so nothing is imported over it.
         let use_legacy_json = !newer_database();
         if use_legacy_json && prompts.is_empty() && settings_opt.is_none() && !settings_unreadable && decrypt_fails == 0 {
-            let j_settings_r: SealedRead<Settings> = read_sealed_json(&dir.join("settings.json"));
-            let j_prompts_r: SealedRead<Vec<Prompt>> = read_sealed_json(&dir.join("prompts.json"));
+            let j_settings_r: SealedRead<Settings> = read_fallback(&dir.join("settings.json"));
+            let j_prompts_r: SealedRead<Vec<Prompt>> = read_fallback(&dir.join("prompts.json"));
             // An unreadable legacy file (wrong Windows account, corruption) is not "nothing to
             // import". Skip the whole import this launch and leave the file for inspection.
             if matches!(j_settings_r, SealedRead::Unreadable) || matches!(j_prompts_r, SealedRead::Unreadable) {
@@ -375,7 +457,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
                     }
                     _ => Settings::default(),
                 };
-                if !j_prompts.is_empty() || dir.join("settings.json").exists() {
+                if !j_prompts.is_empty() || fallback_pending(&dir.join("settings.json")) {
                     // Written once the lock is resolved: this folder may belong to another machine.
                     startup.legacy_import = Some((j_prompts.clone(), j_settings.clone()));
                 }
@@ -496,6 +578,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
         let _ = app.emit(event, kind);
     });
     SETTINGS_LOCKED.store(true, Ordering::Relaxed);
+    UNREADABLE_ROWS.store(0, Ordering::Relaxed);
     let mut store = unavailable_store();
     acquire_data_dir_lock(&dir);
     store.normalize_folders();
@@ -525,6 +608,18 @@ pub(crate) fn gen_id() -> String {
         .unwrap_or(0);
     let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     format!("p{}_{}", nanos, seq)
+}
+
+// Whether a file name is one of the app's attachment copies, "<gen_id>_<name>". Cleanup removes
+// nothing else from the files folder: whatever the user put there stays. The id carries the time in
+// nanoseconds, so a short number ("p1_2_notes.pdf") is no id of the app's.
+pub(crate) fn is_attachment_copy_name(name: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let mut parts = name.splitn(3, '_');
+    matches!(
+        (parts.next(), parts.next(), parts.next()),
+        (Some(id), Some(seq), Some(_)) if id.strip_prefix('p').is_some_and(|n| n.len() >= 18 && digits(n)) && digits(seq)
+    )
 }
 
 // Non-blocking variant for code on the event-loop thread: None while another thread

@@ -1,5 +1,5 @@
 // Expert menu: the changed-row filter, palette, colour and hotkey rows and the category lookups.
-import { $, assignPrompts, assignSettings, COLORS, DEFAULT_COLORS, errToast, flagState, HEX_RE, ICON_UNDO, invoke, openColorPop, PALETTE_LEN, putIcon, settings, settingsEl, shipsOn, t, toast, val } from "./core.js";
+import { $, assignPrompts, assignSettings, COLORS, DEFAULT_COLORS, errToast, flagState, HEX_RE, ICON_UNDO, invoke, openColorPop, PALETTE_LEN, putIcon, settings, settingsEl, shipsOn, failToast, t, val } from "./core.js";
 import { unrollBox } from "./motion.js";
 import { holdScroll } from "./expertColumns.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, groupFlags, SETTINGS_AREA_LABEL } from "./expertConfig.js";
@@ -152,8 +152,8 @@ export async function savePalette(colors) {
   await renderGrid(true);
 }
 
-// Moves every saved prompt and view colour from the hues held before a palette change to the live
-// ones. True when a hue differed, so the caller has something to redraw.
+// Moves every saved prompt, view and folder colour from the hues held before a palette change to
+// the live ones. True when a hue differed, so the caller has something to redraw.
 export async function remapPaletteColors(oldHues) {
   const newHues = COLORS.slice(1);
   const pairs = [];
@@ -199,22 +199,36 @@ export function colorRow(key) {
   hexOut.className = "value-out";
   hexOut.textContent = cur;
   let reset = null;
-  // `store` is "" for a reset: the default then applies and follows a later palette change.
-  const setColor = async (hex, store = hex) => {
+  const show = (hex) => {
     swatch.style.background = hex;
     swatch.title = hex;
     hexOut.textContent = hex;
-    const saved = await persistUiText(key, store);
-    if (!saved) {
-      // The store refused it: show what is stored again.
-      const stored = HEX_RE.test(settings.ui_texts?.[key] || "") ? settings.ui_texts[key] : defColor;
-      swatch.style.background = stored;
-      swatch.title = stored;
-      hexOut.textContent = stored;
-      hex = stored;
-    }
     if (reset) reset.classList.toggle("hidden", hex === defColor);
-    syncRowReset("colors", key);
+  };
+  // The popup picks on every pointer move: one save runs at a time and only the newest pick waits.
+  let queued;
+  let saving = null;
+  const drain = async () => {
+    try {
+      while (queued !== undefined) {
+        const next = queued;
+        queued = undefined;
+        // The store refused it: show what is stored again.
+        if (!(await persistUiText(key, next)) && queued === undefined) {
+          show(HEX_RE.test(settings.ui_texts?.[key] || "") ? settings.ui_texts[key] : defColor);
+        }
+        syncRowReset("colors", key);
+      }
+    } finally {
+      saving = null;
+    }
+  };
+  // `store` is "" for a reset: the default then applies and follows a later palette change.
+  const setColor = (hex, store = hex) => {
+    show(hex);
+    queued = store;
+    if (!saving) saving = drain();
+    return saving;
   };
   // The live value, not the render-time one: a colour picked earlier must be where the popup restarts.
   swatch.addEventListener("click", () => openColorPop(swatch, hexOut.textContent, setColor));
@@ -327,7 +341,7 @@ export const HOTKEY_ROW_DEFS = {
 // The field shows what the clear really left: a refused clear (the backend keeps the old hotkey
 // registered) keeps the old text and says why.
 export async function clearHotkeyField(input, def) {
-  try { input.value = prettyAccel(await def.onCommit("")); } catch (err) { toast(hotkeyMessage(String(err))); }
+  try { input.value = prettyAccel(await def.onCommit("")); } catch (err) { failToast(hotkeyMessage(String(err))); }
 }
 export function hotkeyRow(key, labelKey) {
   const def = HOTKEY_ROW_DEFS[key];

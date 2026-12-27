@@ -1,5 +1,5 @@
 // View tabs, the view modal, the grid-size number popup and the examples banner.
-import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, hideRestoringFocus, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, PLUS_ICON, prompts, pruneThumbCache, readableInk, rememberOpener, settings, syncEdgeFade, t, TB_CHECK, toast, txt, undoToast, val, viewsEl } from "./core.js";
+import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, drag, DRAG_THRESHOLD, errToast, flag, gridEl, gridSelected, hideRestoringFocus, inkShadow, invoke, journalThumbCache, libraryEl, libThumbCache, openColorPop, MORE_ICON, optFlag, PLUS_ICON, prompts, pruneThumbCache, readableInk, rememberOpener, settings, syncEdgeFade, t, TB_CHECK, toast, txt, undoToast, val, viewsEl } from "./core.js";
 import { pushContent } from "./scenes.js";
 import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
@@ -14,6 +14,7 @@ import { tagKey } from "./tags.js";
 import { closeGlobalSearch } from "./globalSearch.js";
 import { redrawKbFocus } from "./copyFlow.js";
 import { pruneChain } from "./chain.js";
+import { confidentialOnShow, lockOpenViews } from "./editorLock.js";
 
 // ---- Grid-size value picker ----
 // Scrollable popup under a grid-size input: lists every value with a visible scrollbar,
@@ -133,6 +134,18 @@ export function firstFree(occupied, cols, rows) {
   return null;
 }
 
+export const cellHolders = (layout) => new Map(Object.entries(layout).map(([id, c]) => [cellKey(...c), id]));
+
+// The first cell nothing holds; with none left, the first one only an archived prompt keeps
+// (`kept` names it, the caller drops its entry). `taken` maps a cell key to who holds it.
+export function spareCell(taken, cols, rows) {
+  let cell = firstFree(taken, cols, rows);
+  if (cell) return { cell, kept: null };
+  const archived = archivedIds();
+  cell = firstFree(new Map([...taken].filter(([, id]) => !archived.has(id))), cols, rows);
+  return cell && { cell, kept: taken.get(cellKey(...cell)) };
+}
+
 // The prompts that hold a cell in `layout`, in library order: one pass with one Set lookup per
 // prompt (a plain object lookup is several times slower at this size), so the grid does no
 // other per-prompt work however large the library is (a grid draws at most cols x rows tiles;
@@ -206,13 +219,14 @@ function gridMemberIds(view) {
 let vaultRelockTimer = 0;
 let vaultRelockAt = 0;
 let vaultRelockAsking = false;
-async function armVaultRelock() {
-  if (vaultRelockAsking || !prompts.some((p) => p.secret && !p.locked)) return;
+export async function armVaultRelock() {
+  if (vaultRelockAsking || !(prompts.some((p) => p.secret && !p.locked) || confidentialOnShow())) return;
   vaultRelockAsking = true; // claimed while the status call is in flight
   let st = null;
   try { st = await invoke("secret_vault_status"); } catch (_) { /* no timer; copies still re-check */ }
   vaultRelockAsking = false;
-  if (!st || !st.unlocked || st.remaining_secs == null) return;
+  if (st && !st.unlocked) { lockOpenViews(); return; } // it ran out before anything was armed
+  if (!st || st.remaining_secs == null) return;
   const at = Date.now() + (st.remaining_secs + 1) * 1000;
   if (vaultRelockTimer && vaultRelockAt <= at) return;
   clearTimeout(vaultRelockTimer);
@@ -220,6 +234,10 @@ async function armVaultRelock() {
   vaultRelockTimer = setTimeout(async () => {
     vaultRelockTimer = 0;
     closeGlobalSearch(); // its hits show the text that was just locked
+    // A use since the arming may have extended the key: the open views stay while it lives.
+    const now = await invoke("secret_vault_status").catch(() => null);
+    // No seconds at all means no timeout any more, not an expired one.
+    if (!now?.unlocked || now.remaining_secs === 0) lockOpenViews();
     await renderGrid().catch(() => {});
     if (!libraryEl.classList.contains("hidden")) renderLibrary();
   }, at - Date.now());
@@ -231,22 +249,46 @@ let renderGridSeq = 0;
 let renderGridNewest = Promise.resolve();
 let renderGridFetches = 0; // still under way
 let renderGridOwed = false; // a fetch was cut short and no later one has brought its prompts yet
+let stateWrites = 0; // changes made here that the backend has not answered yet
+
+// A get_state answer still on its way predates a change made here: it must not be laid over it.
+// What it was bringing is fetched again.
+function cutFetches() {
+  if (renderGridFetches > 0) renderGridOwed = true;
+  renderGridSeq++;
+}
+
+// Runs a write of what the grid shows. State answers that may predate it are dropped, and once
+// no write is under way the state is fetched again. The caller assigns the write's own answer.
+export async function writeState(write) {
+  cutFetches();
+  stateWrites++;
+  try {
+    return await write();
+  } finally {
+    stateWrites--;
+    cutFetches(); // a fetch may have started meanwhile
+    if (!stateWrites && renderGridOwed) renderGrid().catch(() => {});
+  }
+}
+
 // skipFetch: caller already updated the local state (drag/hide hot path).
 export async function renderGrid(skipFetch = false) {
   hideTileTip(); // the hovered tile may be replaced by this render
   if (!skipFetch) {
     const gen = ++renderGridSeq;
+    renderGridFetches++;
     const fetched = (async () => {
-      const s = await invoke("get_state");
+      let s;
+      try { s = await invoke("get_state"); } finally { renderGridFetches--; }
       if (gen !== renderGridSeq) return;
+      if (stateWrites) { renderGridOwed = true; return; }
       renderGridOwed = false;
       assignPrompts(s.prompts);
       assignSettings(s.settings);
       await updateExamplesBanner(); // re-evaluate on every real fetch, not just at startup
     })();
     renderGridNewest = fetched;
-    renderGridFetches++;
-    fetched.catch(() => {}).finally(() => { renderGridFetches--; });
     try {
       await fetched;
       if (gen !== renderGridSeq) await renderGridNewest.catch(() => {});
@@ -262,8 +304,9 @@ export async function renderGrid(skipFetch = false) {
   // A colored border around the grid itself (expert option, default off) reuses the view's own
   // color, refreshed on every render so it never shows a stale color after switching views.
   document.documentElement.style.setProperty("--active-view-color", view.color || "transparent");
-  if (normalizeLayout(view)) {
-    invoke("set_layout", { layout: layoutOf(view) }).catch(() => {});
+  // Only fetched state is written back: the local one may still miss a prompt that has a cell.
+  if (normalizeLayout(view) && !skipFetch && !renderGridOwed) {
+    invoke("set_layout", { viewId: view.id, cols: view.cols, rows: view.rows, layout: layoutOf(view) }).catch(() => {});
   }
 
   const { cols, rows } = view;
@@ -288,18 +331,29 @@ export async function renderGrid(skipFetch = false) {
   // A folder whose cell fell outside a resized grid (or landed on a taken one) moves to the
   // first free cell, and that repair is written back.
   const folderAt = new Map();
+  const moved = [];
   for (const f of folders) {
     const [fc, fr] = f.cell || [0, 0];
     let cell = [fc, fr];
     const free = (c) => c[0] < cols && c[1] < rows &&
       !byCell.has(cellKey(c[0], c[1])) && !folderAt.has(cellKey(c[0], c[1]));
     if (!free(cell)) {
-      const spot = firstFree(new Map([...byCell, ...folderAt]), cols, rows);
-      if (!spot) continue; // no room at all: it reappears when the grid grows again
-      cell = spot;
-      saveFolder(f, { cell });
+      const spare = spareCell(new Map([...cellHolders(layout), ...folderAt]), cols, rows);
+      if (!spare) continue; // no room at all: it reappears when the grid grows again
+      cell = spare.cell;
+      moved.push([f, cell]);
     }
     folderAt.set(cellKey(cell[0], cell[1]), f);
+  }
+  // A folder on the cell an archived prompt kept has taken it over: that prompt returns as
+  // overflow instead of pushing the folder away.
+  const covered = Object.keys(layout).filter((id) => folderAt.has(cellKey(...layout[id])));
+  for (const id of covered) delete layout[id];
+  // A folder save answers with the stored settings, so a changed layout goes first.
+  const written = covered.length ? invoke("set_layout", { viewId: view.id, cols, rows, layout }).catch(() => {}) : null;
+  for (const [f, cell] of moved) {
+    if (written) written.then(() => saveFolder(f, { cell }));
+    else saveFolder(f, { cell });
   }
 
   // Build off-DOM, attach once (1 reflow instead of cols*rows).
@@ -458,16 +512,13 @@ export async function switchToView(id) {
   // A get_state answer still on its way predates this switch: it must not put the old active
   // view back over the settings set_active_view returns. What it was bringing is fetched again,
   // and until then the new settings stay out: laid out with the old prompts they would drop the
-  // cell of a prompt that is not known here yet.
-  const cutFetches = () => {
-    if (renderGridFetches > 0) renderGridOwed = true;
-    renderGridSeq++;
-  };
+  // cell of a prompt that is not known here yet. While a write is under way that fetch waits, so
+  // the switch takes the settings at once.
   cutFetches();
   try {
     const next = await invoke("set_active_view", { id });
     cutFetches(); // one may have started meanwhile
-    if (!renderGridOwed) assignSettings(next);
+    if (!renderGridOwed || stateWrites) assignSettings(next);
   } catch (err) {
     errToast(err);
     if (renderGridOwed) await renderGrid();
@@ -525,7 +576,7 @@ export const slotKey = (s) => `v:${s.viewId}`;
 
 export async function applyViewOrder(order) {
   try {
-    assignSettings(await invoke("reorder_views", { order }));
+    assignSettings(await writeState(() => invoke("reorder_views", { order })));
   } catch (e) {
     errToast(e);
     return;
@@ -690,7 +741,8 @@ export function updateViewDropHover(x, y, copy) {
     drag.viewTarget = hit;
     if (hit) {
       drag.viewTargetTitle = hit.title;
-      hit.title = t("viewDropMoveHint"); // names the Ctrl-to-copy key while hovered
+      // Ctrl copies only while a prompt may sit in several views, so only then is it named.
+      hit.title = t(optFlag("multiViewPrompt") ? "viewDropMoveHint" : "viewDropMoveOnlyHint");
       hit.classList.add("tab-drop");
     }
   }
@@ -714,10 +766,10 @@ export let viewMutationSeq = 0;
 export async function runViewMutation(ids, targetViewId, fromViewId, copy, mySeq) {
   let result;
   try {
-    result = await invoke("batch_prompts", {
+    result = await writeState(() => invoke("batch_prompts", {
       ids, action: copy ? "addView" : "moveView",
       color: null, favorite: null, viewId: targetViewId, fromViewId,
-    });
+    }));
   } catch (e) {
     if (mySeq !== viewMutationSeq) return; // superseded meanwhile -- its own toast would be stale too
     const m = String(e).match(/view-full:(\d+)/);
@@ -824,37 +876,39 @@ export async function restoreDeletedView(deleted, reactivateId, folders = [], or
   // The view may exist after only some of the steps ran, so the tab bar and the grid are
   // redrawn whatever happens (a thrown step still reaches the undo handler's error toast).
   try {
-    assignSettings(await invoke("add_view", { name: deleted.name, color: deleted.color || "" }));
-    const newId = settings.active_view;
-    if (order.includes(deleted.id)) {
-      assignSettings(await invoke("reorder_views", { order: order.map((id) => (id === deleted.id ? newId : id)) }));
-    }
-    assignSettings(await invoke("set_view_grid", { id: newId, cols: deleted.cols, rows: deleted.rows }));
-    // Before the members: a folder member must never be seated as a tile of its own.
-    await restoreViewFolders(folders, newId, deleted.cols, deleted.rows);
-    if (deleted.members && deleted.members.length) {
-      const addAll = async () => assignSettings(await invoke("batch_prompts", { ids: deleted.members, action: "addView", color: null, favorite: null, viewId: newId }));
-      try {
-        await addAll();
-      } catch (e) {
-        // A view that had more members than cells (the overflow row) is all-or-nothing on the way
-        // back in: grow it by the missing rows once, so no member is lost.
-        const m = String(e).match(/view-full:(\d+)/);
-        let restored = false;
-        if (m) {
-          const rows = Math.min(val("gridMax"), deleted.rows + Math.ceil(Number(m[1]) / Math.max(1, deleted.cols)));
-          try {
-            assignSettings(await invoke("set_view_grid", { id: newId, cols: deleted.cols, rows }));
-            await addAll();
-            restored = true;
-          } catch (_) { /* reported below */ }
-        }
-        if (!restored) batchErrorToast(e);
+    await writeState(async () => {
+      assignSettings(await invoke("add_view", { name: deleted.name, color: deleted.color || "" }));
+      const newId = settings.active_view;
+      if (order.includes(deleted.id)) {
+        assignSettings(await invoke("reorder_views", { order: order.map((id) => (id === deleted.id ? newId : id)) }));
       }
-    }
-    if (reactivateId && settings.views.some((v) => v.id === reactivateId)) {
-      assignSettings(await invoke("set_active_view", { id: reactivateId }));
-    }
+      assignSettings(await invoke("set_view_grid", { id: newId, cols: deleted.cols, rows: deleted.rows }));
+      // Before the members: a folder member must never be seated as a tile of its own.
+      await restoreViewFolders(folders, newId, deleted.cols, deleted.rows);
+      if (deleted.members && deleted.members.length) {
+        const addAll = async () => assignSettings(await invoke("batch_prompts", { ids: deleted.members, action: "addView", color: null, favorite: null, viewId: newId }));
+        try {
+          await addAll();
+        } catch (e) {
+          // A view that had more members than cells (the overflow row) is all-or-nothing on the way
+          // back in: grow it by the missing rows once, so no member is lost.
+          const m = String(e).match(/view-full:(\d+)/);
+          let restored = false;
+          if (m) {
+            const rows = Math.min(val("gridMax"), deleted.rows + Math.ceil(Number(m[1]) / Math.max(1, deleted.cols)));
+            try {
+              assignSettings(await invoke("set_view_grid", { id: newId, cols: deleted.cols, rows }));
+              await addAll();
+              restored = true;
+            } catch (_) { /* reported below */ }
+          }
+          if (!restored) batchErrorToast(e);
+        }
+      }
+      if (reactivateId && settings.views.some((v) => v.id === reactivateId)) {
+        assignSettings(await invoke("set_active_view", { id: reactivateId }));
+      }
+    });
   } finally {
     renderViews();
     await renderGrid(true);
@@ -900,17 +954,19 @@ export async function confirmViewModal() {
   const color = viewModalColor;
   const size = { cols: viewModal.cols.value, rows: viewModal.rows.value };
   try {
-    if (id) {
-      assignSettings(await invoke("rename_view", { id, name }));
-      assignSettings(await invoke("set_view_color", { id, color }));
-      // Apply the grid size too (clamped to the expert gridMax).
-      const view = settings.views.find((v) => v.id === id);
-      const cols = clampGrid(size.cols, view?.cols ?? 1);
-      const rows = clampGrid(size.rows, view?.rows ?? 1);
-      assignSettings(await invoke("set_view_grid", { id, cols, rows }));
-    } else {
-      assignSettings(await invoke("add_view", { name, color }));
-    }
+    await writeState(async () => {
+      if (id) {
+        assignSettings(await invoke("rename_view", { id, name }));
+        assignSettings(await invoke("set_view_color", { id, color }));
+        // Apply the grid size too (clamped to the expert gridMax).
+        const view = settings.views.find((v) => v.id === id);
+        const cols = clampGrid(size.cols, view?.cols ?? 1);
+        const rows = clampGrid(size.rows, view?.rows ?? 1);
+        assignSettings(await invoke("set_view_grid", { id, cols, rows }));
+      } else {
+        assignSettings(await invoke("add_view", { name, color }));
+      }
+    });
   } catch (err) {
     errToast(err);
     renderViews(); // a rename that already landed shows even though a later step failed
@@ -927,9 +983,11 @@ export async function confirmViewModal() {
 // are not copied, since a prompt cannot sit in two views at once.
 export async function duplicateView(v) {
   try {
-    assignSettings(await invoke("add_view", { name: `${v.name} (${t("duplicateSuffix")})`, color: v.color || "" }));
-    const newId = settings.active_view; // add_view switches to the view it just created
-    assignSettings(await invoke("set_view_grid", { id: newId, cols: v.cols, rows: v.rows }));
+    await writeState(async () => {
+      assignSettings(await invoke("add_view", { name: `${v.name} (${t("duplicateSuffix")})`, color: v.color || "" }));
+      const newId = settings.active_view; // add_view switches to the view it just created
+      assignSettings(await invoke("set_view_grid", { id: newId, cols: v.cols, rows: v.rows }));
+    });
   } catch (err) {
     errToast(err);
     return;
@@ -942,7 +1000,7 @@ export async function duplicateView(v) {
 // data folder) leaves the size boxes showing what the grid really has.
 async function applyViewGrid(view, cols, rows) {
   try {
-    assignSettings(await invoke("set_view_grid", { id: view.id, cols, rows }));
+    assignSettings(await writeState(() => invoke("set_view_grid", { id: view.id, cols, rows })));
   } catch (err) {
     errToast(err);
     const current = activeView();
@@ -966,19 +1024,23 @@ export function bindViews() {
   attachGridPicker($("qg-rows"), applyQuickGrid);
 
   // Overhang row: grow the grid one step at a time, capped at gridMax, until the view has
-  // enough cells for every member (or it hits the cap, and the row stays; nothing was lost).
+  // enough cells for every member and folder (or it hits the cap, and the row stays; nothing
+  // was lost). The write also runs at an unchanged size: it seats members that have no cell.
   $("grid-overflow-grow").addEventListener("click", async () => {
     const view = activeView();
     const gm = val("gridMax");
     let cols = view.cols;
     let rows = view.rows;
-    const wanted = gridMemberIds(view).length;
+    // Archived members count too: the backend seats them like any other.
+    const folders = foldersOfView(view.id);
+    const inFolder = new Set(folders.flatMap((f) => f.members || []));
+    const live = new Set(prompts.map((p) => p.id));
+    const wanted = view.members.filter((id) => live.has(id) && !inFolder.has(id)).length + folders.length;
     while (cols * rows < wanted && (cols < gm || rows < gm)) {
       if (cols <= rows && cols < gm) cols++;
       else if (rows < gm) rows++;
       else break;
     }
-    if (cols === view.cols && rows === view.rows) return;
     await applyViewGrid(view, cols, rows);
   });
 
@@ -1010,7 +1072,7 @@ export function bindViews() {
       const folders = (settings.tile_folders || []).filter((f) => f.view_id === viewModalId);
       const order = settings.views.map((v) => v.id);
       try {
-        assignSettings(await invoke("delete_view", { id: viewModalId }));
+        assignSettings(await writeState(() => invoke("delete_view", { id: viewModalId })));
       } catch (err) {
         errToast(err);
         return;

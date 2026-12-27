@@ -89,7 +89,7 @@ pub(crate) fn locked_write_message(rows_unreadable: bool) -> &'static str {
 const LEFTOVER_FILES_MESSAGE: &str = "start the app once so it can take in prompts.json/settings.json; writes are refused until then\n";
 
 pub(crate) fn leftover_files_beside(dir: &Path) -> bool {
-    dir.join("prompts.json").exists() || dir.join("settings.json").exists()
+    crate::fallback_pending(&dir.join("prompts.json")) || crate::fallback_pending(&dir.join("settings.json"))
 }
 
 // Gives back the data-folder claim a standalone run made, so the folder is free for the app or

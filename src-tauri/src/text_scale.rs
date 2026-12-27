@@ -190,6 +190,7 @@ pub(crate) fn apply_text_scale(app: &AppHandle, raw: f64) -> bool {
         let _ = win.eval(&script);
     }
     main_window::refit_main_window(app);
+    crate::media_manager::refit_media_windows(app);
     probe_all_windows(app);
     true
 }

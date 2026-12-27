@@ -550,3 +550,26 @@ fn the_folder_window_never_receives_the_picture_text() {
     assert_eq!(view.members.len(), 1);
     assert!(view.members[0].image_text.is_empty());
 }
+
+#[test]
+fn a_folder_whose_screen_was_unplugged_is_resized_where_it_is() {
+    let main = ("a".to_string(), 0, 0, 1920, 1080);
+    let second = ("b".to_string(), 1920, 0, 1920, 1080);
+    let pos = Pos { x: 2220, y: 100, screen: "b".to_string() };
+    // Not marked: the screen went away under the running app.
+    assert!(folder_home_gone(false, &pos, std::slice::from_ref(&main)));
+    assert!(!folder_home_gone(false, &pos, &[main.clone(), second]));
+    assert!(folder_home_gone(true, &pos, std::slice::from_ref(&main)));
+    let live = Some((300.0, 100.0));
+    let gone = folder_home_gone(false, &pos, &[main]);
+    assert_eq!(folder_resize_origin(gone, (2220.0, 100.0), live), (300.0, 100.0));
+    let at = include_str!("../folders.rs").find("async fn set_float_folder_scale(").expect("command");
+    let body = &include_str!("../folders.rs")[at..];
+    assert!(body[..body.find("\n}").expect("end")].contains("folder_home_gone("), "the resize asks for a gone screen");
+}
+
+#[test]
+fn a_member_taken_out_by_the_menu_lands_under_its_folder() {
+    let icon = Rect { x: 2220.0, y: 300.0, w: 129.0, h: 146.0 };
+    assert_eq!(taken_out_spot(icon), (2284.5, 592.0));
+}

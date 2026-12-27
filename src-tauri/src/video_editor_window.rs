@@ -442,6 +442,9 @@ fn visible_main_box(app: &AppHandle) -> Option<PhysBox> {
 
 // Opens the editor over the main window when that is on screen, else centered on the primary monitor.
 fn place_video_editor(app: &AppHandle, win: &tauri::WebviewWindow) {
+    // Large Windows text raises the minimum above the design size; place the size it will have.
+    let min = text_min_size((VIDEO_WIN_MIN_W, VIDEO_WIN_MIN_H), win.primary_monitor().ok().flatten());
+    let (width, height) = (VIDEO_WIN_W.max(min.0), VIDEO_WIN_H.max(min.1));
     let over_main = visible_main_box(app).and_then(|main| {
         let monitors: Vec<MonitorArea> = win
             .available_monitors()
@@ -452,7 +455,7 @@ fn place_video_editor(app: &AppHandle, win: &tauri::WebviewWindow) {
                 MonitorArea { work: PhysBox { x: a.position.x, y: a.position.y, w: a.size.width, h: a.size.height }, scale: m.scale_factor() }
             })
             .collect();
-        editor_box_over_main(main, &monitors, VIDEO_WIN_W, VIDEO_WIN_H)
+        editor_box_over_main(main, &monitors, width, height)
     });
     match over_main {
         Some(b) => {
@@ -462,7 +465,7 @@ fn place_video_editor(app: &AppHandle, win: &tauri::WebviewWindow) {
             let _ = win.set_size(PhysicalSize::new(b.w, b.h));
         }
         None => {
-            let geom = centered_on_primary(win, VIDEO_WIN_W, VIDEO_WIN_H);
+            let geom = centered_on_primary(win, width, height);
             let _ = win.set_position(PhysicalPosition::new(geom.x, geom.y));
         }
     }

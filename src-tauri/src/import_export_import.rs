@@ -163,7 +163,7 @@ pub(super) fn append_imported_rows(store: &mut Store, items: Vec<ImportedPrompt>
         }
         // The same soft-editor-limit / hard-backend-floor split every other
         // entry point into a rotating prompt already goes through.
-        let variants = sanitize_variants(item.variants);
+        let variants = sanitize_variants(item.variants.iter().map(|v| unix_line_breaks(v)).collect());
         let rotate_mode = sanitize_rotate_mode(item.rotate_mode, &variants);
         // A JSON file keeps an entry confidential when its text and every
         // variant are still sealed; anything else arrives as a plain entry.
@@ -174,7 +174,7 @@ pub(super) fn append_imported_rows(store: &mut Store, items: Vec<ImportedPrompt>
             // Trimmed and one line, as on every in-app save, so a later sync round trip finds
             // the name its file carries.
             name: crate::md_sync::sync_clean_name(&item.name),
-            text: item.text,
+            text: unix_line_breaks(&item.text),
             // A colour from a file is held to the same #rrggbb-or-empty rule as an editor save,
             // or every later edit of the prompt would be refused.
             color: crate::views::valid_tag_color(&item.color).unwrap_or_default(),
@@ -287,7 +287,7 @@ pub(crate) async fn import_prompts(app: AppHandle, state: State<'_, Db>, path: S
     // reached disk: an appended tail is trivial to roll back exactly. The marks go first, so a
     // restart can never find an imported path without its mark.
     if !save_imported(&app, &mut store, before_len, marks_before) {
-        return Err("save-failed".into());
+        return Err(save_refusal(&store));
     }
     let settings = store.settings.clone();
     drop(store);

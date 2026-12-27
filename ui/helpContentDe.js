@@ -68,7 +68,7 @@ export const HELP_DE = [
       "Beim ersten Start: öffnet sich direkt nach dem Anlegen der Beispiel-Prompts automatisch.",
       "Später: über die Aktion „Einführung erneut zeigen“ im Expertenmenü erneut öffnen.",
       "Weiter, Enter oder → geht zum nächsten Hinweis, ← zurück.",
-      "ESC oder „Überspringen“ beendet die Einführung jederzeit; ESC zeigt dazu eine Meldung mit Rückgängig, die sie wieder öffnet.",
+      "ESC oder „Überspringen“ beendet die Einführung jederzeit; ESC zeigt dazu, wo sie sich wieder öffnen lässt.",
     ],
     whatHappens:
       "Die Hinweise ändern keine Einstellung; der Button am letzten Hinweis und „Überspringen“ merken sie nur als gesehen. Ein beim ersten Start erscheinender Hinweis zum Datenordner oder zu WebView2 hat immer Vorrang; die Einführung wartet dann auf ihren Zeitpunkt. Ein Hinweis, dessen Bedienelement nicht zu sehen ist (noch keine Kachel), entfällt.",
@@ -82,7 +82,7 @@ export const HELP_DE = [
       "Eine Kachel in eine beliebige leere Zelle ziehen.",
       "Eine Kachel auf einer besetzten Zelle loslassen, um beide zu tauschen.",
       "Eine Kachel auf einen Ansichts-Tab über dem Raster ziehen, um sie stattdessen in diese Ansicht zu verschieben.",
-      "Beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel dorthin zu kopieren, statt zu verschieben, sodass sie an beiden Stellen bleibt.",
+      "Ist „Prompt in mehreren Ansichten“ an, beim Ziehen auf einen Ansichts-Tab Strg gedrückt halten, um die Kachel in beiden Ansichten zu zeigen.",
       "Die Rastergröße per Rechtsklick auf einen Ansichts-Tab oder eine freie Stelle im Raster unter Rastergröße ändern.",
     ],
     whatHappens:
@@ -125,7 +125,7 @@ export const HELP_DE = [
       "„Nur geänderte“ einschalten, um nur das zu sehen, was an den Standardwerten angepasst wurde.",
     ],
     whatHappens:
-      "Eine standardmäßig deaktivierte Funktion trägt ein kleines Punkt-Badge an ihrer Beschriftung, mit einer erklärenden Kurzinfo. Zurücksetzen funktioniert auf drei Ebenen: das eigene Rückgängig-Symbol eines Werts, das Zurücksetzen-Symbol einer ganzen Gruppe in ihrer Überschrift, oder alles auf einmal über die allgemeine Zurücksetzen-Aktion. Die Suche findet auch Einstellungen außerhalb des Expertenmenüs, etwa im Einstellungsfenster oder im Fenster der Sicherungen, mit einem Hinweis, wo sie liegen; ein Klick öffnet diese Stelle.",
+      "Eine standardmäßig deaktivierte Funktion trägt ein kleines Punkt-Badge an ihrer Beschriftung, mit einer erklärenden Kurzinfo. Zurücksetzen funktioniert auf drei Ebenen: das eigene Rückgängig-Symbol eines Werts, das Zurücksetzen-Symbol einer ganzen Gruppe in ihrer Überschrift, oder alles auf einmal über die allgemeine Zurücksetzen-Aktion. Die Suche findet auch Einstellungen außerhalb des Expertenmenüs, etwa im Einstellungsfenster oder auf der Seite der Sicherungen, mit einem Hinweis, wo sie liegen; ein Klick öffnet diese Stelle.",
     settings: [],
   },
   {
@@ -278,7 +278,7 @@ export const HELP_DE = [
       "Einen Tab mit „weiter nach links“ oder „weiter nach rechts“ aus seinem Menü verschieben, oder ihn auf einen anderen Tab ziehen.",
     ],
     whatHappens: "Eine Kachel sitzt normalerweise in genau einer Ansicht (wird sie woanders abgelegt, wandert sie dorthin), außer „Prompt in mehreren Ansichten“ ist aktiv. Das Löschen einer Ansicht löscht nicht die dort platzierten Kacheln; eine auch anderswo gezeigte Kachel funktioniert dort weiter.",
-    settings: ["Mehrere Ansichten, Kachel in mehreren Ansichten, höchste Zahl an Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster"],
+    settings: ["Mehrere Ansichten, Kachel in mehreren Ansichten, Ziehen auf einen Ansichts-Tab, höchste Zahl an Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster"],
   },
   {
     section: "features",
@@ -447,7 +447,7 @@ export const HELP_DE = [
     ],
     whatHappens: "Das sind nur Interaktion und Optik; nichts davon ändert, was eine Kachel kopiert.",
     settings: [
-      "Kachel-Menü, Drag-to-Reorder: Expertenmenü → Kacheln → Kacheln",
+      "Kachel-Menü: Expertenmenü → Kacheln → Kacheln",
       "Abblenden bis zum Überfahren, Anheben beim Überfahren: Expertenmenü → Kacheln → Kacheln",
       "Typ-Badges, Schatten, abgerundete Ecken, Kachelstil (fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt, Farbverlauf): Expertenmenü → Kacheln → Kachel-Aussehen",
     ],
@@ -469,7 +469,7 @@ export const HELP_DE = [
     whatItIs: "Ein Stern markiert eine Kachel als Favorit für schnellen späteren Zugriff.",
     howTo: ["„Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen.", "Eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.", "In der Bibliothek mit dem Stern-Filter nur Favoriten anzeigen."],
     whatHappens: "Markierte Prompts lassen sich in der Bibliothek mit dem Stern-Filter herausfiltern.",
-    settings: ["Stern-Markierung auf Kacheln: Expertenmenü → Kacheln → Favoriten"],
+    settings: ["Stern-Markierung auf Kacheln: Expertenmenü → Kacheln → Kacheln"],
   },
   {
     section: "tiles",
@@ -538,6 +538,7 @@ export const HELP_DE = [
     howTo: [
       "Auf die Lupe in der Werkzeugleiste klicken oder Strg+K drücken.",
       "Mindestens zwei Zeichen tippen; die Treffer erscheinen in Gruppen.",
+      "Die Auswahl unter dem Feld beschränkt die Suche auf eine Art, zum Beispiel nur Einstellungen.",
       "Mit den Pfeiltasten wählen und Enter drücken, oder einen Treffer anklicken.",
     ],
     whatHappens:
@@ -604,7 +605,7 @@ export const HELP_DE = [
     ],
     whatHappens: "Das Ausblenden eines Buttons blendet ihn nur aus; die Funktion dahinter läuft weiter über ihr eigenes Tastenkürzel oder ihren Menüeintrag.",
     settings: [
-      "Bibliotheks-Button und Doppelklick auf die Leisten-Buttons: Expertenmenü → System & Daten → Werkzeugleiste; Logo, Titel und Leisten-Buttons: Rechtsklick auf die obere Leiste.",
+      "Bibliotheks-Button in der oberen Leiste und Doppelklick auf die Leisten-Buttons: Expertenmenü → System & Daten → System; Logo, Titel und Leisten-Buttons: Rechtsklick auf die obere Leiste.",
       "Schnelle Rastergrößen-Steuerung und sie erst beim Überfahren zeigen, mehrere Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster",
     ],
   },
@@ -634,7 +635,7 @@ export const HELP_DE = [
       "Danach das Passwort einmal pro Sitzung eingeben, um diese Prompts zu sehen oder zu kopieren.",
     ],
     whatHappens:
-      "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit im Fenster „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ im Fenster „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.",
+      "Das Passwort wird nie gespeichert. Wer es vergisst, verliert diese Prompts endgültig, außer die Wiederherstellungsdatei wurde gespeichert: „Mit Wiederherstellungsdatei entsperren“ im Passwortdialog setzt damit ein neues Passwort. Eine neue Datei lässt sich jederzeit auf der Seite „Sicherungen“ speichern; sie ersetzt die alte auf diesem PC, ältere Sicherungen öffnen weiter mit dem Passwort oder der Datei, mit denen sie entstanden sind. „Tresorschlüssel erneuern“ auf der Seite „Sicherungen“ verschlüsselt alles neu, mit neuem Schlüssel und neuer Wiederherstellungsdatei. Danach öffnen nur noch das neue Passwort und die neue Datei den Tresor dieses PCs. Frühere Sicherungen öffnen weiter mit den alten, und wer eine davon wiederherstellt, holt den alten Tresor zurück: lösche sie, falls jemand anderes das alte Geheimnis kennen könnte. Ein Export mit vertraulichen Prompts fragt, ob sie verschlüsselt bleiben oder weggelassen werden. Sie werden nie in den Sync-Ordner geschrieben und bekommen nie einen Editor-Entwurf.",
     settings: ["Vertrauliche Prompts, Sperre nach wie vielen Minuten: Expertenmenü → System & Daten → Datenschutz"],
     tip: "Das Tresor-Passwort sicher notieren, bevor etwas als vertraulich markiert wird.",
   },
@@ -696,18 +697,18 @@ export const HELP_DE = [
     id: "backupManager",
     section: "data",
     title: "Sicherungen",
-    whatItIs: "Das Fenster „Sicherungen“ erstellt verschlüsselte, komprimierte Snapshots der gesamten Bibliothek und Einstellungen.",
+    whatItIs: "Die Seite „Sicherungen“ erstellt verschlüsselte, komprimierte Snapshots der gesamten Bibliothek und Einstellungen.",
     howTo: [
       "„Sicherungen“ in den Einstellungen öffnen.",
       "Automatische Sicherungen unter „Zeitplan“ einstellen und unter „Sicherungen behalten“ die Anzahl festlegen, oder manuell eine erstellen.",
       "Der Überblick zeigt neueste und nächste Sicherung, Anzahl und Größe, dazu Erstellen, Ordner öffnen, in Datei speichern und aus Datei importieren.",
-      "Aus der Snapshot-Liste wiederherstellen und dabei nur Daten, nur Einstellungen oder beides wählen.",
+      "Aus der Liste im Bereich „Sicherungen“ wiederherstellen und dabei nur Daten, nur Einstellungen oder beides wählen.",
       "Unter „Windows-Konto“ speichert „Für anderen PC sichern“ eine passwortgeschützte Datei für eine Windows-Neuinstallation oder einen anderen PC.",
     ],
     whatHappens:
-      "Aufbewahrungsstufen (täglich, wöchentlich, monatlich, jährlich) dünnen ältere Snapshots automatisch aus. Dasselbe Fenster enthält einen Speicherüberblick, was auf der Festplatte wie viel Platz belegt. Je eine Zeile pro Art aufbewahrter Daten (Papierkorb, Kopierverlauf, Kopien aus anderen Apps, Aufnahmen, temporäre Exporte, Bearbeitungsstände) zeigt Größe und Aufbewahrung, springt zur Einstellung und räumt sofort auf. Jeder Snapshot kann seinen Inhalt zeigen: Anzahlen, die jüngste Änderung, die erstellende Version und jede enthaltene Kachel, durchsuchbar und sortierbar, mit einem Button, der eine einzelne Kachel wiederherstellt. Deine Daten sind an dein Windows-Konto gebunden: Nach einer Windows-Neuinstallation oder auf einem anderen PC lässt sich nur eine exportierte Sicherung öffnen; ohne Sicherungspasswort wird zuerst eines abgefragt.",
+      "Aufbewahrungsstufen (täglich, wöchentlich, monatlich, jährlich) dünnen ältere Snapshots automatisch aus. Dieselbe Seite enthält einen Speicherüberblick, was auf der Festplatte wie viel Platz belegt. Je eine Zeile pro Art aufbewahrter Daten (Papierkorb, Kopierverlauf, Kopien aus anderen Apps, Aufnahmen, temporäre Exporte, Bearbeitungsstände) zeigt Größe und Aufbewahrung. Die Aufbewahrung lässt sich direkt dort ändern, ein Button räumt sofort auf. Jeder Snapshot kann seinen Inhalt zeigen: Anzahlen, die jüngste Änderung, die erstellende Version und jede enthaltene Kachel, durchsuchbar und sortierbar. Wiederhergestellt wird immer der ganze Snapshot. Eine lange Sicherungsliste klappt nach Monaten zusammen; ein offener Monat zeigt seine drei neuesten Snapshots, ein Button zeigt die übrigen. Deine Daten sind an dein Windows-Konto gebunden: Nach einer Windows-Neuinstallation oder auf einem anderen PC lässt sich nur eine exportierte Sicherung öffnen; ohne Sicherungspasswort wird zuerst eines abgefragt.",
     settings: [
-      "Intervall, Aufbewahrungsstufen, Passwort, Wiederherstellungsumfang: Sicherungen (eigenes Fenster, geöffnet aus Einstellungen)",
+      "Intervall, Aufbewahrungsstufen, Passwort, Wiederherstellungsumfang: Sicherungen (eine Seite der Einstellungen)",
     ],
   },
   {
@@ -718,7 +719,7 @@ export const HELP_DE = [
     howTo: [
       "In den Einstellungen unter Daten auf Importieren oder Exportieren klicken.",
       "Ein Format aus der Auswahl neben dem Export-Button wählen (JSON behält am meisten); ein CSV- oder JSON-Import zeigt zuerst Name und Duplikat-Status je Eintrag.",
-      "Eine vollständige Sicherung wird in ihrem eigenen Fenster wiederhergestellt.",
+      "Eine vollständige Sicherung wird unter „Sicherungen“ wiederhergestellt.",
       "Zum tatsächlichen Import bestätigen, oder abbrechen, wodurch sich nichts ändert.",
       "„Importieren“ → „Aus Ordner…“ in den Einstellungen macht aus einem Ordner mit .md- oder .txt-Dateien Kacheln, eine pro Datei.",
       "Vorher zeigt eine Vorschau jede Datei mit einem Häkchen.",
@@ -793,7 +794,7 @@ export const HELP_DE = [
       "Einen nie genutzten Prompt anklicken, um ihn in der Bibliothek zu finden.",
     ],
     whatHappens:
-      "Alles bleibt auf diesem PC. Der Export-Button speichert die vollständigen Zahlen samt Tageswerten und Werkzeugnutzung als CSV, TXT oder JSON. Die meistgenutzten Werkzeuge werden immer über die gesamte Zeit gezählt.",
+      "Alles bleibt auf diesem PC. Der Export-Button speichert die vollständigen Zahlen samt Tageswerten und Werkzeugnutzung als CSV, TXT oder JSON. Die meistgenutzten Werkzeuge gelten für die gesamte Zeit; gezählt wird nur, solange die Statistik eingeschaltet ist.",
     settings: [],
   },
   {

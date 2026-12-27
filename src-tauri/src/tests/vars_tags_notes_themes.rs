@@ -238,7 +238,10 @@ fn custom_theme_resolves_to_its_base() {
     });
     settings.theme = "custom:t1".into();
     assert_eq!(theme_base_of(&settings, &settings.theme), "dark");
-    // The feature ships off, so a stored custom theme stays parked until enabled.
+    // The switch ships on: an untouched install paints its own theme.
+    assert_eq!(theme_vars_of(&settings).get("accent").unwrap(), "#ff0000");
+    // Switched off, the stored theme stays parked.
+    settings.ui_flags.insert("customThemes".into(), false);
     assert!(theme_vars_of(&settings).is_empty());
     settings.ui_flags.insert("customThemes".into(), true);
     assert_eq!(theme_vars_of(&settings).get("accent").unwrap(), "#ff0000");

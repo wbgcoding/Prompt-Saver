@@ -479,7 +479,7 @@ export const VOICE_LANG_NOTICE_MS = 8000;
 export const NUM_FIELD_BIG_STEP = 10;
 // A slow start (first window, big file) gets one short note.
 export const openVideoEditor = createVideoEditorOpener((...a) => invoke(...a), () => toast(t("veOpening")));
-export function toast(msg, action = null, tint = "", chips = null, duration = null) {
+export function toast(msg, action = null, tint = "", chips = null, duration = null, failed = false) {
   clearTimeout(toastHideTimer);
   toastEl.textContent = "";
   const hasChips = !!(chips && chips.length);
@@ -488,6 +488,7 @@ export function toast(msg, action = null, tint = "", chips = null, duration = nu
   toastEl.classList.toggle("actionable", !!action || hasChips);
   toastEl.classList.toggle("update", !!(action && action.variant === "update"));
   toastEl.classList.toggle("tinted", !!tint);
+  toastEl.classList.toggle("failed", failed);
   toastEl.classList.toggle("has-chips", hasChips); // wider card, chips inline with the message
   // A long message with an action button puts the button on its own row; a short one
   // ("Prompt deleted" + Undo) stays on one line.
@@ -498,7 +499,7 @@ export function toast(msg, action = null, tint = "", chips = null, duration = nu
   }
   const ico = document.createElement("span");
   ico.className = "toast-ico";
-  ico.innerHTML = (action && action.icon) ? action.icon : TOAST_ICON;
+  ico.innerHTML = failed ? ICON_WARN : (action && action.icon) || TOAST_ICON;
   toastEl.appendChild(ico);
   const label = document.createElement("span");
   label.className = "toast-msg";
@@ -595,8 +596,12 @@ export function errText(err) {
   logErrorLogEntry(msg, String(err));
   return msg;
 }
+// A failure: the same toast with the warning badge instead of the check mark.
+export function failToast(msg, action = null) {
+  toast(msg, action, "", null, null, true);
+}
 export function errToast(err) {
-  toast(errText(err));
+  failToast(errText(err));
 }
 
 // Best-effort label for which part of the app an error most likely belongs to, read from
@@ -626,15 +631,15 @@ export async function runPendingUndo() {
     errToast(err);
   }
 }
-export function undoToast(msg, restore) {
+export function undoToast(msg, restore, failed = false) {
   pendingUndo = { restore };
-  toast(msg, { label: t("undo"), onClick: runPendingUndo }, "", null, UNDO_TOAST_MS);
+  toast(msg, { label: t("undo"), onClick: runPendingUndo }, "", null, UNDO_TOAST_MS, failed);
 }
 
 // A failure that struck after part of an action already went through: the error text
 // stays the toast message and the Undo button brings the finished part back.
 export function errUndoToast(err, restore) {
-  undoToast(errText(err), restore);
+  undoToast(errText(err), restore, true);
 }
 
 

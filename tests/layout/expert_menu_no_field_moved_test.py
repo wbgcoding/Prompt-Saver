@@ -135,8 +135,8 @@ def main():
 
     current_html = INDEX.read_text(encoding="utf-8")
     order = panel_order(current_html)
-    if order != ["backup-panel", "retention-panel", "troubleshooting-panel", "storage-panel", "backup-list-host"]:
-        problems.append(f"the backup page's panels are not backups, retention, then troubleshooting with storage and the list: {order}")
+    if order != ["backup-panel", "retention-panel", "backup-list-host", "troubleshooting-panel", "storage-panel"]:
+        problems.append(f"the backup page's panels are not backups, retention, the list, then troubleshooting with storage: {order}")
     if 'id="stats-panel"' not in current_html[current_html.index('id="settings-stats"'):]:
         problems.append("the usage statistics panel is not inside the statistics page")
 

@@ -45,6 +45,17 @@ fn the_window_minimum_follows_the_composed_zoom() {
 }
 
 #[test]
+fn the_media_and_video_window_minimums_grow_with_the_text_size() {
+    let any = (u32::MAX, u32::MAX);
+    for base in [(MANAGER_WIN_MIN_W, MANAGER_WIN_MIN_H), (VIDEO_WIN_MIN_W, VIDEO_WIN_MIN_H)] {
+        assert_eq!(scaled_min_size(base, composed_zoom(1.0, 1.0), any), base);
+        let (w, h) = scaled_min_size(base, composed_zoom(1.0, 2.25), any);
+        assert!(w > base.0 && h > base.1);
+        assert_eq!(scaled_min_size(base, composed_zoom(1.0, 2.25), (800, 500)), (800, 500));
+    }
+}
+
+#[test]
 fn the_page_script_sets_the_root_property() {
     let s = text_scale_script(1.5);
     assert!(s.contains("--text-scale"));

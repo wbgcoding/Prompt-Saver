@@ -270,6 +270,8 @@ pub(super) static PICKED_EXPORT: Mutex<Option<PathBuf>> = Mutex::new(None);
 // Returns the format so the caller can ask about confidential entries before writing.
 #[tauri::command]
 pub(crate) async fn pick_export_file(app: AppHandle) -> Result<String, String> {
+    // Refused before the dialog, not after a file was chosen.
+    export_guard(&lock(&app.state::<Db>()))?;
     let dialog_app = app.clone();
     let file = tauri::async_runtime::spawn_blocking(move || {
         crate::floating::on_dialog_thread(move || {
@@ -313,6 +315,14 @@ pub(crate) enum ExportKind {
 pub(crate) struct ExportSnapshot {
     pub(crate) rows: Vec<Prompt>,
     pub(crate) remembered: HashMap<String, String>,
+}
+
+// An export built while rows are unreadable would silently lack them.
+pub(crate) fn export_guard(store: &Store) -> Result<(), String> {
+    if store.prompts_locked {
+        return Err("export-prompts-locked".to_string());
+    }
+    Ok(())
 }
 
 pub(crate) fn export_snapshot(store: &Store, ids: Option<&[String]>, keep_secrets: bool) -> ExportSnapshot {
@@ -513,6 +523,7 @@ pub(crate) async fn export_prompts(
     // The lock covers only the copy of the selected rows; resolving and encoding happen below.
     let snapshot = {
         let store = lock(&state);
+        export_guard(&store)?;
         export_snapshot(&store, ids.as_deref(), secrets_exportable(&format, include_secrets.unwrap_or(false)))
     };
     let file = match picked_path {

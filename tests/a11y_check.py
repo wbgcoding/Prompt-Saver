@@ -23,12 +23,15 @@ video, launcher, tray, camera, manager):
      `for (const id of LIST)` loop traps, so Tab can never walk out of it.
   5. Every stylesheet a window loads is covered, directly or through a
      shared one, by a prefers-reduced-motion block.
+  6. Every input, select and textarea in index.html has a name: a label,
+     aria-label or aria-labelledby (a title or a placeholder counts too).
 
 Run:  python tests/a11y_check.py
 Exit: 0 = clean, 1 = problems found.
 """
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -169,6 +172,45 @@ def reduced_motion_findings():
     return bad
 
 
+# Fields a script names, with the file that does it.
+NAMED_BY_SCRIPT = {"input": "windowChrome.js"}
+
+
+class FieldScan(HTMLParser):
+    """Form fields of one page that have neither a label nor a name attribute."""
+
+    # A placeholder is the name a browser falls back to, so it counts.
+    NAMES = ("aria-label", "aria-labelledby", "data-i18n-aria", "title", "data-i18n-title", "placeholder", "data-i18n-ph")
+
+    def __init__(self):
+        super().__init__()
+        self.in_label = 0
+        self.fields = []  # (line, id or tag) of fields named by their own markup: none
+        self.label_for = set()
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "label":
+            self.in_label += 1
+            self.label_for.add(a.get("for"))
+        if tag not in ("input", "select", "textarea") or a.get("type") in ("hidden", "file"):
+            return
+        if "hidden" in (a.get("class") or "").split() or self.in_label or any(n in a for n in self.NAMES):
+            return
+        self.fields.append((self.getpos()[0], a.get("id") or tag))
+
+    def handle_endtag(self, tag):
+        if tag == "label":
+            self.in_label -= 1
+
+
+def field_name_findings():
+    scan = FieldScan()
+    scan.feed((REPO / "ui" / "index.html").read_text(encoding="utf-8"))
+    return [f"index.html:{line}: field '{ident}' has no label, aria-label or aria-labelledby"
+            for line, ident in scan.fields if ident not in scan.label_for | set(NAMED_BY_SCRIPT)]
+
+
 def main():
     bad = []
     bad.extend(named_control_findings())
@@ -176,6 +218,7 @@ def main():
     bad.extend(live_region_findings())
     bad.extend(focus_trap_findings())
     bad.extend(reduced_motion_findings())
+    bad.extend(field_name_findings())
 
     for line in bad:
         print(f"   FAIL {line}")

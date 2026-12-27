@@ -94,6 +94,82 @@ fn rec_feeder_queue_drops_oldest_when_full_and_counts_it() {
     assert_eq!(first.ts, 2);
 }
 
+// A sink three times slower than the pictures arrive: it finishes one in every three.
+#[test]
+fn a_slow_encoder_keeps_a_bounded_backlog_and_counts_the_drops() {
+    let cap = windows_capture::encoder::FRAME_QUEUE_LEN;
+    let shared = RecFeederShared::new();
+    let (mut in_flight, mut peak, mut taken) = (0usize, 0usize, 0u64);
+    for frame in 0..90 {
+        if frame % 3 == 0 {
+            in_flight = in_flight.saturating_sub(1);
+        }
+        let sent: Result<bool, ()> = shared.hand_over(
+            || {
+                let room = in_flight < cap;
+                in_flight += usize::from(room);
+                Ok(room)
+            },
+            || false,
+        );
+        taken += u64::from(sent.unwrap());
+        peak = peak.max(in_flight);
+    }
+    assert_eq!(peak, cap);
+    let dropped = shared.dropped.load(std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(dropped, 90 - taken);
+    assert!(dropped > 50, "two of three have no room, got {dropped}");
+}
+
+#[test]
+fn a_refused_picture_is_offered_again_while_waiting_is_worth_it() {
+    let shared = RecFeederShared::new();
+    let mut tries = 0;
+    let sent: Result<bool, ()> = shared.hand_over(
+        || {
+            tries += 1;
+            Ok(tries == 3)
+        },
+        || true,
+    );
+    assert_eq!((sent, tries), (Ok(true), 3));
+    assert_eq!(shared.dropped.load(std::sync::atomic::Ordering::Relaxed), 0);
+    assert_eq!(shared.hand_over(|| Err::<bool, _>("broken"), || true), Err("broken"));
+    assert!(!shared.has_queued());
+    shared.push(RecFrameItem { bytes: vec![], ts: 0 });
+    assert!(shared.has_queued());
+}
+
+// Needs the Windows H.264 encoder: `cargo test --lib -- --ignored refuses_frames`. With audio on
+// and none fed, closing the file must not wait for room in the full video queue.
+#[test]
+#[cfg(windows)]
+#[ignore]
+fn the_encoder_refuses_frames_while_it_is_behind_and_still_closes_the_file() {
+    use windows_capture::encoder::{
+        AudioSettingsBuilder, ContainerSettingsBuilder, VideoEncoder, VideoSettingsBuilder, VideoSettingsSubType,
+    };
+    for with_audio in [false, true] {
+        let path = std::env::temp_dir().join(format!("ps-slow-encoder-{}-{with_audio}.mp4", std::process::id()));
+        let mut encoder = VideoEncoder::new(
+            VideoSettingsBuilder::new(1280, 720).sub_type(VideoSettingsSubType::H264).frame_rate(60),
+            AudioSettingsBuilder::default().disabled(!with_audio),
+            ContainerSettingsBuilder::default(),
+            &path,
+        )
+        .expect("encoder");
+        let picture = vec![0u8; 1280 * 720 * 4];
+        let refused = (0..200)
+            .filter(|i| !encoder.send_frame_buffer(&picture, i * 166_667).expect("send"))
+            .count();
+        encoder.finish().expect("finish");
+        let written = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let _ = std::fs::remove_file(&path);
+        assert!(refused > 0, "audio {with_audio}: 200 pictures at once must not all be queued");
+        assert!(written > 0, "audio {with_audio}: the file is written");
+    }
+}
+
 #[test]
 fn rec_feeder_encode_error_latches_the_first_message_and_peek_does_not_consume() {
     let shared = RecFeederShared::new();

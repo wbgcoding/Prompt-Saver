@@ -9,8 +9,8 @@ use std::sync::{Condvar, MutexGuard};
 pub(crate) const MANAGER_WIN_LABEL: &str = "manager";
 const MANAGER_WIN_W: u32 = 1100;
 const MANAGER_WIN_H: u32 = 720;
-const MANAGER_WIN_MIN_W: u32 = 640;
-const MANAGER_WIN_MIN_H: u32 = 420;
+pub(crate) const MANAGER_WIN_MIN_W: u32 = 640;
+pub(crate) const MANAGER_WIN_MIN_H: u32 = 420;
 
 // Width of a poster picture. The tile grid shows them at about 200 px; the extra width keeps a
 // scaled display sharp.
@@ -105,8 +105,8 @@ fn modified_ms_of(meta: &fs::Metadata) -> u64 {
     meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
-fn files_in(kind: MediaKind, dir: &Path) -> Vec<MediaFile> {
-    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
+fn files_in(kind: MediaKind, dir: &Path) -> std::io::Result<Vec<MediaFile>> {
+    let entries = fs::read_dir(dir)?;
     let mut out = Vec::new();
     for e in entries.flatten() {
         let Some(name) = e.file_name().to_str().map(str::to_string) else { continue };
@@ -124,11 +124,31 @@ fn files_in(kind: MediaKind, dir: &Path) -> Vec<MediaFile> {
         };
         out.push(MediaFile { path: e.path().to_string_lossy().to_string(), size: meta.len(), modified_ms: modified_ms_of(&meta), ext, app, name });
     }
-    out
+    Ok(out)
 }
 
-pub(crate) fn list_media_in(kind: MediaKind, root: &Path) -> Vec<MediaFile> {
-    files_in(kind, root)
+// What a failed read of a kind's folder means. Only the default folder that was never made is
+// empty; a drive that was pulled, a share that went away or a chosen folder that is gone is not.
+pub(crate) fn unread_folder(err: &std::io::Error, dir: &Path, default: &Path) -> Result<(), String> {
+    if err.kind() == std::io::ErrorKind::NotFound && path_matches_configured_dir(dir, default) {
+        return Ok(());
+    }
+    Err(format!("folder-unreachable:{}", dir.display()))
+}
+
+pub(crate) fn folder_reachable(dir: &Path, default: &Path) -> Result<(), String> {
+    fs::read_dir(dir).map(drop).or_else(|e| unread_folder(&e, dir, default))
+}
+
+fn default_media_dir(kind: MediaKind) -> PathBuf {
+    match kind {
+        MediaKind::Recordings => recording_dir(""),
+        MediaKind::Screenshots => crate::snip::screenshot_dir(""),
+    }
+}
+
+pub(crate) fn list_media_in(kind: MediaKind, root: &Path) -> Result<Vec<MediaFile>, String> {
+    files_in(kind, root).or_else(|e| unread_folder(&e, root, &default_media_dir(kind)).map(|()| Vec::new()))
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -357,12 +377,17 @@ pub(crate) fn media_poster_blocking(
         return None;
     }
     fs::create_dir_all(poster_cache_dir()).ok()?;
-    let _slot = acquire_poster_slot(stale)?;
-    let made = match kind {
+    poster_in_slot(&dest, stale, || match kind {
         MediaKind::Screenshots => make_image_poster(&src, &dest),
-        MediaKind::Recordings => make_video_poster(ffmpeg?, &src, &dest, probe_media_meta(ffmpeg, &src).0),
-    };
-    made.then(|| dest.to_string_lossy().to_string())
+        MediaKind::Recordings => ffmpeg.is_some_and(|f| make_video_poster(f, &src, &dest, probe_media_meta(ffmpeg, &src).0)),
+    })
+}
+
+// Runs the maker in a free slot. The same poster may have been made while this request waited
+// (a reloaded list asks again), so the file is looked for once more.
+pub(crate) fn poster_in_slot(dest: &Path, stale: impl Fn() -> bool, make: impl FnOnce() -> bool) -> Option<String> {
+    let _slot = acquire_poster_slot(stale)?;
+    (dest.is_file() || make()).then(|| dest.to_string_lossy().to_string())
 }
 
 // ---------------------------------------------------------------- discard, restore, delete
@@ -444,8 +469,18 @@ pub(crate) fn media_delete_now_in(kind: MediaKind, root: &Path, name: &str) -> b
     }
 }
 
-pub(crate) fn list_discarded_in(kind: MediaKind, root: &Path) -> Vec<DiscardedRecording> {
-    files_in(kind, &discard_trash_dir(root)).into_iter().map(|f| DiscardedRecording { name: f.name, size: f.size }).collect()
+pub(crate) fn list_discarded_in(kind: MediaKind, root: &Path) -> Result<Vec<DiscardedRecording>, String> {
+    let trash = discard_trash_dir(root);
+    let files = match files_in(kind, &trash) {
+        Ok(files) => files,
+        // No holding folder yet is empty, as long as the folder around it is there.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            folder_reachable(root, &default_media_dir(kind))?;
+            Vec::new()
+        }
+        Err(_) => return Err(format!("folder-unreachable:{}", root.display())),
+    };
+    Ok(files.into_iter().map(|f| DiscardedRecording { name: f.name, size: f.size }).collect())
 }
 
 // The screenshots' holding folder ages out like the recordings' one: whatever sits in it past
@@ -453,7 +488,7 @@ pub(crate) fn list_discarded_in(kind: MediaKind, root: &Path) -> Vec<DiscardedRe
 pub(crate) fn discarded_screenshots_stale_in(dir: &Path, age: Duration) -> (u32, u64) {
     let mut count = 0u32;
     let mut bytes = 0u64;
-    for f in files_in(MediaKind::Screenshots, dir) {
+    for f in files_in(MediaKind::Screenshots, dir).unwrap_or_default() {
         let elapsed = SystemTime::UNIX_EPOCH
             .checked_add(Duration::from_millis(f.modified_ms))
             .and_then(|t| SystemTime::now().duration_since(t).ok());
@@ -493,7 +528,7 @@ fn existing_media_file(state: &State<'_, Db>, kind: &str, name: &str) -> Result<
 #[tauri::command(async)]
 pub(crate) fn list_media(state: State<'_, Db>, kind: String) -> Result<Vec<MediaFile>, String> {
     let (kind, root) = kind_and_root(&state, &kind)?;
-    Ok(list_media_in(kind, &root))
+    list_media_in(kind, &root)
 }
 
 #[tauri::command]
@@ -704,7 +739,7 @@ pub(crate) fn media_discard(app: AppHandle, state: State<'_, Db>, kind: String, 
 #[tauri::command(async)]
 pub(crate) fn media_list_discarded(state: State<'_, Db>, kind: String) -> Result<Vec<DiscardedRecording>, String> {
     let (kind, root) = kind_and_root(&state, &kind)?;
-    Ok(list_discarded_in(kind, &root))
+    list_discarded_in(kind, &root)
 }
 
 #[tauri::command(async)]
@@ -799,6 +834,18 @@ fn manager_window_event(app: &AppHandle, win: &tauri::WebviewWindow, event: &Win
     }
 }
 
+// Open windows with a text-dependent minimum follow a new Windows text size.
+pub(crate) fn refit_media_windows(app: &AppHandle) {
+    for (label, base) in [
+        (MANAGER_WIN_LABEL, (MANAGER_WIN_MIN_W, MANAGER_WIN_MIN_H)),
+        (VIDEO_WIN_LABEL, (VIDEO_WIN_MIN_W, VIDEO_WIN_MIN_H)),
+    ] {
+        if let Some(win) = app.get_webview_window(label) {
+            hold_text_min_size(&win, base);
+        }
+    }
+}
+
 // Opens the manager on `kind`, or brings the open one forward and switches it to that kind.
 #[tauri::command]
 pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: String) -> Result<(), String> {
@@ -858,6 +905,8 @@ pub(crate) async fn open_media_manager(app: AppHandle, db: State<'_, Db>, kind: 
     let geom = manager_geometry(&win, saved);
     let _ = win.set_size(tauri::LogicalSize::new(geom.width, geom.height));
     let _ = win.set_position(PhysicalPosition::new(geom.x, geom.y));
+    // After the restored or default size: large Windows text raises both to the grown minimum.
+    hold_text_min_size(&win, (MANAGER_WIN_MIN_W, MANAGER_WIN_MIN_H));
     if saved.is_some_and(|g| g.maximized) {
         let _ = win.maximize();
     }

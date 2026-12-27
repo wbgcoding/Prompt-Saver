@@ -279,3 +279,178 @@ fn delete_all_data_clears_data_tables_only() {
     assert_eq!(count("editor_drafts"), 0, "a stale editor draft must not outlive the wipe");
     assert_eq!(count("meta"), 1, "settings must survive a data-only wipe");
 }
+
+// Every settings field has a decision: a new one does not compile here until it is put in
+// the kept list (user data, bookkeeping) or the reset list (preference), and in the kept
+// case copied in settings_after_reset.
+#[test]
+fn reset_settings_keeps_every_data_field() {
+    let mut old = Settings::default();
+    old.migrate();
+    old.state.insert("k".into(), "v".into());
+    old.usage.insert("p".into(), 3);
+    old.last_used.insert("p".into(), 4);
+    old.rotate_pos.insert("p".into(), 1);
+    old.rotate_bag.insert("p".into(), vec![2]);
+    old.dup_ignored = vec![vec!["a".into(), "b".into()]];
+    old.custom_themes =
+        vec![CustomTheme { id: "c1".into(), name: "Mine".into(), base: "dark".into(), vars: Default::default() }];
+    old.theme = "c1".into();
+    old.examples_seeded = true;
+    old.example_prompt_ids = vec!["e".into()];
+    old.example_prompt_seeds.insert("e".into(), 7);
+    old.untrusted_paths.insert("C:/foreign.pdf".into());
+    old.data_version += 1;
+    old.skipped_versions = vec!["9.9.9".into()];
+    old.last_seen_version = "9.9.8".into();
+    old.sync_agreed.insert("p".into(), (1, 2));
+    old.sync_trash_marks.insert("p".into(), 3);
+    old.sync_tomb_seen.insert("p".into(), ("f".into(), 4));
+    old.sync_off_deletes = vec!["q".into()];
+    old.sync_restore_owed = true;
+
+    let fresh = settings_after_reset(&old);
+
+    let Settings {
+        theme: _, floating: _, float_scale: _, float_size: _, float_folders: _, video_prefs: _,
+        window: _, manager_window: _, minimize_to_tray: _, retention_defaults_v2: _,
+        history_sort_seeded: _, autostart: _, start_minimized: _, always_on_top: _, hotkey: _,
+        voice_hotkey: _, rec_stop_hotkey: _, rec_pause_hotkey: _, auto_update: _, update_consent: _,
+        show_header: _, show_composer: _, language: _, tile_font: _, tile_size: _, active_view: _,
+        views: _, tile_folders: _, sync_file_cells: _, sync_float_members: _, ui_flags: _,
+        ui_values: _, ui_texts: _,
+        state, usage, last_used, rotate_pos, rotate_bag, dup_ignored, custom_themes,
+        examples_seeded, example_prompt_ids, example_prompt_seeds, untrusted_paths, data_version,
+        skipped_versions, last_seen_version, sync_agreed, sync_trash_marks, sync_tomb_seen,
+        sync_restore_owed, sync_off_deletes,
+    } = &fresh;
+    assert!(*state == old.state, "state");
+    assert!(*usage == old.usage, "usage");
+    assert!(*last_used == old.last_used, "last_used");
+    assert!(*rotate_pos == old.rotate_pos, "rotate_pos");
+    assert!(*rotate_bag == old.rotate_bag, "rotate_bag");
+    assert!(*dup_ignored == old.dup_ignored, "dup_ignored");
+    assert!(*examples_seeded == old.examples_seeded, "examples_seeded");
+    assert!(*example_prompt_ids == old.example_prompt_ids, "example_prompt_ids");
+    assert!(*example_prompt_seeds == old.example_prompt_seeds, "example_prompt_seeds");
+    assert!(*untrusted_paths == old.untrusted_paths, "untrusted_paths");
+    assert!(*data_version == old.data_version, "data_version");
+    assert!(*skipped_versions == old.skipped_versions, "skipped_versions");
+    assert!(*last_seen_version == old.last_seen_version, "last_seen_version");
+    assert!(*sync_agreed == old.sync_agreed, "sync_agreed");
+    assert!(*sync_trash_marks == old.sync_trash_marks, "sync_trash_marks");
+    assert!(*sync_tomb_seen == old.sync_tomb_seen, "sync_tomb_seen");
+    assert!(*sync_restore_owed == old.sync_restore_owed, "sync_restore_owed");
+    assert!(*sync_off_deletes == old.sync_off_deletes, "sync_off_deletes");
+    assert_eq!(custom_themes.len(), 1);
+    assert_ne!(fresh.theme, "c1", "the chosen theme resets");
+}
+
+#[test]
+fn both_resets_keep_the_data_entries_and_the_limits_that_keep_more() {
+    let keeping: [(&str, f64); 14] = [
+        ("historyDays", 0.0), ("recordingRetentionDays", 0.0), ("trashRetentionDays", 0.0),
+        ("editStateKeepDays", 0.0), ("recDiscardKeepH", 0.0), ("historyMax", 5000.0),
+        ("historyPerPrompt", 80.0), ("backupKeep", 50.0), ("backupDaily", 20.0),
+        ("backupWeekly", 40.0), ("backupMonthly", 36.0), ("backupYearly", 10.0),
+        ("clipInboxMax", 150.0), ("pickHistoryN", 20.0),
+    ];
+    let texts = [
+        "varCounter", "archiveTag", crate::whisper_custom::SETTING, "syncDir", "backupDir",
+        crate::whisper_move::DIR_KEY, BACKUP_PW_KEY, "takeoverDecision:x",
+    ];
+    let mut old = Settings::default();
+    old.migrate();
+    for (k, v) in keeping {
+        assert!(v <= 0.0 || v > ui_default(k), "{k}: the old value must keep more than the default");
+        old.ui_values.insert(k.into(), v);
+    }
+    for k in texts {
+        old.ui_texts.insert(k.into(), format!("old {k}"));
+    }
+    old.ui_texts.insert("librarySort".into(), "name".into());
+    old.ui_values.insert("trayRecentN".into(), ui_default("trayRecentN") + 1.0);
+    old.ui_flags.insert("backupGfs".into(), true);
+    old.ui_flags.insert("cleanupFiles".into(), false);
+
+    let full = settings_after_reset(&old);
+    let mut expert = old.clone();
+    reset_expert_settings(&mut expert);
+    for s in [&full, &expert] {
+        for (k, v) in keeping {
+            assert_eq!(ui_value(s, k), v, "{k}");
+        }
+        for k in texts {
+            assert_eq!(s.ui_texts.get(k), Some(&format!("old {k}")), "{k}");
+        }
+        assert_eq!(s.ui_texts.get("librarySort"), None);
+        assert_eq!(ui_value(s, "trayRecentN"), ui_default("trayRecentN"));
+        assert_eq!(s.ui_flags.get("backupGfs"), Some(&true));
+        assert_eq!(s.ui_flags.get("cleanupFiles"), Some(&false));
+    }
+
+    for (k, v) in [("editStateKeepDays", 90.0), ("recDiscardKeepH", 168.0)] {
+        old.ui_values.insert(k.into(), v);
+        assert_eq!(ui_value(&settings_after_reset(&old), k), v, "{k}");
+    }
+    for (k, v) in [("editStateKeepDays", 7.0), ("backupKeep", 3.0), ("historyMax", 0.0)] {
+        old.ui_values.insert(k.into(), v);
+        assert_eq!(ui_value(&settings_after_reset(&old), k), ui_default(k), "{k}");
+    }
+    old.ui_flags.insert("backupGfs".into(), false);
+    old.ui_flags.insert("cleanupFiles".into(), true);
+    let fresh = settings_after_reset(&old);
+    assert_eq!(fresh.ui_flags.get("backupGfs"), None);
+    assert_eq!(fresh.ui_flags.get("cleanupFiles"), None);
+}
+
+// A new numeric setting or a new text key the windows write fails here until it is listed:
+// a limit or data entry in settings_cmds.rs (and in the test above), a preference below.
+#[test]
+fn every_value_and_text_key_has_a_reset_decision() {
+    const KEPT_VALUES: [&str; 14] = [
+        "historyDays", "recordingRetentionDays", "trashRetentionDays", "editStateKeepDays",
+        "recDiscardKeepH", "historyMax", "historyPerPrompt", "backupKeep", "backupDaily",
+        "backupWeekly", "backupMonthly", "backupYearly", "clipInboxMax", "pickHistoryN",
+    ];
+    const PLAIN_VALUES: [&str; 41] = [
+        "videoVolume", "floatOpacity", "pillFontSize", "uiScale", "nameMaxLen", "maxViews",
+        "gridMax", "copySoundVolume", "libraryCols", "libPreviewLines", "libraryWidth",
+        "searchListMax", "tileRadius", "tileBorderWidth", "hoverLift", "hoverDim", "snipDelayMs",
+        "snipSaveQuality", "recCountdownS", "recFps", "recBitrateKbps", "cameraFramerate",
+        "recMaxMin", "recMaxMb", "voiceAutoStopSec", "voiceMaxMin", "whisperKeepMin", "frostedBlur",
+        "statsTopN", "similarThreshold", "importFolderDepth", "importFolderMax", "autoPasteDelayMs",
+        "clipMinChars", "secretTimeoutMin", "inkHaloStrength", "trayRecentN", "trayFavN",
+        "notesTipLen", "loupeZoom", "backupIntervalH",
+    ];
+    for (k, _) in crate::ui_ranges::UI_VALUE_DEFAULTS {
+        assert!(KEPT_VALUES.contains(k) != PLAIN_VALUES.contains(k), "{k}: keep it on reset or not?");
+    }
+
+    const KEPT_TEXTS: [&str; 2] = ["varCounter", "archiveTag"];
+    const PLAIN_TEXTS: [&str; 30] = [
+        "librarySort", "cameraDeviceName", "cameraDevice", "cameraDeviceList", "videoExportScale",
+        "videoExportQuality", "videoExportFormat", "veOvLastTextColor", "veOvLastSpotlightShape",
+        "veOvLastPixelateShape", "veOvLastKeysColor", "veOvLastKeysActiveColor",
+        "veOvLastFrameColor", "statsPeriod", "snipToolSizes", "snipLastTool", "recCanvasMode",
+        "palette", "journalSort", "expertCollapsed", "cameraMicName", "cameraMic", "whisperModel",
+        "voiceMic", "voiceLang", "voiceEngine", "snipTextBack", "recQuality", "recMicDevice",
+        "ocrLang",
+    ];
+    let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
+    let mut seen = 0;
+    for file in std::fs::read_dir(ui).unwrap().flatten() {
+        if file.path().extension().is_none_or(|e| e != "js") {
+            continue;
+        }
+        let src = std::fs::read_to_string(file.path()).unwrap();
+        for call in ["set_ui_text\", { key: \"", "persistUiText(\""] {
+            for part in src.split(call).skip(1) {
+                let k = part.split('"').next().unwrap();
+                seen += 1;
+                assert!(KEPT_TEXTS.contains(&k) || PLAIN_TEXTS.contains(&k), "{k}: keep it on reset or not?");
+            }
+        }
+    }
+    assert!(seen > 20, "the scan must find the writes, found {seen}");
+}

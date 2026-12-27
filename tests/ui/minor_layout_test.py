@@ -10,6 +10,11 @@ Boots the real index.html against tests/ui/tauri_stub.js in headless Chromium an
     fade on the edge that has more content, the active tab scrolled into view when the
     menu opens and when a tab is chosen,
   * expert menu search field at 680 px (German): the whole placeholder is visible,
+  * contrast theme: colour swatches and status dots that are content keep their colours,
+  * largest Windows text: the speech model dialog never scrolls sideways, theme editor values fit
+    their fields, the capture overlay's colour strip and size label cover nothing,
+  * the remove button of a tag chip takes a 24 px press and names its tag; theme fields are named,
+  * keyboard shortcuts at 680x460: both lists stay readable and the dialog scrolls to them,
   * large Windows text (1.5) at 680x460: the settings dialog stays in the window and the
     backup overview cards do not clip their values,
   * Windows text 100/150/225 %: the main grid keeps tile titles inside their tiles and the header
@@ -840,6 +845,163 @@ FLOAT_CONTRAST = """
 </script>
 """
 
+# Windows contrast theme: a swatch whose colour is its content keeps it.
+SWATCH_CONTRAST = FLOAT_CONTRAST.split("    want('.size-row")[0] + """    for (const s of ['.color-swatch', '.pick-history-swatch', '.toast.tinted .toast-ico', '.view-row-dot']) {
+      want(s, 'forced-color-adjust', 'none');
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+# Largest Windows text in the smallest window: the speech model dialog never scrolls sideways.
+WHISPER_FIT = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await booted();
+    document.documentElement.style.setProperty('--text-scale', '2.25');
+    const core = await import('./core.js');
+    core.settings.ui_flags.voice = true;
+    await openExpert();
+    const find = () => document.querySelector(".expert-action[data-action='whisper-models-open']");
+    for (const tab of document.querySelectorAll('#expert-tabs-bar .expert-tab')) {
+      if (find()) break;
+      tab.click();
+      await sleep(150);
+    }
+    find().click();
+    await sleep(700);
+    const box = document.querySelector('#whisper-models-modal .modal');
+    if (!box.clientWidth) errs.push('whisper: the dialog did not open');
+    if (box.scrollWidth > box.clientWidth + 1) errs.push('whisper: the dialog scrolls sideways (' + box.scrollWidth + ' > ' + box.clientWidth + ')');
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+# The small x on a tag chip takes a 24 px press and says which tag it removes.
+TAG_REMOVE = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await booted();
+    await sleep(400);
+    $('confirm-cancel').click();  // the first-run question covers the page
+    await sleep(400);
+    const editor = await import('./editorSession.js');
+    editor.openModal({ mode: 'create', title: 'New', tags: ['Alpha', 'Beta'] });
+    await sleep(500);
+    $('modal-advanced-head').click();
+    await sleep(500);
+    const xs = [...document.querySelectorAll('#modal-tag-chips .tag-x')];
+    if (xs.length !== 2) errs.push('tag x: expected 2 chips, found ' + xs.length);
+    for (const x of xs) {
+      x.scrollIntoView({ block: 'center' });
+      const r = x.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      for (const [dx, dy] of [[-11, 0], [11, 0], [0, -11], [0, 11]]) {
+        if (document.elementFromPoint(cx + dx, cy + dy) !== x) errs.push('tag x: a press at ' + dx + ',' + dy + ' from the middle misses it');
+      }
+      const name = x.parentElement.querySelector('.tag-chip-label').textContent;
+      if (!x.getAttribute('aria-label').includes(name)) errs.push('tag x: "' + x.getAttribute('aria-label') + '" does not name the tag ' + name);
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+# The smallest window: the keyboard shortcuts dialog keeps both lists readable and scrolls as a whole.
+SHORTCUT_LISTS = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await booted();
+    await sleep(400);
+    const chrome = await import('./windowChrome.js');
+    chrome.openAllShortcuts();
+    await sleep(500);
+    for (const id of ['shortcuts-modal-list', 'hotkeys-list']) {
+      const h = $(id).clientHeight;
+      info.push(id + ' ' + h);
+      if (h < Math.min(100, $(id).scrollHeight)) errs.push('shortcuts: #' + id + ' is only ' + h + 'px high');
+    }
+    const box = document.querySelector('#shortcuts-modal .modal');
+    box.scrollTop = box.scrollHeight;
+    const r = $('shortcuts-modal-list').getBoundingClientRect();
+    if (r.bottom > innerHeight + 1) errs.push('shortcuts: the dialog cannot be scrolled to the key list');
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+# Theme editor at the largest text size: the colour value fits its field, and the fields say what
+# they are for.
+THEME_FIELDS = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await booted();
+    document.documentElement.style.setProperty('--text-scale', '2.25');
+    $('gear').click();
+    await sleep(300);
+    const sel = $('theme-select');
+    const named = (sel.getAttribute('aria-labelledby') || '').split(' ').map((i) => $(i)?.textContent.trim() || '').join('');
+    if (!named) errs.push('theme: the theme list has no name');
+    sel.value = '__theme-editor';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(600);
+    const rows = [...document.querySelectorAll('.theme-var-row')];
+    if (!rows.length) errs.push('theme: the editor shows no colour rows');
+    for (const row of rows) {
+      const name = row.querySelector('.theme-var-name').textContent;
+      const hex = row.querySelector('.theme-hex');
+      if (hex.scrollWidth > hex.clientWidth + 1) errs.push('theme: "' + hex.value + '" is cut (' + hex.scrollWidth + ' > ' + hex.clientWidth + ')');
+      for (const el of [hex, row.querySelector('.theme-swatch')]) {
+        if (!(el.getAttribute('aria-label') || '').includes(name)) errs.push('theme: the ' + el.className + ' of ' + name + ' does not name its colour');
+      }
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
+# Capture overlay at the largest text size: the colour strip stays clear of the hint, the size
+# label clear of the selection.
+SNIP_TEXT = """
+<script>
+(async () => {""" + COMMON + """
+  try {
+    await sleep(600);
+    document.documentElement.style.setProperty('--text-scale', '2.25');
+    const strip = $('pick-history'), hint = $('snip-hint'), box = $('snip-box'), size = $('snip-size');
+    strip.innerHTML = '<button class="pick-history-item" style="background:#e11d48"></button>';
+    strip.classList.remove('hidden');
+    hint.classList.remove('hidden', 'error');
+    hint.textContent = 'Click to copy the colour';
+    box.classList.remove('hidden');
+    Object.assign(box.style, { left: '200px', top: '150px', width: '200px', height: '120px' });
+    size.classList.remove('inside');
+    size.textContent = '200 x 120';
+    await sleep(200);
+    const s = strip.getBoundingClientRect(), h = hint.getBoundingClientRect();
+    if (s.bottom > h.top) errs.push('snip: the colour strip covers the hint by ' + Math.round(s.bottom - h.top) + 'px');
+    const l = size.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (l.bottom > b.top + 1) errs.push('snip: the size label reaches ' + Math.round(l.bottom - b.top) + 'px into the selection');
+    size.classList.add('inside');
+    const i = size.getBoundingClientRect();
+    if (Math.abs(i.top - b.top) > 8 || i.height > 60) errs.push('snip: the inside size label is not at the top of the selection (' + Math.round(i.top - b.top) + ', ' + Math.round(i.height) + ' high)');
+  } catch (e) { errs.push('probe: ' + e.message); }
+  finish();
+})();
+</script>
+"""
+
 # (name, probe, width, height, UI language)
 CASES = (
     ("tag-manager", TAG_MANAGER, MIN_W, 800, "de"),
@@ -868,6 +1030,12 @@ CASES = (
     ("tile-names-narrow", TILE_NAMES, 680, 460, "en"),
     ("folder-names-wide", FOLDER_NAMES, 880, 600, "de"),
     ("folder-names-narrow", FOLDER_NAMES, 680, 460, "de"),
+    ("swatch-contrast", SWATCH_CONTRAST, MIN_W, 460, "en"),
+    ("whisper-fit-225", WHISPER_FIT, MIN_W, 460, "de"),
+    ("tag-remove", TAG_REMOVE, 880, 600, "de"),
+    ("shortcut-lists", SHORTCUT_LISTS, MIN_W, 460, "de"),
+    ("theme-fields-225", THEME_FIELDS, MIN_W, 460, "de"),
+    ("snip-text-225", SNIP_TEXT, 900, 600, "de"),
     ("floating-contrast", FLOAT_CONTRAST, 200, 80, "en"),
     ("floating-menu-fonts", FLOAT_MENU_FONTS, 130, 44, "en"),
     ("floating-overlays", FLOAT_OVERLAYS, 200, 80, "en"),
@@ -879,7 +1047,7 @@ PRELOADS = "".join(f'<link rel="modulepreload" href="i18n/{c}.js" />' for c in L
 
 
 def run(browser, tmp, name, probe, w, h, lang):
-    prefixes = (("launcher", "launcher"), ("tray", "tray"), ("floating-folder", "folder"), ("floating", "floating"))
+    prefixes = (("snip", "snip"), ("launcher", "launcher"), ("tray", "tray"), ("floating-folder", "folder"), ("floating", "floating"))
     source = next((page for prefix, page in prefixes if name.startswith(prefix)), "index") + ".html"
     page = tmp / "ui" / f"index-{name}.html"
     pre = '<script src="tauri_stub.js"></script>' + PRELOADS + '\n<script>SETTINGS.language = "%s";</script>' % lang

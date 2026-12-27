@@ -1,5 +1,5 @@
 // Settings dialog: export and import, data wipe, scale presets, settings apply and reload.
-import { $, appVersion, armButton, assignSettings, COLORS, DISARM_MS, disarmButton, errText, errToast, flag, invoke, LANG, libraryEl, LOCK_SVG, modal, PASSWORD_MIN_CHARS, setLang, setLangSelect, setStatusText, settings, settingsEl, SIZE_MAX, SIZE_MIN, SIZE_STEP, t, TAKEOVER_SVG, toast, val, withTaskbarBusy } from "./core.js";
+import { $, appVersion, armButton, assignSettings, COLORS, DISARM_MS, disarmButton, errText, errToast, flag, invoke, LANG, libraryEl, LOCK_SVG, modal, PASSWORD_MIN_CHARS, setLang, setLangSelect, setStatusText, settings, settingsEl, SIZE_MAX, SIZE_MIN, SIZE_STEP, failToast, t, TAKEOVER_SVG, toast, val, withTaskbarBusy } from "./core.js";
 import { confirmSecretExport, renderLibrary } from "./library.js";
 import { renderGrid, renderViews, seedExamplesIfNeeded } from "./views.js";
 import { applyBars, applyI18n, wireClearButtons } from "./windowChrome.js";
@@ -9,14 +9,16 @@ import { confirmDialog, infoDialog } from "./dialog.js";
 import { isHistoryTabOpen, renderJournal } from "./journal.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { placePopover } from "./popover.js";
+import { unroll } from "./motion.js";
 import { FONT_LABELS, FONTS } from "./fonts.js";
 import { fitAllTiles, fitCache } from "./tiles.js";
 import { showSettingsPage } from "./expertMenu.js";
 import { remapPaletteColors } from "./expertMenuControls.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
-import { refreshSettingsLocked } from "./expertMenuLive.js";
+import { refreshSettingsLocked, refreshDataDirLock } from "./expertMenuLive.js";
 import { collapsibleHead, maybeDupImportToast } from "./management.js";
 import { clearBackupPwDraft, openBackups } from "./backups.js";
+import { forgetBackupMonths } from "./backupList.js";
 import { withDialog } from "./editor.js";
 import { loadKeyLabels } from "./hotkeys.js";
 
@@ -42,6 +44,7 @@ export function closeImportMenu() {
 export function hideSettings() {
   settingsEl.classList.add("hidden");
   clearBackupPwDraft(); // an unsaved backup password never outlives the page
+  forgetBackupMonths(); // the next visit starts with the newest month open
   closeImportMenu();
   const uv = $("update-version");
   if (uv && appVersion && !uv.classList.contains("update-avail")) setStatusText(uv, "versionInstalled", "v", appVersion);
@@ -60,7 +63,7 @@ export async function runExport() {
     if (includeSecrets === null) return;
     await invoke("export_prompts", { format, includeSecrets, picked: true });
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("exportFailed"));
+    if (String(err) !== "canceled") failToast(t("exportFailed"));
   }
 }
 
@@ -74,7 +77,7 @@ export async function runStatsExport(format) {
     };
     await withDialog(() => invoke("export_stats", { format, labels }));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("exportFailed"));
+    if (String(err) !== "canceled") failToast(t("exportFailed"));
   }
 }
 
@@ -95,7 +98,7 @@ export async function runImportPreview() {
   try {
     preview = await withDialog(() => invoke("preview_import"));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("importFailed"));
+    if (String(err) !== "canceled") failToast(t("importFailed"));
     return null;
   }
   if (!preview) return null;
@@ -159,8 +162,8 @@ export async function runImport() {
     // refuses if the file changed since the preview.
     res = await withTaskbarBusy("import", () => invoke("import_prompts", { path: picked.path, hash: picked.hash }));
   } catch (err) {
-    if (String(err) === "import-changed") toast(t("importChanged"));
-    else if (String(err) !== "canceled") toast(t("importFailed"));
+    if (String(err) === "import-changed") failToast(t("importChanged"));
+    else if (String(err) !== "canceled") failToast(t("importFailed"));
     return;
   }
   if (res != null) await showImported(res);
@@ -190,7 +193,7 @@ export async function runImportFolder() {
   try {
     preview = await withDialog(() => invoke("preview_import_folder", { title: t("importFolderTitle") }));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("importFolderFailed"));
+    if (String(err) !== "canceled") failToast(t("importFolderFailed"));
     return;
   }
   if (!preview) return;
@@ -271,7 +274,7 @@ export async function runImportFolder() {
   try {
     res = await withTaskbarBusy("import", () => invoke("import_folder_files", { dir: preview.dir, relPaths }));
   } catch {
-    toast(t("importFolderFailed"));
+    failToast(t("importFolderFailed"));
     return;
   }
   if (res != null) await showImported(res);
@@ -289,7 +292,7 @@ export async function runExportAll() {
   try {
     await withDialog(() => invoke("export_all"));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("exportFailed"));
+    if (String(err) !== "canceled") failToast(t("exportFailed"));
   }
 }
 
@@ -318,7 +321,7 @@ export async function runExportForOtherPc() {
   try {
     await withDialog(() => invoke("export_all"));
   } catch (err) {
-    if (String(err) !== "canceled") toast(t("exportFailed"));
+    if (String(err) !== "canceled") failToast(t("exportFailed"));
   }
 }
 
@@ -341,6 +344,7 @@ export async function runImportAll() {
   // the user back through the file picker.
   let password = null;
   let asked = false;
+  let tooLong = ""; // the refusal of an over-long entry, shown in place of "wrong password"
   let res = null;
   for (;;) {
     try {
@@ -352,9 +356,10 @@ export async function runImportAll() {
         await infoDialog(t("importFailed"), errText(err)); // the reason, not just "failed"
         return;
       }
+      tooLong = m.startsWith("password too long") ? errText(err) : "";
       password = await confirmDialog({
         title: t("backupPwTitle"),
-        message: asked ? t("backupPwWrong") : t("backupPwBody"),
+        message: tooLong || (asked ? t("backupPwWrong") : t("backupPwBody")),
         confirmLabel: t("backupRestore"),
         cancelLabel: t("cancel"),
         icon: LOCK_SVG,
@@ -596,7 +601,7 @@ export function bindSettingsPanel() {
       e.target.checked = !e.target.checked;
       errToast(err);
     }
-    syncStartMinRow(); // a failed call flips the box back and re-hides the row
+    syncStartMinRow(true); // a failed call flips the box back and re-hides the row
   });
   $("opt-startmin").addEventListener("change", async (e) => {
     try {
@@ -784,9 +789,13 @@ export async function applySettingsUi() {
 
 // Push the loaded settings into the settings-dialog controls.
 // "Start in the background" only means something while autostart is on. The
-// stored choice stays untouched while the row is hidden.
-export function syncStartMinRow() {
-  $("opt-startmin").closest(".field").classList.toggle("hidden", !$("opt-autostart").checked);
+// stored choice stays untouched while the row is hidden. "folds" is for the user's own switch;
+// while the dialog is filled the row is simply there or not.
+export function syncStartMinRow(folds = false) {
+  const row = $("opt-startmin").closest(".field");
+  const shows = $("opt-autostart").checked;
+  if (folds) unroll(row, shows);
+  else row.classList.toggle("hidden", !shows);
 }
 // The autostart entry as Windows sees it (the entry exists, is ours and Task Manager has not
 // disabled it). Runs beside the synchronous sync below and never calls it again.
@@ -822,6 +831,7 @@ export function syncSettingsControls() {
 // the whole window, which reads as a flicker.
 export async function reloadEverything() {
   await refreshSettingsLocked(); // reset_settings/import_all may have just cleared the lock
+  await refreshDataDirLock(); // and the unreadable-prompts banner
   await applySettingsCore();
   await applySettingsUi(); // renderGrid() WITH the fetch: the prompts were replaced too
   // A wipe (delete_all_data) leaves the library empty, so the backend reseeds the

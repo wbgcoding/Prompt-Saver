@@ -102,9 +102,31 @@ pub(crate) fn seed_examples_core(store: &mut Store, created: Vec<Prompt>, save: 
         let ids: std::collections::HashSet<&str> = created.iter().map(|p| p.id.as_str()).collect();
         store.prompts.retain(|p| !ids.contains(p.id.as_str()));
         store.settings = original_settings;
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     Ok(created)
+}
+
+// The user added something the seed fingerprint does not cover. An example is seeded with
+// name, text and image only, so any of these set means it is no longer the untouched one.
+fn example_extended(p: &Prompt) -> bool {
+    !p.variants.is_empty()
+        || !p.tags.is_empty()
+        || !p.notes.is_empty()
+        || !p.hotkey.is_empty()
+        || !p.hotkey_paste.is_empty()
+        || !p.file_path.is_empty()
+        || !p.icon_path.is_empty()
+        || !p.caption.is_empty()
+        || !p.color.is_empty()
+        || !p.font.is_empty()
+        || !p.rotate_mode.is_empty()
+        || p.font_size != 0
+        || p.caption_size != 0
+        || p.rotate_auto
+        || p.favorite
+        || p.secret
+        || p.copy_image
 }
 
 // Of ids (normally settings.example_prompt_ids), which are still unedited. No entry in
@@ -122,7 +144,7 @@ pub(crate) fn examples_still_pristine<'a>(
             Some(&seed) => prompts
                 .iter()
                 .find(|p| &p.id == *id)
-                .map(|p| example_seed_fingerprint(&p.name, &p.text, &p.image) == seed)
+                .map(|p| !example_extended(p) && example_seed_fingerprint(&p.name, &p.text, &p.image) == seed)
                 .unwrap_or(true),
         })
         .cloned()

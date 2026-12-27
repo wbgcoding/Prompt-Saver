@@ -62,9 +62,11 @@ pub(crate) fn apply_import(store: &mut Store, backup: Backup, want_data: bool, w
         keep_machine_settings(&local, &mut store.settings);
         // What this library owes its folder does not come from a file.
         store.settings.sync_restore_owed = local.sync_restore_owed;
-        // The agreements with the folder travel with the prompts.
+        // The agreements with the folder and the deletes owed to it travel with the prompts.
         if !want_data {
             store.settings.sync_agreed.clone_from(&local.sync_agreed);
+            store.settings.sync_off_deletes.clone_from(&local.sync_off_deletes);
+            store.settings.sync_trash_marks.clone_from(&local.sync_trash_marks);
         }
         // The backup's own vault keys belong to its own prompts: they travel
         // with them, unless it is the same vault as this machine's (an older state of its
@@ -295,6 +297,10 @@ pub(crate) async fn import_all(
     // write fails, so the disk has to hold the exact state it is replacing first:
     // otherwise a rollback lands on a store missing the last collected counters.
     valid_scope(&scope)?;
+    // Refused before the picked file is used up, so it stays picked for the next try.
+    if let Some(restore_password) = password.as_deref() {
+        check_password_length(restore_password)?;
+    }
     flush_settings_now(&app);
     let path = PathBuf::from(path);
     if !consume_granted_dir(&path, BACKUP_IMPORT_GRANT) {

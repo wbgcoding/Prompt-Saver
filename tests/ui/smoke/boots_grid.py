@@ -222,6 +222,28 @@ DRAG_VIEW_PROBE = """
         await sleep(200);
       }
 
+      // ---- with multiple views on, "Add to view" adds and keeps the old place --
+      document.getElementById('library-btn').click();
+      await sleep(400);
+      document.getElementById('library-select-btn').click();
+      await sleep(200);
+      const libRow = document.querySelector('#library-list .lib-item[data-id="p3"]');
+      if (!libRow) errs.push('p3 has no library row for the "Add to view" check');
+      else {
+        libRow.click();
+        await sleep(100);
+        document.getElementById('lib-batch-view').value = 'notes';
+        window.__SMOKE_ARGS__.length = 0;
+        document.getElementById('lib-batch-addview').click();
+        await sleep(400);
+        const libActions = callsFor('batch_prompts').map(a => a.action);
+        if (libActions.join() !== 'addView') errs.push('"Add to view" with multiple views on did not add: ' + libActions.join());
+      }
+      document.getElementById('library-select-btn').click();
+      await sleep(100);
+      document.getElementById('library-close').click();
+      await sleep(300);
+
       // ---- 479: a second view-tab drop attempted while the first is still open
       // must be refused outright -- letting it through is how a tile used to end
       // up placed in the first target AND stripped by the second's stale source.
@@ -293,6 +315,48 @@ DRAG_VIEW_PROBE = """
   document.body.appendChild(pre);
 })();
 </script>
+"""
+
+
+# With "Prompt in multiple views" off (the default), neither Ctrl on a view-tab
+# drop nor the library's "Add to view" may leave a prompt in two views.
+ONE_VIEW_PROBE = r"""
+    await bootReady();
+    const tabFor = (id) => document.querySelector('.view-btn[data-view-id="' + id + '"]');
+    const tile = document.querySelector('#grid .tile[data-id="p1"]');
+    const tab = tabFor('notes');
+    const [sx, sy] = centre(tile);
+    const [tx, ty] = centre(tab);
+    ptr('pointerdown', sx, sy, tile);
+    ptr('pointermove', sx + 20, sy + 20, window);
+    ptr('pointermove', tx, ty, window, { ctrlKey: true });
+    await sleep(100);
+    const ghost = document.querySelector('.will-copy');
+    if (ghost) errs.push('the drag ghost promises a copy while multiple views are off');
+    const hint = tab.title;
+    if (/ctrl/i.test(hint)) errs.push('the hint still offers Ctrl to copy: ' + hint);
+    window.__SMOKE_ARGS__.length = 0;
+    ptr('pointerup', tx, ty, window, { ctrlKey: true });
+    await sleep(400);
+    const drops = callsFor('batch_prompts').map(a => a.action);
+    if (drops.join() !== 'moveView') errs.push('Ctrl drop with multiple views off did not move: ' + drops.join());
+    if (document.querySelector('#grid .tile[data-id="p1"]')) errs.push('the moved tile stayed in its old view');
+
+    document.getElementById('library-btn').click();
+    await sleep(400);
+    document.getElementById('library-select-btn').click();
+    await sleep(200);
+    document.querySelector('#library-list .lib-item[data-id="p3"]').click();
+    await sleep(100);
+    document.getElementById('lib-batch-view').value = 'archive';
+    window.__SMOKE_ARGS__.length = 0;
+    document.getElementById('lib-batch-addview').click();
+    await sleep(400);
+    const adds = callsFor('batch_prompts');
+    if (adds.map(a => a.action).join() !== 'moveView') errs.push('"Add to view" with multiple views off did not move: ' + adds.map(a => a.action).join());
+    else if (adds[0].fromViewId) errs.push('"Add to view" must leave the source empty, sent ' + adds[0].fromViewId);
+    const views = SETTINGS.views.filter(v => (v.members || []).includes('p3')).map(v => v.id);
+    if (views.join() !== 'archive') errs.push('p3 sits in ' + views.join() + ' instead of archive alone');
 """
 
 

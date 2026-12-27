@@ -53,6 +53,10 @@ function sandbox(status) {
   };
   sb.renderLibrary = () => {};
   sb.closeGlobalSearch = () => {};
+  sb.shown = false; // confidential text in the editor or the compare view
+  sb.locks = 0;
+  sb.confidentialOnShow = () => sb.shown;
+  sb.lockOpenViews = () => { sb.locks++; };
   sb.libraryEl = { classList: { contains: () => true } };
   sb.ensureSecretVaultUnlocked = async () => { sb.unlockAsked++; return sb.unlockAnswer; };
   sb.varTokens = () => [];
@@ -95,6 +99,38 @@ const finished = require("./finish_guard.js")();
     await live(sb)[0].fn();
     check("the refetch ran", sb.renders, 1);
     check("the locked shape is back", sb.prompts[0].locked, true);
+  }
+  // An open editor or compare view arms the timer by itself, and the timer locks them.
+  {
+    const sb = sandbox({ unlocked: true, configured: true, remaining_secs: 5 });
+    sb.prompts = [];
+    sb.shown = true;
+    await sb.armVaultRelock();
+    check("open view: timer armed", live(sb).map((t) => t.delay), [6_000]);
+    sb.status = { unlocked: true, configured: true, remaining_secs: 0 };
+    await live(sb)[0]?.fn();
+    check("open view: locked when the key ran out", sb.locks, 1);
+  }
+  {
+    const sb = sandbox({ unlocked: true, configured: true, remaining_secs: 5 });
+    await sb.armVaultRelock();
+    sb.status = { unlocked: true, configured: true, remaining_secs: 600 };
+    await live(sb)[0].fn();
+    check("an extended key leaves the open views alone", sb.locks, 0);
+  }
+  // The timeout was set to "never" while an older timer waited: the open vault has no seconds left to count.
+  {
+    const sb = sandbox({ unlocked: true, configured: true, remaining_secs: 5 });
+    await sb.armVaultRelock();
+    sb.status = { unlocked: true, configured: true, remaining_secs: null };
+    await live(sb)[0].fn();
+    check("no timeout any more: the open views stay", sb.locks, 0);
+  }
+  {
+    const sb = sandbox({ unlocked: false, configured: true, remaining_secs: null });
+    sb.shown = true;
+    await sb.armVaultRelock();
+    check("already locked: the open view is locked at once", sb.locks, 1);
   }
   // Nothing decrypted shown, "until quit" and a locked vault arm nothing.
   {
@@ -143,7 +179,7 @@ const finished = require("./finish_guard.js")();
 
   // Only a wrong password is reported as one; a failed save or a changed vault says so itself.
   {
-    const marker = "async function ensureSecretVaultUnlocked(";
+    const marker = "async function unlockVault(";
     const start = src.indexOf(marker);
     const body = src.indexOf(") {\n", start) + 2;
     const fn = src.slice(start, body) + extractBlock(src.slice(body, src.indexOf("\n", body + 2)));
@@ -157,13 +193,13 @@ const finished = require("./finish_guard.js")();
         confirmDialog: async () => "a password",
         recoveryDateSuffix: () => "",
         t: (k) => k,
-        toast: (m) => said.push(["toast", m]),
+        toast: (m) => said.push(["toast", m]), failToast: (m) => said.push(["failToast", m]),
         errToast: (e) => said.push(["errToast", String(e)]),
       };
       vm.createContext(sb);
       vm.runInContext(fn, sb);
-      check(`${code}: not unlocked`, await sb.ensureSecretVaultUnlocked(), false);
-      check(`${code}: message`, said, [code === "wrong-password" ? ["toast", "secretWrongPassword"] : ["errToast", code]]);
+      check(`${code}: not unlocked`, await sb.unlockVault(), false);
+      check(`${code}: message`, said, [code === "wrong-password" ? ["failToast", "secretWrongPassword"] : ["errToast", code]]);
     }
   }
 

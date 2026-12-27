@@ -6,15 +6,25 @@
 
 ### Improved
 
+- **Long passwords**: a password over the limit of 128 bytes is now refused with a message that names the limit, instead of "enter a password" or being cut off unnoticed in the backup password fields. A full backup made in demo mode no longer carries the folder path of the sample files.
+- **Key display in recordings**: importing settings or restoring a backup can no longer switch it on or widen it to every key, so a file cannot make typed passwords show up in your videos.
+- **Media manager**: "Delete forever" no longer damages a recording that is still open, a folder that cannot be reached is reported instead of looking empty, a failed background job now says so, and the file dialog lists every picture and video type that drag and drop takes.
+- The backup list folds by month, and an open month starts with its three newest backups, with a button for the rest.
+- **A tidier expert menu**: switches for dragging onto views and for the tray search show only where they work, the mouse wheel switch stays without the capture tools, two small groups moved into their neighbors, and picking a color no longer saves on every mouse move.
+- **Backups have their own section**: the list moved out of "Troubleshooting" into "Backups", with the number of backups in its title.
+- **Accessibility**: color fields stay visible in Windows contrast mode; with large Windows text the speech model dialog fits, the shortcut list stays readable in a small window, and the media manager and video editor no longer cut off buttons; screen readers get a name for every field, and the small x on a tag is easier to hit.
 - **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
 - **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
 - **Smooth motion**: menus slide out of their button and back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
-- **Smoother folding**: sections, groups and lists open and close without stutter, and their arrows turn along with them. "Advanced options" in the editor open in one single motion.
+- **Smoother folding**: sections, groups and lists open and close without stutter, and their arrows turn along with them. Rows that depend on another setting, such as "Start in the background" under autostart, unfold and fold up instead of popping in. "Advanced options" in the editor open in one single motion, the editor glides to its new size when you switch "Rotation" on or off, and the About window no longer jumps in width when its license list closes.
 - **Movement that shows the way**: views and settings pages push each other aside while the window glides to its new size, a tile grows into its editor and goes back to its place, a new color theme fades in, and the tiles rise one after the other when the app starts.
 - **More room to read**: the header of the help and the settings shrinks as you scroll and shows how far down the page you are.
 - **Dropping files**: a folder opens as you drag a file closer and takes it in.
 - **Quick voice settings**: a second right-click on the microphone button closes them again.
 - **Tidier windows**: the backup manager puts each button beside its text and shows long explanations as tooltips, and tooltips that only repeated a label are gone.
+- **Calmer retention settings**: "Retention" on the backups page is now one table that shows for each kind of data how much it holds, how long it is kept and a button to clean up now. Explanations show as tooltips.
+- **Copy history**: the sort field now stands at the end of the filter row, so the list starts one line higher.
+- **Search everything**: chips under the field limit the search to one kind, for example only settings.
 
 ### Fixed
 
@@ -23,15 +33,44 @@
 - **Sound and picture stay together** in exported videos, also when one track is shorter or starts later than the other.
 - **10-bit and full-color videos**, for example from a phone, now export and convert to a format that common players can show.
 - **Pictures on a video**: an animated GIF or APNG keeps playing for as long as it shows, and a phone photo stands upright in the exported video.
+- **Unreadable prompts**: if some prompts cannot be read, a banner now says so and leads to the backups, saving and exporting name that reason, and a failed settings write is tried again instead of being lost.
+- **Restoring a backup from another Windows account or installation** is now refused with a clear message instead of leaving an empty library; a backup that can be read in part restores the rest and says before how many entries would be missing.
+- **Help and tooltips**: the texts on backups, the introduction, the Markdown preview, the statistics, the shortcut display and the copy history now say what really happens, and the expert menu names the switch for the library button in the top bar.
+- An error message now shows a warning sign in red instead of the check mark of a success.
+- A new screenshot always opens in front, also while a dialog or the picture view is open, and a file that is still loading asks before it replaces that screenshot. The crop view for text recognition no longer shows the tooltip of "Copy and close".
+- **Copying a locked confidential prompt** by keyboard shortcut or from the tray now brings the window to the front for the password question, and a vault that locks while you fill in placeholders ends that copy.
+- **The vault lock covers more**: the editor and the compare view no longer show confidential text once the vault locks, unsaved edits come back after unlocking, text copied there stays out of the clipboard history, and a typed tag is no longer lost when you mark a prompt confidential.
+- **Keyboard shortcuts**: with the prompt shortcuts switched off, their combinations are free for the app's own shortcuts and your prompts still save; holding a combination saves it once, and pressing the quick launcher shortcut twice in a row no longer brings the launcher back after you closed it.
+- **Show the introduction again** closes the settings first, so its hints point at controls you can see, and a button that is switched off gets no hint.
+- **Dictation ends with its switch**: switching voice input off, or "Rotation" on in the editor, while it listens now closes the microphone, the last sentence still arrives, and sentences about subtitles are no longer dropped.
+- A short read error no longer deletes a downloaded speech model, a move of the models to another folder that was cut short can be repeated, and a model that finishes loading too late no longer stays in memory.
+- **Grid and library stay current**: deleted prompts leave the grid and the selection count, rotating prompts show their new entry count after a sync, and comparing no longer reports success when the other entry is gone.
+- **Grid changes hold**: a tile moved while a sync runs or just before you switch views stays where you put it, renaming a grid folder keeps what was added to it meanwhile, and a folder pressed during a redraw opens at its tile.
+- **Color changes show everywhere at once**: floating buttons, folder windows, grid folders and the color row for several selected prompts follow a new color or color theme right away, and the color picker closes when you scroll.
+- **One view per prompt stays one**: with "Prompt in multiple views" off, a Ctrl drop on a view tab and "Add to view" in the library now move the prompt, and dissolving a folder on a full grid keeps every prompt in its view.
+- **Folder sync**: prompts you delete while the sync is switched off stay deleted when you switch it on again, also after a restart in between or when the folder was not reachable at first. A file you edited in the folder after deleting its prompt is kept as a copy.
+- **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.
+- **Backups page**: scrolling or a search hit no longer pushes the settings window up and out of view.
+- **Renamed backup folders**: the backups page still shows the newest and oldest backup when a folder name carries no date.
+- **Closing the settings by dragging a prompt onto the grid** now works like the close button, so a typed but unsaved backup password is cleared.
 - **View tabs and view dialog by keyboard**: Escape in a grid size list closes only that list, the focus stays on the tab or folder you came from, Enter switches tabs again after dragging one, and closing the view dialog while it saves keeps its color and grid size.
 - **Setup over an installed version**: the old version now stays until you click Install, so cancelling leaves it working, and an update into the same folder keeps your taskbar pin and desktop shortcut.
 - **Uninstalling next to a portable copy**: removing the installed version no longer switches off the Windows autostart of a portable Prompt Saver.
 - **Menus of floating buttons and folders**, the placeholder form, the quick launcher and the tray menu have a fine outline instead of a shadow that the window edge cut off.
+- **Screen recording on a busy or slow PC** no longer fills up the memory: when the video encoder falls behind, pictures are left out instead of piling up, and stopping no longer waits for a long backlog.
+- **Sound in screen recordings follows your device**: plugging in a headset or switching the output no longer silences the system sound for the rest of the take, and the microphone follows the Windows default too unless you picked one.
+- **Sound stays in step with the picture** in long screen recordings, also after a moment of heavy load or a pause.
+- **Screen recording of a window** with the recording area "All screens" or "Current screen": a maximized window is no longer cut off at the left and top, a closed one no longer jumps into the corner, and a minimized one no longer turns the picture black.
+- **The recording bar leaves your keyboard alone**: Escape and Space reach the program you are recording instead of stopping or pausing the take, and the bar stays on screen beside a window that hangs over a screen edge.
+- **Hiding works again for windows that appeared without taking the focus**: floating buttons stay out of screenshots and recordings, and after recording a screen area the main window returns without being pinned above everything and closes to the tray as before.
 - **Your microphone stays chosen**: voice input, screen recording and the camera window find it again by its name when Windows gives it a new number, for example after replugging. While it is unplugged the Windows default stands in, and your choice returns with the device.
 - **Offline voice input** still types what you said when the microphone is unplugged in the middle of a sentence.
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.
 - **Offline voice input** turns the microphone off at once when you stop while the speech model is still loading, and still types what you said before.
 - **Offline voice input** no longer types invented lines such as "Vielen Dank." or subtitle credits when only silence, a cough or a click follows a phrase.
+- **Your own files stay**: cleaning up attachments and recordings and deleting the old data folder now remove only files the app made itself. Files you put there, vault backups, and saved recordings in a save folder set to the app's recordings folder are kept.
+- **Your own `prompts.json` and `settings.json`**: files of these names that are not from Prompt Saver are no longer imported, renamed, overwritten by a move of the data folder or deleted with the old one. A move stops if the target folder holds a different file.
+- **Moving the data folder**: the old folder is only offered for deletion once every backup arrived, a move stops at files another library left in the target folder, and attachments of backups made before the move are still found after a restore.
 - **Confidential prompts** in floating buttons and folders now ask for the vault password and copy correctly, and a locked button shows its name with a lock.
 - **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.
@@ -56,6 +95,9 @@
 - **Undoing a deleted view** also brings back its folders with their names, colors and contents.
 - **Moving or removing a prompt from a view** also works when it lies in a folder.
 - **Floating buttons** keep their place when windows are minimized, a screen is disconnected or settings are saved right after a move, and editing states of files on an unplugged drive are kept.
+- **A narrow floating button at a screen edge** stays in its place after its right-click menu, also with several screens.
+- **Floating folders and buttons with several screens**: after a screen is unplugged a folder no longer jumps onto it, "Take out" puts the button right below its folder, a move with the arrow keys is remembered, and the marker for a missing screen goes once you have moved the button or folder.
+- **Copy sound** of floating buttons and folders plays only when something was copied.
 - **Restoring an older version** asks first when the editor holds unsaved changes, and "Advanced options" stays open.
 - **Pasting from Word or Excel** into the composer inserts the text instead of a picture of it.
 - **Cancelling an update** really stops the download, and the app neither installs it nor closes.
@@ -129,6 +171,20 @@
 - **Folder sync** no longer overwrites newer files with older text after only the prompts or only the settings were restored or imported from a backup.
 - **Videos and the data folder**: converting or cropping a recording keeps every audio track and the files that belong to it, the data folder waits until a video is finished before it moves, and the taskbar icon no longer stays red after a failed job.
 - **Long GIF exports**: saving a recording or video as a GIF now needs only a fraction of the memory, so longer clips no longer slow down or stall the computer.
+- **Tiles stay in the grid**: dropping a prompt onto a taken cell moves the other tile to a free cell instead of removing it, a prompt pulled out of a folder of another view shows there again, and the overflow notice's button brings back every tile that has no cell.
+- **Names in the expert menu**: a click on the name of a switch now toggles it. Before, nothing happened or a changed switch jumped back to its default, and a click on the backup interval name reset it.
+- **Your own color themes** show in every window, also on floating buttons, folders, the quick launcher, the tray menu and the video editor, without switching "Own themes" off and on first.
+- **Theme editor**: dragging a color no longer flickers, and when Windows switches between light and dark while the editor is open, the preview stays and Cancel returns to the new look.
+- **Demo mode in German** calls its sample screen recording "Bildschirmaufnahme", like the rest of the app.
+- **Dictating with the Markdown preview open**: the microphone in the editor now brings the text field back, so the spoken text arrives instead of being lost.
+- **Spoken punctuation**: dictated quote marks, hyphens, slashes and dashes now get the right spaces, so "e hyphen mail" becomes "e-mail".
+- **Stalled speech model**: when a model takes too long to load, dictation now reports it at once and can be started again.
+- **Offline voice input**: clicking the microphone while the speech model is still loading after app start now finishes that load at normal speed.
+- **Search everything**: picking a view now closes the library or the settings, so the view is in front.
+- **Search everything** finds settings when you type a capital letter, tells you when ten searches are already pinned, and keeps the keyboard in the search field after pinning or unpinning.
+- **Copy history**: the source filter is now as high as the search field and the time filter beside it.
+- **Export and import**: a prompt with Windows line breaks is no longer cut off or split when it is read back from a TXT, CSV or Markdown file, and a prompt without a name is kept in a CSV import, also when it holds only a file or a picture. Text and CSV files with old Mac line breaks are read completely.
+- **Statistics export**: the copies per day are the same numbers the statistics window shows.
 
 ## Prompt Saver 4.0.0
 

@@ -461,7 +461,7 @@ fn a_new_backup_whose_name_sorts_oldest_survives_with_its_attachment() {
     let (data, root) = small_store("rot-reused-name");
     let files = data.join("files");
     fs::create_dir_all(&files).unwrap();
-    let attached = files.join("x.png");
+    let attached = files.join("p1760000000000000000_0_x.png");
     fs::write(&attached, b"x").unwrap();
     let p = Prompt { id: "p".into(), file_path: attached.to_string_lossy().to_string(), ..Default::default() };
     Connection::open(data.join("data.db"))
@@ -479,5 +479,61 @@ fn a_new_backup_whose_name_sorts_oldest_survives_with_its_attachment() {
     let empty = std::collections::HashSet::new();
     sweep_orphan_files_in(&files, &empty, || Some(std::collections::HashSet::new()), || snapshot_file_refs(&root, &data));
     assert!(attached.exists(), "the new snapshot names this file");
+    let _ = fs::remove_dir_all(&data);
+}
+
+#[test]
+fn deleting_a_backup_removes_only_a_snapshot_folder() {
+    let dir = scratch_dir("backups", "delete-snapshot-only");
+    touch(&dir.join("2026-01-01_10-00-00/data.db"));
+    // Stamp-like names a user's own folders can have in a backup folder they picked.
+    for own in ["2024/photo.jpg", "12/data.db", "2026-02-02_10-00-00/notes.txt"] {
+        touch(&dir.join(own));
+        let folder = own.split('/').next().unwrap();
+        assert!(delete_backup_in(&dir, folder).is_err(), "{folder} is not a snapshot");
+        assert!(dir.join(own).is_file(), "{own} stays");
+    }
+    assert_eq!(delete_backup_in(&dir, "2026-01-01_10-00-00"), Ok(()));
+    assert!(!dir.join("2026-01-01_10-00-00").exists());
+    assert_eq!(delete_backup_in(&dir, "2026-01-01_10-00-00"), Ok(()), "already gone");
+    assert!(delete_backup_in(&dir, "../x").is_err());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// The move takes backups and attachments along, but the rows inside a backup keep the old paths.
+#[test]
+fn a_backup_from_before_a_folder_move_keeps_and_finds_its_attachment() {
+    let (data, root) = small_store("moved-refs");
+    let name = "p1760000000000000000_3_x.png";
+    let old = data.join("before").join("files").join(name);
+    let here = data.join("files").join(name);
+    let unused = data.join("files").join("p1760000000000000000_4_y.png");
+    for f in [&old, &here, &unused] {
+        touch(f);
+    }
+    let p = Prompt { id: "p".into(), file_path: old.to_string_lossy().to_string(), icon_path: old.to_string_lossy().to_string(), ..Default::default() };
+    Connection::open(data.join("data.db"))
+        .unwrap()
+        .execute("INSERT INTO prompts VALUES (?1, 0, ?2)", rusqlite::params![p.id, serde_json::to_string(&p).unwrap()])
+        .unwrap();
+    backup_pack(backup_snapshot(&data, &root).unwrap(), &root, 5, None, true).unwrap();
+    let empty = std::collections::HashSet::new();
+    sweep_orphan_files_in(&data.join("files"), &empty, || Some(std::collections::HashSet::new()), || snapshot_file_refs(&root, &data));
+    assert!(here.exists(), "the backup needs it");
+    assert!(!unused.exists(), "nothing names this one");
+
+    // While the old file is there the row keeps it, afterwards it finds the moved one.
+    let mut rows = vec![p];
+    resolve_relative_file_paths(&data, &mut rows);
+    assert_eq!(Path::new(&rows[0].file_path), old);
+    fs::remove_file(&old).unwrap();
+    resolve_relative_file_paths(&data, &mut rows);
+    assert_eq!((Path::new(&rows[0].file_path), Path::new(&rows[0].icon_path)), (here.as_path(), here.as_path()));
+    // A file of the user's own keeps its path, there or not.
+    let theirs = data.join("before").join("files").join("photo.png").to_string_lossy().to_string();
+    touch(&data.join("files").join("photo.png"));
+    rows[0].file_path = theirs.clone();
+    resolve_relative_file_paths(&data, &mut rows);
+    assert_eq!(rows[0].file_path, theirs);
     let _ = fs::remove_dir_all(&data);
 }

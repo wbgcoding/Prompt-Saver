@@ -13,10 +13,18 @@ pub(crate) const BACKUP_FIXED_KEY: [u8; 32] = [
 ];
 // Appended to the user's password before the KDF to harden brute force ("extend by code").
 pub(crate) const BACKUP_PEPPER: &[u8] = b"prompt-saver::backup::pepper::v1";
-pub(crate) const BACKUP_PW_MAX: usize = 128; // password length ceiling (bounds KDF input)
+// One ceiling for every password (bounds the KDF input), counted in bytes as the derivation reads it.
+pub(crate) const PASSWORD_MAX_BYTES: usize = 128;
 // The shortest password accepted for the vault and the backup file (counted in characters).
 pub(crate) const PASSWORD_MIN_CHARS: usize = 15;
 pub(crate) const BACKUP_PW_KEY: &str = "backupPw"; // ui_texts slot (DPAPI-sealed via enc_str)
+
+pub(crate) fn check_password_length(password: &str) -> Result<(), String> {
+    if password.len() > PASSWORD_MAX_BYTES {
+        return Err(format!("password too long (limit {} bytes)", PASSWORD_MAX_BYTES));
+    }
+    Ok(())
+}
 
 // A derived key lives in a buffer that is wiped when it drops, so no stray copy outlives its use.
 pub(crate) type SecretKey = zeroize::Zeroizing<[u8; 32]>;

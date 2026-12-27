@@ -4,15 +4,17 @@ import json
 import re
 
 from .harness import REPO, unescape, run_chrome
+from .arprobe import make_ar_probe
 from .boots_startup import (
     SEAL_PROBE, TOUR_FIRSTRUN_PROBE, WRITE_FAIL_PROBE, UPDATE_CONSENT_PROBE,
     DATA_DIR_READONLY_PROBE, DATA_DIR_UNREACHABLE_PROBE, UPDATE_INTERVAL_PROBE,
 )
 from .boots_vault import (
     SECRET_PROBE, SECRET_RECOVERY_PROBE, EDITOR_DRAFT_PROBE, COMPOSER_DRAFT_PROBE, CHAIN_LOCK_PROBE,
+    SECRET_VIEWS_PROBE,
 )
 from .boots_grid import (
-    DRAG_VIEW_PROBE, TILE_HOTKEY_BADGE_PROBE, DEMO_PROBE, FOLDER_WORDING_PROBE, PILL_WORDING_PROBE,
+    DRAG_VIEW_PROBE, ONE_VIEW_PROBE, TILE_HOTKEY_BADGE_PROBE, DEMO_PROBE, FOLDER_WORDING_PROBE, PILL_WORDING_PROBE,
     FOLDER_DRAGOUT_PROBE, FLOAT_SCALE_RACE_PROBE, PARKED_BADGE_PROBE, FLOAT_RECALL_PROBE,
     CAP_NEEDS_ADMIN_PROBE,
 )
@@ -31,7 +33,7 @@ def run(browser, tmp):
     side.write_text(
         (REPO / "ui" / "index.html").read_text(encoding="utf-8")
         .replace("<script",
-                 '<script>window.__DRAG_VIEW_TEST__ = true;</script>\n'
+                 '<script>window.__DRAG_VIEW_TEST__ = true; window.__SEED_SETTINGS__ = { ui_flags: { multiViewPrompt: true } };</script>\n'
                  '<script src="tauri_stub.js"></script>\n<script', 1)
         .replace("</body>", DRAG_VIEW_PROBE + "</body>"),
         encoding="utf-8")
@@ -42,6 +44,8 @@ def run(browser, tmp):
     for e in errs:
         print(f"   FAIL: {e}")
     failed += len(errs)
+    ar_probe = make_ar_probe(browser, tmp)
+    failed += ar_probe('v1', 'one view per prompt: Ctrl drop and "Add to view" move while multiple views are off', 'index', '1000x780', '', ONE_VIEW_PROBE)
     if not errs:
         print("   ok")
 
@@ -111,6 +115,27 @@ def run(browser, tmp):
     failed += len(errs)
     if not errs:
         print("   ok")
+
+    # The vault timing out under an open editor or compare view.
+    for scenario in ("clean", "dirty", "compare"):
+        side = tmp / "ui" / f"secret-views-{scenario}.html"
+        side.write_text(
+            (REPO / "ui" / "index.html").read_text(encoding="utf-8")
+            .replace("<script",
+                     '<script>window.__SECRET_TEST__ = true; window.__SECRET_PRECONFIGURED__ = true;'
+                     ' window.__SECRET_EXPIRES_MS__ = 3000;</script>\n'
+                     '<script src="tauri_stub.js"></script>\n<script', 1)
+            .replace("</body>", SECRET_VIEWS_PROBE.replace("__SCENARIO__", scenario) + "</body>"),
+            encoding="utf-8")
+        proc = run_chrome(browser, tmp / f"profile-secret-views-{scenario}", "1000,780", 45000, side.as_uri(), 180, done_marker='<pre id="SMOKE">')
+        m = re.search(r'<pre id="SMOKE">(\[.*?\])</pre>', proc.stdout, re.S)
+        errs = json.loads(unescape(m.group(1))) if m else ["no probe result"]
+        print(f"-- vault locks under an open view ({scenario})")
+        for e in errs:
+            print(f"   FAIL: {e}")
+        failed += len(errs)
+        if not errs:
+            print("   ok")
 
     # A chain holding a confidential step when the vault locks again.
     side = tmp / "ui" / "chain-lock.html"

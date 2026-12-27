@@ -600,6 +600,21 @@ SECTION = """\
         }
       }
     }
+    // The batch colour row follows a palette changed since it was first built.
+    {
+      const core = await import('./core.js');
+      const before = [...core.COLORS];
+      await click('library-select-btn');
+      await click('library-select-btn');
+      core.assignCOLORS(['', '#123456', ...before.slice(2)]);
+      await click('library-select-btn');
+      const first = document.querySelector('#lib-batch-colors .swatch:not(.none):not(.custom):not(.more)');
+      if (!first || first.style.background !== 'rgb(18, 52, 86)') {
+        out.errors.push('the batch colour row keeps the old palette: ' + (first && first.style.background));
+      }
+      await click('library-select-btn');
+      core.assignCOLORS(before);
+    }
     // 339: library batch bar's export control -- same select+button pattern
     // as the settings page, now also offering JSON, gated on a real selection.
     {
@@ -865,6 +880,66 @@ SECTION = """\
       libK.renderLibrary();
       await sleep(100);
     }
+    // The two probes below delete prompts for a moment: the grid gets its arrangement back after them.
+    const viewsKeep = await import('./views.js');
+    const layoutKeep = JSON.parse(JSON.stringify(viewsKeep.layoutOf(viewsKeep.activeView())));
+    // A prompt deleted outside this window leaves the selection count.
+    {
+      const coreS = await import('./core.js');
+      const libS = await import('./library.js');
+      const stubS = window.__STUB_RESULTS__;
+      const realStateS = stubS.get_state;
+      await click('library-select-btn');
+      const rowsS = [...document.querySelectorAll('#library-list .lib-item')].slice(0, 2);
+      rowsS.forEach((r) => r.click());
+      await sleep(150);
+      const goneS = rowsS[1].dataset.id;
+      const countS = () => document.getElementById('lib-batch-count').textContent;
+      const wantS = (n) => coreS.t('selectedCount').replace('{n}', String(n));
+      if (countS() !== wantS(2)) out.errors.push('deleted selection: two rows do not count as two: ' + countS());
+      stubS.get_state = (a) => { const s = realStateS(a); return { ...s, prompts: s.prompts.filter((p) => p.id !== goneS) }; };
+      window.__FIRE__('store-synced', null);
+      await sleep(400);
+      if (countS() !== wantS(1) || libS.libSelected.has(goneS)) out.errors.push('deleted selection: a prompt the sync deleted still counts: ' + countS());
+      if (!document.getElementById('lib-batch-compare').disabled) out.errors.push('deleted selection: compare stays on with one prompt left');
+      stubS.get_state = realStateS;
+      window.__FIRE__('store-synced', null);
+      await sleep(400);
+      document.getElementById('lib-batch-none').click();
+      await click('library-select-btn');
+    }
+    // A batch delete followed by a drag out of the library leaves no tile of a deleted prompt.
+    {
+      const idsD = [...document.querySelectorAll('#grid .tile[data-id]')].map((el) => el.dataset.id)
+        .filter((id) => document.querySelector('#library-list .lib-item[data-id="' + id + '"]')).slice(0, 2);
+      if (idsD.length < 2) out.errors.push('drag after batch: fewer than two grid prompts to work with');
+      else {
+        const rowOf = (id) => document.querySelector('#library-list .lib-item[data-id="' + id + '"]');
+        await click('library-select-btn');
+        rowOf(idsD[0]).click();
+        await sleep(100);
+        await click('lib-batch-delete');
+        await sleep(200);
+        const undoD = document.getElementById('toast').querySelector('.toast-btn');
+        await click('library-select-btn');
+        const row = rowOf(idsD[1]);
+        const box = row.getBoundingClientRect();
+        const atD = (x, y) => ({ bubbles: true, button: 0, clientX: x, clientY: y });
+        row.dispatchEvent(new PointerEvent('pointerdown', atD(box.left + 60, box.top + 8)));
+        window.dispatchEvent(new PointerEvent('pointermove', atD(box.left + 90, box.top + 48)));
+        await sleep(400);
+        if (document.querySelector('#grid .tile[data-id="' + idsD[0] + '"]')) out.errors.push('drag after batch: the deleted prompt still has a tile');
+        window.dispatchEvent(new PointerEvent('pointerup', atD(1, 1)));
+        await sleep(200);
+        if (!undoD) out.errors.push('drag after batch: the delete offered no undo');
+        else { undoD.click(); await sleep(300); }
+        await click('library-btn');
+        if (!rowOf(idsD[0])) out.errors.push('drag after batch: undo did not bring the prompt back');
+      }
+    }
+    await window.__TAURI__.core.invoke('set_layout', { viewId: viewsKeep.activeView().id, cols: viewsKeep.activeView().cols, rows: viewsKeep.activeView().rows, layout: layoutKeep });
+    await viewsKeep.renderGrid();
+    await sleep(200);
     await click('library-close');
     await click('library-btn');
     await click('library-tab-history');

@@ -137,7 +137,7 @@
   --roll-room: calc(max(0, 1 - var(--rolled) * 50) * -48px);
   --roll-edge: calc(var(--rolled) * 100% + var(--roll-room));
   clip-path: inset(calc(var(--roll-edge) * (1 - var(--roll-up, 0)) + var(--roll-room) * var(--roll-up, 0)) var(--roll-room)
-    calc(var(--roll-edge) * var(--roll-up, 0) + var(--roll-room) * (1 - var(--roll-up, 0))) var(--roll-room) round var(--roll-radius));
+    calc(var(--roll-edge) * var(--roll-up, 0) + var(--roll-room) * (1 - var(--roll-up, 0))) var(--roll-room) round var(--roll-radius, 0px));
 }
 .roll-shadow {
   position: fixed;
@@ -158,8 +158,8 @@
   --rolled: inherit;
   --roll-half: calc(50% + var(--rolled) * 50%);
 }
-.roll-shadow:not(.up)::before, .roll-shadow.up::after { clip-path: inset(-48px -48px var(--roll-half) -48px); }
-.roll-shadow:not(.up)::after, .roll-shadow.up::before { clip-path: inset(var(--roll-half) -48px -48px -48px); }
+.roll-shadow:not(.up)::before, .roll-shadow.up::after { clip-path: inset(-48px -48px var(--roll-half, 50%) -48px); }
+.roll-shadow:not(.up)::after, .roll-shadow.up::before { clip-path: inset(var(--roll-half, 50%) -48px -48px -48px); }
 .roll-shadow:not(.up)::after { translate: 0 calc(var(--rolled) * -100%); }
 .roll-shadow.up::after { translate: 0 calc(var(--rolled) * 100%); }
 /* The tile menu opens over an open folder (a .ctx at 70 too, appended later), so it sits one
@@ -350,6 +350,9 @@ body.toast-top .toast.show { transform: translateX(-50%) translateY(0); }
 /* The copy confirmation carries the colour that was just picked, so the value
    and the colour itself arrive together. The glyph flips to the readable ink. */
 .toast.tinted .toast-ico { background: var(--toast-tint); color: var(--toast-ink); }
+/* A failure: the warning triangle on the danger fill, sized to sit in the badge. */
+.toast.failed .toast-ico { background: var(--danger-strong); color: #fff; }
+.toast.failed .toast-ico svg { width: 17px; height: 17px; }
 .toast-msg { flex: 1 1 0; min-width: 0; font-size: 0.92857143rem; font-weight: 600; line-height: 1.3; }
 .toast-btn {
   flex: 0 0 auto;
@@ -548,6 +551,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 .tag-chip.active { background: var(--accent-strong); color: var(--accent-fg); border-color: var(--accent-strong); }
 
 .tag-x {
+  position: relative;
   flex: 0 0 auto;
   padding: 0 0 0 2px;
   border: none;
@@ -558,6 +562,8 @@ button.tag-chip:hover { border-color: var(--accent); }
   cursor: pointer;
 }
 .tag-x:hover { color: var(--danger-text); }
+/* The glyph stays small; the press area around it does not. */
+.tag-x::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 24px; height: 24px; translate: -50% -50%; }
 
 /* The type-ahead list floats above the dialog it belongs to. */
 .tag-suggest {
@@ -657,7 +663,7 @@ button.tag-chip:hover { border-color: var(--accent); }
 .import-preview-badge { flex: 0 0 auto; font-size: 0.85714286rem; color: var(--muted); }
 /* Keyboard shortcuts overview: one row per action, same list shape as the
    import preview above. */
-.shortcuts-list { display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow-y: auto; min-height: 0; }
+.shortcuts-list { display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow-y: auto; min-height: 8rem; }
 .shortcuts-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 6px; border-radius: 6px; }
 .shortcuts-list .shortcuts-section-title { margin: 12px 6px 2px; }
 .shortcuts-list .shortcuts-section-title:first-child { margin-top: 2px; }
@@ -716,7 +722,7 @@ button.tag-chip:hover { border-color: var(--accent); }
   cursor: pointer;
 }
 .theme-hex {
-  flex: 0 0 86px;
+  flex: 0 0 6.2rem;
   padding: 4px 6px;
   font-family: Consolas, "Cascadia Mono", monospace;
   font-size: 0.85714286rem;

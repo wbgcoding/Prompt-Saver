@@ -281,7 +281,7 @@ pub(crate) fn prompt_to_md_form(p: &Prompt, placement: &SyncPlacement, legacy: b
 pub(crate) fn parse_frontmatter(content: &str) -> Option<(HashMap<String, String>, String)> {
     let content = content.strip_prefix('\u{feff}').unwrap_or(content);
     // An editor or Git may have converted the line endings: the text is read as if it had not.
-    let content = content.replace("\r\n", "\n");
+    let content = unix_line_breaks(content);
     let mut lines = content.split('\n');
     if lines.next()? != "---" {
         return None;

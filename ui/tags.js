@@ -1,5 +1,5 @@
 // Tags: editor chips, the type-ahead list, the library filter row and the tag manager.
-import { $, assignSettings, errToast, flag, hideRestoringFocus, ICON_EDIT, ICON_MERGE, ICON_TRASH, invoke, LANG, modalState, prompts, putIcon, rememberOpener, t, toast, txt, undoToast } from "./core.js";
+import { $, assignSettings, errToast, flag, hideRestoringFocus, ICON_EDIT, ICON_MERGE, ICON_TRASH, invoke, LANG, modalState, prompts, putIcon, rememberOpener, failToast, t, txt, undoToast } from "./core.js";
 import { placePopover } from "./popover.js";
 import { invalidateLibrarySearch, libTags, renderLibrary } from "./library.js";
 import { renderGrid } from "./views.js";
@@ -81,7 +81,7 @@ export function commitTagInput() {
   const parts = input.value.split(",");
   const rest = parts.filter((p) => p.trim() && !addTagToModal(p));
   input.value = rest.join(",").trim();
-  if (input.value) toast(t("tagInvalid"));
+  if (input.value) failToast(t("tagInvalid"));
   closeTagSuggest();
 }
 
@@ -95,7 +95,7 @@ export function renderTagChips() {
     const del = document.createElement("button");
     del.type = "button";
     del.className = "tag-x";
-    del.setAttribute("aria-label", t("tagRemove"));
+    del.setAttribute("aria-label", `${t("tagRemove")}: ${name}`);
     del.textContent = "×";
     del.addEventListener("click", () => {
       modalState.tags = modalState.tags.filter((n) => tagKey(n) !== tagKey(name));

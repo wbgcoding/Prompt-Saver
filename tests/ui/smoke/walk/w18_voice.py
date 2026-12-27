@@ -160,9 +160,124 @@ SECTION = """\
         }
       }
     }
+    // vp73: with the Markdown preview standing in for the text field, the editor mic brings the
+    // field back before it starts, so the recognized phrase has a place to land.
+    {
+      const dirtyClose = async () => {
+        document.getElementById('modal-close-x').click();
+        await sleep(80);
+        const ask = document.getElementById('confirm-modal');
+        if (ask && !ask.classList.contains('hidden')) {
+          document.getElementById('confirm-ok').click();
+          await sleep(80);
+        }
+      };
+      // The first tile holds a rotating prompt by now, which has no text field: with rotation off
+      // it opens as a text prompt, and Markdown text rests in the preview instead of taking focus.
+      const flags = SETTINGS.ui_flags;
+      const rotatingWas = flags.rotatingPrompts;
+      const shown = PROMPTS.find((p) => p.id === document.querySelector('#grid .tile')?.dataset.id);
+      const textWas = shown?.text;
+      flags.rotatingPrompts = false;
+      if (shown) shown.text = '# Heading';
+      window.__FIRE__('store-synced', {});
+      await sleep(300);
+      const openEditor = async () => {
+        document.querySelector('#grid .tile')?.dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        await sleep(200);
+        document.querySelector('#ctx [data-act="edit"]')?.click();
+        await sleep(400);
+        return !document.getElementById('modal').classList.contains('hidden');
+      };
+      // Each case opens the editor anew: the rendered pane is its resting state then.
+      const probe = async (name, token, phrase, fieldFocusedFirst) => {
+        if (!(await openEditor())) {
+          out.errors.push('vp73 ' + name + ': NOT_MEASURED, the editor did not open');
+          return;
+        }
+        const field = document.getElementById('modal-text');
+        const pane = document.getElementById('modal-md-preview');
+        const mic = document.getElementById('modal-voice-btn');
+        if (!field.classList.contains('hidden') || pane.closest('.hidden')) {
+          out.errors.push('vp73 ' + name + ': NOT_MEASURED, the editor did not open in the Markdown preview');
+        }
+        if (fieldFocusedFirst) {
+          pane.click();
+          await sleep(80);
+          field.focus();
+          // A real click on the mic: the press, the blur it causes, the release, then the click.
+          mic.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          field.blur();
+          field.dispatchEvent(new FocusEvent('blur'));
+          window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+          await sleep(50);
+        }
+        mic.click();
+        await sleep(50);
+        window.__FIRE__('voice-text', { id: 1, token, text: phrase });
+        await sleep(80);
+        if (!field.value.includes(phrase)) {
+          out.errors.push('vp73 ' + name + ': the dictated phrase did not reach the text field');
+        }
+        if (field.classList.contains('hidden')) {
+          out.errors.push('vp73 ' + name + ': the text field stayed hidden while dictating');
+        }
+        mic.click();
+        window.__FIRE__('voice-stopped', { id: 1, token, reason: 'manual' });
+        await sleep(50);
+        await dirtyClose();
+      };
+      await probe('from the preview', 5, 'spoken into the preview', false);
+      await probe('from the focused field', 6, 'spoken after the field', true);
+      // Rotation switched on while dictating ends the session; what was still on its way lands
+      // in entry 1.
+      flags.rotatingPrompts = true;
+      const variantsWas = shown?.variants;
+      if (shown) shown.variants = [];
+      window.__FIRE__('store-synced', {});
+      await sleep(300);
+      if (!(await openEditor())) {
+        out.errors.push('rotation during dictation: NOT_MEASURED, the editor did not open');
+      } else {
+        const realInvoke = window.__TAURI__.core.invoke;
+        let stops = 0;
+        window.__TAURI__.core.invoke = (cmd, ...rest) => { if (cmd === 'voice_stop') stops++; return realInvoke(cmd, ...rest); };
+        document.getElementById('modal-voice-btn').click();
+        await sleep(50);
+        const say = (event, text) => window.__FIRE__(event, { id: 1, token: 7, text });
+        say('voice-text', 'before the switch');
+        say('voice-partial', 'last');
+        await sleep(80);
+        document.getElementById('modal-rotate-switch').click();
+        await sleep(80);
+        if (stops !== 1) out.errors.push('rotation during dictation: the session was not stopped (voice_stop calls: ' + stops + ')');
+        say('voice-text', 'last words');
+        await sleep(50);
+        window.__FIRE__('voice-stopped', { id: 1, token: 7, reason: 'manual' });
+        await sleep(50);
+        say('voice-text', 'and one more');
+        await sleep(80);
+        const entry = document.querySelector('#modal-rotate-entries .rotate-entry-input')?.value.toLowerCase() || '';
+        for (const phrase of ['before the switch', 'last words', 'and one more']) {
+          if (entry.split(phrase).length !== 2) {
+            out.errors.push('rotation during dictation: entry 1 should hold "' + phrase + '" once (' + JSON.stringify(entry) + ')');
+          }
+        }
+        const { voiceState } = await import('./dictation.js');
+        if (voiceState !== 'idle') out.errors.push('rotation during dictation: voice state is ' + voiceState);
+        window.__TAURI__.core.invoke = realInvoke;
+        await dirtyClose();
+      }
+      if (shown) shown.variants = variantsWas;
+      if (rotatingWas === undefined) delete flags.rotatingPrompts; else flags.rotatingPrompts = rotatingWas;
+      if (shown) shown.text = textWas;
+      window.__FIRE__('store-synced', {});
+      await sleep(300);
+    }
     // Welcome hints -- all three reachable, each with its own text and a highlighted control,
     // no raw i18n key, the popover stays inside the window and off its control,
-    // Escape skips with an Undo toast.
+    // Escape skips with a plain notice.
     {
       document.getElementById('settings').classList.remove('hidden');
       await sleep(50);
@@ -192,6 +307,9 @@ SECTION = """\
       if (!tourEl || tourEl.classList.contains('hidden')) {
         out.errors.push('Tour did not open from the expert-menu action');
       } else {
+        if (!document.getElementById('settings').classList.contains('hidden')) {
+          out.errors.push('Tour: the settings dialog is still open under the hints');
+        }
         const isRawKey = (s) => /^(flag|val|tip|exp|stat|backup|help|tour)[A-Z][A-Za-z0-9]+$/.test((s || '').trim());
         const pop = document.getElementById('tour-pop');
         const hints = [];
@@ -210,6 +328,13 @@ SECTION = """\
             }
             const overlap = pr.left < tr.right && pr.right > tr.left && pr.top < tr.bottom && pr.bottom > tr.top;
             if (overlap) out.errors.push('Tour hint ' + step + ': the popover covers the control it points at');
+            // The hint layer is let through for the probe, so only something else can cover it.
+            tourEl.style.pointerEvents = 'none';
+            const hit = document.elementFromPoint(tr.left + tr.width / 2, tr.top + tr.height / 2);
+            tourEl.style.pointerEvents = '';
+            if (!target.contains(hit)) {
+              out.errors.push('Tour hint ' + step + ': its control is covered by ' + (hit ? hit.id || hit.className : 'nothing'));
+            }
           }
           if (document.querySelector('.tour-opt-row, .tour-setup-row, .tour-restore-btn')) {
             out.errors.push('Tour hint ' + step + ': a settings row is still rendered');

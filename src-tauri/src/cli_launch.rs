@@ -193,7 +193,7 @@ pub(crate) fn check_cold_capture(dir: &Path) -> Result<(), (i32, String)> {
     };
     let settings = match settings {
         Some(settings) => settings,
-        None => match crate::read_sealed_json(&dir.join("settings.json")) {
+        None => match crate::read_fallback(&dir.join("settings.json")) {
             crate::SealedRead::Loaded(settings) => settings,
             crate::SealedRead::Missing => crate::Settings::default(),
             crate::SealedRead::Unreadable => return Err(unreadable()),

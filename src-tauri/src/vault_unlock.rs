@@ -61,9 +61,10 @@ pub(crate) fn expiry_step(mine: std::time::Instant, live: Option<std::time::Inst
 #[tauri::command]
 pub(crate) async fn secret_vault_unlock(app: AppHandle, state: State<'_, Db>, password: String) -> Result<AppState, String> {
     let password = zeroize::Zeroizing::new(password);
-    if password.is_empty() || password.len() > SECRET_PW_MAX {
+    if password.is_empty() {
         return Err("invalid-password".to_string());
     }
+    check_password_length(&password)?;
     // The meta and the fingerprint of the vault they belong to are read in one go.
     let read_meta = || {
         let store = lock(&state);
@@ -158,9 +159,10 @@ fn complete_unlock(app: &AppHandle, state: &State<'_, Db>, key: SecretKey, expec
 #[tauri::command]
 pub(crate) async fn secret_recovery_save(app: AppHandle, state: State<'_, Db>, password: String) -> Result<(), String> {
     let password = zeroize::Zeroizing::new(password);
-    if password.is_empty() || password.len() > SECRET_PW_MAX {
+    if password.is_empty() {
         return Err("wrong-password".to_string());
     }
+    check_password_length(&password)?;
     // One lock for everything the password check and the store step compare against: a password
     // reset between the two would otherwise let the old password through.
     let (key, meta, expected, before) = {
@@ -224,9 +226,10 @@ pub(crate) fn secret_recovery_offered(app: AppHandle, state: State<Db>) -> Resul
 #[tauri::command]
 pub(crate) async fn secret_recovery_unlock(app: AppHandle, state: State<'_, Db>, new_password: String) -> Result<AppState, String> {
     let new_password = zeroize::Zeroizing::new(new_password);
-    if new_password.is_empty() || new_password.len() > SECRET_PW_MAX {
+    if new_password.is_empty() {
         return Err("invalid-password".to_string());
     }
+    check_password_length(&new_password)?;
     check_new_vault_password(&new_password)?;
     let dialog_app = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {

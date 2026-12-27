@@ -33,7 +33,7 @@ export const FLAG_LABELS = {
   libraryVideoPreview: "flagLibraryVideoPreview",
   showLogo: "flagShowLogo",
   showTitle: "flagShowTitle",
-  showLibrary: "library",   // top-bar library button visibility (toolbar menu)
+  showLibrary: "flagShowLibraryButton",   // top-bar library button visibility
   chainPrompts: "flagChainPrompts",
   // Windows taskbar icon progress during export, conversion, backup, import
   // and the ffmpeg download; and the shared "about how long is left" estimate
@@ -391,7 +391,7 @@ export const EXPERT_SELECTS = {
   // No feature gate: trash is not optional, delete always goes through it.
   trashRetentionDays: { label: "valTrashRetentionDays", options: [0, 7, 30, 90, 365], def: 30, unit: "d", zeroLabel: "retentionForever" },
   // How long a kept recording may age before an unreferenced one is swept like undecided or
-  // broken files. 0 (default) means forever. A referenced recording never qualifies.
+  // broken files. 0 means forever; the default is 90 days. A referenced recording never qualifies.
   recordingRetentionDays: { label: "valRecordingRetentionDays", options: [0, 7, 30, 90, 365], def: 90, unit: "d", zeroLabel: "retentionForever", gate: "screenRecord" },
 };
 
@@ -410,7 +410,7 @@ export const EXPERT_TABS = [
   { title: "expTabFeatures", groups: [
     // Everything that puts new content into the app.
     { title: "expGroupInput", flags: ["fileAttach", { key: "storeFiles", gate: "fileAttach" }, { key: "cleanupFiles", gate: "storeFiles" }, { key: "attachTextPreview", gate: "fileAttach" }], dropdowns: ["attachPreviewSize"] },
-    { title: "expGroupViews", flags: ["multiView", { key: "multiViewPrompt", gate: "multiView" }, { key: "gridViewBorder", gate: "multiView" }, "quickGrid", { key: "quickGridHoverOnly", gate: "quickGrid" }], values: ["maxViews", "gridMax"] },
+    { title: "expGroupViews", flags: ["multiView", { key: "multiViewPrompt", gate: "multiView" }, { key: "dragToView", gate: "multiView" }, { key: "gridViewBorder", gate: "multiView" }, "quickGrid", { key: "quickGridHoverOnly", gate: "quickGrid" }], values: ["maxViews", "gridMax"] },
     // Placeholders, from the grammar to where the app asks for them.
     { title: "expGroupVars", flags: ["promptVars", { key: "varDefaults", gate: "promptVars" }, { key: "dynVars", gate: "promptVars" }, { key: "choiceVars", gate: "promptVars" }, { key: "choiceRemember", gate: "choiceVars" }], dropdowns: ["dateStyle", "timeStyle"] },
     // The editor: what it shows beside the text box. Preview and highlighter belong together; the
@@ -424,7 +424,7 @@ export const EXPERT_TABS = [
     { title: "expGroupFolders", flags: ["floating", "folders"], values: ["floatOpacity", "pillFontSize"],
       actions: [{ id: "float-recall", label: "floatRecallAction", gate: "floating" }] },
     // The quick-copy sections of the tray menu, each with its own entry count.
-    { title: "expGroupTray", flags: ["trayCustomMenu", "trayRecent", "trayFavs", "traySearch"], values: ["trayRecentN", "trayFavN"] },
+    { title: "expGroupTray", flags: ["trayCustomMenu", "trayRecent", "trayFavs", { key: "traySearch", gate: "trayCustomMenu" }], values: ["trayRecentN", "trayFavN"] },
     // Auto-advancing through a rotation. Not a capture tool, so it stays in tab 1.
     { title: "expGroupRotation", flags: ["rotatingPrompts", { key: "rotateBadge", gate: "rotatingPrompts" }, { key: "rotateAuto", gate: "rotatingPrompts" }], dropdowns: ["rotateDefaultMode"] },
     // Voice dictation puts text into the composer like typing does, so it stays in tab 1.
@@ -456,13 +456,12 @@ export const EXPERT_TABS = [
     { title: "expGroupVideoEditor", gate: "captureTools", flags: ["videoEditor", { key: "videoEditSnap", gate: "videoEditor" }], paths: ["videoExportDir"] },
     // Settings the screenshot and video editors share, declared once so no key sits in two groups
     // (expert_menu_check.py).
-    { title: "expGroupEditors", gate: "captureTools", flags: ["numFieldWheel", "editStateKeep"], values: ["editStateKeepDays"] },
+    { title: "expGroupEditors", flags: ["numFieldWheel", { key: "editStateKeep", gate: "captureTools" }], values: ["editStateKeepDays"] },
   ] },
   { title: "expTabTiles", groups: [
     // Split by what a setting does: acting on a tile and pure looks.
-    { title: "expGroupTiles", flags: ["tileMenu", "dragToView", "tilePressScale", "tileHotkeyBadge"], values: ["hoverLift", "hoverDim"] },
+    { title: "expGroupTiles", flags: ["tileMenu", "tilePressScale", "tileHotkeyBadge", "tileFavBadge"], values: ["hoverLift", "hoverDim"] },
     { title: "expGroupTileLook", flags: ["tileShadow", "typeBadges", "captions", "gridLines", "autoInk", "inkHalo"], values: ["tileRadius", "tileBorderWidth", "inkHaloStrength"], dropdowns: ["tileStyle"] },
-    { title: "expGroupFavorites", flags: ["tileFavBadge"] },
     { title: "expGroupMedia", flags: ["videoControls", "videoAutoplay", "videoMuted", "videoLoop", "mediaMeta", "mediaBorder", "roundMedia"], values: ["videoVolume"] },
   ] },
   { title: "expTabAppearance", groups: [
@@ -476,10 +475,8 @@ export const EXPERT_TABS = [
     { title: "expGroupJournal", flags: ["historyTimestamps", "dedupCopyLog", "confirmClearHistory", "clipWatcher"], values: ["historyMax", "clipMinChars", "clipInboxMax"], selects: ["historyDays"] },
   ] },
   { title: "expTabSystem", groups: [
-    // Toolbar button visibility (mirrors the header right-click tool list).
-    { title: "expGroupToolbar", flags: [{ key: "barToggleBoth", gate: "barToggles" }, "showLibrary"] },
     { title: "expGroupPrivacy", notices: ["storeUnsealed", "settingsLocked", "settingsWriteFailed"], flags: ["allowScreenshot", "blurMediaUntilHover", "secretPrompts"], values: ["secretTimeoutMin"] },
-    { title: "expGroupSystem", notices: ["dataDirReadOnly"], flags: ["taskbarProgress", "firstRunTour"], paths: ["dataDir"],
+    { title: "expGroupSystem", notices: ["dataDirReadOnly"], flags: ["taskbarProgress", "firstRunTour", { key: "barToggleBoth", gate: "barToggles" }, "showLibrary"], paths: ["dataDir"],
       actions: [{ id: "ffmpeg-download", label: "ffmpegDownloadAction" }, { id: "tour-open", label: "tourOpenAction" }] },
     { title: "expGroupData", flags: ["dupFinder", { key: "dupImportCheck", gate: "dupFinder" }, "usageStats", "similarHint", "promptSync"], values: ["similarThreshold", "importFolderDepth", "importFolderMax"], selects: ["trashRetentionDays"], paths: ["syncDir"],
       actions: [{ id: "trash-open", label: "trashTitle" }, { id: "settings-export", label: "settingsExportAction" }, { id: "settings-import", label: "settingsImportAction" }, { id: "error-log-open", label: "errorLogAction" }] },

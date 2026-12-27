@@ -35,20 +35,58 @@ pub(crate) fn queue_for_snip_restore(hid: &mut Vec<String>, label: &str) {
     }
 }
 
-// Show without taking the foreground from the app the user is typing in; the window
-// was built always-on-top and stays so.
+// Show without taking the foreground from the app the user is typing in. The show still goes
+// through the window library: past it, the library keeps the window as hidden, its hide() does
+// nothing and any other change to the window hides it again.
 pub(crate) fn show_without_focus(win: &tauri::WebviewWindow) {
     crate::rec_bar::rec_hid_forget(win.label());
     #[cfg(windows)]
     {
-        const SW_SHOWNOACTIVATE: i32 = 4;
         if let Ok(h) = win.hwnd() {
-            show_window(h.0 as isize, SW_SHOWNOACTIVATE);
-            let _ = win.set_always_on_top(true);
+            let (window, hwnd) = (win.clone(), h.0 as isize);
+            let _ = win.run_on_main_thread(move || {
+                show_inactive(hwnd, || {
+                    let _ = window.show();
+                })
+            });
             return;
         }
     }
     let _ = win.show();
+}
+
+// Runs `library_show`, which would activate the window, with activation refused on this thread,
+// which has to be the window's own. A minimized window is restored, a maximized one stays so.
+#[cfg(windows)]
+pub(crate) fn show_inactive(hwnd: isize, library_show: impl FnOnce()) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetWindowsHookExW(id: i32, hook: unsafe extern "system" fn(i32, usize, isize) -> isize, module: isize, thread: u32) -> isize;
+        fn CallNextHookEx(hook: isize, code: i32, wparam: usize, lparam: isize) -> isize;
+        fn UnhookWindowsHookEx(hook: isize) -> i32;
+        fn IsIconic(hwnd: isize) -> i32;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentThreadId() -> u32;
+    }
+    unsafe extern "system" fn refuse_activation(code: i32, wparam: usize, lparam: isize) -> isize {
+        const HCBT_ACTIVATE: i32 = 5;
+        if code == HCBT_ACTIVATE {
+            return 1;
+        }
+        CallNextHookEx(0, code, wparam, lparam)
+    }
+    const WH_CBT: i32 = 5;
+    const SW_SHOWNA: i32 = 8;
+    const SW_RESTORE: i32 = 9;
+    let hook = unsafe { SetWindowsHookExW(WH_CBT, refuse_activation, 0, GetCurrentThreadId()) };
+    library_show();
+    let minimized = unsafe { IsIconic(hwnd) } != 0;
+    crate::capture::show_window(hwnd, if minimized { SW_RESTORE } else { SW_SHOWNA });
+    if hook != 0 {
+        unsafe { UnhookWindowsHookEx(hook) };
+    }
 }
 
 pub(super) fn reveal_float_window(win: &tauri::WebviewWindow) {

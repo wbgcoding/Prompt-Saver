@@ -6,9 +6,7 @@ pub(crate) fn check_backup_password(password: &str, confirm: &str) -> Result<(),
     if password.is_empty() {
         return Ok(());
     }
-    if password.len() > BACKUP_PW_MAX {
-        return Err("password too long".to_string());
-    }
+    check_password_length(password)?;
     if password.chars().count() < PASSWORD_MIN_CHARS {
         return Err("password-too-short".to_string());
     }
@@ -67,10 +65,16 @@ pub(crate) fn stored_backup_password(store: &Store) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+// The prompts as a backup file carries them: a demo attachment without its folder.
+pub(crate) fn backup_prompts(dir: &Path, is_demo: bool, prompts: &[Prompt]) -> Vec<Prompt> {
+    strip_data_dir_prefix(dir, is_demo, prompts).into_owned()
+}
+
 #[tauri::command]
 pub(crate) async fn export_all(app: AppHandle, state: State<'_, Db>) -> Result<usize, String> {
     let (json, count, password) = {
         let mut store = lock(&state);
+        export_guard(&store)?;
         // The export itself takes the live block, so it is right either way: but
         // an export is also the moment the store on disk should agree with it.
         merge_pending_float_pos(&mut store.settings);
@@ -78,8 +82,9 @@ pub(crate) async fn export_all(app: AppHandle, state: State<'_, Db>) -> Result<u
         let mut backup_settings = store.settings.clone();
         strip_remote_secrets(&mut backup_settings.ui_texts);
         backup_settings.state.clear();
+        let dir = data_dir(&app);
         let backup = Backup {
-            prompts: store.prompts.clone(),
+            prompts: backup_prompts(&dir, data_dir_is_demo(&app, &dir), &store.prompts),
             settings: backup_settings,
         };
         let json = serde_json::to_string_pretty(&backup).map_err(|e| e.to_string())?;
@@ -297,7 +302,7 @@ pub(crate) fn settings_import_diff(current: &Settings, incoming: &SettingsOnlyEx
 // password hash and certificate values come in through the same helper the
 // generic setters use; every other `remote*` row is covered by the prefix, so
 // a receiver setting added later is denied without touching this list.
-pub(crate) const IMPORT_DENIED_FLAGS: [&str; 10] = [
+pub(crate) const IMPORT_DENIED_FLAGS: [&str; 12] = [
     "clipWatcher",
     "remoteApi",
     "remoteNetworkFilter",
@@ -309,6 +314,10 @@ pub(crate) const IMPORT_DENIED_FLAGS: [&str; 10] = [
     "promptSync",
     // Consent switch: a file never grants the online speech consent.
     "voiceOnlineOk",
+    // The key display in recordings: a file that switches it on, or widens it to every key,
+    // would put typed passwords into the video unnoticed.
+    "keyOverlay",
+    "keyOverlayShortcutsOnly",
 ];
 
 pub(crate) fn is_import_denied_flag(key: &str) -> bool {

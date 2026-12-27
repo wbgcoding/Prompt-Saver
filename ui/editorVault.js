@@ -1,10 +1,11 @@
 // Editor vault: the confidential toggle and the vault password, recovery and renewal dialogs.
-import { errToast, flag, invoke, LANG, modal, modalState, PASSWORD_MIN_CHARS, prompts, t, toast } from "./core.js";
+import { errToast, flag, invoke, LANG, modal, modalState, PASSWORD_MIN_CHARS, prompts, failToast, t, toast } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { renderGrid } from "./views.js";
 import { modalSession, modalInitial, assignModalInitial } from "./editorKernel.js";
 import { modalSnapshot } from "./editorFields.js";
 import { closeModal } from "./editorSession.js";
+import { commitTagInput } from "./tags.js";
 
 // Marking a prompt confidential only applies to a saved, plain text entry: an image/file
 // prompt has nothing in `text` worth encrypting, and a new "create" draft has no id yet for
@@ -29,7 +30,14 @@ function newPasswordInput() {
 // or to unlock it otherwise. Returns false on cancel or a wrong password --
 // the caller must not proceed with anything that needs the key. `offerRecovery: false` leaves
 // out the offer to save a recovery file (the caller asks for one itself).
-export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
+// One question at a time: a second press joins the one already open.
+let unlockPending = null;
+export function ensureSecretVaultUnlocked(opts) {
+  unlockPending ??= unlockVault(opts).finally(() => { unlockPending = null; });
+  return unlockPending;
+}
+
+async function unlockVault({ offerRecovery = true } = {}) {
   const status = await invoke("secret_vault_status").catch(() => null);
   if (!status) return false;
   if (status.unlocked) return true;
@@ -58,7 +66,7 @@ export async function ensureSecretVaultUnlocked({ offerRecovery = true } = {}) {
   try {
     await invoke("secret_vault_unlock", { password: pw });
   } catch (e) {
-    if (String(e) === "wrong-password") toast(t("secretWrongPassword")); else errToast(e);
+    if (String(e) === "wrong-password") failToast(t("secretWrongPassword")); else errToast(e);
     return false;
   }
   // Refetch so the tiles drop their lock badges and the cache holds the
@@ -214,6 +222,7 @@ async function unlockWithRecoveryFile() {
 // edit in the field is saved first or it would be discarded.
 export async function onModalSecretToggle() {
   if (!modalState || modalState.mode !== "edit") return;
+  commitTagInput(); // a tag still in the input is an unsaved edit too
   if (modalSnapshot() !== modalInitial) {
     toast(t("secretNeedsSaveFirst"));
     return;
@@ -221,6 +230,18 @@ export async function onModalSecretToggle() {
   const id = modalState.id;
   const session = modalSession;
   const next = !modalState.secret;
+  // Inert until the toggle is through: what is typed meanwhile would be dropped.
+  const box = modal.root.querySelector(":scope > .modal");
+  box.inert = true;
+  try {
+    await toggleSecret(id, session, next);
+  } finally {
+    box.inert = false;
+    if (modalState && session === modalSession) modal.secret.focus();
+  }
+}
+
+async function toggleSecret(id, session, next) {
   if (!(await ensureSecretVaultUnlocked())) return;
   try {
     await invoke("set_prompt_secret", { id, secret: next });

@@ -522,3 +522,102 @@ CHAIN_LOCK_PROBE = """
 })();
 </script>
 """
+
+
+# The vault timing out under an open editor or compare view. SCENARIO picks what is open.
+SECRET_VIEWS_PROBE = """
+<script>
+(async () => {
+  const SCENARIO = '__SCENARIO__';
+  const errs = [];
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const beat = setInterval(() => {
+    document.documentElement.style.setProperty('--secret-tick', String(Date.now()));
+    document.body.getBoundingClientRect();
+  }, 40);
+  const $ = (id) => document.getElementById(id);
+  const visible = (el) => !!el && !el.classList.contains('hidden');
+  const calls = () => window.__SMOKE_CALLS__ || [];
+  const waitFor = async (fn) => { for (let i = 0; i < 80; i++) { if (fn()) return true; await sleep(100); } return false; };
+  // Markup, text and field values, without the scripts that name the marker themselves.
+  const readable = (mark) => {
+    const clone = document.body.cloneNode(true);
+    clone.querySelectorAll('script').forEach((s) => s.remove());
+    return clone.innerHTML.includes(mark)
+      || [...document.querySelectorAll('input, textarea')].some((f) => f.value.includes(mark));
+  };
+  const unlock = async () => { $('confirm-input').value = 'right'; $('confirm-ok').click(); await sleep(400); };
+  try {
+    const cm = $('confirm-modal');
+    if (await waitFor(() => visible(cm))) { $('confirm-cancel').click(); await sleep(300); }
+    const open = async () => {
+      window.__FIRE__('edit-prompt', 'psecret');
+      if (await waitFor(() => visible(cm))) await unlock();
+      if (!(await waitFor(() => visible($('modal'))))) throw new Error('the editor did not open');
+    };
+    if (SCENARIO === 'compare') {
+      await open();
+      $('modal-close-x').click();
+      await sleep(300);
+      $('library-btn').click();
+      await sleep(400);
+      $('library-select-btn').click();
+      await sleep(200);
+      document.querySelector('#library-list [data-id="psecret"]').click();
+      await sleep(100);
+      [...document.querySelectorAll('#library-list [data-id]')].find((r) => r.dataset.id !== 'psecret').click();
+      await sleep(100);
+      $('lib-batch-compare').click();
+      if (!(await waitFor(() => visible($('compare-modal'))))) throw new Error('the compare view did not open');
+      if (!readable('REAL_TEXT_MARKER')) errs.push('the compare view does not show the text at all');
+      await sleep(4500);
+      if (visible($('compare-modal'))) errs.push('the compare view stayed open after the vault locked');
+      if ($('compare-body').textContent.includes('REAL_TEXT_MARKER')) errs.push('the closed compare view still holds the text');
+    } else if (SCENARIO === 'clean') {
+      await open();
+      await sleep(4500);
+      if (visible($('modal'))) errs.push('an unchanged editor stayed open after the vault locked');
+      if (visible(cm)) errs.push('closing the unchanged editor asked a question');
+    } else {
+      await open();
+      const text = $('modal-text'), notes = $('modal-notes-text');
+      text.value = 'REAL_TEXT_MARKER UNSAVED_EDIT';
+      text.dispatchEvent(new Event('input', { bubbles: true }));
+      notes.value = 'UNSAVED_NOTE';
+      await sleep(4500);
+      if (!visible($('modal'))) throw new Error('an editor with unsaved edits was closed by the lock');
+      if (!visible($('modal-lock'))) errs.push('no lock face over the editor');
+      for (const mark of ['REAL_TEXT_MARKER', 'UNSAVED_EDIT', 'UNSAVED_NOTE']) {
+        if (readable(mark)) errs.push('still readable while locked: ' + mark);
+      }
+      if (text.getBoundingClientRect().height || $('modal-confirm').getBoundingClientRect().height) errs.push('fields or Save are still shown while locked');
+      // Closing asks without offering to save, and Keep editing keeps everything.
+      $('modal-close-x').click();
+      if (!(await waitFor(() => visible(cm)))) errs.push('closing a locked editor with edits dropped them without a question');
+      else {
+        if (visible($('confirm-alt'))) errs.push('the question over a locked editor still offers to save');
+        $('confirm-cancel').click();
+        await sleep(300);
+      }
+      text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+      await sleep(300);
+      if (calls().includes('update_prompt')) errs.push('a locked editor was saved');
+      if ($('modal-unlock')) {
+        $('modal-unlock').click();
+        if (!(await waitFor(() => visible(cm)))) errs.push('the unlock button asks for no password');
+        else await unlock();
+        if (text.value !== 'REAL_TEXT_MARKER UNSAVED_EDIT' || notes.value !== 'UNSAVED_NOTE') {
+          errs.push('the unsaved edit did not come back: ' + JSON.stringify([text.value, notes.value]));
+        }
+        if (visible($('modal-lock'))) errs.push('the lock face stayed after unlocking');
+      }
+    }
+  } catch (e) { errs.push('probe: ' + e.message); }
+  clearInterval(beat);
+  const pre = document.createElement('pre');
+  pre.id = 'SMOKE';
+  pre.textContent = JSON.stringify(errs);
+  document.body.appendChild(pre);
+})();
+</script>
+"""

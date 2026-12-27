@@ -143,7 +143,7 @@ later(async () => {
   const input = { value: "", addEventListener: (t, f) => { handlers[t] = f; }, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } };
   const sandbox = run(code, {
     $: (id) => (id === "modal-tag-input" ? input : null), tagSuggest,
-    modalState: { tags: [] }, toast() {}, t: (k) => k, renderTagSuggest() {}, addTagToModal: () => true, renderTagChips() {},
+    modalState: { tags: [] }, toast() {}, failToast() {}, t: (k) => k, renderTagSuggest() {}, addTagToModal: () => true, renderTagChips() {},
   });
   sandbox.wire();
   const key = (k) => handlers.keydown({ key: k, preventDefault() {}, stopPropagation() {} });
@@ -233,7 +233,7 @@ later(async () => {
   const log = { errs: [], commits: [] };
   const sandbox = run(code, {
     hotkeyCapture() {}, reassertHotkeyCapture() {}, hotkeyOwner: () => null, hotkeyTakenMsg: () => "taken", hotkeyMessage: String,
-    prettyAccel: (a) => a, t: (k) => k, toast: (m) => log.errs.push(m),
+    prettyAccel: (a) => a, t: (k) => k, toast: (m) => log.errs.push(m), failToast: (m) => log.errs.push(m),
   });
   const errEl = { textContent: "", classList: { toggle() {} } };
   sandbox.bind(input, { errEl, current: () => "", onCommit: async (a) => { log.commits.push(a); return a; } });
@@ -258,6 +258,11 @@ later(async () => {
   log.commits.length = 0;
   await press("Delete");
   check(log.commits.length === 1 && log.commits[0] === "", "a bare Delete still clears");
+  log.commits.length = 0;
+  const held = { ctrlKey: true, altKey: true };
+  await press("k", held);
+  await press("k", { ...held, repeat: true });
+  check(log.commits.length === 1, `a held combination is saved once, got ${log.commits.length}`);
 });
 
 // folder.js openPopover: the grid is drawn once the popover is visible, so the name fitting can measure it.
@@ -314,7 +319,7 @@ later(async () => {
   const sandbox = run(`const TAG_MAX_LEN = 60, tagKey = (s) => s.toLowerCase(), allTags = () => [], closeTagSuggest = () => {}, renderTagChips = () => {};
     ${extractBlock(src, "export function commitTagInput").replace(/export /g, "")}
     ${extractBlock(src, "export function addTagToModal").replace(/export /g, "")}
-    ;globalThis.commit = commitTagInput;`, { $: () => input, modalState: { tags: [] }, toasts: 0, t: (k) => k, toast() { sandbox.toasts++; } });
+    ;globalThis.commit = commitTagInput;`, { $: () => input, modalState: { tags: [] }, toasts: 0, t: (k) => k, toast() { sandbox.toasts++; }, failToast() { sandbox.toasts++; } });
   const commit = (text) => { input.value = text; sandbox.modalState.tags = []; sandbox.toasts = 0; sandbox.commit(); return `${sandbox.modalState.tags}|${input.value}|${sandbox.toasts}`; };
   check(commit(",") === "||0", `a lone comma is dropped silently, got ${commit(",")}`);
   check(commit("a,,b,") === "a,b||0", `empty parts between commas are skipped, got ${commit("a,,b,")}`);

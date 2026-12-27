@@ -1,6 +1,6 @@
 // The copy history and the clipboard inbox.
 import { COPIED_MS, copyTextChecked } from "./floatShared.js";
-import { $, assignLibraryTab, assignSettings, debounced, errToast, errUndoToast, flag, ICON_ADD_SQUARE, ICON_EDIT, ICON_TRASH, invoke, journalThumbCache, LANG, libraryEl, libraryTab, listen, makeKeyboardActivatable, optFlag, prompts, putIcon, settings, t, toast, undoToast, val } from "./core.js";
+import { $, assignLibraryTab, assignSettings, debounced, errToast, errUndoToast, flag, ICON_ADD_SQUARE, ICON_EDIT, ICON_TRASH, invoke, journalThumbCache, LANG, libraryEl, libraryTab, listen, makeKeyboardActivatable, optFlag, prompts, putIcon, settings, failToast, t, toast, undoToast, val } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { flipRows, swapIcon } from "./motion.js";
 import { attachSelectPicker } from "./selectpop.js";
@@ -10,7 +10,7 @@ import { copyOnCooldown, recordCopy } from "./copyFlow.js";
 import { wireSearchSuggest } from "./windowChrome.js";
 import { dynLocale } from "./promptVars.js";
 import { fmtRelativeStamp, fmtStamp } from "./timeFmt.js";
-import { JOURNAL_SORTS, JOURNAL_SORT_LABELS, journalOrder, journalSortGroups, journalSortMode } from "./journalSort.js";
+import { journalOrder, journalSortGroups, journalSortMode } from "./journalSort.js";
 import { applyFlags } from "./expertMenuRegistry.js";
 import { notesOn } from "./tiles.js";
 import { tagsOn } from "./tags.js";
@@ -129,7 +129,7 @@ export function journalRow(p, meta, onClick) {
       // The command answers false (it does not reject) when the DELETE failed.
       let deleted = false;
       try { deleted = await invoke("delete_copy_entry", { rowid: meta.rowid }); } catch (err) { errToast(err); return; }
-      if (!deleted) { toast(t("persistFailed")); return; }
+      if (!deleted) { failToast(t("persistFailed")); return; }
       await flipRows($("journal-body"), loadJournal); // refetch: the entry (and only it) disappears
     });
     makeKeyboardActivatable(del);
@@ -303,6 +303,21 @@ export function syncJournalSourceBar(on) {
   $("journal-source").value = journalSource;
 }
 
+// The sort field at the end of the filter row, and in "most used" the button that reverses it:
+// an arrow and the words for the order the list is in now (▼ most first, ▲ reversed).
+// The field only knows prompts of the app, so both step aside for the elsewhere filter.
+function syncJournalOrder(mode, elsewhereOnly) {
+  $("journal-order").classList.toggle("hidden", elsewhereOnly);
+  if (elsewhereOnly) return;
+  $("journal-sort").value = mode;
+  const btn = $("journal-reverse");
+  btn.classList.toggle("hidden", mode !== "used");
+  btn.classList.toggle("rev", journalUsedRev);
+  btn.textContent = (journalUsedRev ? "▲ " : "▼ ") + t(journalUsedRev ? "journalLeastFirst" : "journalMostFirst");
+  btn.title = t("sortToggle");
+  btn.setAttribute("aria-label", t("sortToggle"));
+}
+
 // Render from the cached log. Filters run client-side, so typing in the search
 // box re-renders instantly without an IPC roundtrip (and without a render race).
 export function renderJournal() {
@@ -374,57 +389,9 @@ export function renderJournal() {
       swapIcon(row?.querySelector(":scope > .lib-body")?.previousElementSibling, "check", COPIED_MS);
     }
   };
-  // Reverse-order button beside the sort field: an arrow and the words for the order the list
-  // is in now (▼ newest/most first, ▲ reversed); the tooltip says what a click does.
-  const sortBtn = (rev, onClick, labels) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "journal-sort" + (rev ? " rev" : "");
-    b.textContent = (rev ? "▲ " : "▼ ") + t(rev ? labels[1] : labels[0]);
-    b.title = t("sortToggle");
-    b.setAttribute("aria-label", t("sortToggle"));
-    b.addEventListener("click", onClick);
-    return b;
-  };
-  // The sort field only knows prompts of the app, so it steps aside for the elsewhere filter.
-  const head = document.createElement("div");
-  head.className = "lib-section journal-head";
-  if (elsewhereOnly) {
-    const title = document.createElement("span");
-    title.textContent = t("recentlyCopied");
-    head.append(title);
-  } else {
-    const sel = document.createElement("select");
-    sel.id = "journal-sort";
-    sel.className = "lib-sort";
-    sel.setAttribute("aria-label", t("sortBy"));
-    for (const v of JOURNAL_SORTS) {
-      const o = document.createElement("option");
-      o.value = v; o.textContent = t(JOURNAL_SORT_LABELS[v]);
-      sel.appendChild(o);
-    }
-    sel.value = mode;
-    sel.addEventListener("change", async () => {
-      const wasGrouped = journalSortGroups(savedSortMode());
-      settings.ui_texts = { ...(settings.ui_texts || {}), journalSort: sel.value };
-      invoke("set_ui_text", { key: "journalSort", value: sel.value }).catch((err) => errToast(err));
-      // Grouping changes the query, every other entry only reorders what is loaded.
-      await flipRows($("journal-body"), wasGrouped !== journalSortGroups(sel.value) ? loadJournal : renderJournal);
-      $("journal-sort")?.focus();
-    });
-    attachSelectPicker(sel);
-    head.append(sel);
-  }
-  const extras = document.createElement("span");
-  extras.className = "journal-head-extras";
-  // The order of the copy rows is the select itself; only "most used" keeps a reverse button.
-  if (mode === "used") {
-    extras.append(sortBtn(journalUsedRev, () => { journalUsedRev = !journalUsedRev; flipRows($("journal-body"), renderJournal); }, ["journalMostFirst", "journalLeastFirst"]));
-  }
-  if (extras.childNodes.length) head.append(extras);
+  syncJournalOrder(mode, elsewhereOnly);
   const col = document.createElement("div");
   col.className = "journal-col" + (mode !== "used" ? " journal-col-recent" : "");
-  col.appendChild(head);
   // Recent rows carry a rowid so journalRow() can offer a per-entry delete: "most used"
   // is a usage-count aggregate with no single copy_log row to point at.
   const rowEls = mode !== "used"
@@ -491,6 +458,19 @@ export function bindJournal() {
     applyFlags();
     if (!on && accepted) await offerClipInboxCleanup();
     await refreshClipInbox();
+  });
+  attachSelectPicker($("journal-sort"));
+  $("journal-sort").addEventListener("change", async (e) => {
+    const value = e.target.value;
+    const wasGrouped = journalSortGroups(savedSortMode());
+    settings.ui_texts = { ...(settings.ui_texts || {}), journalSort: value };
+    invoke("set_ui_text", { key: "journalSort", value }).catch((err) => errToast(err));
+    // Grouping changes the query, every other entry only reorders what is loaded.
+    await flipRows($("journal-body"), wasGrouped !== journalSortGroups(value) ? loadJournal : renderJournal);
+  });
+  $("journal-reverse").addEventListener("click", () => {
+    journalUsedRev = !journalUsedRev;
+    flipRows($("journal-body"), renderJournal);
   });
   attachSelectPicker($("journal-range"));
   $("journal-range").addEventListener("change", (e) => {

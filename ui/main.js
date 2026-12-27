@@ -4,7 +4,7 @@ import EN from "./i18n/en.js";
 import { FOLDER_SVG, trapTabWithin, blockNativeContextMenu } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, t, toast, wireColorPop } from "./core.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, failToast, t, toast, wireColorPop } from "./core.js";
 import { glide } from "./motion.js";
 import { prepareRise } from "./scenes.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, updateExamplesBanner, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
@@ -12,10 +12,11 @@ import { bindCopyFlow, onPromptHotkey, redrawKbFocus, wireCopyFlow } from "./cop
 import { applyMissingFiles, buildTile, fitAllTiles, fitCache, pollMissingFiles, wireTiles } from "./tiles.js";
 import { bindWindowChrome, closeLightbox, closeShortcutsModal, hideTileTip, wireClearButtons, wireLightbox, wireTooltips, wireWindowControls } from "./windowChrome.js";
 import { bindHelpView } from "./helpView.js";
-import { bindLibrary, hideLibrary, isArchived, markLibrarySearchStale, renderLibrary } from "./library.js";
+import { bindLibrary, dropFromLibSelection, hideLibrary, isArchived, libSelected, markLibrarySearchStale, renderLibrary } from "./library.js";
 import { closeTagManager, wireTags } from "./tags.js";
 import { bindJournal } from "./journal.js";
-import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, wireTheme } from "./theme.js";
+import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, holdThemeForEditor, wireTheme } from "./theme.js";
+import { openBackups } from "./backups.js";
 import { applySettingsCore, applySettingsUi, bindSettingsPanel, closeImportMenu, hideSettings, offerTakeover, runExportAll } from "./settingsPanel.js";
 import { bindHotkeys } from "./hotkeys.js";
 import { bindAbout } from "./about.js";
@@ -163,7 +164,8 @@ function bind() {
   // The screenshot editor owns Tab and Escape while it is open, except when the text recognition
   // dialogs (or the new-button dialog behind them) are up over it.
   const editorOwnsKeys = () => captureOpen("snip-edit")
-    && !["ocr-modal", "ocr-langs-modal", "modal", "rec-modal", "whisper-models-modal", "compare-modal"].some((id) => !$(id).classList.contains("hidden"));
+    && !["ocr-modal", "ocr-langs-modal", "modal", "rec-modal", "whisper-models-modal", "compare-modal"]
+      .some((id) => !$(id).classList.contains("hidden") && !$(id).classList.contains("under-editor"));
 
   // Keeps Tab from leaking past whichever overlay is currently topmost,
   // into the (visually dimmed) page behind it. Mirrors the Escape dispatcher's
@@ -266,7 +268,11 @@ function bind() {
     else if (!settingsEl.classList.contains("hidden")) hideSettings();
   });
 
-  listen("theme-changed", (e) => applyTheme(e.payload?.theme, e.payload?.vars));
+  listen("theme-changed", (e) => {
+    // The theme editor's own preview comes back here, painted already.
+    if (e.payload?.preview || holdThemeForEditor(e.payload?.theme, e.payload?.vars)) return;
+    applyTheme(e.payload?.theme, e.payload?.vars);
+  });
   // "Edit prompt" chosen in a floating pill's right-click menu.
   listen("edit-prompt", (e) => editPrompt(String(e.payload)));
   // A prompt's global hotkey was pressed: run the same activation a tile does.
@@ -283,7 +289,7 @@ function bind() {
   listen("backup-done", () => toast(t("backupDone")));
   // Same shape, the failure side: an automatic backup that silently never ran
   // again would otherwise leave the user unprotected with nothing telling them.
-  listen("backup-failed", () => toast(t("autoBackupFailed")));
+  listen("backup-failed", () => failToast(t("autoBackupFailed")));
   // A pill can unpin ITSELF (its own "Remove" action) without this window ever
   // being told: the tile context menu's pin/unpin label then kept reading a
   // stale settings.floating and could re-open a pill the label said to remove.
@@ -312,7 +318,7 @@ function bind() {
       warnSettingsWriteFailed();
       if (!$("settings-expert").classList.contains("hidden")) renderExpert();
     } else if (e.payload !== "database") {
-      toast(t("persistFailed"));
+      failToast(t("persistFailed"));
     }
   });
   // Every write path the backend gates on the data-folder lock (save_prompts,
@@ -322,12 +328,13 @@ function bind() {
   listen("data-dir-readonly-write-blocked", (e) => {
     const [host, newerDatabase] = e.payload;
     const key = newerDatabase ? "errNewerDatabase" : "dataDirReadOnlyToast";
-    toast(t(key).replace("{host}", () => host || dataDirLockStatus.otherHost || "?"));
+    failToast(t(key).replace("{host}", () => host || dataDirLockStatus.otherHost || "?"));
   });
   // This process took the data folder over from a machine that went away, and the backend
   // reloaded the library from disk: drop the read-only banner (the grid itself refetches on the
   // store-synced event sent along).
   listen("data-dir-lock-changed", () => refreshDataDirLock());
+  $("prompts-locked-open").addEventListener("click", () => openBackups());
   // The disk problem went away and a later write of that kind reached the database again: the
   // banner and the settings notice come straight back down (the dialog itself still stays
   // told-once for the session).
@@ -415,6 +422,11 @@ function bind() {
       if (document.body.classList.contains("noflag-captureTools") === flag("captureTools")) {
         applyFlags();
         if (!$("settings-expert").classList.contains("hidden")) renderExpert();
+      }
+      // A prompt that a sync or the CLI deleted no longer counts as selected.
+      if (libSelected.size) {
+        const known = new Set(prompts.map((p) => p.id));
+        dropFromLibSelection([...libSelected].filter((id) => !known.has(id)));
       }
       // A grid that throws must not leave the open library showing the old data.
       if (!libraryEl.classList.contains("hidden")) renderLibrary({ keepPlace: true });

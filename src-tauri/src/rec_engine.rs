@@ -687,17 +687,28 @@ pub(crate) fn mp4_track_durations_secs(data: &[u8]) -> Vec<f64> {
 // capture thread that gets ahead does not grow it without bound; audio arrives in small,
 // frequent bursts, so that is generous.
 pub(crate) struct AudioQueueShared {
-    pub(crate) samples: Mutex<std::collections::VecDeque<i16>>,
+    backlog: Mutex<AudioBacklog>,
     pub(crate) lost: std::sync::atomic::AtomicBool,
     // The rec bar's mute buttons flip this instead of stopping the WASAPI capture thread: push()
     // stops feeding the queue while it is set and drain()'s zero-pad on underflow turns the muted
     // span into real silence, with no change to timing.
     pub(crate) muted: std::sync::atomic::AtomicBool,
 }
+#[derive(Default)]
+struct AudioBacklog {
+    samples: std::collections::VecDeque<i16>,
+    // Silence written since the last full drain: what arrives late belongs there, not behind it.
+    owed: usize,
+    // The size of the last drain.
+    tick: usize,
+    // Samples drained in a row while more than 60 ms stayed queued.
+    behind_for: usize,
+}
+
 impl AudioQueueShared {
     pub(crate) fn new() -> Self {
         Self {
-            samples: Mutex::new(std::collections::VecDeque::new()),
+            backlog: Mutex::default(),
             lost: std::sync::atomic::AtomicBool::new(false),
             muted: std::sync::atomic::AtomicBool::new(false),
         }
@@ -707,11 +718,24 @@ impl AudioQueueShared {
             return;
         }
         let cap = (REC_AUDIO_SAMPLE_RATE * REC_AUDIO_CHANNELS * 2) as usize; // ~2s
-        let mut q = self.samples.lock().unwrap_or_else(|e| e.into_inner());
-        q.extend(chunk.iter().copied());
-        while q.len() > cap {
-            q.pop_front();
+        let mut guard = self.backlog();
+        let b = &mut *guard;
+        b.samples.extend(chunk.iter().copied());
+        // A late burst replaces the silence written for it. Only what piles up beyond the next
+        // drain (plus half of one for jitter) is late, so a source that was merely quiet (system
+        // sound with nothing playing) loses nothing.
+        if b.owed > 0 && b.samples.len() > b.tick + b.tick / 2 {
+            let ch = REC_AUDIO_CHANNELS as usize;
+            let late = (b.samples.len() - b.tick).min(b.owed) / ch * ch;
+            b.samples.drain(..late);
+            b.owed -= late;
         }
+        while b.samples.len() > cap {
+            b.samples.pop_front();
+        }
+    }
+    fn backlog(&self) -> std::sync::MutexGuard<'_, AudioBacklog> {
+        self.backlog.lock().unwrap_or_else(|e| e.into_inner())
     }
     pub(crate) fn set_muted(&self, muted: bool) {
         self.muted.store(muted, std::sync::atomic::Ordering::Relaxed);
@@ -721,22 +745,33 @@ impl AudioQueueShared {
     }
     // Drains exactly `n` samples, zero-padding with silence if fewer are available: the tick
     // must never block or shrink, to keep the encoder's monotonic audio clock in step with wall
-    // time.
+    // time. A delay that stays above 60 ms for a second of drains (a fast device clock, a burst
+    // after a full tick) is cut down to one drain.
     pub(crate) fn drain(&self, n: usize) -> Vec<i16> {
-        let mut q = self.samples.lock().unwrap_or_else(|e| e.into_inner());
-        let mut out = Vec::with_capacity(n);
-        for _ in 0..n {
-            out.push(q.pop_front().unwrap_or(0));
+        let second = (REC_AUDIO_SAMPLE_RATE * REC_AUDIO_CHANNELS) as usize;
+        let mut guard = self.backlog();
+        let b = &mut *guard;
+        let got = b.samples.len().min(n);
+        let mut out: Vec<i16> = b.samples.drain(..got).collect();
+        out.resize(n, 0);
+        b.tick = n;
+        // Silence asked for with the mute button is owed to nobody.
+        b.owed = if got == n || self.is_muted() { 0 } else { (b.owed + n - got).min(second * 2) };
+        b.behind_for = if b.samples.len() > second * 60 / 1000 { b.behind_for + n } else { 0 };
+        if b.behind_for >= second {
+            let cut = b.samples.len().saturating_sub(n);
+            b.samples.drain(..cut);
+            b.behind_for = 0;
         }
         out
     }
     // Takes at most `max` queued samples without padding, a whole number of frames, for the
     // last write at stop time: silence added there would lengthen the track.
     pub(crate) fn drain_available(&self, max: usize) -> Vec<i16> {
-        let mut q = self.samples.lock().unwrap_or_else(|e| e.into_inner());
+        let mut b = self.backlog();
         let ch = REC_AUDIO_CHANNELS as usize;
-        let n = q.len().min(max) / ch * ch;
-        q.drain(..n).collect()
+        let n = b.samples.len().min(max) / ch * ch;
+        b.samples.drain(..n).collect()
     }
     pub(crate) fn mark_lost(&self) {
         self.lost.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -744,12 +779,12 @@ impl AudioQueueShared {
     pub(crate) fn is_lost(&self) -> bool {
         self.lost.load(std::sync::atomic::Ordering::Relaxed)
     }
-    // Discards what is queued. Called once, when the first video frame arrives, to throw away
-    // audio captured during WGC's startup latency (a few hundred ms). Audio ticking starts with
+    // Discards what is queued: what was heard during a pause, and, when the first video frame
+    // arrives, the audio captured during WGC's startup latency (a few hundred ms). Audio ticking starts with
     // the feeder thread, well before any video, so without this the audio "time zero" would
     // precede video's (the first frame's timestamp) and the audio track would run ~0.3s longer.
     pub(crate) fn clear(&self) {
-        self.samples.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        *self.backlog() = AudioBacklog::default();
     }
 }
 
@@ -876,11 +911,13 @@ pub(crate) struct RecFrameItem {
     pub(crate) ts: i64,
 }
 
+// Between two offers of a picture the encoder had no room for.
+const REC_OFFER_RETRY: std::time::Duration = std::time::Duration::from_millis(10);
+
 // Shared between the WGC capture callback (producer) and the encoder feeder thread
-// (consumer). windows-capture's own channel to its transcode thread is unbounded and
-// un-instrumentable, so a slow encoder must be caught here: a full queue drops the oldest
-// frame rather than block the capture callback (and with it the desktop compositor).
-// Dropped frames are counted and logged.
+// (consumer). A slow encoder is bounded twice: the encoder takes only a few frames ahead and
+// refuses the next one, and a full queue here drops the oldest frame rather than block the
+// capture callback (and with it the desktop compositor). Both kinds of loss are counted.
 pub(crate) struct RecFeederShared {
     pub(crate) queue: Mutex<std::collections::VecDeque<RecFrameItem>>,
     pub(crate) cv: std::sync::Condvar,
@@ -1023,6 +1060,26 @@ impl RecFeederShared {
         q.push_back(item);
         drop(q);
         self.cv.notify_one();
+    }
+    pub(crate) fn has_queued(&self) -> bool {
+        !self.queue.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    }
+    // Hands one picture to an encoder that may be behind: `offer` answers false while the
+    // encoder has no room, `keep_waiting` says whether another try is still worth it. A picture
+    // given up on counts as dropped.
+    pub(crate) fn hand_over<E>(
+        &self, mut offer: impl FnMut() -> Result<bool, E>, keep_waiting: impl Fn() -> bool,
+    ) -> Result<bool, E> {
+        loop {
+            if offer()? {
+                return Ok(true);
+            }
+            if !keep_waiting() {
+                self.dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                return Ok(false);
+            }
+            std::thread::sleep(REC_OFFER_RETRY);
+        }
     }
     pub(crate) fn pop_or_stop(&self) -> Option<RecFrameItem> {
         let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());

@@ -3,7 +3,7 @@ use super::*;
 // Star / unstar a prompt in the library.
 #[tauri::command(async)]
 pub(crate) fn set_favorite(app: AppHandle, state: State<Db>, id: String, favorite: bool) -> Result<(), String> {
-    let ok = {
+    let refusal = {
         let mut store = lock(&state);
         match store.prompts.iter_mut().find(|p| p.id == id) {
             Some(p) => {
@@ -12,19 +12,19 @@ pub(crate) fn set_favorite(app: AppHandle, state: State<Db>, id: String, favorit
                 // A failed save must not leave the UI believing the star took:
                 // roll the in-memory flag back so the next render shows the truth.
                 if save_prompts(&app, &store) {
-                    true
+                    None
                 } else {
                     if let Some(slot) = store.prompts.iter_mut().find(|x| x.id == id) {
                         slot.favorite = previous;
                     }
-                    false
+                    Some(save_refusal(&store))
                 }
             }
-            None => true, // nothing to persist
+            None => None, // nothing to persist
         }
     };
-    if !ok {
-        return Err("save-failed".into());
+    if let Some(code) = refusal {
+        return Err(code);
     }
     rebuild_tray(&app); // The favourites section follows the stars
     Ok(())
@@ -121,7 +121,7 @@ pub(crate) fn delete_prompt_core(store: &mut Store, id: &str, now: u64, save: im
                 store.prompts.insert(at, p);
             }
             store.settings = original_settings;
-            return Err("save-failed".into());
+            return Err(save_refusal(store));
         }
     }
     Ok(moved.is_some())
@@ -188,7 +188,7 @@ pub(crate) fn delete_batch_core(store: &mut Store, ids: &[String], now: u64, sav
         store.trash.drain(0..moved.len());
         store.prompts.extend(moved);
         store.settings = original_settings;
-        return Err("save-failed".into());
+        return Err(save_refusal(store));
     }
     Ok(true)
 }
@@ -214,6 +214,7 @@ pub(crate) async fn batch_prompts(
 ) -> Result<Settings, String> {
     let idset: std::collections::HashSet<&str> = ids.iter().map(|s| s.as_str()).collect();
     let mut store = lock(&state);
+    let mut recoloured: Vec<Prompt> = Vec::new();
     match action.as_str() {
         "delete" => {
             // Move to trash, same as the single-prompt delete_prompt command:
@@ -249,7 +250,7 @@ pub(crate) async fn batch_prompts(
                         p.favorite = was;
                     }
                 }
-                return Err("save-failed".into());
+                return Err(save_refusal(&store));
             }
         }
         "color" => {
@@ -271,8 +272,9 @@ pub(crate) async fn batch_prompts(
                         p.color = was;
                     }
                 }
-                return Err("save-failed".into());
+                return Err(save_refusal(&store));
             }
+            recoloured = store.prompts.iter().filter(|p| idset.contains(p.id.as_str())).cloned().collect();
         }
         "addView" | "removeView" => {
             let vid = view_id.unwrap_or_default();
@@ -323,7 +325,7 @@ pub(crate) async fn batch_prompts(
                         p.tags = tags;
                     }
                 }
-                return Err("save-failed".into());
+                return Err(save_refusal(&store));
             }
         }
         _ => return Err("bad-action".into()),
@@ -332,6 +334,10 @@ pub(crate) async fn batch_prompts(
     // in place, so we never re-serialise every prompt's base64 image over IPC.
     let settings = webview_settings(&store.settings);
     drop(store); // never re-arm shortcuts while the store mutex is held
+    // Open pills and folder windows show the prompt colour too.
+    for p in recoloured {
+        let _ = app.emit("prompt-updated", update_payload(p));
+    }
     if action == "delete" {
         // Tauri window calls stay outside the store mutex (deadlock trap), and only
         // after the save succeeded: a failed one returned above with the prompts still

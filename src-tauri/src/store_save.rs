@@ -19,7 +19,30 @@ pub(crate) fn resolve_relative_file_paths(dir: &Path, rows: &mut [Prompt]) {
                 p.file_path.clear();
             }
         }
+        // A row from a backup made before the data folder moved still names the old folder, which
+        // may be cleaned up by now. The move brought the file along under the same unique name.
+        for field in [&mut p.file_path, &mut p.icon_path] {
+            if let Some(here) = moved_media_path(field, dir).filter(|h| h.is_file()) {
+                if !Path::new(field.as_str()).exists() {
+                    *field = here.to_string_lossy().to_string();
+                }
+            }
+        }
     }
+}
+
+// Where a file the app stored in another data folder lies if it was moved to `dir`: the same
+// subfolder and name. None for a path that is not such a file or already lies in `dir`.
+pub(crate) fn moved_media_path(path: &str, dir: &Path) -> Option<PathBuf> {
+    let from = Path::new(path);
+    let name = from.file_name()?.to_str()?;
+    let sub = match from.parent()?.file_name()?.to_str()?.to_ascii_lowercase().as_str() {
+        "files" if is_attachment_copy_name(name) => "files",
+        "recordings" if is_app_recording_name(name) => "recordings",
+        _ => return None,
+    };
+    let here = dir.join(sub).join(name);
+    (pending_key(&here.to_string_lossy()) != pending_key(path)).then_some(here)
 }
 
 // True when dir is exactly where demo mode's redirect points: an exact path comparison,
@@ -54,6 +77,13 @@ pub(crate) fn strip_data_dir_prefix<'a>(dir: &Path, is_demo: bool, prompts: &'a 
         }
     }
     std::borrow::Cow::Owned(out)
+}
+
+// The error code of a command whose prompt save did not land. With rows the load could not read,
+// every prompt write is refused, and the disk is not the reason.
+pub(crate) fn save_refusal(store: &Store) -> String {
+    let unreadable = store.prompts_locked && UNREADABLE_ROWS.load(Ordering::Relaxed) > 0;
+    String::from(if unreadable { "prompts-locked" } else { "save-failed" })
 }
 
 // Returns whether the prompts made it to the database: callers that follow a save with a
@@ -454,11 +484,18 @@ impl SettingsDelay {
     }
 
     // After an immediate write of the whole block: written or refused leaves nothing owed; a
-    // failed one covers nothing, so the collected change stays owed.
+    // failed one is owed and retried like a collected write.
     pub(crate) fn settle_immediate(&self, outcome: SettingsWrite) {
-        if outcome != SettingsWrite::Failed {
+        if outcome == SettingsWrite::Failed {
+            self.failed();
+        } else {
             self.discard();
         }
+    }
+
+    // Owed because a write failed, not merely collected and waiting for its quiet moment.
+    pub(crate) fn failing(&self) -> bool {
+        self.owed() && self.retry_at.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     }
 
     // An immediate write of the same block has just happened: nothing left owed.
@@ -506,6 +543,20 @@ pub(crate) fn flush_settings_once(app: &AppHandle, settings: &Settings) {
 // the mark without carrying that spot.
 fn settings_owed() -> bool {
     SETTINGS_DELAY.owed() || float_pos_waiting()
+}
+
+// One quiet attempt at settings whose write failed, before a quit is allowed to go on. True when
+// they are still not on disk. A busy store is not waited for beyond `budget`.
+pub(crate) fn settings_still_unsaved(app: &AppHandle, budget: Duration) -> bool {
+    if !SETTINGS_DELAY.failing() || data_dir_write_blocked_quiet() {
+        return false;
+    }
+    if let Some(state) = app.try_state::<Db>() {
+        if let Some(store) = try_lock_within(&state, budget) {
+            flush_settings_once(app, &store.settings);
+        }
+    }
+    SETTINGS_DELAY.failing()
 }
 
 // The orderly exit's backstop: what is still owed goes out in one attempt.

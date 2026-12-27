@@ -136,6 +136,13 @@ fn demo_text_is_complete_dash_free_and_keeps_the_placeholder_in_every_language()
 }
 
 #[test]
+fn demo_text_calls_the_screen_recording_by_the_name_the_app_uses() {
+    let de = demo_text::demo_text("de");
+    assert_eq!(de.video_name, "Bildschirmaufnahme");
+    assert_eq!(de.video_file, "Bildschirmaufnahme.mp4");
+}
+
+#[test]
 fn demo_text_falls_back_to_english_and_ignores_a_region() {
     let en = demo_text::demo_text("en");
     for odd in ["", "xx", "klingon", "ko-KR"] {
@@ -475,6 +482,20 @@ fn strip_data_dir_prefix_reverses_load_stores_own_resolution() {
     );
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// A full backup leaves the machine: a demo attachment goes into it without the folder it sits in,
+// which names the Windows account.
+#[test]
+fn a_full_backup_of_the_demo_library_holds_no_demo_folder_path() {
+    let dir = std::env::temp_dir().join(format!("demo-backup-{}", std::process::id())).join(DEMO_SUBFOLDER);
+    let demo = Prompt { file_path: dir.join("Anhang.txt").to_string_lossy().to_string(), ..test_prompt("demo") };
+    assert_eq!(backup_prompts(&dir, true, std::slice::from_ref(&demo))[0].file_path, "Anhang.txt");
+    assert_eq!(backup_prompts(&dir, false, std::slice::from_ref(&demo))[0].file_path, demo.file_path);
+    assert!(
+        include_str!("../vault_export.rs").contains("prompts: backup_prompts("),
+        "export_all builds the backup from the stripped prompts"
+    );
 }
 
 // A real (non-demo) attachment's absolute path, whose parent is NOT the

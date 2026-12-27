@@ -227,7 +227,7 @@ export function fileUri(path) {
 // and the video editor's.
 export function trapTabWithin(container, e) {
   const list = [...container.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"]), select, textarea, a[href]')]
-    .filter((el) => !el.disabled && el.offsetParent !== null);
+    .filter((el) => !el.disabled && el.offsetParent !== null && el.getAttribute("tabindex") !== "-1");
   if (!list.length) return;
   const first = list[0], last = list[list.length - 1];
   if (!container.contains(document.activeElement)) { e.preventDefault(); first.focus(); return; }
@@ -532,6 +532,7 @@ const ORDERED_KEYS = {
   set_view_grid: () => "views",
   rename_view: () => "views",
   set_view_color: () => "views",
+  set_layout: () => "views",
 };
 
 // The window's invoke: ordered commands go through serialInvoke, the rest straight on.
@@ -923,6 +924,12 @@ export function markSelectedSize(menu, scale) {
   for (const btn of menu.querySelectorAll("[data-scale]")) {
     btn.classList.toggle("sel", Math.abs(Number(btn.dataset.scale) - scale) < 0.01);
   }
+}
+
+// What a cached rotation state was read from: once any of it differs, "pos/total" and the next text
+// are stale.
+export function rotationSignature(p) {
+  return JSON.stringify([p.text || "", p.variants || [], p.rotate_mode || ""]);
 }
 
 // "pos/total" for one rotation entry (empty when there is none). Pos, not index + 1: in

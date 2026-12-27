@@ -257,7 +257,7 @@ option:checked { background-color: var(--accent-strong); color: var(--accent-fg)
   --roll-room: calc(max(0, 1 - var(--rolled) * 50) * -48px);
   --roll-edge: calc(var(--rolled) * 100% + var(--roll-room));
   clip-path: inset(calc(var(--roll-edge) * (1 - var(--roll-up, 0)) + var(--roll-room) * var(--roll-up, 0)) var(--roll-room)
-    calc(var(--roll-edge) * var(--roll-up, 0) + var(--roll-room) * (1 - var(--roll-up, 0))) var(--roll-room) round var(--roll-radius));
+    calc(var(--roll-edge) * var(--roll-up, 0) + var(--roll-room) * (1 - var(--roll-up, 0))) var(--roll-room) round var(--roll-radius, 0px));
 }
 .roll-shadow {
   position: fixed;
@@ -278,8 +278,8 @@ option:checked { background-color: var(--accent-strong); color: var(--accent-fg)
   --rolled: inherit;
   --roll-half: calc(50% + var(--rolled) * 50%);
 }
-.roll-shadow:not(.up)::before, .roll-shadow.up::after { clip-path: inset(-48px -48px var(--roll-half) -48px); }
-.roll-shadow:not(.up)::after, .roll-shadow.up::before { clip-path: inset(var(--roll-half) -48px -48px -48px); }
+.roll-shadow:not(.up)::before, .roll-shadow.up::after { clip-path: inset(-48px -48px var(--roll-half, 50%) -48px); }
+.roll-shadow:not(.up)::after, .roll-shadow.up::before { clip-path: inset(var(--roll-half, 50%) -48px -48px -48px); }
 .roll-shadow:not(.up)::after { translate: 0 calc(var(--rolled) * -100%); }
 .roll-shadow.up::after { translate: 0 calc(var(--rolled) * 100%); }
 .num-pop::-webkit-scrollbar { width: 6px; }

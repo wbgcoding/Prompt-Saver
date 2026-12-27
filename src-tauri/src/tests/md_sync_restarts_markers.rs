@@ -724,3 +724,185 @@ fn multi_the_agreed_versions_stay_with_a_settings_reset_and_go_with_the_folder()
     assert!(rig.a.lock().settings.sync_agreed.is_empty(), "nothing is agreed with another folder");
     let _ = std::fs::remove_dir_all(&elsewhere);
 }
+
+// ---- deletes made while the feature is off ----
+
+fn switch_feature(inst: &SyncInst, on: bool) {
+    inst.lock().settings.ui_flags.insert("promptSync".to_string(), on);
+}
+
+fn off_deletes(inst: &SyncInst) -> usize {
+    let settings = serde_json::to_value(&inst.lock().settings).unwrap();
+    settings.get("sync_off_deletes").and_then(|v| v.as_array()).map_or(0, |a| a.len())
+}
+
+#[test]
+fn multi_a_prompt_deleted_and_purged_while_the_feature_was_off_stays_deleted() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Old", "text");
+    rig.settle();
+    switch_feature(&rig.a, false);
+    rig.a.delete(&id);
+    purge_from_trash(&rig.a, &id);
+    rig.a.restart();
+    switch_feature(&rig.a, true);
+    rig.a.activate(&rig.dir);
+    rig.settle();
+    assert!(rig.a.get(&id).is_none(), "a purged prompt came back from the folder");
+    assert!(!leftover_of(&rig, &id).exists(), "the file of a deleted prompt stayed in the folder");
+    assert!(rig.dir.join(format!("{id}.deleted")).exists(), "no delete marker replaced the file");
+    assert!(rig.b.get(&id).is_none(), "the deleted prompt is still live on B");
+    assert_eq!(off_deletes(&rig.a), 0);
+}
+
+#[test]
+fn multi_a_prompt_in_the_trash_at_switch_on_does_not_return_after_its_purge() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Old", "text");
+    rig.settle();
+    switch_feature(&rig.a, false);
+    // Edited and then deleted while off: the file still holds the text from before.
+    rig.a.edit(&id, |p| p.text = "edited while off".into());
+    rig.a.delete(&id);
+    rig.a.restart();
+    switch_feature(&rig.a, true);
+    rig.a.activate(&rig.dir);
+    rig.settle();
+    assert!(rig.a.get(&id).is_none(), "the old file restored a deleted prompt");
+    assert!(rig.a.in_trash(&id));
+    assert!(!leftover_of(&rig, &id).exists(), "the file of a deleted prompt stayed in the folder");
+    purge_from_trash(&rig.a, &id);
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    rig.settle();
+    assert!(rig.a.get(&id).is_none(), "a purged prompt came back from the folder");
+}
+
+#[test]
+fn multi_a_prompt_restored_while_the_feature_was_off_keeps_its_file() {
+    let rig = Rig::new();
+    let id = rig.a.add("Back", "text");
+    let other = rig.a.add("Back too", "more");
+    rig.settle();
+    switch_feature(&rig.a, false);
+    rig.a.delete(&id);
+    rig.a.delete(&other);
+    crate::trash::restore_trashed_core(&mut rig.a.lock(), &id, |_| true).unwrap();
+    let placed = vec![PromptPlacement { id: other.clone(), ..Default::default() }];
+    crate::trash::restore_placed_core(&mut rig.a.lock(), &placed, |_| true).unwrap();
+    assert_eq!(off_deletes(&rig.a), 0, "a restored prompt is still remembered as deleted");
+    switch_feature(&rig.a, true);
+    rig.a.activate(&rig.dir);
+    rig.settle();
+    for id in [&id, &other] {
+        assert!(rig.a.get(id).is_some());
+        assert!(leftover_of(&rig, id).exists());
+    }
+}
+
+#[test]
+fn multi_a_folder_that_is_away_keeps_the_deletes_for_the_next_switch_on() {
+    let rig = Rig::new();
+    let id = rig.a.add("Old", "text");
+    rig.settle();
+    switch_feature(&rig.a, false);
+    rig.a.delete(&id);
+    switch_feature(&rig.a, true);
+    rig.a.run(|| sync_start_core(&rig.a.db, &rig.dir.join("away"), &RigHost(&rig.a)));
+    assert_eq!(off_deletes(&rig.a), 1, "an unreachable folder dropped the remembered delete");
+}
+
+#[test]
+fn the_deletes_remembered_while_off_are_capped_and_skip_confidential_prompts() {
+    let mut settings = Settings::default();
+    let mut hidden = sync_blank_prompt("hidden".to_string());
+    hidden.secret = true;
+    sync_owe_marker(&mut settings, &hidden);
+    for i in 0..2005 {
+        sync_owe_marker(&mut settings, &sync_blank_prompt(format!("p{i}")));
+    }
+    let kept = serde_json::to_value(&settings).unwrap();
+    let ids = kept["sync_off_deletes"].as_array().expect("nothing remembered");
+    assert_eq!(ids.len(), 2000);
+    assert_eq!(ids[0], "p5", "the oldest ids drop out first");
+    assert_eq!(ids[1999], "p2004");
+    assert!(settings.sync_trash_marks.is_empty());
+    let reset = serde_json::to_value(crate::settings_cmds::settings_after_reset(&settings)).unwrap();
+    assert_eq!(reset["sync_off_deletes"], kept["sync_off_deletes"], "a settings reset forgot the deletes");
+}
+
+#[test]
+fn multi_a_start_with_the_feature_off_does_not_forget_what_was_deleted() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Old", "text");
+    rig.settle();
+    switch_feature(&rig.a, false);
+    rig.a.edit(&id, |p| p.text = "edited while off".into());
+    rig.a.delete(&id);
+    // The app is opened once more before the feature is switched on again.
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    switch_feature(&rig.a, true);
+    rig.a.activate(&rig.dir);
+    rig.settle();
+    assert!(rig.a.get(&id).is_none(), "the old file restored a deleted prompt");
+    assert!(rig.a.in_trash(&id));
+    assert!(!leftover_of(&rig, &id).exists());
+}
+
+// The folder is on a drive that is missing when the app starts and comes back later.
+fn start_without_the_folder(rig: &mut Rig) {
+    let away = rig.dir.with_extension("away");
+    fs::rename(&rig.dir, &away).unwrap();
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    rig.a.poll(&rig.dir);
+    fs::rename(&away, &rig.dir).unwrap();
+    rig.settle();
+}
+
+#[test]
+fn multi_a_folder_that_returns_while_the_app_runs_does_not_bring_deletes_back() {
+    for off in [true, false] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Old", "text");
+        rig.settle();
+        switch_feature(&rig.a, !off);
+        rig.a.delete(&id);
+        purge_from_trash(&rig.a, &id);
+        switch_feature(&rig.a, true);
+        start_without_the_folder(&mut rig);
+        assert!(rig.a.get(&id).is_none(), "a purged prompt came back with the folder (off: {off})");
+        assert!(rig.b.get(&id).is_none(), "the deleted prompt is still live on B (off: {off})");
+        assert!(!leftover_of(&rig, &id).exists(), "the file stayed (off: {off})");
+        assert_eq!(off_deletes(&rig.a), 0);
+    }
+}
+
+#[test]
+fn multi_a_file_edited_after_the_purge_is_kept_as_a_copy() {
+    for start_while_off in [false, true] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Old", "text");
+        let plain = rig.a.add("Plain", "plain text");
+        rig.settle();
+        switch_feature(&rig.a, false);
+        for id in [&id, &plain] {
+            rig.a.delete(id);
+            purge_from_trash(&rig.a, id);
+        }
+        let file = leftover_of(&rig, &id);
+        let edited = fs::read_to_string(&file).unwrap().replace("text", "written in the folder");
+        fs::write(&file, edited).unwrap();
+        rig.a.restart();
+        if start_while_off {
+            rig.a.start(&rig.dir);
+        }
+        switch_feature(&rig.a, true);
+        rig.a.activate(&rig.dir);
+        let texts: Vec<String> = fs::read_dir(&rig.dir).unwrap().flatten().filter_map(|e| fs::read_to_string(e.path()).ok()).collect();
+        let held = texts.iter().any(|t| t.contains("written in the folder")) || rig.a.texts().iter().any(|t| t.contains("written in the folder"));
+        assert!(held, "the edit is gone (started while off: {start_while_off})");
+        assert!(!texts.iter().any(|t| t.contains("plain text")), "an untouched file left a copy");
+    }
+}

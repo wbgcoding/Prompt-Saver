@@ -466,6 +466,19 @@ fn settings_set_refuses_non_finite_numbers_and_clamps_the_rest() {
 }
 
 #[test]
+fn settings_set_still_switches_the_key_display() {
+    let mut store = fixture_store();
+    let dir = std::env::temp_dir();
+    for key in ["keyOverlay", "keyOverlayShortcutsOnly"] {
+        for value in [true, false] {
+            let set = run_cmd(&mut store, &dir, &["settings", "set", key, &value.to_string(), "--yes"]);
+            assert_eq!(set.code, 0, "{key} {value}");
+            assert_eq!(store.settings.ui_flags.get(key), Some(&value), "{key}");
+        }
+    }
+}
+
+#[test]
 fn settings_set_refuses_every_key_with_its_own_dedicated_writer() {
     let mut store = fixture_store();
     let dir = std::env::temp_dir();
@@ -797,9 +810,9 @@ fn sweep_recordings_removes_only_what_nobody_keeps() {
         }
         p
     };
-    let stale = make("stale.webm", Some(old));
-    let kept = make("kept.webm", Some(old));
-    let fresh = make("fresh.webm", None);
+    let stale = make("rec-stale.webm", Some(old));
+    let kept = make("rec-kept.webm", Some(old));
+    let fresh = make("rec-fresh.webm", None);
     let mut store = fixture_store();
     // The discard trash lives under the user's own folders: switched off so a test never reaches them.
     store.settings.ui_values.insert("recDiscardKeepH".to_string(), 0.0);

@@ -252,7 +252,7 @@ function broadcastThemeSoon(theme, vars) {
     themeBroadcastFrame = 0;
     const pending = themeBroadcastPending;
     themeBroadcastPending = null;
-    if (pending) broadcastTheme(pending.theme, pending.vars);
+    if (pending) broadcastTheme(pending.theme, pending.vars, true);
   });
 }
 function cancelThemeBroadcast() {
@@ -261,9 +261,20 @@ function cancelThemeBroadcast() {
   themeBroadcastPending = null;
 }
 
-// Same payload shape the backend emits, so the small windows need no new listener.
-export function broadcastTheme(theme, vars) {
-  emit("theme-changed", { theme, vars: vars || {} }).catch(() => {});
+// Same payload shape the backend emits, so the small windows need no new listener. A preview is
+// marked: the event also reaches the sending window, which has painted the draft already.
+export function broadcastTheme(theme, vars, preview) {
+  emit("theme-changed", { theme, vars: vars || {}, ...(preview && { preview }) }).catch(() => {});
+}
+
+// A theme the backend announces while the editor is open (Windows switching between light and
+// dark) is what Cancel returns to, and the draft stays on screen. Not while the editor saves or
+// deletes: that announcement is its own result.
+export function holdThemeForEditor(theme, vars) {
+  if (!themeDraft || writingTheme) return false;
+  themeRestore = { theme, vars };
+  previewThemeDraft();
+  return true;
 }
 
 export function openThemeEditor() {
@@ -284,9 +295,9 @@ export function openThemeEditor() {
 export function closeThemeEditor(revert = true) {
   hideRestoringFocus($("theme-modal"));
   closeColorPop();
+  cancelThemeBroadcast(); // a queued preview frame must not land after the revert, save or delete
   if (revert && themeRestore) {
     applyTheme(themeRestore.theme, themeRestore.vars);
-    cancelThemeBroadcast(); // a queued preview frame must not land after the revert
     broadcastTheme(themeRestore.theme, themeRestore.vars); // undo the preview in the pills too
   }
   themeDraft = null;
@@ -359,10 +370,11 @@ export function themeVarRow(key, fallback, defaults = {}) {
   swatch.type = "button";
   swatch.className = "theme-swatch";
   swatch.title = t("colorCustom");
-  swatch.setAttribute("aria-label", t("colorCustom"));
+  swatch.setAttribute("aria-label", `${t("colorCustom")}: ${name.textContent}`);
   const hex = document.createElement("input");
   hex.type = "text";
   hex.className = "modal-input theme-hex";
+  hex.setAttribute("aria-label", name.textContent);
   hex.maxLength = 7;
   hex.spellcheck = false;
   const reset = document.createElement("button");
@@ -422,12 +434,12 @@ export function themeVarRow(key, fallback, defaults = {}) {
   return row;
 }
 
-// True while a save is in flight: a second click on Save must not create the theme twice
+// True while a save or delete is in flight: a second click on Save must not create the theme twice
 // (a new theme's draft id stays empty until the editor closes).
-let savingTheme = false;
+let writingTheme = false;
 
 export async function saveThemeDraft() {
-  if (!themeDraft || savingTheme) return;
+  if (!themeDraft || writingTheme) return;
   const name = $("theme-edit-name").value.trim();
   if (!name) {
     toast(t("themeNameRequired"));
@@ -440,7 +452,7 @@ export async function saveThemeDraft() {
   const draftId = themeDraft.id;
   const { base, vars } = themeDraft;
   const themeSaveEl = $("theme-edit-save");
-  savingTheme = true;
+  writingTheme = true;
   if (themeSaveEl) themeSaveEl.disabled = true;
   try {
     try {
@@ -461,7 +473,7 @@ export async function saveThemeDraft() {
     applyTheme(themeBase(pref));
     if (themeDraft) closeThemeEditor(false);
   } finally {
-    savingTheme = false;
+    writingTheme = false;
     if (themeSaveEl) themeSaveEl.disabled = false;
   }
 }
@@ -474,17 +486,22 @@ export async function deleteThemeDraft() {
     confirmLabel: t("delete"),
   });
   if (!ok) return;
+  writingTheme = true;
   try {
-    assignSettings(await invoke("delete_custom_theme", { id: themeDraft.id }));
-  } catch (err) {
-    errToast(err);
-    return;
+    try {
+      assignSettings(await invoke("delete_custom_theme", { id: themeDraft.id }));
+    } catch (err) {
+      errToast(err);
+      return;
+    }
+    fillThemeSelect();
+    // Deleting the active theme drops back to "system", which only the backend can
+    // resolve to light or dark.
+    applyTheme(await invoke("current_theme").catch(() => themeBase(settings.theme)));
+    closeThemeEditor(false);
+  } finally {
+    writingTheme = false;
   }
-  fillThemeSelect();
-  // Deleting the active theme drops back to "system", which only the backend can
-  // resolve to light or dark.
-  applyTheme(await invoke("current_theme").catch(() => themeBase(settings.theme)));
-  closeThemeEditor(false);
 }
 
 // Value of the "Custom theme..." entry at the end of the theme list.

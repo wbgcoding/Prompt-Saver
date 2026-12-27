@@ -1,4 +1,4 @@
-import { flag, invoke, LANG, saveState, settings, stateText, t, toast, TOOLTIP_PREVIEW_CHARS, txt } from "./core.js";
+import { errToast, flag, invoke, LANG, saveState, settings, stateText, failToast, t, toast, TOOLTIP_PREVIEW_CHARS, txt } from "./core.js";
 import { activeThemeVars } from "./theme.js";
 import { varPreview, VAR_RE } from "./floatShared.js";
 
@@ -212,7 +212,9 @@ export async function peekRotatedText(p) {
 // the rest are asked for once. Returns the finished text, null when the user
 // cancelled, or when the small window the placeholders are asked in could not be
 // opened (a toast says so; every caller treats null as a cancel).
-// `opts.secret` marks a confidential prompt: what is typed for it is never remembered.
+// `opts.secret` marks a confidential prompt: what is typed for it is never remembered, and a
+// vault that locked while the question was open ends the copy (null). `opts.beforeAsk` then
+// runs first, so a hidden window can show the notice.
 export async function resolveVars(text, opts = {}) {
   const out = await resolveVarsList([text], opts);
   return out ? out[0] : null;
@@ -244,8 +246,14 @@ export async function resolveVarsList(texts, opts = {}) {
   }
   if (ask.length) {
     const filled = await promptVarsWindow(ask, opts);
-    if (filled === false) { toast(t("varsWindowFailed")); return null; }
+    if (filled === false) { failToast(t("varsWindowFailed")); return null; }
     if (!filled) return null;
+    // The text is still held here, so it would go out although the vault is locked by now.
+    if (opts.secret && !(await invoke("secret_vault_status").catch(() => null))?.unlocked) {
+      await opts.beforeAsk?.();
+      errToast("secret-locked");
+      return null;
+    }
     Object.assign(values, filled);
   }
   // The counter advances only once the copy is going ahead: a cancelled dialog must not burn a value.

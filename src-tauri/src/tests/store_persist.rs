@@ -480,7 +480,7 @@ fn a_restore_sets_the_leftovers_of_the_restored_halves_aside() {
     assert_eq!(leftover_names(&dir, "settings.json.pre-restore-").len(), 1);
 
     // Nothing is owed any more: a file that shows up later is left alone by a later save.
-    fs::write(dir.join("prompts.json"), "x").unwrap();
+    fs::write(dir.join("prompts.json"), format!("{ENC_PREFIX}x")).unwrap();
     drop_saved_leftovers(&dir, &["prompts", "trash", "settings"]);
     assert!(dir.join("prompts.json").is_file());
     set_aside_restored_leftovers(&dir, "all");
@@ -607,4 +607,22 @@ fn the_rename_the_remove_the_copy_and_the_exit_wait_for_the_closes() {
         let waits = if anchor.starts_with("fn ") { after } else { before };
         assert!(waits.contains("wait_for_closes(CLOSE_WAIT)"), "{anchor} must wait for the closes first");
     }
+}
+
+#[test]
+fn unreadable_rows_are_reported_and_named_as_the_refusal() {
+    let mut store = unavailable_store();
+    UNREADABLE_ROWS.store(0, Ordering::Relaxed);
+    assert_eq!(save_refusal(&store), "save-failed", "a database that did not open is a disk matter");
+    UNREADABLE_ROWS.store(3, Ordering::Relaxed);
+    let status = prompts_lock_view(store.prompts_locked);
+    assert!(status.prompts_locked && status.unreadable_rows == 3);
+    assert_eq!(save_refusal(&store), "prompts-locked");
+    assert_eq!(export_guard(&store), Err("export-prompts-locked".to_string()));
+    store.prompts_locked = false;
+    let lifted = prompts_lock_view(store.prompts_locked);
+    assert!(!lifted.prompts_locked && lifted.unreadable_rows == 0);
+    assert_eq!(save_refusal(&store), "save-failed");
+    assert_eq!(export_guard(&store), Ok(()));
+    UNREADABLE_ROWS.store(0, Ordering::Relaxed);
 }

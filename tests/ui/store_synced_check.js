@@ -19,8 +19,11 @@ function harness({ libraryHidden = true, captureChanged = false, missing = false
   }));
   let handler;
   let timer;
+  const libSelected = new Set();
   const sandbox = vm.createContext({
     prompts,
+    libSelected,
+    dropFromLibSelection: (ids) => { for (const id of ids) libSelected.delete(id); calls.push("unselect:" + ids.join(",")); },
     settings: {},
     invoke: async (cmd, { ids }) => {
       assert.equal(cmd, "get_prompts_by_ids");
@@ -51,6 +54,7 @@ function harness({ libraryHidden = true, captureChanged = false, missing = false
   return {
     calls,
     prompts,
+    libSelected,
     async deliver(...events) {
       for (const payload of events) handler({ payload });
       timer();
@@ -81,6 +85,12 @@ const finished = require("../finish_guard.js")();
   await missing.deliver({ full: false, ids: ["2"] });
   assert.deepEqual(missing.calls, ["fetch:2", "grid:fetch"]);
   assert.equal(missing.prompts[2].text, "original");
+  // A selected prompt the sync deleted leaves the library selection before the library redraws.
+  const gone = harness({ libraryHidden: false });
+  gone.libSelected.add("1").add("deleted");
+  await gone.deliver({ full: true, ids: [] });
+  assert.deepEqual(gone.calls, ["grid:fetch", "unselect:deleted", "library"]);
+  assert.deepEqual([...gone.libSelected], ["1"]);
   finished();
   console.log("ok");
 })().catch((error) => {

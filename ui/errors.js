@@ -21,6 +21,7 @@ export const ERROR_MSG_KEYS = {
   "backup expands to more than 512 MB": "errBackupTooLarge",
   "store-too-large-for-backup": "errStoreTooLargeForBackup",
   "backup-schema-mismatch": "errBackupSchemaMismatch",
+  "backup-other-account": "errBackupOtherAccount",
   "newer-database": "errNewerDatabase",
   "not in a folder": "errNotInFolder",
   "not a member of this folder": "errNotFolderMember",
@@ -37,6 +38,7 @@ export const ERROR_MSG_KEYS = {
   "recording-target-switch-timeout": "recTargetSwitchTimeout",
   "file-missing": "openFileMissing",
   "media-file-not-found": "openFileMissing",
+  "folder-unreachable:{path}": "managerFolderUnreachable",
   "ffmpeg-missing": "recFfmpegMissingHint",
   "dir-not-picked": "syncDirNotApplied",
   "recording-busy": "recBusy",
@@ -55,6 +57,8 @@ export const ERROR_MSG_KEYS = {
   "unsaved-changes": "errUpdateUnsaved",
   "ffmpeg-busy": "ffmpegDownloadBusy",
   "save-failed": "persistFailed",
+  "prompts-locked": "errPromptsLocked",
+  "export-prompts-locked": "errExportPromptsLocked",
   "refused: that path belongs to the program files": "errExportProgramFile",
   "corrupt backup": "errCorruptBackup",
   "backup-not-picked": "errBackupNotPicked",
@@ -73,7 +77,7 @@ export const ERROR_MSG_KEYS = {
   "ffmpeg download hash mismatch, rejected": "errFfmpegHashMismatch",
   "extracted file is not a valid executable": "errFfmpegInvalidExe",
   "release notes too large / truncated": "errReleaseNotesTooLarge",
-  "password too long": "errPasswordTooLong",
+  "password too long (limit {} bytes)": "errPasswordTooLong",
   "password-too-short": "errPasswordTooShort",
   "password-mismatch": "errPasswordMismatch",
   "backup-name-taken": "errBackupNameTaken",
@@ -239,7 +243,7 @@ function resolveErrMessage(err, t) {
     }
   }
   let msg = t(key || "errUnexpected");
-  if (args.length) msg = msg.replace("{n}", () => args[0]); // a function: `$&` in a path is no pattern
+  if (args.length) msg = msg.replace(/\{(n|path)\}/, () => args[0]); // a function: `$&` in a path is no pattern
   if (args.length > 1) msg = msg.replace("{m}", () => args[1]);
   return { msg, known: !!key };
 }

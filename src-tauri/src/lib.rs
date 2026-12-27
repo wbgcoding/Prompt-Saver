@@ -671,6 +671,7 @@ pub fn run() {
             store::settings_locked,
             store::persist_failures,
             store::data_dir_lock_status,
+            store::prompts_lock_status,
             store::path_sync_folder_hint,
             store::current_data_dir_sync_hint,
             snip::set_data_dir,

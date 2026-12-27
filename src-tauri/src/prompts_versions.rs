@@ -123,7 +123,7 @@ pub(crate) async fn restore_version(app: AppHandle, state: State<'_, Db>, versio
                 if let Some(c) = db_conn(&app) {
                     db_drop_latest_version(&c, &pid);
                 }
-                return Err("save-failed".into());
+                return Err(save_refusal(&store));
             }
             if let Some(c) = db_conn(&app) {
                 let _ = db_trim_versions(&c, &pid, cap);

@@ -47,7 +47,7 @@ if "%FORCE%"=="1" set "BSFORCE=1"
 for %%A in (%*) do if /i "%%~A"=="--force" set "BSFORCE=1"
 if defined BSFORCE goto :bs_start
 if not exist "%BS%" goto :bs_start
-for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Check -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%"`) do set "BSFRESH=%%A"
+for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Check -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%"`) do if not defined BSFRESH set "BSFRESH=%%A"
 if defined BSFRESH goto :bs_uptodate
 :bs_start
 
@@ -59,10 +59,10 @@ rem 05.09.: an instance running from dist\ or from an installed copy does NOT
 rem reproduce this (a full build completed with one of those running); only a
 rem process executing from inside this repo's own target\release can, so that
 rem is the one case worth catching early.
-for /f "delims=" %%P in ('powershell -NoProfile -Command "(Get-Process -Name '%APP_SLUG%' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '%~dp0src-tauri\target\release\*' } | Select-Object -First 1 -ExpandProperty Path)"') do set "DEV_INSTANCE=%%P"
+for /f "delims=" %%P in ('powershell -NoProfile -Command "(Get-Process -Name '%APP_SLUG%' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(([Environment]::CurrentDirectory + '\src-tauri\target\release\'), 'OrdinalIgnoreCase') } | Select-Object -First 1 -ExpandProperty Path)"') do set "DEV_INSTANCE=%%P"
 if defined DEV_INSTANCE (
     echo [ERROR] %APP_NAME% is running straight from this repo's own build output:
-    echo [ERROR]   %DEV_INSTANCE%
+    echo [ERROR]   !DEV_INSTANCE!
     echo [ERROR] Close it first, then build again - a build cannot replace an exe
     echo [ERROR] while it is executing from that exact path.
     goto :fail
@@ -147,7 +147,7 @@ rem RUSTFLAGS remaps, instead of the remap silently not matching anything while 
 rem long, space-containing path still ends up in the public exe.
 for %%I in ("%USERPROFILE%") do set "USERPROFILE_SHORT=%%~sI"
 set "CARGO_REG=%USERPROFILE_SHORT%\.cargo\registry"
-echo %CARGO_REG%| find " " >nul
+echo %CARGO_REG%| "%SystemRoot%\System32\find.exe" " " >nul
 if not errorlevel 1 (
     echo [ERROR] Build machine user path still contains a space even in short ^(8.3^) form.
     echo [ERROR] Refusing to build a public release that would embed it - move the build
@@ -166,7 +166,7 @@ rem and the remap above never reaches the MSVC compiler. /d1trimfile cuts the fo
 rem the project from those paths. The flags are split on spaces, so it is skipped when
 rem that folder has one.
 for %%I in ("%~dp0..") do set "BUILD_PARENT=%%~fI\"
-echo %BUILD_PARENT%| find " " >nul
+echo %BUILD_PARENT%| "%SystemRoot%\System32\find.exe" " " >nul
 if errorlevel 1 (
     set "CFLAGS=/d1trimfile:%BUILD_PARENT%"
     set "CXXFLAGS=/d1trimfile:%BUILD_PARENT%"
@@ -176,6 +176,9 @@ if errorlevel 1 (
 rem Full bundle: produces BOTH the portable exe (target\release\<slug>.exe)
 rem AND the NSIS installer (target\release\bundle\nsis). Never pass --no-bundle
 rem here or the installer is skipped (that was the "no installer created" bug).
+rem Taken before the compile, so an edit made while it runs does not count as built.
+set "BSPRINT="
+if exist "%BS%" for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Fingerprint -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%"`) do set "BSPRINT=%%A"
 call npm run build
 if errorlevel 1 (
     rem Measured 05.09.: neither a running instance nor the single-instance
@@ -193,7 +196,7 @@ if errorlevel 1 (
 
 set "EXE=%~dp0src-tauri\target\release\%APP_SLUG%.exe"
 if not exist "%EXE%" (
-    echo [ERROR] Build finished but exe not found: %EXE%
+    echo [ERROR] Build finished but exe not found: !EXE!
     goto :fail
 )
 
@@ -211,9 +214,11 @@ rem straight onto a running exe can fail, so land the new build under a
 rem temporary name first and only then try to swap it onto the final name -
 rem a locked destination then leaves a clearly-named ".new.exe" behind instead
 rem of failing the whole build.
+set "STAGE_FAILED="
 copy /y "%EXE%" "%DIST%\%APP_NAME%.new.exe" >nul
 if errorlevel 1 (
     echo [WARN] Could not stage the portable exe in dist - disk or permissions problem, leaving the old one in place.
+    set "STAGE_FAILED=1"
 ) else (
     move /y "%DIST%\%APP_NAME%.new.exe" "%DIST%\%APP_NAME%.exe" >nul 2>nul
     if errorlevel 1 (
@@ -241,7 +246,7 @@ if defined DIST_SETUP (
 rem SHA-256 sidecar for the installer (the auto-updater verifies "<installer>.sha256"
 rem before running the download). Upload it alongside the installer on the GitHub release.
 if defined DIST_SETUP (
-    powershell -NoProfile -Command "$h=(Get-FileHash -Algorithm SHA256 '%DIST_SETUP%').Hash.ToLower(); [IO.File]::WriteAllText('%DIST_SETUP%.sha256', $h)"
+    powershell -NoProfile -Command "$h=(Get-FileHash -Algorithm SHA256 -LiteralPath $env:DIST_SETUP).Hash.ToLower(); [IO.File]::WriteAllText($env:DIST_SETUP + '.sha256', $h)"
     if errorlevel 1 echo [WARN] Checksum not written - the installer cannot be published as an update.
 )
 rem Signature sidecar: the updater also needs "<installer>.sig", made with the signing key
@@ -254,6 +259,9 @@ if defined DIST_SETUP (
 
 rem === build freshness: save (skipped while the new exe is still waiting for its swap) ===
 if exist "%DIST%\%APP_NAME%.new.exe" goto :bs_nosave
+rem Nor after a failed copy: the older build left in dist would then count as current.
+if defined STAGE_FAILED goto :bs_nosave
+if not defined DIST_SETUP goto :bs_nosave
 set "BSART=dist\%APP_NAME%.exe"
 set "BSSETUP="
 if defined DIST_SETUP for %%I in ("!DIST_SETUP!") do set "BSSETUP=dist\%%~nxI"
@@ -263,17 +271,17 @@ rem missing), otherwise a later run with the key would report "up to date" and n
 if defined BSSETUP if not exist "!DIST_SETUP!.sha256" goto :bs_nosave
 if defined BSSETUP if not exist "!DIST_SETUP!.sig" goto :bs_nosave
 if defined BSSETUP set "BSART=!BSART!,!BSSETUP!.sha256,!BSSETUP!.sig"
-if exist "%BS%" powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Save -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%" -Artifact "!BSART!" >nul 2>&1
+if exist "%BS%" powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Save -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%" -Expect "%BSPRINT%" -Artifact "!BSART!" >nul 2>&1
 :bs_nosave
 
 echo.
 echo ============================================
 echo  DONE
-echo  Portable : %DIST%\%APP_NAME%.exe
+echo  Portable : !DIST!\%APP_NAME%.exe
 if defined DIST_SETUP (
     echo  Installer: !DIST_SETUP!
 ) else if defined INSTALLER (
-    echo  Installer: %INSTALLER%
+    echo  Installer: !INSTALLER!
 ) else (
     echo  [WARN] Installer not found - the bundle step may have failed.
 )

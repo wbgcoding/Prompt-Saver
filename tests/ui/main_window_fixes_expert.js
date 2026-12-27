@@ -11,7 +11,7 @@ section(() => {
     const toasts = [];
     const sb = run([persist, reset].join("\n"), {
       settings, invoke: async () => { if (fail) throw new Error("denied"); }, errToast: (e) => toasts.push(String(e.message || e)),
-      toast() {}, t: (k) => k, offerClipInboxCleanup: async () => {}, shipsOn: () => true, applyFlags() {}, applyValues() {}, fitAllTiles() {}, refreshTiles: async () => {},
+      toast() {}, failToast() {}, t: (k) => k, offerClipInboxCleanup: async () => {}, shipsOn: () => true, applyFlags() {}, applyValues() {}, fitAllTiles() {}, refreshTiles: async () => {},
       renderGrid: async () => {}, renderExpert() {}, renderViews() {}, TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: { gap: { def: 9 } }, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {},
     });
     return { sb, toasts };
@@ -44,15 +44,15 @@ section(() => {
   const sel = extractBlock(src, "export function selectRow(").replace("export ", "");
   const el = () => {
     const cl = new Set();
-    return { value: "", dataset: {}, children: [], classList: { toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), remove: (c) => cl.delete(c), add: (c) => cl.add(c), has: (c) => cl.has(c) }, appendChild(c) { this.children.push(c); }, append() {}, setAttribute() {}, addEventListener(ev, fn) { (this.h = this.h || {})[ev] = fn; }, focus() {} };
+    return { value: "", dataset: {}, children: [], classList: { toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)), remove: (c) => cl.delete(c), add: (c) => cl.add(c), contains: (c) => cl.has(c), has: (c) => cl.has(c) }, appendChild(c) { this.children.push(c); }, append() {}, setAttribute() {}, addEventListener(ev, fn) { (this.h = this.h || {})[ev] = fn; }, focus() {} };
   };
   const made = [];
   const settings = { ui_values: { retentionDays: 7 } };
   const sb = run(sel, {
     settings, EXPERT_SELECTS: { retentionDays: { label: "x", options: [1, 7, 30], def: 7, unit: "d" } },
-    document: { createElement: () => { const e = el(); made.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null,
+    document: { createElement: () => { const e = el(); made.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null, labelControl() {},
     formatValue: (c, o) => String(o), TIME_UNITS: { d: "day" }, fmtUnitName: () => "d", LANG: "en", attachSelectPicker() {}, SELECT_CUSTOM_MIN: 1, SELECT_CUSTOM_MAX: 999,
-    invoke: async () => { throw new Error("denied"); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {},
+    invoke: async () => { throw new Error("denied"); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {}, unrollBox: (_, change) => change(),
   });
   sb.selectRow("retentionDays");
   later(async () => {
@@ -67,9 +67,9 @@ section(() => {
   const kept = { ui_values: { keepDays: 0 } };
   const sb2 = run(sel, {
     settings: kept, EXPERT_SELECTS: { keepDays: { label: "x", options: [0, 30, 90], def: 30, unit: "d" } },
-    document: { createElement: () => { const e = el(); e.addEventListener = (ev, fn) => { (e.h = e.h || {})[ev] = fn; }; own.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null,
+    document: { createElement: () => { const e = el(); e.addEventListener = (ev, fn) => { (e.h = e.h || {})[ev] = fn; }; own.push(e); return e; } }, t: (k) => k, withTip() {}, rowResetBtn: () => null, labelControl() {},
     formatValue: (c, o) => String(o), TIME_UNITS: { d: "day" }, fmtUnitName: () => "d", LANG: "en", attachSelectPicker() {}, SELECT_CUSTOM_MIN: 1, SELECT_CUSTOM_MAX: 999,
-    invoke: async (_, a) => { writes.push(a.value); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {},
+    invoke: async (_, a) => { writes.push(a.value); }, errToast() {}, syncRowReset() {}, expertOnlyChanged: false, renderExpert() {}, unrollBox: (_, change) => change(),
   });
   sb2.selectRow("keepDays");
   later(async () => {
@@ -178,7 +178,7 @@ section(() => {
     const toasts = [];
     const sb = run(fn, {
       settings, demoActive: () => false, flag: () => false, invoke: async () => { throw new Error("denied"); }, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
-      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast: (m) => toasts.push(m), t: (k) => k, COLORS: [], remapPaletteColors: async () => false,
+      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m), t: (k) => k, COLORS: [], remapPaletteColors: async () => false,
     });
     await sb.onResetExpert();
     check(settings.ui_flags.a === true && settings.ui_values.b === 1 && settings.ui_texts.c === "x" && !toasts.length, "a refused reset keeps the stored settings and says nothing is done");
@@ -280,7 +280,7 @@ section(() => {
     const settings = { active_view: "v9", views: [] };
     const sb = run(restore, {
       settings, val: () => 8, libraryEl: { classList: { contains: () => true } }, renderLibrary() {}, batchErrorToast() {},
-      assignSettings: () => {}, invoke: async (cmd) => { if (cmd === "set_view_grid") throw new Error("denied"); return {}; },
+      assignSettings: () => {}, writeState: (write) => write(), invoke: async (cmd) => { if (cmd === "set_view_grid") throw new Error("denied"); return {}; },
       renderViews: () => calls.push("views"), renderGrid: async () => { calls.push("grid"); },
     });
     let threw = false;
@@ -293,7 +293,7 @@ section(() => {
     const modal = { name: { value: "New name", focus() {} }, cols: { value: "2" }, rows: { value: "2" } };
     const sb2 = run(confirm, {
       viewModal: modal, viewModalId: "v1", viewModalColor: "", viewModalSaving: false, settings: { views: [] }, clampGrid: (v) => Number(v),
-      assignSettings: (r) => assigned.push(r), errToast: (e) => errs.push(e), closeViewModal() {}, renderViews: () => redraw.push("views"), renderGrid: async () => {},
+      assignSettings: (r) => assigned.push(r), writeState: (write) => write(), errToast: (e) => errs.push(e), closeViewModal() {}, renderViews: () => redraw.push("views"), renderGrid: async () => {},
       invoke: async (cmd) => { if (cmd === "set_view_color") throw new Error("denied"); return { renamed: true }; },
     });
     await sb2.confirmViewModal();
@@ -311,11 +311,13 @@ section(() => {
       const other = { id: "v2", members: ["p1"], layouts: { k: { p1: [0, 0] } } };
       const log = [];
       const sb = run(place, {
+        writeState: (write) => write(),
         gridEl: { querySelector: () => null }, activeView: () => view, optFlag: () => false, viewsContaining: () => [other],
         layoutOf: (v) => v.layouts.k || (v.layouts.k = {}), gridKeyOf: () => "k", moveTileDom: () => true, flipRows: (box, change) => change(),
         invoke: async (cmd) => { log.push(cmd); if (cmd === bad) throw new Error("denied"); return {}; },
         errToast: () => log.push("toast"), assignSettings: () => log.push("assign"), renderGrid: async () => { log.push("grid"); },
         folderById: () => null, saveFolder: async () => true,
+        cellHolders: () => new Map(), spareCell: () => null, foldersOfView: () => [], cellKey: (c, r) => c + "," + r,
       });
       const ok = await sb.placeTile("p1", 1, 1);
       check(ok === false && log.includes("toast") && log.includes("assign") && log[log.length - 1] === "grid", "a refused " + bad + " is toasted, re-read and redrawn");
@@ -324,7 +326,7 @@ section(() => {
     const sb2 = run(place, {
       gridEl: { querySelector: () => null }, activeView: () => ({ id: "v1", members: [], layouts: {} }), optFlag: () => true, viewsContaining: () => [],
       layoutOf: (v) => v.layouts.k || (v.layouts.k = {}), gridKeyOf: () => "k", moveTileDom: () => true, flipRows: (box, change) => change(),
-      invoke: async () => ({}), errToast: () => okLog.push("toast"), assignSettings: () => okLog.push("assign"), renderGrid: async () => okLog.push("grid"),
+      invoke: async () => ({}), writeState: (write) => write(), errToast: () => okLog.push("toast"), assignSettings: () => okLog.push("assign"), renderGrid: async () => okLog.push("grid"),
       folderById: () => null, saveFolder: async () => true,
     });
     check((await sb2.placeTile("p1", 0, 0)) === true && !okLog.length, "an accepted placement stays quiet and returns true");

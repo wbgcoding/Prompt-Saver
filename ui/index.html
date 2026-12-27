@@ -154,6 +154,11 @@
     <div id="data-dir-readonly-banner" class="data-dir-readonly-banner hidden">
       <span id="data-dir-readonly-text"></span>
     </div>
+    <!-- Shown while some prompts could not be read: nothing is saved until that is solved -->
+    <div id="prompts-locked-banner" class="data-dir-readonly-banner prompts-locked-banner hidden">
+      <span id="prompts-locked-text"></span>
+      <button id="prompts-locked-open" type="button" class="ghost-btn" data-i18n="promptsLockedOpen"></button>
+    </div>
     <!-- Shown for the session when the custom data folder could not be reached at start -->
     <div id="data-dir-unreachable-banner" class="data-dir-readonly-banner hidden">
       <span id="data-dir-unreachable-text"></span>
@@ -233,6 +238,14 @@
             <path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/>
           </svg>
         </button>
+      </div>
+      <div id="modal-lock" class="modal-lock hidden">
+        <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true">
+          <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M7 10.5V7a5 5 0 0 1 10 0v3.5"/>
+          <rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        </svg>
+        <p id="modal-lock-msg" data-i18n="editorLockedMsg">Locked. Unlock to go on editing.</p>
+        <button type="button" id="modal-unlock" class="primary-btn" aria-describedby="modal-lock-msg" data-i18n="secretUnlockConfirmBtn">Unlock</button>
       </div>
       <div class="modal-name-row">
         <button type="button" id="modal-color-dot" class="color-dot" data-i18n-title="viewColor" data-i18n-aria="viewColor"></button>
@@ -354,7 +367,7 @@
         <div id="modal-rotate-entries" class="modal-rotate-entries"></div>
         <div class="modal-rotate-controls-row">
           <button type="button" id="modal-rotate-add" class="ghost-btn modal-rotate-add" data-i18n="rotateAddEntry">+ Rotation text</button>
-          <select id="modal-rotate-mode" class="modal-input expert-select modal-rotate-mode">
+          <select id="modal-rotate-mode" class="modal-input expert-select modal-rotate-mode" data-i18n-aria="rotateModeAria">
             <option value="order" data-i18n="optRotateOrder">In order</option>
             <option value="random" data-i18n="optRotateRandom">Random</option>
           </select>
@@ -665,6 +678,15 @@
               <button type="button" class="lib-type" data-type="pdf" data-i18n="filterPdf">PDF</button>
               <button type="button" class="lib-type" data-type="file" data-i18n="filterFile">File</button>
             </div>
+            <div id="journal-order">
+              <button id="journal-reverse" type="button" class="journal-sort hidden"></button>
+              <select id="journal-sort" class="lib-sort" data-i18n-aria="sortBy">
+                <option value="new" data-i18n="histSortNewest">Newest first</option>
+                <option value="old" data-i18n="histSortOldest">Oldest first</option>
+                <option value="used" data-i18n="histSortUsed">Most used</option>
+                <option value="grouped" data-i18n="histSortGrouped">Grouped by prompt</option>
+              </select>
+            </div>
           </div>
         </div>
         <div id="journal-body" class="journal-body"></div>
@@ -859,9 +881,10 @@
           </button>
         </div>
         <input id="gs-input" class="modal-input gs-input-full" type="text" role="combobox" aria-expanded="true" aria-controls="gs-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" data-i18n-ph="globalSearchPh" data-i18n-aria="globalSearchPh" />
+        <div id="gs-scopes" class="lib-types" role="radiogroup" data-i18n-aria="globalSearchScope"></div>
       </div>
-      <div id="gs-results" class="gs-results" role="listbox" data-i18n-aria="globalSearchBtn"></div>
       <div id="gs-empty" class="gs-empty hidden"></div>
+      <div id="gs-results" class="gs-results" role="listbox" data-i18n-aria="globalSearchBtn"></div>
     </div>
   </div>
 
@@ -893,8 +916,8 @@
         <h3 class="settings-sec-title" data-i18n="settingsSecAppearance">Appearance</h3>
         <div class="three-col">
           <div class="field theme-field">
-            <span data-i18n="theme">Theme</span>
-            <select id="theme-select" class="modal-input">
+            <span id="theme-select-label" data-i18n="theme">Theme</span>
+            <select id="theme-select" class="modal-input" aria-labelledby="theme-select-label">
               <option value="system" data-i18n="themeSystem">System</option>
               <option value="light" data-i18n="themeLight">Light</option>
               <option value="dark" data-i18n="themeDark">Dark</option>
@@ -1030,18 +1053,18 @@
         <div id="expert-tabs-bar"></div>
         <div id="expert-flags"></div>
       </div>
-      <!-- Backups: settings, retention and one closed troubleshooting section holding the storage
-           breakdown (with the error log) and the restore list. A page of this dialog like the
+      <!-- Backups: settings, retention, the restore list and one closed troubleshooting section
+           holding the storage breakdown (with the error log). A page of this dialog like the
            expert menu, left with the shared back arrow. Each heading is built by its own render
            function and IS the collapse head for its whole section. -->
       <div id="settings-backup" class="backup-body hidden">
         <div id="backup-panel" class="expert-custom"></div>
         <div id="retention-panel" class="expert-custom"></div>
+        <div id="backup-list-host" class="expert-custom"></div>
         <div id="troubleshooting-panel" class="expert-custom">
           <div id="troubleshooting-head-slot"></div>
           <div id="troubleshooting-body" class="stats-panel-body">
             <div id="storage-panel" class="expert-custom"></div>
-            <div id="backup-list-host"></div>
           </div>
         </div>
       </div>
@@ -1076,9 +1099,9 @@
       <div id="view-modal-grid-field" class="view-color-field hidden">
         <span data-i18n="viewGrid">Grid (columns × rows)</span>
         <span class="view-grid">
-          <input id="view-modal-cols" class="grid-mini" type="number" min="1" />
+          <input id="view-modal-cols" class="grid-mini" type="number" min="1" data-i18n-aria="viewGridColsAria" />
           <span class="times">×</span>
-          <input id="view-modal-rows" class="grid-mini" type="number" min="1" />
+          <input id="view-modal-rows" class="grid-mini" type="number" min="1" data-i18n-aria="viewGridRowsAria" />
         </span>
       </div>
       <div id="view-color-pop" class="color-dot-pop hidden"><div id="view-color-row" class="swatches"></div></div>
@@ -1249,7 +1272,7 @@
           </svg>
         </button>
       </div>
-      <textarea id="ocr-result-text" class="modal-input modal-text" rows="10"></textarea>
+      <textarea id="ocr-result-text" class="modal-input modal-text" rows="10" data-i18n-aria="ocrModalTitle"></textarea>
       <p id="ocr-result-meta" class="modal-hint"></p>
       <p id="ocr-autocopy-note" class="modal-hint hidden" data-i18n="ocrAutoCopiedNote">Already copied to the clipboard.</p>
       <div class="modal-actions">
@@ -1450,7 +1473,7 @@
       <p id="confirm-msg" class="confirm-msg"></p>
       <!-- Optional input row (e.g. the password of a protected backup) -->
       <div id="confirm-input-row" class="confirm-input-row hidden">
-        <input id="confirm-input" class="modal-input" type="password" autocomplete="off" list="confirm-input-datalist" />
+        <input id="confirm-input" class="modal-input" type="password" autocomplete="off" list="confirm-input-datalist" aria-labelledby="confirm-title" />
         <datalist id="confirm-input-datalist"></datalist>
         <button id="confirm-input-eye" class="icon-btn pw-eye" type="button"></button>
       </div>

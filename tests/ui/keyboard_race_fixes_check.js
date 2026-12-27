@@ -65,7 +65,7 @@ later(async () => {
       compareState: null,
       invoke: async (cmd, { id }) => { log.calls++; const r = fail(id, log.calls); if (r instanceof Error) throw r.message; return r; },
       ensureSecretVaultUnlocked: async () => { log.unlocks++; return unlock; },
-      toast: (m) => log.toasts.push(m), t: (k) => k, errToast: (e) => log.errs.push(String(e)),
+      toast: (m) => log.toasts.push(m), failToast: (m) => log.toasts.push(m), t: (k) => k, errToast: (e) => log.errs.push(String(e)),
       renderCompareView: () => { log.rendered++; },
       $: () => ({ classList: { remove() {} } }), rememberOpener: () => {},
       refreshLastEdited: async () => {},
@@ -134,19 +134,21 @@ later(async () => {
 // editor.js onModalSecretToggle: closing and reopening the same prompt while the vault answers
 // leaves the new session alone.
 later(async () => {
-  const code = extractBlock(readEditor(), "export async function onModalSecretToggle").replace(/export /g, "");
+  const code = (extractBlock(readEditor(), "export async function onModalSecretToggle") + "\n"
+    + extractBlock(readEditor(), "async function toggleSecret")).replace(/export /g, "");
   const gate = deferred();
   const log = { closed: 0, ui: 0 };
   const sandbox = run("let modalSession = 0; let modalInitial = ''; function assignModalInitial(v) { modalInitial = v; }\n" + code + "\n;globalThis.toggle = onModalSecretToggle; globalThis.reopen = () => { modalSession += 2; };", {
     modalState: { mode: "edit", id: "p1", secret: false },
     modalSnapshot: () => "", modalInitial: "",
-    toast() {}, t: (k) => k, errToast() {},
+    toast() {}, failToast() {}, t: (k) => k, errToast() {},
     ensureSecretVaultUnlocked: async () => true,
     invoke: async () => { await gate.promise; },
     updateSecretToggleUi: () => { log.ui++; },
     renderGrid: async () => {},
     closeModal: () => { log.closed++; },
-    prompts: [], modal: { text: {} },
+    commitTagInput() {},
+    prompts: [], modal: { text: {}, secret: { focus() {} }, root: { querySelector: () => ({}) } },
   });
   const p = sandbox.toggle();
   await tick();
@@ -306,7 +308,7 @@ later(async () => {
   const input = { value: "", addEventListener: (t, f) => { handlers[t] = f; }, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } };
   const sandbox = run(code, {
     $: (id) => (id === "modal-tag-input" ? input : null), tagSuggest,
-    modalState: { tags: [] }, toast() {}, t: (k) => k,
+    modalState: { tags: [] }, toast() {}, failToast() {}, t: (k) => k,
     renderTagSuggest: (all) => { items = [mkItem("i0"), mkItem("i1"), mkItem("i2")]; hidden.delete("hidden"); },
     addTagToModal: () => true, renderTagChips() {},
   });

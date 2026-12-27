@@ -923,6 +923,11 @@ const RESULTS = {
     otherHost: window.__DATA_DIR_OTHER_HOST__ || null,
     unreachableDir: window.__DATA_DIR_UNREACHABLE__ || null,
   }),
+  // Readable unless a page sets window.__PROMPTS_UNREADABLE__ to a number of rows.
+  prompts_lock_status: () => ({
+    promptsLocked: (window.__PROMPTS_UNREADABLE__ || 0) > 0,
+    unreadableRows: window.__PROMPTS_UNREADABLE__ || 0,
+  }),
   current_data_dir_sync_hint: () => window.__DATA_DIR_SYNC_HINT__ || null,
   path_sync_folder_hint: () => window.__DATA_DIR_SYNC_HINT__ || null,
   // 122: a probe sets window.__OCR_CAPS_TEST__ before opening #ocr-langs-modal.
@@ -1166,7 +1171,7 @@ const RESULTS = {
   // edited (date null) and must sort to the end regardless of direction.
   backup_contents: () => ({
     entries: 3, views: 1, tags: 2, last_change: 1700000000,
-    program_version: "2.6.0", encrypted: true,
+    program_version: "2.6.0", encrypted: true, unreadable: window.__BACKUP_UNREADABLE__ || 0,
     items: [
       { id: "p1", name: "Draft reply", date: 1700000000, chars: 214, kind: "text" },
       { id: "p2", name: "Meeting notes", date: null, chars: 0, kind: "text" },
@@ -1429,11 +1434,13 @@ const RESULTS = {
           const { cell } = firstFreeCell(to);
           if (cell) toLayout[id] = cell;
         }
-        if (from && from !== to) {
-          for (const layout of Object.values(from.layouts)) {
+        const sources = a.fromViewId ? [from] : SETTINGS.views;
+        for (const source of sources) {
+          if (!source || source === to) continue;
+          for (const layout of Object.values(source.layouts)) {
             for (const id of ids) delete layout[id];
           }
-          from.members = (from.members || []).filter((m) => !ids.includes(m));
+          source.members = (source.members || []).filter((m) => !ids.includes(m));
         }
       }
     }
@@ -1494,9 +1501,9 @@ const RESULTS = {
   // Persists the active view's arrangement so a later get_state shows it, like the
   // backend does; without this every re-fetch snapped a moved tile back.
   set_layout: (a) => {
-    const view = SETTINGS.views.find((v) => v.id === SETTINGS.active_view);
-    if (view && a && a.layout) {
-      view.layouts[view.cols + "x" + view.rows] = JSON.parse(JSON.stringify(a.layout));
+    const view = SETTINGS.views.find((v) => v.id === (a && a.viewId));
+    if (view && a.layout) {
+      view.layouts[a.cols + "x" + a.rows] = JSON.parse(JSON.stringify(a.layout));
       // Like the backend: a prompt placed on the grid becomes a member.
       for (const id of Object.keys(a.layout)) {
         if (PROMPTS.some((p) => p.id === id) && !(view.members || (view.members = [])).includes(id)) view.members.push(id);

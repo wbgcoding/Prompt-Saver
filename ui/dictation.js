@@ -1,5 +1,5 @@
 // Voice dictation and the OCR and speech language packs.
-import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, hideToast, inputEl, invoke, LANG, listen, modal, modalState, OCR_LANG_NOTICE_MS, settings, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
+import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, hideToast, inputEl, invoke, LANG, listen, modal, modalState, OCR_LANG_NOTICE_MS, settings, failToast, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { fmtCopyTime } from "./journal.js";
 import { copyTextChecked, fmtBytes } from "./floatShared.js";
@@ -13,6 +13,8 @@ import { autoPasteNow } from "./tiles.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { applyVoiceCommands } from "./voice.js";
 import { modalSession } from "./editorKernel.js";
+import { renderRotateAutoBtn, renderRotateEntries, rotationUiOn } from "./editorRotate.js";
+import { focusModalText } from "./editorMd.js";
 import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
 import { setFill } from "./motion.js";
 
@@ -58,7 +60,7 @@ export function openLangsModal(kind) {
   hint.classList.toggle("hidden", kind === "speech");
   // Filled with the list: while loading or after an error the other kind's time must not stay.
   $("ocr-langs-checked").textContent = "";
-  $("ocr-langs-modal").classList.remove("hidden");
+  $("ocr-langs-modal").classList.remove("hidden", "under-editor");
   const st = LANG_DIALOG[kind];
   // A scan started on a previous open (or from the elevation retry button) may still be running
   // server-side; resume polling it instead of doing nothing until the user re-elevates.
@@ -399,7 +401,7 @@ export function openVoiceLangsModal() { openLangsModal("speech"); }
 // at every call site that would otherwise show them as a bare errToast().
 export function ocrErrToast(err) {
   if (String(err) === "ocr-no-language") {
-    toast(t("ocrNoLanguageMsg"), { label: t("ocrLangsManage"), onClick: openOcrLangsModal });
+    failToast(t("ocrNoLanguageMsg"), { label: t("ocrLangsManage"), onClick: openOcrLangsModal });
     return;
   }
   errToast(err);
@@ -415,6 +417,7 @@ export let voiceInterim = null; // {start, len} inside voiceTargetEl.value, or n
 export let voiceSuppressInput = false; // true while a programmatic .value write is in flight
 export let voiceResolvedLang = ""; // BCP-47 tag voice_start actually recognized with, for command post-processing
 export let voiceArmCancelled = false; // stopVoice() was called before voice_start's invoke() resolved
+export let voiceByHotkey = false; // the running session was started by the global hotkey
 // The just-ended session's target, for one late voice-text that WinRT's unordered
 // ResultGenerated/Completed handlers let land after voice-stopped: delivered instead of
 // dropped, but only within the grace window and only to its own target, never adopted by a
@@ -464,11 +467,12 @@ export function resolveVoiceArming() {
 }
 export function endVoiceUi() {
   if (voiceTargetEl) {
-    const partAt = voiceInterim ? voiceInterimAt(voiceTargetEl.value, voiceInterim) : -1;
+    const held = voiceTargetEl === modal.text && modalState?.covered;
+    const partAt = voiceInterim ? voiceInterimAt(held ? held.text : voiceTargetEl.value, voiceInterim) : -1;
     voicePrev = {
       token: voiceToken,
       el: voiceTargetEl,
-      caret: voiceTargetEl.selectionEnd ?? null,
+      caret: (held ? held.caret : voiceTargetEl.selectionEnd) ?? null,
       // The live partial still sitting in the field: the final text of this session replaces it
       // instead of landing next to it.
       interim: partAt >= 0 ? { start: partAt, len: voiceInterim.len, text: voiceInterim.text } : null,
@@ -479,6 +483,7 @@ export function endVoiceUi() {
     };
   }
   voiceState = "idle";
+  voiceByHotkey = false;
   voiceSessionId = null;
   voiceTargetEl = null;
   voiceInterim = null;
@@ -593,18 +598,35 @@ export function deliverLateVoiceText(payload) {
     return;
   }
   const el = prev.el;
-  if (!el || el.classList.contains("hidden") || voiceFieldStale(el, prev.modalSession)) return;
+  if (!el || voiceFieldStale(el, prev.modalSession)) return;
+  const held = el === modal.text && modalState?.covered;
+  if (held) { holdCoveredVoice(held, prev.interim, processed); return; }
+  if (!voiceFieldTakes(el)) return;
+  const before = el.value;
   const part = prev.interim;
   if (part && el.value.substr(part.start, part.len) === part.text) {
     // Still exactly the partial the session left behind: swap it for the final text.
     el.value = el.value.slice(0, part.start) + processed + el.value.slice(part.start + part.len);
     el.selectionStart = el.selectionEnd = part.start + processed.length;
     el.dispatchEvent(new Event("input", { bubbles: true }));
-    return;
+  } else {
+    const atEnd = txt("voiceInsert") === "end";
+    const at = atEnd ? el.value.length : (prev.caret ?? el.value.length);
+    insertLateVoiceText(el, processed, at);
   }
-  const atEnd = txt("voiceInsert") === "end";
-  const at = atEnd ? el.value.length : (prev.caret ?? el.value.length);
-  insertLateVoiceText(el, processed, at);
+  carryVoiceIntoRotation(el, before, processed);
+}
+// Rotation switched on during a dictation hides the editor field while its last phrase is still
+// on the way: the field keeps taking it and hands it on to entry 1.
+function voiceFieldTakes(el) {
+  return !el.classList.contains("hidden") || (el === modal.text && rotationUiOn());
+}
+function carryVoiceIntoRotation(el, before, text) {
+  if (el !== modal.text || !rotationUiOn()) return;
+  const entries = modalState.rotateEntries;
+  entries[0] = entries[0] === before ? el.value : entries[0] + voiceJoiner(entries[0]) + text; // edited meanwhile: append
+  renderRotateEntries();
+  renderRotateAutoBtn();
 }
 export function wireVoiceButton(btn, targetFn) {
   if (!btn) return;
@@ -743,7 +765,7 @@ export function routeVoiceError(err) {
   // Windows registry value), so the same dialog fixes it.
   if (code === "voice-online-required" || code === "voice-privacy-off") { openVoiceOnlineConsent(); return; }
   if (code === "voice-denied") {
-    toast(t("voiceDeniedMsg"), { label: t("voiceOpenPrivacy"), onClick: () => invoke("open_privacy_mic").catch(() => {}) });
+    failToast(t("voiceDeniedMsg"), { label: t("voiceOpenPrivacy"), onClick: () => invoke("open_privacy_mic").catch(() => {}) });
     return;
   }
   if (code === "voice-nothing-heard") {
@@ -751,7 +773,7 @@ export function routeVoiceError(err) {
     // and offer its sound settings. Without any default microphone the message is the
     // microphone-unavailable one.
     const msg = payload.mic ? t("voiceErrNothingHeard").replace("{mic}", () => payload.mic) : t("voiceErrMic");
-    toast(msg, { label: t("voiceOpenSoundSettings"), onClick: () => invoke("open_sound_settings").catch((e) => errToast(e)) });
+    failToast(msg, { label: t("voiceOpenSoundSettings"), onClick: () => invoke("open_sound_settings").catch((e) => errToast(e)) });
     return;
   }
   // A model too big for this PC's memory: the same text the manager shows, with the GB it needs.
@@ -760,7 +782,7 @@ export function routeVoiceError(err) {
   const ram = /^voice-whisper-ram(?::(\d+))?$/.exec(code);
   if (ram) {
     const need = Number(ram[1]) || whisperCatalogCache?.models.find((m) => m.id === settings.ui_texts?.whisperModel)?.min_ram_gb;
-    toast(need ? lowRamText(need) : t("voiceWhisperLoad"), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
+    failToast(need ? lowRamText(need) : t("voiceWhisperLoad"), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
     return;
   }
   const key = {
@@ -781,8 +803,8 @@ export function routeVoiceError(err) {
   if (code === "voice-whisper-no-model") { openWhisperModels(); return; }
   // Other model trouble is fixed in the same window, so its messages open it.
   const modelFix = ["voice-whisper-load", "voice-whisper-damaged", "voice-whisper-custom-missing"].includes(code);
-  if (key && modelFix) toast(t(key), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
-  else if (key) toast(t(key)); else errToast(code);
+  if (key && modelFix) failToast(t(key), { label: t("whisperModelsTitle"), onClick: () => openWhisperModels() });
+  else if (key) failToast(t(key)); else errToast(code);
 }
 // Joins a new recognized chunk onto the target: one space, except right after a newline or an
 // opening bracket, and never a second space next to one already there.
@@ -801,6 +823,19 @@ export function voiceInterimAt(value, part) {
   if (shifted >= 0 && value.substr(shifted, part.len) === part.text) return shifted;
   return -1;
 }
+// A phrase that arrives while a lock covers the editor (ui/editorLock.js) goes into the text held
+// there, in place of its live partial, and shows up after unlocking.
+export function holdCoveredVoice(held, part, text) {
+  const partAt = part ? voiceInterimAt(held.text, part) : -1;
+  if (!text && partAt < 0) return;
+  const start = partAt >= 0 ? partAt : txt("voiceInsert") === "end" ? held.text.length : (held.caret ?? held.text.length);
+  const add = (partAt >= 0 ? "" : voiceJoiner(held.text.slice(0, start))) + text;
+  const before = held.text;
+  held.text = before.slice(0, start) + add + before.slice(start + (partAt >= 0 ? part.len : 0));
+  held.caret = start + add.length;
+  // A rotating prompt: entry 1 is what the field shows.
+  if (held.entries?.length) held.entries[0] = held.entries[0] === before ? held.text : held.entries[0] + voiceJoiner(held.entries[0]) + text;
+}
 // interim: true for a live voice-partial update (replaced by the next update or the final
 // result), false for the committed voice-text. The marker (voiceInterim) makes a partial
 // replaceable in place instead of piling up duplicate text; it is tracked per target element.
@@ -809,7 +844,14 @@ export function voiceInterimAt(value, part) {
 // the user put it. A partial the user edited stays as plain text.
 export function insertVoiceText(text, interim) {
   const el = voiceTargetEl;
-  if (!el || el.classList.contains("hidden") || voiceFieldStale(el, voiceModalSession)) return; // its field disappeared mid-session
+  if (!el || voiceFieldStale(el, voiceModalSession)) return; // its field disappeared mid-session
+  const held = el === modal.text && modalState?.covered;
+  if (held) {
+    // Only a finished phrase is kept: a live partial would have nowhere to show.
+    if (!interim) { holdCoveredVoice(held, voiceInterim, text); voiceInterim = null; }
+    return;
+  }
+  if (!voiceFieldTakes(el)) return;
   const value = el.value;
   const part = voiceInterim;
   const partAt = part ? voiceInterimAt(value, part) : -1;
@@ -846,6 +888,7 @@ export function insertVoiceText(text, interim) {
   voiceInterim = interim && text
     ? { start: newStart, len: text.length, text, after: newValue.length - newStart - text.length, userActed: keepCaret }
     : null;
+  carryVoiceIntoRotation(el, value, text);
 }
 // Sibling of insertVoiceText for deliverLateVoiceText's one-shot delivery; it does not touch
 // voiceInterim/voiceSuppressInput, since no live session is left to track.
@@ -1118,7 +1161,8 @@ export function bindDictation() {
   // Voice dictation: the two buttons (composer, edit dialog) share one wiring helper and one
   // event pipeline (see the section above).
   wireVoiceButton($("voice-btn"), () => inputEl);
-  wireVoiceButton(modal.voiceBtn, () => modal.text);
+  // The Markdown preview hides the text field, and a hidden target takes no text.
+  wireVoiceButton(modal.voiceBtn, () => { focusModalText(); return modal.text; });
   voiceWatchDiscard(inputEl);
   voiceWatchDiscard(modal.text);
   listen("voice-partial", (e) => {
@@ -1194,6 +1238,7 @@ export function bindDictation() {
     flushVoiceHotkeyHold();
     if (hadHold && voicePrev?.hotkey) voicePrev = null;
     voiceHotkeyBuffer.value = "";
+    voiceByHotkey = true;
     startVoice(voiceHotkeyBuffer, null);
   });
   $("ocr-langs-close-x").addEventListener("click", closeLangsModal);

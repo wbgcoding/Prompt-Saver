@@ -21,6 +21,7 @@ export const EYE_SVG ='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidd
 // On an idle queue a dialog opens at once, in the same tick as the call.
 const dialogQueue = [];
 let dialogOpen = false;
+let openOpts = null; // the options of the dialog on screen
 export function confirmDialog(opts) {
   return new Promise((resolve, reject) => {
     const item = { opts, resolve, reject };
@@ -30,6 +31,7 @@ export function confirmDialog(opts) {
 }
 function showItem(item) {
   dialogOpen = true;
+  openOpts = item.opts;
   try {
     showConfirmDialog(item.opts, onDialogClosed).then(item.resolve, item.reject);
   } catch (err) {
@@ -42,6 +44,7 @@ function showItem(item) {
 // that caller finds the queue idle.
 function onDialogClosed() {
   dialogOpen = false;
+  openOpts = null;
   // The next waiting dialog shows after a tick, so the answered caller can still read
   // its checkboxes and input before they are rebuilt.
   if (dialogQueue.length) setTimeout(showNextDialog, 0);
@@ -50,6 +53,13 @@ function showNextDialog() {
   if (dialogOpen) return;
   const next = dialogQueue.shift();
   if (next) showItem(next);
+}
+
+// Takes back a question whose subject is gone, on screen or still waiting: it answers as Cancel does.
+export function withdrawDialog(opts) {
+  if (openOpts === opts) { dismissConfirm(); return; }
+  const at = dialogQueue.findIndex((item) => item.opts === opts);
+  if (at >= 0) dialogQueue.splice(at, 1)[0].resolve(opts.input ? null : false);
 }
 
 // Themed yes/no dialog. Resolves true on confirm, false on cancel / dismiss.
@@ -226,6 +236,7 @@ function inputExtras(row) {
     field2.className = "modal-input";
     field2.type = "password";
     field2.autocomplete = "off";
+    field2.setAttribute("aria-labelledby", "confirm-title");
     row2.appendChild(field2);
     const hint = document.createElement("p");
     hint.id = "confirm-input-hint";

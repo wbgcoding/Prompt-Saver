@@ -1,5 +1,5 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, t, toast, undoToast, val } from "./core.js";
+import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, failToast, t, toast, undoToast, val } from "./core.js";
 import { drawChart, holdPlace, unroll } from "./motion.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
@@ -8,8 +8,8 @@ import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
 import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, refreshLastEdited, renderLibrary, restoreBatchDelete } from "./library.js";
-import { renderGrid, renderViews } from "./views.js";
-import { confirmDialog } from "./dialog.js";
+import { renderGrid, renderViews, armVaultRelock } from "./views.js";
+import { confirmDialog, withdrawDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
 import { saveBackupSetting, saveUiState, statCard } from "./backups.js";
 import { editPrompt, ensureSecretVaultUnlocked, renderDiffInto, splitDiffSides } from "./editor.js";
@@ -22,6 +22,7 @@ export function statSection(text) {
   h.textContent = text;
   return h;
 }
+export const CHEVRON_SVG = '<svg class="collapse-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>';
 // Collapsible section head (chevron) shared by the backup and statistics panels: it
 // folds `contentEl` away and remembers the state under `stateKey`. An untouched panel starts
 // open unless `defaultOpen` says otherwise.
@@ -33,7 +34,7 @@ export function collapsibleHead(labelText, contentEl, stateKey, defaultOpen = tr
   const s = document.createElement("span");
   s.textContent = labelText;
   h.appendChild(s);
-  h.insertAdjacentHTML("beforeend", '<svg class="collapse-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>');
+  h.insertAdjacentHTML("beforeend", CHEVRON_SVG);
   contentEl.classList.toggle("hidden", !open);
   h.addEventListener("click", () => {
     const o = contentEl.classList.contains("hidden");
@@ -506,15 +507,20 @@ export async function openCompareView(ids, dupGroup = null) {
     }
     fetched.push(p);
   }
-  if (fetched.some((p) => !p)) { toast(t("compareMissing")); return; }
+  if (fetched.some((p) => !p)) { failToast(t("compareMissing")); return; }
   await refreshLastEdited(); // the library may not have loaded the dates yet
   compareState = { ids, prompts: fetched, dupGroup };
   renderCompareView();
   rememberOpener($("compare-modal"));
   $("compare-modal").classList.remove("hidden");
+  if (fetched.some((p) => p.secret)) armVaultRelock();
 }
+let compareQuestion = null; // the open question about taking over confidential text
 export function closeCompareView() {
+  if (compareQuestion) withdrawDialog(compareQuestion);
   hideRestoringFocus($("compare-modal"));
+  // A hidden column would still hold the confidential text.
+  if (compareState?.prompts.some((p) => p.secret)) $("compare-body").replaceChildren();
   compareState = null;
 }
 // A rotating prompt's full entry list, entry 1 first.
@@ -643,11 +649,18 @@ export async function takeCompareSide(target, source) {
   takeSideBusy = true;
   try {
     // The target stays an ordinary prompt: its text would lie on the disk in the clear.
-    if (source.secret && !target.secret && !(await confirmDialog({
-      title: t("flagSecretPrompts"),
-      message: t("compareSecretMsg").replace("{name}", () => target.name),
-      confirmLabel: t("apply"),
-    }))) return;
+    if (source.secret && !target.secret) {
+      const view = compareState;
+      compareQuestion = {
+        title: t("flagSecretPrompts"),
+        message: t("compareSecretMsg").replace("{name}", () => target.name),
+        confirmLabel: t("apply"),
+      };
+      const ok = await confirmDialog(compareQuestion);
+      compareQuestion = null;
+      // A view gone meanwhile (the vault locked) takes its text with it.
+      if (!ok || compareState !== view) return;
+    }
     await takeCompareSideRun(target, source);
   } finally {
     takeSideBusy = false;
@@ -685,17 +698,17 @@ async function takeCompareSideRun(target, source) {
       renderCompareView();
       // The redraw replaced the clicked button; Close is the one a stray Enter cannot harm.
       $("compare-actions").lastElementChild?.focus();
-      toast(t("editConflictTitle"));
+      failToast(t("editConflictTitle"));
     }
     return;
   }
   // update_prompt hands back the same shape get_state delivers (a confidential
   // entry decrypted, never its sealed text), so it can go straight into the cache.
-  if (updated) {
-    const idx = prompts.findIndex((x) => x.id === updated.id);
-    if (idx >= 0) prompts[idx] = updated;
-    invalidateLibrarySearch();
-  }
+  // null: the target is gone, so nothing was taken.
+  if (!updated) { failToast(t("compareMissing")); return; }
+  const idx = prompts.findIndex((x) => x.id === updated.id);
+  if (idx >= 0) prompts[idx] = updated;
+  invalidateLibrarySearch();
   closeCompareView();
   await renderGrid(true);
   if (!libraryEl.classList.contains("hidden")) renderLibrary();
@@ -918,7 +931,7 @@ export function wireManagement() {
     try {
       [changed, total, skipped] = await invoke("preview_settings_import", { path });
     } catch (e) {
-      toast(t("settingsImportBadFile"));
+      failToast(t("settingsImportBadFile"));
       return;
     }
     if (changed === 0) {

@@ -27,6 +27,20 @@ fn the_last_folder_member_takes_the_folder_cell() {
 }
 
 #[test]
+fn the_last_folder_member_stays_in_a_full_view() {
+    let mut view = test_view("v");
+    view.cols = 1;
+    view.rows = 1;
+    view.layouts.entry(grid_key(1, 1)).or_default().insert("a".to_string(), [0, 0]);
+    view.members = vec!["a".to_string()];
+    let folders = vec![test_tile_folder("f", "v", [0, 0], &["rest"])];
+    let mut views = vec![view];
+    settle_lone_folder_members(&mut views, &folders);
+    assert_eq!(views[0].members, ["a", "rest"]);
+    assert_eq!(views[0].layouts[&grid_key(1, 1)].len(), 1);
+}
+
+#[test]
 fn the_last_folder_member_joins_the_view_member_list() {
     let mut view = test_view("v");
     view.cols = 3;

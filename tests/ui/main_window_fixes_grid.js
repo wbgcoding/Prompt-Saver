@@ -69,7 +69,7 @@ section(() => {
   const lib = readLibrary();
   const at = lib.indexOf("classList.contains(\"lib-add\")");
   const seg = lib.slice(at, at + 1500);
-  check(/foldersOfView\(view\.id\)/.test(seg) && seg.indexOf("foldersOfView") < seg.indexOf("firstFree("), "add-to-layout must count folder cells as occupied before firstFree");
+  check(/foldersOfView\(view\.id\)/.test(seg) && seg.indexOf("foldersOfView") < seg.indexOf("spareCell("), "add-to-layout must count folder cells as occupied before firstFree");
 });
 
 // 4. Media-meta backfill repaints once for a burst of answers and not at all while the panel is closed.
@@ -205,7 +205,7 @@ section(() => {
     viewModalId: null, viewModalColor: "",
     settings: { views: [] }, clampGrid: (v) => v,
     invoke: (cmd) => { calls.push(cmd); return new Promise((r) => { release = () => r({}); }); },
-    assignSettings: () => {}, errToast: () => {}, closeViewModal: () => {}, renderViews: () => {}, renderGrid: async () => {},
+    assignSettings: () => {}, errToast: () => {}, closeViewModal: () => {}, renderViews: () => {}, renderGrid: async () => {}, writeState: (write) => write(),
   });
   later(async () => {
     const a = sb.confirmViewModal();
@@ -225,7 +225,7 @@ section(() => {
   const sb2 = run(extractBlock(views, "async function applyViewGrid("), {
     $: (id) => inputs[id], activeView: () => ({ cols: 3, rows: 2 }),
     invoke: async () => { throw new Error("locked"); }, assignSettings: () => {},
-    errToast: (e) => toasts.push(String(e)), renderGrid: async () => { rendered++; },
+    errToast: (e) => toasts.push(String(e)), renderGrid: async () => { rendered++; }, writeState: (write) => write(),
   });
   later(async () => {
     await sb2.applyViewGrid({ id: "v", cols: 3, rows: 2 }, 9, 9);
@@ -244,7 +244,7 @@ section(() => {
   let counter = 0;
   let answer = null;
   const sb = run(extractBlock(pv, "export async function resolveVarsList(").replace("export ", ""), {
-    CLIP_VAR_MAX: 10, toast: () => {}, t: (k) => k,
+    CLIP_VAR_MAX: 10, toast: () => {}, failToast: () => {}, t: (k) => k,
     extractVars: (text) => text.split(" "),
     parseVar: (tok) => ({ name: tok }),
     isDynVar: (name) => name === "@counter",
@@ -281,7 +281,7 @@ section(() => {
   const sb = run(code, {
     requestAnimationFrame: (fn) => { const id = nextFrame++; frames.set(id, fn); return id; },
     cancelAnimationFrame: (id) => { frames.delete(id); },
-    broadcastTheme: (theme, vars) => sent.push({ theme, vars }),
+    broadcastTheme: (theme, vars, preview) => sent.push({ theme, vars, preview }),
   });
   const vars = { "--bg": "#000" };
   for (let i = 0; i < 30; i++) { vars["--bg"] = "#" + i; sb.broadcastThemeSoon("dark", vars); }
@@ -294,6 +294,97 @@ section(() => {
   const preview = extractBlock(th, "export function previewThemeDraft(");
   check(/broadcastThemeSoon\(/.test(preview) && !/\bbroadcastTheme\(/.test(preview), "previewThemeDraft uses the throttled broadcast");
 });
+
+// 11b. The preview comes back to the main window without a second paint; a theme announced by
+// the backend while the editor is open is what Cancel returns to, except during save and delete.
+const themeEditor = () => {
+  const th = read("theme.js");
+  const main = read("main.js");
+  const at = main.indexOf('listen("theme-changed"');
+  const firstLine = main.slice(at, main.indexOf("\n", at));
+  const listener = firstLine.endsWith("{") ? main.slice(at, main.indexOf("\n  });", at) + 6) : firstLine;
+  const fns = ["export function previewThemeDraft(", "function broadcastThemeSoon(", "function cancelThemeBroadcast(",
+    "export function broadcastTheme(", "export function holdThemeForEditor(", "export function closeThemeEditor(",
+    "export async function saveThemeDraft(", "export async function deleteThemeDraft("]
+    .filter((marker) => th.includes(marker))
+    .map((marker) => extractBlock(th, marker).replace("export ", ""));
+  const code = ["var themeBroadcastFrame = 0, themeBroadcastPending = null, savingTheme = false, writingTheme = false;", ...fns, listener].join("\n");
+  const frames = new Map();
+  let nextFrame = 1;
+  const sent = [];
+  const applied = [];
+  let heard = null;
+  const el = { value: "Night", disabled: false, focus: () => {}, classList: { add: () => {}, contains: () => false } };
+  const sb = run(code, {
+    themeDraft: null, themeRestore: null, themeDraftStart: null,
+    settings: { theme: "custom:t1" },
+    requestAnimationFrame: (fn) => { const id = nextFrame++; frames.set(id, fn); return id; },
+    cancelAnimationFrame: (id) => { frames.delete(id); },
+    emit: (name, payload) => { sent.push(payload); return Promise.resolve(); },
+    listen: (name, fn) => { heard = fn; },
+    applyTheme: (theme, vars) => applied.push({ theme, vars }),
+    applyThemeVars: () => {},
+    themeColorScheme: () => "dark",
+    document: { documentElement: { setAttribute: () => {}, style: {} } },
+    $: () => el,
+    hideRestoringFocus: () => {}, closeColorPop: () => {}, fillThemeSelect: () => {},
+    assignSettings: () => {}, toast: () => {}, failToast: () => {}, errToast: (e) => problems.push(`theme editor: ${e}`),
+    t: (key) => key, themeBase: () => "dark", customThemeId: () => "t1",
+    confirmDialog: async () => true,
+  });
+  sb.hear = (payload) => heard({ payload });
+  sb.open = () => {
+    sb.themeRestore = { theme: "light", vars: {} };
+    sb.themeDraft = { id: "t1", name: "Night", base: "dark", vars: { accent: "#111111" } };
+  };
+  sb.flush = () => { for (const [id, fn] of [...frames]) { frames.delete(id); fn(); } };
+  return { sb, sent, applied, frames };
+};
+
+section(() => {
+  const { sb, sent, applied, frames } = themeEditor();
+  sb.open();
+  sb.previewThemeDraft();
+  sb.flush();
+  check(sent.length === 1 && sent[0].preview === true, `a preview frame is marked as one (got ${JSON.stringify(sent)})`);
+  sb.hear(sent[0]);
+  check(applied.length === 0, "the main window ignores the echo of its own preview");
+
+  sb.hear({ theme: "ocean", vars: {} });
+  check(applied.length === 0, "a theme announced while the editor is open does not replace the preview");
+  sb.flush();
+  const again = sent[sent.length - 1];
+  check(again.preview === true && again.vars.accent === "#111111", "the other windows get the preview painted again");
+  sb.closeThemeEditor();
+  check(applied[applied.length - 1]?.theme === "ocean", `Cancel returns to the announced theme (got ${JSON.stringify(applied)})`);
+  check(!sent[sent.length - 1].preview && sent[sent.length - 1].theme === "ocean", "the revert is not a preview");
+
+  sb.hear({ theme: "neon", vars: {} });
+  check(applied[applied.length - 1]?.theme === "neon", "with the editor closed an announced theme is applied");
+
+  sb.open();
+  sb.previewThemeDraft();
+  sb.closeThemeEditor(false);
+  check(frames.size === 0, "closing after save or delete drops the queued preview frame");
+});
+
+for (const action of ["saveThemeDraft", "deleteThemeDraft"]) {
+  later(async () => {
+    const { sb, applied } = themeEditor();
+    sb.invoke = async (cmd) => {
+      if (cmd === "current_theme") return "light";
+      sb.hear({ theme: "programmer", vars: {} });
+      return {};
+    };
+    sb.open();
+    await sb[action]();
+    check(applied.some((a) => a.theme === "programmer"), `${action}: the backend's theme is applied, not held back by the draft`);
+    sb.open();
+    const before = applied.length;
+    sb.hear({ theme: "neon", vars: {} });
+    check(applied.length === before, `${action}: afterwards an open editor holds announcements again`);
+  });
+}
 
 // 12. A refused write puts the previous value back instead of leaving UI and backend apart.
 section(() => {
@@ -348,7 +439,7 @@ section(() => {
   const start = bg.indexOf("export const bgOpsToasted"), end = bg.indexOf("export function wireBgOps");
   let ops = [];
   const job = run(bg.slice(start, end).replace(/^export /gm, ""), {
-    $: () => ({ classList: { toggle() {} } }), invoke: async () => ops, t: (k) => k, toast: (m) => toasts.push(m),
+    $: () => ({ classList: { toggle() {} } }), invoke: async () => ops, t: (k) => k, toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m),
     errToast() {}, bgKindNoun: (k) => k, bgOpsPop: { classList: { contains: () => true } }, renderBgOpsPop() {},
   });
   later(async () => {
@@ -358,11 +449,11 @@ section(() => {
     check(!toasts.length, `a finished busy entry raises no toast of its own (got ${toasts.length})`);
   });
   const bs = String.fromCharCode(92);
-  for (const file of ["bgOps.js", "backups.js", "dictation.js", "management.js"]) {
+  for (const file of ["bgOps.js", "backups.js", "backupList.js", "dictation.js", "management.js"]) {
     check(!read(file).includes(bs + "u2014"), `${file} writes no em dash escape`);
   }
   check(read("core.js").includes('export const EMPTY_VALUE = "' + bs + 'u2013";'), "core.js defines EMPTY_VALUE as a lone en dash");
-  check(read("backups.js").includes('armButton(del, t("deleteConfirmArmed"))'), "the armed delete label is a translated string");
+  check(read("backupList.js").includes('armButton(del, t("deleteConfirmArmed"))'), "the armed delete label is a translated string");
 });
 
 // 14. Destructive one-click clears now ask first.
@@ -441,7 +532,7 @@ section(() => {
 section(() => {
   const ed = readEditor();
   const mk = (saving) => run(
-    `let modalSaving = ${saving};\nvar confirmAsked = 0;\nfunction flag() { return true; }\nconst modalState = { mode: "create" };\nfunction commitTagInput() {}\nfunction modalSnapshot() { return "x"; }\nlet modalInitial = "";\nconst confirmDialog = async () => { confirmAsked++; return "alt"; };\nfunction t(k) { return k; }\n${extractBlock(ed, "export async function confirmDiscardIfDirty(").replace("export ", "")}`,
+    `let modalSaving = ${saving};\nvar confirmAsked = 0;\nfunction flag() { return true; }\nconst modalState = { mode: "create" };\nfunction commitTagInput() {}\nfunction editorLocked() { return false; }\nfunction modalSnapshot() { return "x"; }\nlet modalInitial = "";\nconst confirmDialog = async () => { confirmAsked++; return "alt"; };\nfunction t(k) { return k; }\n${extractBlock(ed, "export async function confirmDiscardIfDirty(").replace("export ", "")}`,
     {},
   );
   const sb = mk(true);
@@ -518,11 +609,14 @@ section(() => {
   const lib = readLibrary();
   const bc = extractBlock(lib, "export function buildBatchColors(").replace("export ", "");
   let built = 0;
-  const wrap = { childElementCount: 0 };
-  const sb = run(bc, { $: () => wrap, doGridBatch() {}, doBatch() {}, openColorPop() {}, buildSwatches: () => { built++; wrap.childElementCount = 5; } });
+  const wrap = { childElementCount: 0, dataset: {} };
+  const sb = run(bc, { $: () => wrap, COLORS: ["", "#111111"], doGridBatch() {}, doBatch() {}, openColorPop() {}, buildSwatches: () => { built++; wrap.childElementCount = 5; } });
   sb.buildBatchColors("grid-batch-colors");
   sb.buildBatchColors("grid-batch-colors");
   check(built === 1, "the batch palette is built once, not on every checkbox click");
+  sb.COLORS = ["", "#222222"];
+  sb.buildBatchColors("grid-batch-colors");
+  check(built === 2, "a changed palette rebuilds the batch colour row");
   const upd = extractBlock(lib, "export function updateGridBatchBar(").replace("export ", "");
   const make = (hidden) => {
     let filled = 0;

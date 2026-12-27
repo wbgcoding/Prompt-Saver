@@ -61,6 +61,10 @@ rusqlite = { version = "=0.43.0", features = ["bundled"] }
 # gyan.dev's archive needs no other compression method.
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
 
+[target.'cfg(windows)'.dev-dependencies]
+# The window library under Tauri, for the test that drives real windows.
+tao = { version = "=0.37.2", default-features = false, features = ["rwh_06"] }
+
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "=5.5.0"
 # OCR: Windows' own built-in text recognizer, fully offline. Version
@@ -121,7 +125,7 @@ windows-core = "=0.62.2"
 # Screen recording: Windows Graphics Capture + its own Media
 # Foundation H.264/MP4 encoder, vetted against a real desktop before use.
 # Uses the same `windows` release as pinned above.
-windows-capture = "=2.0.1"
+windows-capture = "=2.0.1" # patched copy, see [patch.crates-io]
 # The exact webview2-com release wry/tauri already resolve internally
 # (checked against Cargo.lock), so ICoreWebView2Controller/ICoreWebView2 here
 # are the SAME type the WebviewWindow hands back from with_webview -- a
@@ -179,3 +183,8 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.adler2]
 opt-level = 3
+
+# windows-capture queued every video frame without limit; the copy in vendor/ refuses a frame
+# once the encoder is a few behind.
+[patch.crates-io]
+windows-capture = { path = "vendor/windows-capture" }

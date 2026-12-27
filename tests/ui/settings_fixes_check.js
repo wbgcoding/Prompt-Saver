@@ -197,7 +197,7 @@ later(async () => {
   const sb = run(code, {
     settings: { ui_flags: {} }, document: { createElement: el }, t: (k) => k, flagLabelKey: String, withTip() {}, shipsOn: () => true, flagState: () => false,
     invoke: async () => {}, applyFlags() {}, syncFlagSwitches() {}, afterFlagWrite: async () => {}, syncRowReset() {}, renderViews() {},
-    renderGrid: async () => {}, fitAllTiles() {}, rowResetBtn: () => null, TILE_DOM_FLAGS: new Set(), GATING_FLAGS: new Set(), expertOnlyChanged: false,
+    renderGrid: async () => {}, fitAllTiles() {}, rowResetBtn: () => null, labelControl() {}, TILE_DOM_FLAGS: new Set(), GATING_FLAGS: new Set(), expertOnlyChanged: false,
     EXPERT_COLORS: { recOutlineColor: { gate: "recOutline" } }, renderExpert: () => { renders++; },
   });
   for (const [key, want] of [["recOutline", 1], ["compact", 1]]) {
@@ -314,6 +314,44 @@ later(async () => {
   check(sb.go({ paused: false, restore_stuck: false }) === "syncStatsLine", "the line is back once the folder took it");
   check(sb.go({ paused: true, reason: "gone", restore_stuck: true }) === "syncStatsPaused", "an unreachable folder is named first");
   check(sb.go(null) === "syncStatsLoading", "no answer yet");
+});
+
+// Dragging in the colour popup: the row follows at once, and only the last pick is queued behind
+// the save in flight.
+later(async () => {
+  const code = `${block("export function colorRow(")};globalThis.go = colorRow;`;
+  const settings = { ui_texts: {} };
+  const calls = [];
+  let pick, stored;
+  const nodes = [];
+  const el = () => {
+    const node = { style: {}, dataset: {}, on: {}, append() {}, appendChild() {}, setAttribute() {},
+      classList: { toggle() {} } };
+    node.addEventListener = (type, cb) => { node.on[type] = cb; };
+    nodes.push(node);
+    return node;
+  };
+  const sb = run(code, {
+    settings, HEX_RE: /^#[0-9a-fA-F]{6}$/, EXPERT_COLORS: { outline: { label: "o", def: "#2563eb" } },
+    document: { createElement: el }, t: (k) => k, putIcon() {}, ICON_UNDO: "", withTip: (row) => row, syncRowReset() {},
+    openColorPop: (anchor, current, onPick) => { pick = onPick; },
+    persistUiText: async (key, value) => {
+      settings.ui_texts[key] = value;
+      calls.push(value);
+      await new Promise((r) => setTimeout(r, 5));
+      stored = value;
+      return true;
+    },
+  });
+  sb.go("outline");
+  const swatch = nodes.find((n) => n.className === "color-swatch");
+  swatch.on.click();
+  const hex = (i) => "#0000" + (16 + i).toString(16);
+  for (let i = 0; i < 20; i++) pick(hex(i));
+  check(swatch.title === hex(19), "the swatch shows the newest pick at once, got " + swatch.title);
+  await new Promise((r) => setTimeout(r, 200));
+  check(calls.length <= 2, "20 picks send at most 2 saves, got " + calls.length);
+  check(stored === hex(19) && settings.ui_texts.outline === hex(19), "the last pick is the stored one, got " + stored);
 });
 
 const finished = require("../finish_guard.js")();

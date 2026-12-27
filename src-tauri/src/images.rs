@@ -444,11 +444,9 @@ pub(crate) async fn pick_media_file_path(app: AppHandle, win: tauri::Window, fil
     let app_for_scope = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         crate::floating::on_dialog_thread(move || {
+        let exts = [OVERLAY_IMAGE_EXTS.as_slice(), OVERLAY_VIDEO_EXTS.as_slice()].concat();
         file_dialog_for(&app, &label)
-            .add_filter(
-                filter_label.as_deref().unwrap_or("Images and videos"),
-                &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tiff", "mp4", "webm", "avi", "mov", "mkv", "apng"],
-            )
+            .add_filter(filter_label.as_deref().unwrap_or("Images and videos"), &exts)
             .pick_file()
             .map(|p| p.to_string_lossy().to_string())
         })

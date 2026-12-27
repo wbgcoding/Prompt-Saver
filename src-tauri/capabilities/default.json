@@ -297,6 +297,7 @@
     "allow-settings-locked",
     "allow-persist-failures",
     "allow-data-dir-lock-status",
+    "allow-prompts-lock-status",
     "allow-path-sync-folder-hint",
     "allow-current-data-dir-sync-hint",
     "allow-set-data-dir",

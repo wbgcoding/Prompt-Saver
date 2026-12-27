@@ -197,6 +197,32 @@ pub(crate) fn live_daily_counts(start: u64, days: u32, rows: &[(u64, String, usi
     counts.into_iter().enumerate().map(|(i, count)| DayCount { ts: (start + i as u64) * DAY, count }).collect()
 }
 
+// Where the last `days` days are counted: the per-day table once it holds anything (read from
+// `from_day` on, for periods that reach further back), else the copy history. The dashboard and
+// the export both read this, so they name the same numbers.
+pub(crate) struct DaySource {
+    pub(crate) counted: bool,
+    pub(crate) start: u64,
+    pub(crate) rows: Vec<(u64, String, usize)>,
+}
+
+pub(crate) fn db_day_source(conn: &rusqlite::Connection, offset_secs: i64, days: u32, from_day: u64) -> DaySource {
+    if db_usage_daily_has_rows(conn) {
+        let start = usage_day(now_secs(), offset_secs).saturating_sub(u64::from(days).saturating_sub(1));
+        DaySource { counted: true, start, rows: db_usage_daily_rows(conn, from_day) }
+    } else {
+        let (start, rows) = db_daily_copies_by_id(conn, days, offset_secs);
+        DaySource { counted: false, start, rows }
+    }
+}
+
+// The exported copies per day, oldest first, of prompts still in the library.
+pub(crate) fn export_daily(conn: &rusqlite::Connection, days: u32, offset_secs: i64, live: &std::collections::HashSet<&str>) -> Vec<DayCount> {
+    let from_day = usage_day(now_secs(), offset_secs).saturating_sub(u64::from(days).saturating_sub(1));
+    let source = db_day_source(conn, offset_secs, days, from_day);
+    live_daily_counts(source.start, days, &source.rows, live)
+}
+
 // ---- Statistics periods ----
 // The period the dashboard asks for: the last n local days (7, 30), the last 52 calendar weeks
 // ("12 months", 365 and up) or everything counted.
@@ -316,16 +342,10 @@ pub(crate) fn period_never_used(prompts: &[Prompt], totals: &std::collections::H
     out
 }
 
-type DayRows = Vec<(u64, String, usize)>;
-
 // What usage_stats reads from SQLite, off the store lock.
 struct StatsReads {
-    // Any per-day row exists at all (else today/7/30 still come from the copy history).
-    counted: bool,
-    rows: DayRows,
+    days: Option<DaySource>,
     oldest_day: Option<u64>,
-    // The copy-history fallback for the 30-day figures.
-    legacy: Option<(u64, DayRows)>,
 }
 
 // Aggregate everything in Rust so a 1000-prompt library returns one compact struct.
@@ -348,15 +368,17 @@ pub(crate) async fn usage_stats(app: AppHandle, state: State<'_, Db>, top_n: usi
     // store, so they are read before the store is locked; running the queries under that lock
     // made every copy and save wait for the statistics dialog to open.
     let reads = db_conn(&app).map(|c| {
-        let counted = db_usage_daily_has_rows(&c);
-        StatsReads {
-            counted,
-            rows: if counted { db_usage_daily_rows(&c, from_day) } else { Vec::new() },
-            oldest_day: if counted { db_usage_daily_min_day(&c) } else { None },
-            legacy: if counted { None } else { Some(db_daily_copies_by_id(&c, 30, offset)) },
-        }
+        let days = db_day_source(&c, offset, 30, from_day);
+        let oldest_day = if days.counted { db_usage_daily_min_day(&c) } else { None };
+        StatsReads { days: Some(days), oldest_day }
     });
-    let reads = reads.unwrap_or(StatsReads { counted: false, rows: Vec::new(), oldest_day: None, legacy: None });
+    let reads = reads.unwrap_or(StatsReads { days: None, oldest_day: None });
+    let counted = reads.days.as_ref().is_some_and(|d| d.counted);
+    // Per-day rows back the longer periods too; history rows only stand in for the 30 days.
+    let rows: &[(u64, String, usize)] = match &reads.days {
+        Some(d) if d.counted => &d.rows,
+        _ => &[],
+    };
 
     let store = lock(&state);
     let usage = &store.settings.usage;
@@ -391,7 +413,7 @@ pub(crate) async fn usage_stats(app: AppHandle, state: State<'_, Db>, top_n: usi
         never_used.truncate(never_limit);
         (top, never_used, summary.copies_total)
     } else {
-        let totals = period_totals(&reads.rows, period_start_day(today, period), &live);
+        let totals = period_totals(rows, period_start_day(today, period), &live);
         let copies = totals.values().sum();
         (
             period_top(&store.prompts, &totals, top_n),
@@ -400,15 +422,11 @@ pub(crate) async fn usage_stats(app: AppHandle, state: State<'_, Db>, top_n: usi
         )
     };
     // Today/7/30 come from the per-day counts once they exist, else from the copy history.
-    let days30 = if reads.counted {
-        live_daily_counts(today.saturating_sub(29), 30, &reads.rows, &live)
-    } else {
-        reads.legacy.map(|(start, rows)| live_daily_counts(start, 30, &rows, &live)).unwrap_or_default()
-    };
+    let days30 = reads.days.as_ref().map(|d| live_daily_counts(d.start, 30, &d.rows, &live)).unwrap_or_default();
     let copies_today = days30.last().map(|d| d.count as u64).unwrap_or(0);
     let copies7 = days30.iter().rev().take(7).map(|d| d.count as u64).sum();
     let copies30 = days30.iter().map(|d| d.count as u64).sum();
-    let daily = if reads.counted { period_daily(&reads.rows, today, period, &live) } else { Vec::new() };
+    let daily = if counted { period_daily(rows, today, period, &live) } else { Vec::new() };
     let tools = used_tools(usage, &store.settings.last_used);
     Ok(UsageStats {
         total_prompts,
@@ -430,7 +448,6 @@ pub(crate) async fn usage_stats(app: AppHandle, state: State<'_, Db>, top_n: usi
         summary,
     })
 }
-
 
 // ---- Usage statistics export ----
 // One row per prompt (not just the dashboard's top-N) plus the daily copy counts of the
@@ -593,9 +610,9 @@ pub(crate) fn stats_to_json(entries: &[StatsExportEntry], daily: &[DayCount], to
 // dashboard's own button so the export action sits next to the data on screen.
 #[tauri::command]
 pub(crate) async fn export_stats(app: AppHandle, state: State<'_, Db>, format: String, labels: Option<StatsTxtLabels>) -> Result<usize, String> {
-    let daily = db_conn(&app).map(|c| db_daily_copies(&c, 14, local_utc_offset_secs())).unwrap_or_default();
-    let (entries, tools) = {
+    let (entries, tools, live) = {
         let store = lock(&state);
+        export_guard(&store)?;
         let entries = stats_export_entries(&store);
         // Every tool, not just the dashboard's top-N: the export holds everything, the dashboard
         // only the top slice.
@@ -607,8 +624,12 @@ pub(crate) async fn export_stats(app: AppHandle, state: State<'_, Db>, format: S
                 last_used: store.settings.last_used.get(&tool_usage_key(k)).copied().unwrap_or(0),
             })
             .collect();
-        (entries, tools)
+        let live: std::collections::HashSet<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
+        (entries, tools, live)
     };
+    let daily = db_conn(&app)
+        .map(|c| export_daily(&c, 14, local_utc_offset_secs(), &live.iter().map(String::as_str).collect()))
+        .unwrap_or_default();
     let count = entries.len();
     let content = match format.as_str() {
         "csv" => stats_to_csv(&entries, &daily, &tools),
