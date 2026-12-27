@@ -425,6 +425,38 @@ function sandbox() {
   check("a narrow crop stays narrow", size({ x: 10, y: 10, w: 4, h: 100 }), [4, 100]);
   check("a crop rounded to nothing keeps one pixel", size({ x: 400, y: 300, w: 0.2, h: 0.2 }), [1, 1]);
 }
+// A fractional crop is cut where its edges round to, so the far edge does not move by a pixel.
+{
+  const sb = sandbox();
+  sb.SE.ops = [{ tool: "crop", rect: { x: 10.4, y: 20.4, w: 50.4, h: 30.4 } }];
+  sb.SE.w = 400; sb.SE.h = 300; sb.SE.tool = "rect";
+  sb.snipEditClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  sb.snipOriginalToggle = { reset() {} };
+  sb.snipEditBaseCv = { width: 400, height: 300 };
+  sb.document = { createElement: () => ({ getContext: () => ({ drawImage() {} }) }) };
+  const out = sb.snipEditExportCanvas(false);
+  check("crop export: both edges rounded", [out.width, out.height], [51, 31]);
+}
+// Pen and marker points stay under the pointer; shapes keep snapping.
+{
+  const stroke = (tool) => {
+    const sb = sandbox();
+    Object.assign(sb, {
+      SNIP_SHAPE_TOOLS: [], snipEditToImage: (e) => e.pt, snipEditApplySnap: () => ({ x: 0, y: 0 }),
+      snipEditHandKeysBack() {}, snipEditFinishTextIfOpen() {}, snipEditLiveCv: { setPointerCapture() {} },
+      snipEditScheduleLivePenStroke() {}, snipEditDrawLivePixelatePreview() {},
+    });
+    vm.runInContext(extractBlock("function snipEditOnPointerDown(e) {"), sb);
+    vm.runInContext(extractBlock("function snipEditOnPointerMove(e) {"), sb);
+    sb.SE.active = true; sb.SE.tool = tool;
+    const ev = (pt) => ({ button: 0, pt, preventDefault() {} });
+    sb.snipEditOnPointerDown(ev({ x: 3, y: 4 }));
+    sb.snipEditOnPointerMove(ev({ x: 5, y: 6 }));
+    return sb.SE.drag.points || [sb.SE.drag.a, sb.SE.drag.b];
+  };
+  for (const tool of ["pen", "marker"]) check(`${tool}: points do not snap`, stroke(tool), [{ x: 3, y: 4 }, { x: 5, y: 6 }]);
+  check("a shape still snaps", stroke("pixelate"), [{ x: 0, y: 0 }, { x: 0, y: 0 }]);
+}
 const asyncChecks = [];
 // Close with a picture the caller just exported: it is reused while nothing changed, and a change
 // since then (the editor stays open during the save) takes a fresh export.

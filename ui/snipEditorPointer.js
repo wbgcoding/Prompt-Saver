@@ -173,7 +173,8 @@ export function initSnipPointer(ctx) {
     snipEditLiveCv.setPointerCapture(e.pointerId);
     SE.lastNudged = null;
     ctx.snipEditUpdateNudgeHint();
-    const pt = ctx.snipEditApplySnap(pt0, e.altKey);
+    // Freehand points stay under the pointer; snapping is for shapes and boxes.
+    const pt = SE.tool === "pen" || SE.tool === "marker" ? pt0 : ctx.snipEditApplySnap(pt0, e.altKey);
     switch (SE.tool) {
       case "crop": ctx.snipEditCropPointerDown(pt); break;
       case "pen": case "marker": SE.drag = { kind: SE.tool, points: [pt] }; break;
@@ -217,7 +218,8 @@ export function initSnipPointer(ctx) {
     // clamped to the image afterwards.
     const handleDrag = SE.drag.kind === "crop-resize" || SE.drag.kind === "shape-resize" || SE.drag.kind === "shape-endpoint";
     const pt0 = handleDrag ? ctx.snipEditToImageRaw(e) : ctx.snipEditToImage(e);
-    let pt = ctx.snipEditApplySnap(pt0, e.altKey);
+    const freehand = SE.drag.kind === "pen" || SE.drag.kind === "marker";
+    let pt = freehand ? pt0 : ctx.snipEditApplySnap(pt0, e.altKey);
     if (e.shiftKey) pt = snipEditApplyShiftConstraint(SE.drag, pt);
     if (SE.drag.kind === "shape-endpoint") pt = { x: ctx.snipEditClamp(pt.x, 0, SE.w), y: ctx.snipEditClamp(pt.y, 0, SE.h) };
     switch (SE.drag.kind) {

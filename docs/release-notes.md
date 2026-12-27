@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Screenshot editor: a cropped picture ends exactly at the crop box instead of one pixel off.
+- Screenshot editor: pen and marker strokes follow the pointer instead of snapping to edges.
 - Screenshot editor: switching tools drops the selected shape, so its handles no longer come back later.
 - Screenshot editor: Escape while drawing or moving cancels only that stroke instead of asking to close the editor.
 - Screenshot editor: what you draw or crop while the close question is still saving is no longer lost; the editor stays open.

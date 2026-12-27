@@ -180,8 +180,9 @@ export function initSnipSession(ctx) {
     if (crop) {
       sx = ctx.snipEditClamp(Math.round(crop.rect.x), 0, SE.w - 1);
       sy = ctx.snipEditClamp(Math.round(crop.rect.y), 0, SE.h - 1);
-      sw = ctx.snipEditClamp(Math.round(crop.rect.w), 1, SE.w - sx);
-      sh = ctx.snipEditClamp(Math.round(crop.rect.h), 1, SE.h - sy);
+      // The far edge is rounded on its own: rounding the size would move it by a pixel.
+      sw = ctx.snipEditClamp(Math.round(crop.rect.x + crop.rect.w) - sx, 1, SE.w - sx);
+      sh = ctx.snipEditClamp(Math.round(crop.rect.y + crop.rect.h) - sy, 1, SE.h - sy);
     }
     // The whole image: the base canvas itself is the export. Both encoders take their snapshot of
     // it when called, so it needs no copy of its own (a copy of a 4K image costs several ms of the
