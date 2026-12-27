@@ -367,6 +367,26 @@ fn winrt_file_path_flattens_slashes_and_verbatim_prefixes() {
 }
 
 #[test]
+fn ocr_resize_target_enlarges_a_flat_strip_to_the_recognizers_minimum() {
+    for (w, h) in [(420, 24), (420, 39), (160, 16), (24, 420), (800, 20)] {
+        let (nw, nh) = ocr_resize_target(w, h, 10000, 300).unwrap_or_else(|| panic!("{w}x{h} passed on unchanged"));
+        assert!(nw.min(nh) >= 40, "{w}x{h} -> {nw}x{nh}");
+        assert!(nw.max(nh) <= 10000, "{w}x{h} -> {nw}x{nh}");
+    }
+}
+
+#[test]
+fn ocr_pad_to_min_fills_what_the_size_cap_leaves_short() {
+    let (nw, nh) = ocr_resize_target(4000, 10, 4200, 300).unwrap();
+    assert!(nw <= 4200 && nh < 40);
+    let strip = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(nw, nh, image::Rgba([10, 20, 30, 255])));
+    let padded = ocr_pad_to_min(&strip).unwrap().to_rgba8();
+    assert!(padded.width() == nw && padded.height() >= 40);
+    assert_eq!(padded.get_pixel(0, 0).0, [10, 20, 30, 255]);
+    assert!(ocr_pad_to_min(&image::DynamicImage::new_rgba8(300, 48)).is_none());
+}
+
+#[test]
 fn ocr_resize_target_leaves_a_normally_sized_image_alone() {
     assert_eq!(ocr_resize_target(800, 600, 4200, 300), None);
 }
