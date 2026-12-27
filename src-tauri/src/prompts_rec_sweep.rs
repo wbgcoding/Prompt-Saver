@@ -460,9 +460,10 @@ pub(crate) fn set_editor_recording(path: Option<String>) {
 
 // Of the file the result dialog shows and the parts it decides on, those still in the capture
 // folder.
-pub(crate) fn undecided_take_files(staging: &Path, shown: Option<PathBuf>, parts: &[RecordingPartInfo]) -> Vec<PathBuf> {
+pub(crate) fn undecided_take_files(staging: &Path, shown: impl IntoIterator<Item = PathBuf>, parts: &[RecordingPartInfo]) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = shown.into_iter().chain(parts.iter().map(|p| PathBuf::from(&p.path))).collect();
-    files.retain(|f| f.is_file() && f.parent().is_some_and(|d| path_matches_configured_dir(d, staging)));
+    // The folder first: it is judged on the text for a network path, so no host is contacted.
+    files.retain(|f| f.parent().is_some_and(|d| path_matches_configured_dir(d, staging)) && f.is_file());
     files
 }
 
@@ -472,14 +473,46 @@ pub(crate) fn keep_undecided_takes(staging: &Path) -> usize {
     let shown = REC_RESULT_PENDING.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let mut parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
     parts.extend(REC_PARTS_SAVING.lock().unwrap_or_else(|e| e.into_inner()).iter().cloned());
-    mark_takes_for_keep(&undecided_take_files(staging, shown, &parts))
+    // A take attached in a prompt editor that was never saved counts as undecided too.
+    let editor = EDITOR_FILE.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    mark_takes_for_keep(&undecided_take_files(staging, shown.into_iter().chain(editor), &parts))
 }
 
 // The result dialog reports the file it shows on open and after every change
 // of that path (conversion, move), and null when it closes.
 #[tauri::command]
-pub(crate) fn set_pending_recording(path: Option<String>) {
-    *REC_RESULT_PENDING.lock().unwrap_or_else(|e| e.into_inner()) = path.filter(|p| !p.is_empty()).map(PathBuf::from);
+pub(crate) fn set_pending_recording(app: AppHandle, path: Option<String>) {
+    show_pending_take(&data_dir(&app).join("recordings"), path);
+}
+
+// The shown take and the parts waiting with it are marked at once, so a crash or power loss with
+// the dialog open loses none of them. null never removes a marker: the window also sends it when
+// it unloads at a quit.
+pub(crate) fn show_pending_take(staging: &Path, path: Option<String>) {
+    let shown = path.filter(|p| !p.is_empty()).map(PathBuf::from);
+    let before = std::mem::replace(&mut *REC_RESULT_PENDING.lock().unwrap_or_else(|e| e.into_inner()), shown.clone());
+    let Some(shown) = shown else { return };
+    // A converted copy took the raw file's place.
+    if let Some(before) = before.filter(|b| *b != shown && b.with_extension("") == shown.with_extension("")) {
+        let _ = fs::remove_file(keep_marker_path(&before));
+    }
+    let parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    mark_takes_for_keep(&undecided_take_files(staging, Some(shown), &parts));
+}
+
+// The dialog decided against keeping these files where they are (discard, or attach to a new
+// prompt): their markers go.
+#[tauri::command]
+pub(crate) fn release_recording_take(app: AppHandle, path: String, take: Option<String>) {
+    release_take(&data_dir(&app).join("recordings"), &path, take.as_deref());
+}
+
+pub(crate) fn release_take(staging: &Path, path: &str, take: Option<&str>) {
+    let mut parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    parts.retain(|p| Some(p.take.as_str()) == take);
+    for file in undecided_take_files(staging, Some(PathBuf::from(path)), &parts) {
+        let _ = fs::remove_file(keep_marker_path(&file));
+    }
 }
 
 #[cfg(windows)]

@@ -27,7 +27,7 @@
 ### Fixed
 
 - **Taking over the installed library** now brings its attachments and recordings along, and its shortcuts, tray menu and floating buttons work right away.
-- **Finished recordings stay**: a take that is still on its way to another drive, or still waiting for your decision, is no longer lost when you quit or sign out and shows up in the recordings folder at the next start. The automatic cleanup no longer removes a recording that a backup still refers to or that is open in the editor.
+- **Finished recordings stay**: a take that is still on its way to another drive, or still waiting for your decision, is no longer lost when you quit or sign out and shows up in the recordings folder at the next start. The same holds after a crash or a power cut while the result window is open, and for a recording attached in an editor you had not saved; a discarded one stays discarded. The automatic cleanup no longer removes a recording that a backup still refers to or that is open in the editor.
 - **Help and tooltips**: the texts on backups, the introduction, the Markdown preview, the statistics, the shortcut display and the copy history now say what really happens, and the expert menu names the switch for the library button in the top bar.
 - An error message now shows a warning sign in red instead of the check mark of a success.
 - A new screenshot always opens in front, also while a dialog or the picture view is open, and a file that is still loading asks before it replaces that screenshot. The crop view for text recognition no longer shows the tooltip of "Copy and close".

@@ -774,6 +774,7 @@ pub fn run() {
             media_files::save_recording_parts,
             media_files::discard_recording_parts,
             prompts::set_pending_recording,
+            prompts::release_recording_take,
             prompts::set_editor_recording,
             media_files::copy_recording_to_clipboard,
             media_files::clip_export_path,
