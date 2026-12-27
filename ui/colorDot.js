@@ -15,7 +15,7 @@
 import { trapTabWithin } from "./floatShared.js";
 import { placePopover } from "./popover.js";
 
-let open = null; // { dot, pop, lazy } while a palette is showing
+let open = null; // { dot, pop, lazy, at } while a palette is showing
 let wired = false;
 
 // Paints the dot: a colour fills it, an empty value shows the struck-through "no colour" look.
@@ -70,6 +70,9 @@ function wireOnce() {
   window.addEventListener("scroll", (e) => {
     if (!open || colorPopVisible()) return;
     if (e.target !== document && !e.target.contains?.(open.dot)) return;
+    // The event of a scroll that ended before the palette opened arrives a frame later.
+    const now = open.dot.getBoundingClientRect();
+    if (Math.abs(now.left - open.at.left) < 1 && Math.abs(now.top - open.at.top) < 1) return;
     closeColorDotPop();
   }, true);
 }
@@ -78,8 +81,9 @@ function show(dot, pop, lazy) {
   closeColorDotPop();
   wireOnce();
   if (!pop.isConnected) document.body.appendChild(pop);
-  placePopover(pop, dot.getBoundingClientRect(), 6);
-  open = { dot, pop, lazy };
+  const at = dot.getBoundingClientRect();
+  placePopover(pop, at, 6);
+  open = { dot, pop, lazy, at };
   dot.setAttribute("aria-expanded", "true");
   // Keyboard users land on the chosen swatch, or the first one.
   const target = pop.querySelector(".swatch.sel") || pop.querySelector(".swatch");

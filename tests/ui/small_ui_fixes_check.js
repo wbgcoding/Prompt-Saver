@@ -80,8 +80,12 @@ later(async () => {
   onWindow.dispatch("scroll", { target: holder() });
   check(dot.attrs["aria-expanded"] === "true", "a scroll elsewhere, like the timeline following the playhead, leaves the palette open");
   onWindow.dispatch("scroll", { target: holder(dot) });
+  check(dot.attrs["aria-expanded"] === "true", "the late event of a scroll from before leaves the palette open");
+  dot.getBoundingClientRect = () => ({ left: 0, top: -20 });
+  onWindow.dispatch("scroll", { target: holder(dot) });
   check(dot.attrs["aria-expanded"] === "false", "a scroll of what holds the dot closes the palette");
   dot.dispatch("click", {});
+  dot.getBoundingClientRect = () => ({ left: 0, top: 15 });
   onWindow.dispatch("scroll", { target: sandbox.document });
   check(dot.attrs["aria-expanded"] === "false", "a scroll of the page closes the palette");
 });
