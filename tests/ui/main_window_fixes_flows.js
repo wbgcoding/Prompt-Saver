@@ -330,7 +330,7 @@ section(() => {
 // 83. A restore with neither box checked restores nothing.
 section(() => {
   const src = read("backups.js");
-  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther, unreadable = 0, button = null) {").replace("export ", "");
+  const fn = extractBlock(src, "export async function restoreBackup(name, vaultOther, unreadable = 0, pressed = null) {").replace("export ", "");
   later(async () => {
     const run1 = async (data, settings) => {
       const calls = [];
