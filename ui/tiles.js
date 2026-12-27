@@ -23,48 +23,52 @@ import { openTileCtx } from "./gridMenus.js";
 export const fitCache = new Map();
 export const FIT_QUANT = 8; // measurement-box bucket size (see fitAllTiles)
 
-// All fitting is measured inside one off-screen ruler pinned to 0/0, so the result never
-// depends on a tile's own (sub)pixel position, cell or DPI.
-export let ruler = null;
-export function getRuler() {
-  if (!ruler) {
-    ruler = document.createElement("span");
-    ruler.className = "tile-name fit tile-ruler";
-    document.body.appendChild(ruler);
-  }
-  return ruler;
-}
-
-// Largest font size where the text fits the shared measurement box, wrapped or (oneLine) on a
-// single line.
-function measureFit(name, maxW, maxH, oneLine) {
-  const key = `${oneLine ? "1|" : ""}${name.textContent}|${name.style.fontFamily}|${maxW}x${maxH}`;
-  let size = fitCache.get(key);
-  if (size == null) {
-    const r = getRuler();
-    r.style.fontFamily = name.style.fontFamily;
-    r.style.whiteSpace = oneLine ? "nowrap" : "";
-    r.textContent = name.textContent;
-    r.style.width = `${maxW}px`;
-    // scrollWidth exceeds maxW only when a single unbreakable word overflows (or, on one line,
-    // when the whole text is wider than the box).
-    const fits = (s) => {
-      r.style.fontSize = `${s}px`;
-      return r.scrollHeight <= maxH && r.scrollWidth <= maxW;
-    };
-    let lo = 8;
-    let hi = Math.max(8, Math.min(96, maxH));
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2);
-      if (fits(mid)) lo = mid;
-      else hi = mid - 1;
+// Largest font size where each name fits the shared measurement box, wrapped or (oneLine) on a
+// single line: answers with a lookup by name and mode. Measured in off-screen rulers pinned to
+// 0/0, so the result never depends on a tile's own (sub)pixel position, cell or DPI. The searches
+// of all names go in step: every ruler gets its next size before any is read, so a step costs one
+// layout.
+function fitSizes(names, maxW, maxH, modes) {
+  const keyOf = (name, oneLine) =>
+    `${oneLine ? "1|" : ""}${name.textContent}|${name.style.fontFamily}|${maxW}x${maxH}`;
+  const sizes = new Map();
+  const searches = new Map();
+  for (const name of names) {
+    for (const oneLine of modes) {
+      const key = keyOf(name, oneLine);
+      if (sizes.has(key) || searches.has(key)) continue;
+      const known = fitCache.get(key);
+      if (known != null) { sizes.set(key, known); continue; }
+      const r = document.createElement("span");
+      r.className = "tile-name fit tile-ruler";
+      r.style.fontFamily = name.style.fontFamily;
+      r.style.whiteSpace = oneLine ? "nowrap" : "";
+      r.style.width = `${maxW}px`;
+      r.textContent = name.textContent;
+      searches.set(key, { r, lo: 8, hi: Math.max(8, Math.min(96, maxH)) });
     }
-    r.style.whiteSpace = "";
-    size = lo;
-    if (fitCache.size > 1000) fitCache.clear();
-    fitCache.set(key, size);
   }
-  return size;
+  document.body.append(...[...searches.values()].map((s) => s.r));
+  let open = [...searches.values()];
+  while ((open = open.filter((s) => s.lo < s.hi)).length) {
+    for (const s of open) {
+      s.mid = Math.ceil((s.lo + s.hi) / 2);
+      s.r.style.fontSize = `${s.mid}px`;
+    }
+    for (const s of open) {
+      // scrollWidth exceeds maxW only when a single unbreakable word overflows (or, on one line,
+      // when the whole text is wider than the box).
+      if (s.r.scrollHeight <= maxH && s.r.scrollWidth <= maxW) s.lo = s.mid;
+      else s.hi = s.mid - 1;
+    }
+  }
+  for (const [key, s] of searches) {
+    s.r.remove();
+    if (fitCache.size > 1000) fitCache.clear();
+    fitCache.set(key, s.lo);
+    sizes.set(key, s.lo);
+  }
+  return (name, oneLine) => sizes.get(keyOf(name, oneLine));
 }
 
 // Largest font size where the wrapped text fits the shared measurement box.
@@ -74,7 +78,7 @@ export function fitTileText(tile, maxW, maxH) {
   if (!name) return;
   name.classList.add("fit");
   name.classList.remove("fit-one-line");
-  name.style.fontSize = `${measureFit(name, maxW, maxH, false)}px`;
+  name.style.fontSize = `${fitSizes([name], maxW, maxH, [false])(name, false)}px`;
 }
 
 // A one-line size must keep at least this share of the wrapping size to win.
@@ -92,17 +96,14 @@ export function fitTilesShared(tiles, maxW, maxH) {
     if (name) names.push(name);
   }
   if (!names.length) return;
-  let wrapMax = 0;
-  let oneLine = Infinity;
-  for (const name of names) {
-    name.classList.add("fit");
-    wrapMax = Math.max(wrapMax, measureFit(name, maxW, maxH, false));
-    oneLine = Math.min(oneLine, measureFit(name, maxW, maxH, true));
-  }
+  const sizeOf = fitSizes(names, maxW, maxH, [false, true]);
+  const wrapMax = Math.max(...names.map((name) => sizeOf(name, false)));
+  const oneLine = Math.min(...names.map((name) => sizeOf(name, true)));
   const single = oneLine >= ONE_LINE_SHARE * wrapMax;
   for (const name of names) {
+    name.classList.add("fit");
     name.classList.toggle("fit-one-line", single);
-    name.style.fontSize = `${single ? oneLine : measureFit(name, maxW, maxH, false)}px`;
+    name.style.fontSize = `${single ? oneLine : sizeOf(name, false)}px`;
   }
 }
 
