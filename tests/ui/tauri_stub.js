@@ -1554,11 +1554,13 @@ const RESULTS = {
   },
   // Mirror of the backend's rebuild_view_layout: membership never
   // changes here, only where a member sits. Keeps whatever still fits at the new
-  // size, then seats the rest in the first free cell - one left without room
-  // stays a member with no cell (overflow), never dropped from `members`.
+  // size, then seats members on their remembered cells (the size being left first,
+  // then the other saved sizes in order), then the rest in the first free cell - one
+  // left without room stays a member with no cell (overflow), never dropped from `members`.
   set_view_grid: (a) => {
     const view = SETTINGS.views.find((v) => v.id === (a && a.id));
     if (view) {
+      const left = view.cols + "x" + view.rows;
       view.cols = a.cols;
       view.rows = a.rows;
       const key = view.cols + "x" + view.rows;
@@ -1572,13 +1574,28 @@ const RESULTS = {
       for (const [pid, cell] of Object.entries(layout)) {
         if (
           !view.members.includes(pid) || folderMembers.has(pid) ||
+          folderCells.includes(cell[0] + "," + cell[1]) ||
           cell[0] >= view.cols || cell[1] >= view.rows
         ) delete layout[pid];
       }
       const occupied = new Set(folderCells);
       for (const c of Object.values(layout)) occupied.add(c[0] + "," + c[1]);
-      for (const pid of view.members) {
-        if (folderMembers.has(pid) || layout[pid]) continue;
+      const fallback = {};
+      for (const k of Object.keys(view.layouts).filter((k) => k !== key && k !== left).sort()) {
+        for (const [pid, cell] of Object.entries(view.layouts[k])) fallback[pid] = fallback[pid] || cell;
+      }
+      const loose = view.members.filter((pid) => !folderMembers.has(pid));
+      for (const remembered of [left !== key ? view.layouts[left] || {} : {}, fallback]) {
+        for (const pid of loose) {
+          const cell = remembered[pid];
+          if (layout[pid] || !cell || cell[0] >= view.cols || cell[1] >= view.rows) continue;
+          if (occupied.has(cell[0] + "," + cell[1])) continue;
+          layout[pid] = [...cell];
+          occupied.add(cell[0] + "," + cell[1]);
+        }
+      }
+      for (const pid of loose) {
+        if (layout[pid]) continue;
         outer: for (let row = 0; row < view.rows; row++) {
           for (let col = 0; col < view.cols; col++) {
             if (!occupied.has(col + "," + row)) {

@@ -82,6 +82,10 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Overlay over an inserted video**: an overlay starting in a trimmed or cut part no longer shows on the video inserted there in the export.
 - **"Small" quality**: a short or uncut recording with a high bit rate is now encoded again, instead of being copied at its full size.
 - **Grid size**: after a resize the tiles that still fit stay where they are, following the size you just came from.
+- **Failed backup, restore or import**: the job list and the taskbar show it as failed instead of finished.
+- **Storage overview**: a screenshot or recording kept as a prompt is counted once, no longer also under attachments.
+- **Open folder**: a folder with a comma in its name opens instead of another one.
+- **Duplicate search**: groups with the same score keep their order from one scan to the next.
 - **Tags**: renaming or deleting a tag no longer fails when the settings cannot be read.
 - **Cancelled jobs**: stopping an export, conversion, download or picture text run no longer says it is finished or shows 100 %.
 - **Theme editor**: a press beside the dialog, Escape, the close button, another theme in the list or an import now asks before edited colours are dropped.
@@ -90,6 +94,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Video tiles**: the length shows before the video is played.
 - **Media manager, length filter**: files appear while their lengths are being measured, with a note until then, instead of the window saying nothing matches.
 - **Media manager, keyboard**: after Restore or Delete now in the discarded list the focus stays on the list.
+- **Media manager, ffmpeg**: once ffmpeg works again, the note about it goes and the missing preview pictures are made.
+- **Media manager, large view**: deleting the shown file while the list redraws no longer fails because the view took hold of it again.
 - **Media manager, Undo**: after deleting a file whose name was already discarded once, Undo brings back the file just deleted.
 - **Media manager, file dates**: a restored picture or recording keeps its original date instead of the time it was deleted.
 - **Media manager, held keys**: holding Delete, or Enter on the large view's Delete button, removes one file instead of one after the other.

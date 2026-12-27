@@ -465,3 +465,20 @@ fn a_converted_take_takes_its_mic_track_into_the_holding_area_too() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_file_a_folder_row_counts_is_no_attachment_too() {
+    let shots = PathBuf::from(r"C:\Pictures\Screenshots");
+    let videos = PathBuf::from(r"D:\Videos\clips");
+    let paths: Vec<String> = [
+        r"c:/pictures/screenshots/Screenshot-1.png",
+        r"D:\Videos\clips\rec-1.mp4",
+        r"D:\Videos\clips\notes.txt",
+        r"D:\Videos\clips\sub\rec-2.mp4",
+        r"C:\Data\files\a.png",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    assert_eq!(outside_measured_folders(&paths, &[shots], &[videos]), paths[2..].to_vec());
+}

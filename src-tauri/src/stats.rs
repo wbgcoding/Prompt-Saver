@@ -710,6 +710,26 @@ pub(crate) fn attachments_bytes(file_paths: &[String], own_dirs: &[PathBuf]) -> 
     (count, bytes)
 }
 
+// The attachment paths no folder row measures already: a kept screenshot (every file of its
+// folders is counted there) or a kept recording (the videos of the recording folders) must not
+// add to the total a second time.
+pub(crate) fn outside_measured_folders(file_paths: &[String], shot_dirs: &[PathBuf], video_dirs: &[PathBuf]) -> Vec<String> {
+    fn folder(dir: &std::path::Path) -> PathBuf {
+        PathBuf::from(pending_key(&dir.to_string_lossy()))
+    }
+    let shots: Vec<PathBuf> = shot_dirs.iter().map(|d| folder(d)).collect();
+    let videos: Vec<PathBuf> = video_dirs.iter().map(|d| folder(d)).collect();
+    file_paths
+        .iter()
+        .filter(|p| {
+            let path = std::path::Path::new(p.as_str());
+            let Some(parent) = path.parent().map(folder) else { return true };
+            !(shots.contains(&parent) || (videos.contains(&parent) && is_video_folder_file(path)))
+        })
+        .cloned()
+        .collect()
+}
+
 // (count, bytes, capped, denied) for one folder, one level deep (never descending into
 // subfolders, like video_folder_stats_in). The scan stops after `cap` files so a folder
 // with millions of small files cannot hang the window. `read_dir` is injected so a
@@ -850,16 +870,24 @@ pub(crate) async fn storage_breakdown(app: AppHandle, state: State<'_, Db>, forc
             items.push(StorageItem { key: "database".into(), path: db.to_string_lossy().into_owned(), bytes, count, capped: false, denied: false });
         }
 
-        // Attachments: a prompt's file keeps only its original path, so there is no app folder to
-        // scan; this sums whatever those paths currently point to.
+        let shot_target = screenshot_dir(&screenshot_custom);
+        let rec_target = recording_dir(&recording_custom);
+
+        // Attachments: the files the prompts point to, wherever they lie, without those the
+        // screenshot and recording rows below already count.
         {
-            let (count, bytes) = attachments_bytes(&file_paths, &own_dirs);
+            let others = outside_measured_folders(
+                &file_paths,
+                &[shot_target.clone(), discard_trash_dir(&shot_target)],
+                &[rec_target.clone(), rec_target.join(DISCARD_SUBDIR)],
+            );
+            let (count, bytes) = attachments_bytes(&others, &own_dirs);
             items.push(StorageItem { key: "attachments".into(), path: String::new(), bytes, count, capped: false, denied: false });
         }
 
         // Screenshots
         {
-            let target = screenshot_dir(&screenshot_custom);
+            let target = shot_target;
             let (count, bytes, capped, denied) = scan_dir_stats(&target, STORAGE_SCAN_CAP);
             items.push(StorageItem { key: "screenshots".into(), path: target.to_string_lossy().into_owned(), bytes, count, capped, denied });
             items.push(discarded_screenshots_row(&target));
@@ -868,7 +896,7 @@ pub(crate) async fn storage_breakdown(app: AppHandle, state: State<'_, Db>, forc
         // Recordings, plus the discard trash as a separate row: the same folder the expert menu's
         // recording-folder readout reads.
         {
-            let target = recording_dir(&recording_custom);
+            let target = rec_target;
             let (count, bytes) = video_folder_stats_in(&target);
             items.push(StorageItem { key: "recordings".into(), path: target.to_string_lossy().into_owned(), bytes, count, capped: false, denied: false });
             let discard = target.join(DISCARD_SUBDIR);
@@ -1229,7 +1257,7 @@ pub(crate) async fn find_duplicates(state: State<'_, Db>, threshold: f64, added:
     }
     // Precompute view membership: prompt id -> view names containing it.
     let in_views = view_names_by_prompt(&views);
-    let mut out: Vec<DupGroup> = groups
+    let mut out: Vec<(usize, DupGroup)> = groups
         .into_iter()
         .filter(|(_, m)| m.len() >= 2)
         .map(|(root, idxs)| {
@@ -1246,11 +1274,17 @@ pub(crate) async fn find_duplicates(state: State<'_, Db>, threshold: f64, added:
                     }
                 })
                 .collect();
-            DupGroup { score: best.get(&root).copied().unwrap_or(0.0), members }
+            (idxs[0], DupGroup { score: best.get(&root).copied().unwrap_or(0.0), members })
         })
         .collect();
-    out.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
-    Ok(out)
+    sort_dup_groups(&mut out);
+    Ok(out.into_iter().map(|(_, g)| g).collect())
+}
+
+// Best score first; equal scores in library order of their first member, since the groups come
+// out of a hash map and the list would otherwise jump with every scan.
+pub(crate) fn sort_dup_groups(groups: &mut [(usize, DupGroup)]) {
+    groups.sort_by(|a, b| b.1.score.partial_cmp(&a.1.score).unwrap_or(std::cmp::Ordering::Equal).then(a.0.cmp(&b.0)));
 }
 
 // ---- Similar-on-save hint ----
