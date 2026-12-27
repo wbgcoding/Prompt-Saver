@@ -61,10 +61,15 @@ async function boot(backend) {
     resume() { this.state = "recording"; }
     stop() { this.state = "inactive"; setTimeout(() => this.onstop && this.onstop(), 0); }
   }
-  const stream = { getTracks: () => [] };
+  const tracks = [];
+  const newStream = () => {
+    const track = { stopped: false, stop() { this.stopped = true; }, addEventListener() {}, removeEventListener() {}, getSettings: () => ({}) };
+    tracks.push(track);
+    return { getTracks: () => [track], getVideoTracks: () => [track], getAudioTracks: () => [] };
+  };
   const sandbox = {
     console, Date: FakeDate, MediaRecorder: FakeRecorder,
-    navigator: { language: "en-US", mediaDevices: { enumerateDevices: async () => [], getUserMedia: async () => stream } },
+    navigator: { language: "en-US", mediaDevices: { enumerateDevices: async () => [], getUserMedia: async () => newStream() } },
     setTimeout, clearTimeout,
     setInterval: (fn) => { timers.push(fn); return timers.length; },
     clearInterval: () => {},
@@ -103,7 +108,7 @@ async function boot(backend) {
   await wait();
   els["cam-start-btn"].click();
   await wait();
-  return { els, wait, closed: () => closed };
+  return { els, wait, closed: () => closed, tracks };
 }
 
 const finished = require("../finish_guard.js")();
@@ -128,6 +133,23 @@ async function main() {
     if (!during) problems.push("no notice while the editor is still opening");
     if (answer && after) problems.push(`the opening notice stayed after the editor opened ("${after}")`);
     if (!answer && (!after || after === during)) problems.push(`the kept-take notice is missing ("${after}")`);
+  }
+  // Closing during a hand-off that waits for the editor's question switches the devices off at once.
+  for (const answer of [true, false]) {
+    let reply;
+    const run = await boot({ open_video_editor: () => new Promise((r) => { reply = r; }) });
+    run.els["cam-stop-btn"].click();
+    await run.wait(200);
+    run.els["cam-close"].click();
+    await run.wait(50);
+    const opened = run.tracks.length;
+    if (!opened || run.tracks.some((x) => !x.stopped)) problems.push("camera and microphone stay on after the window was closed");
+    if (run.closed() !== 0) problems.push("the window closed before the take was handed over");
+    reply(answer);
+    await run.wait(300);
+    if (answer && run.closed() !== 1) problems.push("the window stays open after the hand-off ended");
+    if (!answer && (run.closed() !== 0 || !run.els["cam-status-text"].textContent)) problems.push("the kept-take notice is not shown after a close");
+    if (!answer && run.tracks.length <= opened) problems.push("the preview does not come back with the kept-take notice");
   }
   finished();
   if (problems.length) {

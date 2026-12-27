@@ -38,19 +38,26 @@ export function bindCapture() {
   // into a window, monitor or region and notifies us with "recorder-target-picked"; a short
   // countdown (0 = none) then precedes the capture.
   const recordBtnActive = () => $("record-btn").classList.contains("is-recording") || $("record-btn").classList.contains("is-paused");
+  let recStopping = false; // the second click of a double click must not start something new
   const startOrStopRecording = async () => {
+    if (recStopping) return;
     // A glowing button stops the running recording instead of trying to start a second one.
     // recording_status confirms a session is still live first, so a stale glow (a missed event)
     // falls through to open_recorder like normal.
     if (recordBtnActive()) {
-      const status = await invoke("recording_status").catch(() => null);
-      if (status) {
-        // The control bar's own poll notices the session is gone and hides itself; nothing here has
-        // to close it.
-        try { await invoke("stop_recording"); } catch (err) { errToast(err); }
-        return;
+      recStopping = true;
+      try {
+        const status = await invoke("recording_status").catch(() => null);
+        if (status) {
+          // The control bar's own poll notices the session is gone and hides itself; nothing here has
+          // to close it.
+          try { await invoke("stop_recording"); } catch (err) { errToast(err); }
+          return;
+        }
+        setRecordBtnState("idle");
+      } finally {
+        recStopping = false;
       }
-      setRecordBtnState("idle");
     }
     if (recCountdownTimer) {
       cancelRecCountdown(); // it belongs to the target being replaced
@@ -397,10 +404,10 @@ export function bindCapture() {
   // "throw this away", so they share one path.
   let recCloseAsking = -1; // the dialog (recGen) whose discard question is open
   async function closeRecModal() {
-    // A Save, Save as or Copy still running owns the file: discarding now would pull it away
-    // from under the copy. Edit is not waited for, it closes the dialog itself.
+    // A Save, Save as, Copy or Edit still running owns the file: discarding now would pull it
+    // away from under the copy or the editor.
     const openGen = recGen;
-    while (recSaveBusy || recSaveAsBusy || recCopyBusy) await Promise.all([...recActions]);
+    while (recSaveBusy || recSaveAsBusy || recCopyBusy || recEditBusy) await Promise.all([...recActions]);
     if (openGen !== recGen || recCloseAsking === openGen) return;
     const path = pendingRecPath;
     const askedTake = recTakeKey;
@@ -503,6 +510,10 @@ export function bindCapture() {
   }
   async function openRecModal(rawPath, needsCrop, parts = []) {
     setPendingRec(rawPath);
+    // The preview of the take before would play on unseen while this one is cropped or converted.
+    recPreview.pause();
+    recPreview.removeAttribute("src");
+    recPreview.load();
     recLateOutput = "";
     recSavedOrAttached = false;
     recCopiedNotSaved = false;
@@ -735,9 +746,13 @@ export function bindCapture() {
   // Opening the editor hands the raw file to another window that owns it from then on. Treat
   // this like Save/Attach so closing the modal never deletes a file the editor is reading, and
   // close it at once so no Save/Save as/Copy here can move the file out from under the editor.
+  // The open editor may ask about its unsaved work first: until it answers, nothing here moves the file.
+  let recEditBusy = false;
   async function editRecTake() {
-    if (!pendingRecPath || recSaveBusy || recSaveAsBusy || recCopyBusy) return;
+    if (!pendingRecPath || recSaveBusy || recSaveAsBusy || recCopyBusy || recEditBusy) return;
     const gen = recGen, take = recTakeKey;
+    recEditBusy = true;
+    setRecActionsBusy(true);
     try {
       const taken = await openVideoEditor({ srcPath: pendingRecPath });
       // The open editor kept its unsaved work: this take stays here to decide on.
@@ -747,9 +762,13 @@ export function bindCapture() {
       if (gen !== recGen) { await keepRecParts(false, take); return; }
       recSavedOrAttached = true;
       keepRecParts(false);
+      recEditBusy = false;
       closeRecModal();
     } catch (err) {
       errToast(err);
+    } finally {
+      recEditBusy = false;
+      if (gen === recGen) setRecActionsBusy(false);
     }
   }
   $("rec-modal-edit").addEventListener("click", () => trackRecAction(editRecTake()));
@@ -848,7 +867,7 @@ export function bindCapture() {
   }
   $("rec-modal-copy").addEventListener("click", () => trackRecAction(copyRecToClipboard()));
   $("rec-modal-yes").addEventListener("click", () => {
-    if (recSaveBusy || recSaveAsBusy || recCopyBusy) return; // the file is still moving
+    if (recSaveBusy || recSaveAsBusy || recCopyBusy || recEditBusy) return; // the file is still moving
     const path = pendingRecPath;
     const take = recTakeKey;
     confirmDiscardOrProceed(() => {

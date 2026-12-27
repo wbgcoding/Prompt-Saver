@@ -352,7 +352,8 @@ fn settle_startup_write(
 }
 
 // After a successful database write of `kinds`: removes the leftover file of each kind whose
-// startup write had failed.
+// startup write had failed. One that is still held is marked superseded, so a later load sets it
+// aside even when no further save gets to remove it.
 pub(crate) fn drop_saved_leftovers(dir: &Path, kinds: &[&'static str]) {
     for (kind, file) in [("prompts", "prompts.json"), ("settings", "settings.json")] {
         let path = dir.join(file);
@@ -367,8 +368,14 @@ pub(crate) fn drop_saved_leftovers(dir: &Path, kinds: &[&'static str]) {
     }
     for (kind, file) in [("prompts", "prompts.json"), ("settings", "settings.json")] {
         let path = dir.join(file);
-        if kinds.contains(&kind) && pending.contains(&path) && remove_leftover(&path) {
-            pending.retain(|f| *f != path);
+        if kinds.contains(&kind) && pending.contains(&path) {
+            // Unmarked first: remove_leftover leaves a marked file where it is.
+            clear_leftover_marks(&path);
+            if remove_leftover(&path) {
+                pending.retain(|f| *f != path);
+            } else {
+                mark_leftover_superseded(&path);
+            }
         }
     }
 }

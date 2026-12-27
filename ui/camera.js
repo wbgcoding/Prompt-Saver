@@ -655,8 +655,9 @@ closeBtn.addEventListener("click", async () => {
   // A running take is stopped and kept, like Escape; a second press closes the window.
   if (isRecording()) { stopBtn.click(); return; }
   // The stop is on its way (the recorder reports it after the last chunk): the window closes
-  // once the finish has saved the take.
-  if (finishing) { closeAfterFinish = true; return; }
+  // once the finish has saved the take. Camera and microphone go off now: the finish may wait
+  // for a question in the video editor.
+  if (finishing) { closeAfterFinish = true; stopStream(); return; }
   stopStream();
   appWin.close();
 });

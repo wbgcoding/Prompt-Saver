@@ -34,6 +34,13 @@ pub(crate) fn pending_attachments_contain(path: &str) -> bool {
     guard.as_ref().is_some_and(|s| s.contains(&pending_key(path)))
 }
 
+// Whether an add or update is still on its way: its copy lies in the files folder and the prompt
+// naming it may not be in the store yet.
+pub(crate) fn attachment_save_in_flight() -> bool {
+    let guard = PENDING_ATTACHMENTS.lock().unwrap_or_else(|e| e.into_inner());
+    guard.as_ref().is_some_and(|s| !s.is_empty())
+}
+
 // Owns the copies one add/update made before the store lock. While alive they are
 // "pending" (never swept). Dropped: pending entries are released, and unless
 // `commit` ran, the copies are removed again (validation failure, vanished id).

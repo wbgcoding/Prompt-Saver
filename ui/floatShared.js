@@ -385,9 +385,10 @@ export function makeEtaEstimator() {
 export const sizeUnit = (unit, lang = "en") => (lang === "fr" ? unit.replace("B", "o") : unit);
 export function fmtBytes(n, lang = "en") {
   if (n < 1024) return `${n} ${sizeUnit("B", lang)}`;
-  if (n < 1000 * 1024) return `${fmtNum(n / 1024, 1, lang)} ${sizeUnit("KB", lang)}`;
+  // From 999.95 on a unit would be written as 1,000.0.
+  if (n < 999.95 * 1024) return `${fmtNum(n / 1024, 1, lang)} ${sizeUnit("KB", lang)}`;
   // The next unit starts at 1000 of the smaller one, so a size never needs a thousands separator.
-  if (n < 1000 * 1024 * 1024) return `${fmtNum(n / 1024 / 1024, 1, lang)} ${sizeUnit("MB", lang)}`;
+  if (n < 999.95 * 1024 * 1024) return `${fmtNum(n / 1024 / 1024, 1, lang)} ${sizeUnit("MB", lang)}`;
   return `${fmtNum(n / 1024 / 1024 / 1024, 2, lang)} ${sizeUnit("GB", lang)}`;
 }
 
