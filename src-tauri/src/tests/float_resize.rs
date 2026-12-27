@@ -231,3 +231,26 @@ fn the_pill_menu_is_kept_on_the_screen_the_pill_sits_on() {
     let body = fn_body(&src, "pub(crate) async fn set_float_bounds(");
     assert!(body.contains("home_work(&work_rects(&app), cur)"), "the clamp asks for the screen of the window itself");
 }
+
+// ---- Main window geometry ----
+
+#[test]
+fn a_moved_main_window_is_owed_to_disk() {
+    let src = include_str!("../main_window.rs").replace("\r\n", "\n");
+    let body = fn_body(&src, "fn update_geom(");
+    let applied = body.find("apply_geom_event(").expect("update_geom applies the event");
+    assert!(body[applied..].contains("save_settings_soon("), "an applied move is owed");
+    let held = body.find("hold_geom_event(").expect("a busy store holds the event");
+    assert!(body[held..applied].contains("settle_held_geom("), "a held move is owed too");
+    assert!(fn_body(&src, "fn settle_held_geom(").contains("save_settings_soon("));
+}
+
+#[test]
+fn a_main_window_hanging_over_the_left_edge_stays_where_it_is() {
+    let one = [(r(0.0, 0.0, 1920.0, 1080.0), 1.0)];
+    assert_eq!(home_screen(-60, 100, 800, &one), Some(0), "most of the title bar shows");
+    assert_eq!(home_screen(-780, 100, 800, &one), None, "too little left to grab");
+    assert_eq!(home_screen(100, -25, 800, &one), None, "title bar above the screen");
+    let two = [one[0], (r(1920.0, 0.0, 1920.0, 1080.0), 1.5)];
+    assert_eq!(home_screen(1900, 100, 800, &two), Some(1), "the screen under the title point wins");
+}

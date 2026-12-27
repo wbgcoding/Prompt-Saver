@@ -38,6 +38,7 @@ fn floating_source() -> String {
         include_str!("../floating_sync.rs"),
         include_str!("../floating_resize.rs"),
         include_str!("../floating_capture.rs"),
+        include_str!("../floating_display.rs"),
     ]
     .concat()
     .replace("\r\n", "\n")

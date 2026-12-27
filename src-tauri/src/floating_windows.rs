@@ -10,25 +10,22 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
     }
 
     // Never call Tauri window APIs while holding the Db lock (deadlock risk).
-    let (saved, scale, free_size, count, excluded) = {
+    // The pass planned this window a while ago: a pill unpinned, hidden, deleted or moved into a
+    // folder since stays away. The pin is never written back from here.
+    let wanted = {
         let state: State<Db> = app.state();
         let store = lock(&state);
-        (
-            store.settings.floating.get(&prompt.id).cloned(),
-            float_scale_of(&store.settings, &prompt.id),
-            float_size_of(&store.settings, &prompt.id),
-            store.settings.floating.len(),
-            capture_excluded(&store.settings),
-        )
+        let pos = store.settings.floating.get(&prompt.id).cloned();
+        pos.filter(|_| wanted_floats_now(app, &store).0.contains(&prompt.id)).map(|pos| {
+            (
+                pos,
+                float_scale_of(&store.settings, &prompt.id),
+                float_size_of(&store.settings, &prompt.id),
+                capture_excluded(&store.settings),
+            )
+        })
     };
-    let is_new = saved.is_none();
-    let pos = saved.unwrap_or_else(|| default_pos(app, count));
-    if is_new {
-        let state: State<Db> = app.state();
-        let mut store = lock(&state);
-        store.settings.floating.insert(prompt.id.clone(), pos.clone());
-        save_settings(app, &store.settings);
-    }
+    let Some((pos, scale, free_size, excluded)) = wanted else { return };
 
     note_spot_screen(&prompt.id, &pos.screen);
 
@@ -88,27 +85,18 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
         });
     } else if let Err(e) = win {
         append_crash_log(&format!("floating button window could not be built: {e}"));
-        // A pin saved a moment ago for a window that never came up would show the prompt as
-        // pinned with nothing on screen; an older pin stays, so the next sync tries again.
-        if is_new {
-            let state: State<Db> = app.state();
-            let mut store = lock(&state);
-            if store.settings.floating.remove(&prompt.id).is_some() {
-                save_settings(app, &store.settings);
-            }
-        }
     }
 }
 
 // Whether a Moved event is a position worth keeping. Windows reports a minimized window at -32000
 // and moves the windows of a screen that went away onto another one: neither is where the user put
-// it. A parked window already sits away from its missing screen, so moving it is a drag.
-pub(crate) fn keeps_moved_spot(at: (i32, i32), stored_screen: Option<&str>, parked: bool, screens: &[ScreenRect]) -> bool {
+// it. One moved by hand counts although its stored screen is gone.
+pub(crate) fn keeps_moved_spot(at: (i32, i32), stored_screen: Option<&str>, by_hand: bool, screens: &[ScreenRect]) -> bool {
     if at.0 <= -30000 || at.1 <= -30000 {
         return false;
     }
     // An empty probe must never look like "every screen is gone".
-    parked
+    by_hand
         || screens.is_empty()
         || stored_screen.is_none_or(|id| id.is_empty() || screens.iter().any(|s| s.0 == id))
 }
@@ -145,8 +133,14 @@ pub(super) fn keep_moved_spot(app: &AppHandle, id: &str, is_folder: bool, at: (i
     // the window, so the spot counts although the stored screen is no longer there.
     // The arrow keys move it with no button down and say so beforehand.
     let nudged = nudged_by_hand(&if is_folder { folder_label(id) } else { flabel(id) });
-    let placed_by_hand = nudged || float_parked(app, id) || mouse_button_down();
-    keeps_moved_spot(at, stored.as_deref(), placed_by_hand, &screen_snapshot(app))
+    let by_hand = nudged || mouse_button_down();
+    moved_spot_counts(at, stored.as_deref(), by_hand, float_parked(app, id), &screen_snapshot(app))
+}
+
+// A parked window sits away from its stored home: only a move by hand may replace that home, not
+// one Windows makes when the screens change.
+pub(crate) fn moved_spot_counts(at: (i32, i32), stored_screen: Option<&str>, by_hand: bool, parked: bool, screens: &[ScreenRect]) -> bool {
+    (by_hand || !parked) && keeps_moved_spot(at, stored_screen, by_hand, screens)
 }
 
 // The screen each pill and folder was last placed on, readable while the store is busy: a screen

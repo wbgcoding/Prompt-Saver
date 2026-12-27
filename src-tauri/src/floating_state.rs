@@ -61,8 +61,8 @@ pub(crate) fn set_parked(map: &mut HashMap<String, std::time::Instant>, id: &str
 pub(crate) fn mark_parked(app: &AppHandle, id: &str, parked: bool) {
     let Some(state) = app.try_state::<ParkedFloats>() else { return };
     let changed = set_parked(&mut state.0.lock().unwrap_or_else(|e| e.into_inner()), id, parked);
-    // A new parking is asked for when its page boots; an ended one has to be told.
-    if changed && !parked {
+    // A page asks when it boots; one already open has to be told.
+    if changed {
         let _ = app.emit_to(flabel(id).as_str(), "parked-changed", ());
         let _ = app.emit_to(folder_label(id).as_str(), "parked-changed", ());
     }

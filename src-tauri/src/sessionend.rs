@@ -6,6 +6,7 @@ use tauri::AppHandle;
 const GWLP_WNDPROC: i32 = -4;
 const WM_QUERYENDSESSION: u32 = 0x0011;
 const WM_ENDSESSION: u32 = 0x0016;
+const WM_DISPLAYCHANGE: u32 = 0x007E;
 
 type WndProc = unsafe extern "system" fn(isize, u32, usize, isize) -> isize;
 
@@ -164,6 +165,14 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
             }
         });
     }
+    if msg == WM_DISPLAYCHANGE {
+        let _ = std::panic::catch_unwind(|| {
+            let app = APP.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            if let Some(app) = app {
+                super::screens_changed(&app);
+            }
+        });
+    }
     // A cancelled shutdown (wParam zero) no longer needs the block reason.
     if msg == WM_ENDSESSION && w == 0 {
         unblock_shutdown();
@@ -173,7 +182,7 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
         return 0;
     }
     // Everything else, including the session messages, is answered by the
-    // original procedure: this hook only ever adds the flush.
+    // original procedure: this hook only listens.
     CallWindowProcW(prev, hwnd, msg, w, l)
 }
 

@@ -285,3 +285,30 @@ fn ending_a_parking_reports_the_change_once() {
     assert!(set_parked(&mut map, "p", false));
     assert!(!set_parked(&mut map, "p", false));
 }
+
+#[test]
+fn a_screen_that_returns_takes_its_parked_button_back() {
+    let main = ("main".to_string(), 0, 0, 1920, 1080);
+    let side = ("side".to_string(), 1920, 0, 1920, 1080);
+    let work = Some(Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1040.0 });
+    let pos = Pos { x: 2500, y: 300, screen: "side".to_string() };
+    let home = Rect { x: 2500.0, y: 300.0, w: 200.0, h: 60.0 };
+    // The screen goes: parked on the main one.
+    let (x, y, parked) = screen_change_spot(&pos, home, false, std::slice::from_ref(&main), work, &[]);
+    assert!(parked && x + 200.0 <= 1920.0 && y + 60.0 <= 1040.0);
+    // Another change while it is still gone leaves the parked one where it is.
+    let at = Rect { x: 700.0, y: 500.0, ..home };
+    assert_eq!(screen_change_spot(&pos, at, true, std::slice::from_ref(&main), work, &[]), (700.0, 500.0, true));
+    // It comes back: the button jumps home.
+    assert_eq!(screen_change_spot(&pos, at, true, &[main, side], work, &[]), (2500.0, 300.0, false));
+    assert!(include_str!("../sessionend.rs").contains("screens_changed(&app)"));
+}
+
+#[test]
+fn a_parked_button_windows_moves_keeps_its_stored_home() {
+    let screens = [("main".to_string(), 0, 0, 1920, 1080), ("side".to_string(), 1920, 0, 1920, 1080)];
+    assert!(!moved_spot_counts((10, 10), Some("side"), false, true, &screens), "screen back, moved by Windows");
+    assert!(!moved_spot_counts((10, 10), Some("gone"), false, true, &screens), "screen gone, moved by Windows");
+    assert!(moved_spot_counts((10, 10), Some("gone"), true, true, &screens), "dragged while parked");
+    assert!(moved_spot_counts((10, 10), Some("side"), false, false, &screens), "not parked, screen there");
+}

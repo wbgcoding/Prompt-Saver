@@ -573,3 +573,71 @@ fn a_member_taken_out_by_the_menu_lands_under_its_folder() {
     let icon = Rect { x: 2220.0, y: 300.0, w: 129.0, h: 146.0 };
     assert_eq!(taken_out_spot(icon), (2284.5, 592.0));
 }
+
+#[test]
+fn an_overlapping_float_sync_becomes_one_rerun() {
+    let gate = PassGate::new();
+    let runs = std::cell::Cell::new(0);
+    gate.run(|| {
+        runs.set(runs.get() + 1);
+        if runs.get() == 1 {
+            gate.run(|| panic!("a second pass must not start"));
+            gate.run(|| panic!("a second pass must not start"));
+        }
+    });
+    assert_eq!(runs.get(), 2);
+    gate.run(|| runs.set(runs.get() + 1));
+    assert_eq!(runs.get(), 3, "the gate is open again");
+}
+
+#[test]
+fn a_float_window_is_only_wanted_while_pinned_shown_and_not_dissolved() {
+    let ids: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
+    let mut settings = Settings::default();
+    for id in ["a", "b", "c"] {
+        settings.floating.insert(id.to_string(), Pos::default());
+    }
+    settings.float_folders.push(FloatFolder {
+        id: "f".to_string(),
+        name: String::new(),
+        pos: Pos::default(),
+        scale: 1.0,
+        members: vec!["b".to_string(), "c".to_string()],
+    });
+    let none = std::collections::HashSet::new();
+    assert_eq!(wanted_floats(&settings, &ids, &none), (vec!["a".to_string()], vec!["f".to_string()]));
+    let hidden = ["a".to_string(), "f".to_string()].into_iter().collect();
+    assert_eq!(wanted_floats(&settings, &ids, &hidden), (Vec::new(), Vec::new()), "hidden for now");
+    settings.floating.remove("a");
+    settings.float_folders.clear();
+    assert_eq!(wanted_floats(&settings, &ids, &none), (vec!["b".to_string(), "c".to_string()], Vec::new()), "unpinned, dissolved");
+}
+
+#[test]
+fn a_window_destroyed_while_the_pass_waits_is_built_again() {
+    assert!(float_needs_build(false, false));
+    assert!(float_needs_build(true, true), "closing: the builder waits for the label");
+    assert!(!float_needs_build(true, false));
+    let src = floating_source();
+    let body = &src[src.find("fn float_pass(").unwrap()..src.find("pub(crate) fn recall_wishes(").unwrap()];
+    let closing = body.find("closing_labels()").unwrap();
+    assert!(closing < body.find("webview_windows()").unwrap(), "closing marks are read before the live labels");
+    assert!(!body.contains("is_closing("), "no closing state is read after the store lock was waited for");
+}
+
+#[test]
+fn float_windows_are_built_only_by_the_gated_pass_and_never_pin_by_themselves() {
+    let src = floating_source();
+    let pass = &src[src.find("fn float_pass(").unwrap()..src.find("pub(crate) fn recall_wishes(").unwrap()];
+    for call in ["open_floating(app", "open_folder_window(app"] {
+        let total = src.matches(call).count() - src.matches(&format!("fn {call}")).count();
+        assert_eq!(total, pass.matches(call).count(), "{call}: every call sits in the gated pass");
+    }
+    assert!(!src.contains("open_floating(&app"), "no direct build beside the pass");
+    let pill = &src[src.find("fn open_floating(").unwrap()..src.find("fn keeps_moved_spot(").unwrap()];
+    assert!(!pill.contains("floating.insert("), "a builder never writes the pin back");
+    assert!(pill.contains("append_crash_log("));
+    let folder = &src[src.find("fn open_folder_window(").unwrap()..src.find("fn sync_float_windows(").unwrap()];
+    assert!(folder.contains("append_crash_log("), "a failed folder window is logged");
+}
+

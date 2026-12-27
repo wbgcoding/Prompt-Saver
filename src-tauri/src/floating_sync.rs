@@ -4,6 +4,81 @@ pub(crate) fn folder_box(scale: f64) -> f64 {
     FOLDER_BOX * if scale.is_finite() { scale.clamp(0.5, 3.0) } else { 1.0 }
 }
 
+// One float pass at a time: the sync is asked for by many commands and by the sync poll, and two
+// passes at once would both build the same missing window. A request during a pass makes it run
+// once more; nobody waits, so the event loop never blocks here.
+pub(crate) struct PassGate(Mutex<(bool, bool)>); // (running, asked again)
+
+impl PassGate {
+    pub(crate) const fn new() -> Self {
+        PassGate(Mutex::new((false, false)))
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, (bool, bool)> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn run(&self, mut pass: impl FnMut()) {
+        {
+            let mut state = self.state();
+            if state.0 {
+                state.1 = true;
+                return;
+            }
+            state.0 = true;
+        }
+        let open = OpenOnUnwind(self);
+        loop {
+            pass();
+            let mut state = self.state();
+            if !std::mem::take(&mut state.1) {
+                state.0 = false;
+                break;
+            }
+        }
+        std::mem::forget(open);
+    }
+}
+
+// A pass that panicked must not keep the gate shut for the rest of the run.
+struct OpenOnUnwind<'a>(&'a PassGate);
+
+impl Drop for OpenOnUnwind<'_> {
+    fn drop(&mut self) {
+        *self.0.state() = (false, false);
+    }
+}
+
+static FLOAT_PASS: PassGate = PassGate::new();
+
+// The pill ids and folder ids that should have a window right now. "Hide for now" drops an id
+// from the plan, so an open window closes and stays closed until the next launch.
+pub(crate) fn wanted_floats(settings: &Settings, prompt_ids: &[String], hidden: &std::collections::HashSet<String>) -> (Vec<String>, Vec<String>) {
+    let (mut pills, mut folders) = float_window_plan(settings, prompt_ids);
+    pills.retain(|id| !hidden.contains(id));
+    folders.retain(|id| !hidden.contains(id));
+    (pills, folders)
+}
+
+// wanted_floats of the live state. The caller holds the store lock.
+pub(super) fn wanted_floats_now(app: &AppHandle, store: &Store) -> (Vec<String>, Vec<String>) {
+    let ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
+    let hidden = app
+        .try_state::<HiddenFloats>()
+        .map(|h| {
+            let set = h.0.lock().unwrap_or_else(|e| e.into_inner());
+            set.clone()
+        })
+        .unwrap_or_default();
+    wanted_floats(&store.settings, &ids, &hidden)
+}
+
+// Whether a pass has to hand this label to its builder: missing, or still closing. `closing` must
+// be read before `live`, so a window destroyed between the two reads counts as gone.
+pub(crate) fn float_needs_build(live: bool, closing: bool) -> bool {
+    reopen_step(live, closing) != ReopenStep::Keep
+}
+
 // One folder window, built exactly like a pill: frameless, transparent, always on top,
 // out of the taskbar and out of other apps' screen captures.
 pub(crate) fn open_folder_window(app: &AppHandle, folder: &FloatFolder, taken: &mut Vec<Rect>) {
@@ -12,11 +87,17 @@ pub(crate) fn open_folder_window(app: &AppHandle, folder: &FloatFolder, taken: &
         return;
     }
     // Never call Tauri window APIs while holding the Db lock (deadlock risk).
-    let excluded = {
+    // The pass planned this window a while ago: a folder dissolved or hidden since stays away,
+    // and a changed one is built from what it is now.
+    let wanted = {
         let state: State<Db> = app.state();
         let store = lock(&state);
-        capture_excluded(&store.settings)
+        let current = store.settings.float_folders.iter().find(|f| f.id == folder.id);
+        current
+            .filter(|_| wanted_floats_now(app, &store).1.contains(&folder.id))
+            .map(|f| (f.clone(), capture_excluded(&store.settings)))
     };
+    let Some((folder, excluded)) = wanted else { return };
     let side = folder_box(folder.scale);
     let dpi = main_scale_factor(app); // physical spots, logical size
     let screens = screen_snapshot(app);
@@ -73,6 +154,8 @@ pub(crate) fn open_folder_window(app: &AppHandle, folder: &FloatFolder, taken: &
             }
             _ => {}
         });
+    } else if let Err(e) = win {
+        append_crash_log(&format!("floating folder window could not be built: {e}"));
     }
 }
 
@@ -80,22 +163,19 @@ pub(crate) fn open_folder_window(app: &AppHandle, folder: &FloatFolder, taken: &
 // single place that turns settings into windows, so every mutation just calls it.
 // MUST NOT run while the store mutex is held: it creates and closes windows.
 pub(crate) fn sync_float_windows(app: &AppHandle) {
+    FLOAT_PASS.run(|| float_pass(app));
+}
+
+fn float_pass(app: &AppHandle) {
     // Window queries before the store lock (never call window APIs while holding it).
+    let closing = closing_labels();
     let live: std::collections::HashSet<String> = app.webview_windows().keys().cloned().collect();
     let (want_pills, want_folders, pills, folders) = {
         let state: State<Db> = app.state();
         let mut store = lock(&state);
         // A window built below must open where it was last dragged to.
         merge_pending_float_pos(&mut store.settings);
-        let ids: Vec<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
-        let (mut want_pills, mut want_folders) = float_window_plan(&store.settings, &ids);
-        // "Hide for now" drops the id from the plan, so the stale-window loop below closes an
-        // open window and it stays closed until the next launch.
-        if let Some(hidden) = app.try_state::<HiddenFloats>() {
-            let hidden = hidden.0.lock().unwrap_or_else(|e| e.into_inner());
-            want_pills.retain(|id| !hidden.contains(id));
-            want_folders.retain(|id| !hidden.contains(id));
-        }
+        let (want_pills, want_folders) = wanted_floats_now(app, &store);
         let pills: Vec<Prompt> = store
             .prompts
             .iter()
@@ -104,7 +184,7 @@ pub(crate) fn sync_float_windows(app: &AppHandle) {
             // skipping it here keeps its (possibly large) picture from being cloned on every sync.
             .filter(|p| {
                 let label = flabel(&p.id);
-                reopen_step(live.contains(&label), is_closing(&label)) != ReopenStep::Keep
+                float_needs_build(live.contains(&label), closing.contains(&label))
             })
             .cloned()
             .collect();
@@ -271,37 +351,30 @@ pub(crate) async fn toggle_floating(app: AppHandle, state: State<'_, Db>, id: St
         let _ = app.emit_to("main", "floating-pin-changed", serde_json::json!({ "id": id, "pinned": false }));
         Ok(false)
     } else {
-        let prompt = {
-            let store = lock(&state);
-            store.prompts.iter().find(|p| p.id == id).cloned()
-        };
-        match prompt {
-            Some(p) => {
-                // HiddenFloats is cleared nowhere else: re-pinning must take the id out, or the next
-                // sync_float_windows (any settings change) closes the pill again.
-                if let Some(hs) = app.try_state::<HiddenFloats>() {
-                    hs.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
-                }
-                // An unpin just before closes the window asynchronously: build only once its label is free.
-                wait_label_gone(&app, &flabel(&id)).await;
-                // Record the pin before building: open_floating may defer while the old window is
-                // still tearing down, and the replay builds only what settings.floating lists.
-                // The monitor probe in default_pos runs before the store lock is taken.
-                let count = lock(&state).settings.floating.len();
-                let spot = default_pos(&app, count);
-                {
-                    let mut store = lock(&state);
-                    if !store.settings.floating.contains_key(&id) {
-                        store.settings.floating.insert(id.clone(), spot);
-                        save_settings(&app, &store.settings);
-                    }
-                }
-                let mut taken: Vec<Rect> = app.webview_windows().values().filter_map(window_rect).collect();
-                open_floating(&app, &p, &mut taken);
-                let _ = app.emit_to("main", "floating-pin-changed", serde_json::json!({ "id": id, "pinned": true }));
-                Ok(true)
-            }
-            None => Ok(false),
+        if !lock(&state).prompts.iter().any(|p| p.id == id) {
+            return Ok(false);
         }
+        // HiddenFloats is cleared nowhere else: re-pinning must take the id out, or the next
+        // sync_float_windows (any settings change) closes the pill again.
+        if let Some(hs) = app.try_state::<HiddenFloats>() {
+            hs.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+        }
+        // An unpin just before closes the window asynchronously: build only once its label is free.
+        wait_label_gone(&app, &flabel(&id)).await;
+        // Record the pin before building: the pass builds only what settings.floating lists.
+        // The monitor probe in default_pos runs before the store lock is taken.
+        let count = lock(&state).settings.floating.len();
+        let spot = default_pos(&app, count);
+        {
+            let mut store = lock(&state);
+            if !store.settings.floating.contains_key(&id) {
+                store.settings.floating.insert(id.clone(), spot);
+                save_settings(&app, &store.settings);
+            }
+        }
+        // Through the sync, never a direct build: a pass already running would build it too.
+        sync_float_windows(&app);
+        let _ = app.emit_to("main", "floating-pin-changed", serde_json::json!({ "id": id, "pinned": true }));
+        Ok(true)
     }
 }

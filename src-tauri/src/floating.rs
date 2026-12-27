@@ -42,6 +42,10 @@ pub(crate) use resize::{float_resize_start, __cmd__float_resize_start, __tauri_c
 pub(crate) use resize::{float_resize_move, __cmd__float_resize_move, __tauri_command_name_float_resize_move};
 pub(crate) use resize::{float_resize_end, __cmd__float_resize_end, __tauri_command_name_float_resize_end};
 
+#[path = "floating_display.rs"]
+mod display;
+pub(crate) use display::*;
+
 #[path = "floating_capture.rs"]
 mod capture;
 pub(crate) use capture::*;

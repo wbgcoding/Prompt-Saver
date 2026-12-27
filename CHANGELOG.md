@@ -15,6 +15,10 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Window recordings**: a black margin that could not be cut off right away is now cut later, also when several recordings wait for your decision.
 - **Exporting confidential prompts**: pictures of confidential prompts no longer end up readable in a JSON file.
 - **Confidential prompts**: making a prompt confidential no longer deletes its earlier versions when the database is busy at that moment.
+- **Screenshot shortcut**: pressing it twice quickly on the first capture no longer ends in an error without a capture.
+- **Main window**: its last size and position are no longer lost when Windows signs out or shuts down, and a window hanging a little over a screen edge is no longer moved back to the middle.
+- **Floating buttons**: a button whose screen comes back while the app is running now returns to its place by itself, and one whose screen goes away is shown as parked right away.
+- **Floating buttons**: no more second copy of a button that nothing can close, and a button removed or hidden while the others are still opening stays away.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.
