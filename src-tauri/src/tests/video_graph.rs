@@ -494,6 +494,31 @@ fn a_repeating_overlay_moves_in_every_pass() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn an_overlay_picture_that_starts_late_in_its_file_shows_late() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-latepicture-{}", std::process::id()));
+    overlay_background(&ffmpeg, &dir);
+    // The sound starts at once, the white picture 0.4 s later and lasts 0.6 s.
+    let clip = dir.join("late.mp4");
+    run_ffmpeg(&ffmpeg, &[
+        "-itsoffset", "0.4", "-f", "lavfi", "-i", "color=c=white:s=64x64:r=15:d=0.6",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+    ], &clip);
+    let once = frame_levels(&ffmpeg, &export_over(&ffmpeg, &dir, "once.mp4", &clip, 1000, false));
+    assert!(once[..5].iter().all(|level| *level < 30), "white too early: {once:?}");
+    assert!(once[7..15].iter().all(|level| *level > 200), "{once:?}");
+    // Repeating, each pass keeps the file's 1 s: before its picture the last frame stands.
+    let repeated = export_over(&ffmpeg, &dir, "repeated.mp4", &clip, 1000, true);
+    let frames = frame_levels(&ffmpeg, &repeated);
+    assert!(frames[..5].iter().all(|level| *level < 30), "white too early: {frames:?}");
+    assert!(frames[7..].iter().all(|level| *level > 200), "{frames:?}");
+    let levels = sound_levels(&ffmpeg, &repeated);
+    assert!([2, 12, 22, 32, 37].iter().all(|&tenth| levels[tenth] > 0.05), "{levels:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // Without it drawtext puts the top of the tallest letter of each text at y, so captions of
 // different letters stand on different lines.
 #[test]
