@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Text recognition from a screenshot counts in the statistics, and your edits in the result stay when several results arrive.
+- A screenshot that could not be copied or saved says so even when you keep the open editor instead of the new shot.
 - **Recording result**: closing the window while a save fails now keeps the recording and the window open.
 - **Recording result**: Save, Save as and Copy no longer run on top of each other, and Save is off once the recording is saved.
 - **Recording result**: Copy works after Save as, and Save, Copy and Discard work after the save folder was changed.

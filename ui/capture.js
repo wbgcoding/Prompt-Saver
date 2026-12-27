@@ -1045,21 +1045,25 @@ export function bindCapture() {
     if (shot.gen === snipCaptureGen) snipCopyImage(editedImage, false).catch((err) => errToast(err));
     if (writeFile && optFlag("screenshotSave")) await saveSnipToFolder(editedImage, shot);
   }
+  // The capture goes on, but the user must know when the copy or the folder file did not happen.
+  function tellLostShot(payload) {
+    const lost = [];
+    if (payload?.clipboard_failed) lost.push(errText("clipboard write failed"));
+    if (payload?.save_failed) lost.push(t("snipSaveFailed"));
+    if (lost.length) failToast(lost.join(". "));
+  }
   onCapture("snip-captured", async (e) => {
     const shot = e.payload?.data_url || "";
     // A shot arriving over an open editor must not wipe the open session's state before the user
     // agrees: the editor asks first when it holds unsaved edits, then closes without a clipboard copy.
     if (shot && snipEditState().active) {
-      if (!(await snipEditRequestClose({ replacing: true }))) return; // the new shot stays as every capture does (clipboard, folder)
+      // Declined: the new shot stays as every capture does (clipboard, folder).
+      if (!(await snipEditRequestClose({ replacing: true }))) { tellLostShot(e.payload); return; }
     }
     if (!shot) return;
     snipCaptureGen++;
     recordToolUsage("screenshot");
-    // The capture goes on, but the user must know when the copy or the folder file did not happen.
-    const lost = [];
-    if (e.payload?.clipboard_failed) lost.push(errText("clipboard write failed"));
-    if (e.payload?.save_failed) lost.push(t("snipSaveFailed"));
-    if (lost.length) failToast(lost.join(". "));
+    tellLostShot(e.payload);
     pendingSnipPath = e.payload?.path || "";
     // The backend names the shot in English; the leading word becomes the UI language's own.
     pendingSnipName = (e.payload?.name || "").replace(/^Screenshot/, () => t("snipTitle"));
@@ -1125,6 +1129,7 @@ export function bindCapture() {
   // ocr-captured event: one place decides "empty -> toast only" and "auto-copy -> copy now +
   // footer note".
   let lastOcrText = "";
+  let ocrEdited = false; // the open box holds the user's own changes
   function showOcrResult(result) {
     const text = (result?.text || "").trim();
     if (!text) {
@@ -1134,7 +1139,8 @@ export function bindCapture() {
     const autoCopy = flag("ocrAutoCopy");
     const box = $("ocr-result-text");
     // A result the user is still editing stays: the new text goes below it instead of over it.
-    const edited = !ocrModal.classList.contains("hidden") && box.value.trim() && box.value !== lastOcrText;
+    const edited = !ocrModal.classList.contains("hidden") && !!box.value.trim() && (ocrEdited || box.value !== lastOcrText);
+    ocrEdited = edited;
     box.value = edited ? `${box.value.trimEnd()}\n\n${text}` : text;
     lastOcrText = box.value;
     $("ocr-result-meta").textContent = `${result.lang || ""} · ${text.length}`;
@@ -1240,7 +1246,7 @@ export function bindCapture() {
   }
   // Screenshot-into-OCR result, emitted by capture_region's OCR branch; a separate event from
   // "snip-captured" so the normal flow is unaffected.
-  onCapture("ocr-captured", (e) => showOcrResult(e.payload));
+  onCapture("ocr-captured", (e) => { recordToolUsage("ocr"); showOcrResult(e.payload); });
   $("ocr-modal-copy").addEventListener("click", () => {
     const text = $("ocr-result-text").value;
     copyTextChecked(invoke, text).then(() => toast(t("copied"))).catch((err) => errToast(err));
