@@ -222,7 +222,7 @@ pub(crate) fn screenshot_answer(opened: Result<(), String>) -> (i32, String, Str
 // A windows_subsystem="windows" release build starts with no console, so a launch typed into
 // an existing terminal would print nothing. Attaching to the caller's console makes the output
 // show there. Each standard handle is judged on its own: a redirected one stays as it is.
-pub(super) fn handles_to_replace(present: [bool; 3]) -> [bool; 3] {
+pub(crate) fn handles_to_replace(present: [bool; 3]) -> [bool; 3] {
     present.map(|there| !there)
 }
 
