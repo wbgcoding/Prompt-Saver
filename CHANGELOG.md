@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- Video editor: opening a second recording while the busy editor still asks about unsaved edits no longer keeps that recording from opening later.
 - Video editor: the key overlay names Home, End, the number pad, Win and more, and shows the characters of your keyboard layout.
 - Video editor: a pixelated area is hidden from the very frame it was marked on.
 - Video editor: exporting a mostly still screen recording keeps its moving parts smooth.

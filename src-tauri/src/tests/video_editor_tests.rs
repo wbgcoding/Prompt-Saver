@@ -26,6 +26,12 @@ fn a_trim_with_only_an_end_still_limits_the_export_length() {
 }
 
 #[test]
+fn a_busy_editor_page_gets_longer_for_its_first_answer_than_a_booting_one() {
+    assert_eq!(crate::video_editor::first_answer_wait(false), Duration::from_secs(2));
+    assert_eq!(crate::video_editor::first_answer_wait(true), Duration::from_secs(30));
+}
+
+#[test]
 fn editor_decision_follows_the_editors_answer() {
     use std::sync::mpsc::channel;
     let short = Duration::from_millis(50);
