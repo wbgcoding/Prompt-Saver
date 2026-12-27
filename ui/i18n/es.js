@@ -1782,6 +1782,8 @@ export default {
     promptHotkeyTakenVoice: "El atajo de entrada de voz ya usa esa combinación.",
     promptHotkeyTakenBy: "«{name}» ya usa esa combinación.",
     promptHotkeyFail: "Otra aplicación usa ese atajo: no se ha establecido.",
+    hotkeysHeld: "Otro programa está usando {keys}. El atajo sigue guardado y volverá a funcionar cuando ese programa lo libere.",
+    hotkeyAltGr: "Guardado. Ten en cuenta: con este atajo ya no podrás escribir {char} con AltGr mientras Prompt Saver esté abierto.",
     promptHotkeySystem: "Windows u otra aplicación ya usa esa combinación. Prueba con otra tecla.",
     promptHotkeyConflict: "Otra aplicación en ejecución ya ocupa ese atajo. Prueba con otra tecla, o cierra el otro programa.",
     hotkeyShowAllBtn: "Mostrar todos los atajos",

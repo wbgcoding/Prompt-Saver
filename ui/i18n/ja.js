@@ -1782,6 +1782,8 @@ export default {
     promptHotkeyTakenVoice: "音声入力のホットキーがこの組み合わせを使用しています。",
     promptHotkeyTakenBy: "「{name}」がこの組み合わせを使用しています。",
     promptHotkeyFail: "このショートカットは他のアプリが使用中です。設定できませんでした。",
+    hotkeysHeld: "別のプログラムが {keys} を使用しています。ショートカットは保存されたままで、そのプログラムが解放すると再び使えます。",
+    hotkeyAltGr: "保存しました。このショートカットを使うと、このアプリの実行中は AltGr で {char} を入力できなくなります。",
     promptHotkeySystem: "その組み合わせは Windows または別のアプリが既に使っています。別のキーを試してください。",
     promptHotkeyConflict: "実行中の別のアプリがそのショートカットを使用しています。別のキーを試すか、そのプログラムを閉じてください。",
     hotkeyShowAllBtn: "すべてのホットキーを表示",

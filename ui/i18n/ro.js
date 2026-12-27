@@ -1782,6 +1782,8 @@ export default {
     promptHotkeyTakenVoice: "Scurtătura pentru introducerea vocală folosește deja această combinație.",
     promptHotkeyTakenBy: "„{name}” folosește deja această combinație.",
     promptHotkeyFail: "Scurtătura aparține altei aplicații: nu a fost setată.",
+    hotkeysHeld: "Alt program folosește {keys}. Scurtătura rămâne salvată și va funcționa din nou când programul o eliberează.",
+    hotkeyAltGr: "Salvat. Atenție: cu această scurtătură nu mai poți scrie {char} cu AltGr cât timp rulează Prompt Saver.",
     promptHotkeySystem: "Combinația este deja folosită de Windows sau de altă aplicație. Încearcă o altă tastă.",
     promptHotkeyConflict: "O altă aplicație pornită deține deja scurtătura. Încearcă o altă tastă, sau închide celălalt program.",
     hotkeyShowAllBtn: "Arată toate scurtăturile",

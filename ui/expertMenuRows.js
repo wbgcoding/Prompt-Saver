@@ -10,6 +10,7 @@ import { unroll, unrollAll, unrollBox } from "./motion.js";
 import { refitPopover } from "./popover.js";
 import { ffmpegDownloadActive, fmtUnit, fmtUnitName, sizeUnit } from "./floatShared.js";
 import { fillScaleSelect } from "./settingsPanel.js";
+import { tellShadowedHotkeys } from "./hotkeys.js";
 import { foldExpertRows, renderExpert } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, GATING_FLAGS, applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { ensureFfmpegStatusChecked, EXPERT_COLORS, ffmpegAvailable } from "./expertMenuLive.js";
@@ -83,6 +84,7 @@ export async function afterFlagWrite(key, enabled, accepted, err) {
     return;
   }
   if (key === "clipWatcher" && !enabled) await offerClipInboxCleanup();
+  if (enabled) tellShadowedHotkeys(key);
 }
 
 // What a value write owes beyond the write: the settings dialog's scale select shows the new

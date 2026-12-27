@@ -215,6 +215,8 @@
     "allow-set-hotkey",
     "allow-check-hotkey",
     "allow-key-labels",
+    "allow-altgr-char",
+    "allow-held-hotkeys",
     "allow-set-hotkey-capture",
     "allow-focus-main-window",
     "allow-open-var-window",

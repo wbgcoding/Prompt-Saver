@@ -1786,6 +1786,8 @@ export default {
     promptHotkeyTakenVoice: "Le raccourci de la saisie vocale utilise déjà cette combinaison.",
     promptHotkeyTakenBy: "« {name} » utilise déjà cette combinaison.",
     promptHotkeyFail: "Une autre application possède cette combinaison, le raccourci n'a donc pas été défini.",
+    hotkeysHeld: "Un autre programme utilise {keys}. Le raccourci reste enregistré et fonctionnera de nouveau dès que ce programme le libérera.",
+    hotkeyAltGr: "Enregistré. Attention : avec ce raccourci, vous ne pourrez plus saisir {char} avec AltGr tant que Prompt Saver est ouvert.",
     promptHotkeySystem: "Windows ou une autre application utilise déjà cette combinaison. Essayez une autre touche.",
     promptHotkeyConflict: "Une autre application en cours d'exécution utilise déjà cette combinaison. Essayez une autre touche ou fermez l'autre application.",
     hotkeyShowAllBtn: "Afficher tous les raccourcis",

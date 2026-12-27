@@ -170,6 +170,43 @@ export const hotkeyTakenMsg = (owner) =>
     : owner.recPause ? t("promptHotkeyTakenRecPause")
     : t("promptHotkeyTakenBy").replace("{name}", () => owner.name);
 
+// The character a Ctrl+Alt combination takes away from AltGr typing, or "".
+const altGrChar = (accel) => invoke("altgr_char", { hotkey: accel }).then((c) => c || "").catch(() => "");
+
+// Switching a feature on hands its combination to it: whoever loses one is named.
+export function tellShadowedHotkeys(key) {
+  const lost = [];
+  if (key === "voice" || key === "voiceHotkey") {
+    const owner = hotkeySlotOn("voice") && hotkeyOwner(settings.voice_hotkey, null, "voice");
+    if (owner?.app) lost.push(`${t("voiceHotkeyLabel")}: ${hotkeyTakenMsg(owner)}`);
+  }
+  if (["voice", "voiceHotkey", "promptHotkeys", "captureTools", "screenRecord", "recStopHotkey", "recPauseHotkey"].includes(key) && promptHotkeysOn()) {
+    for (const p of prompts) {
+      const owner = p.hotkey ? hotkeyOwner(p.hotkey, p.id) : null;
+      if (owner && !("name" in owner)) lost.push(`${p.name}: ${hotkeyTakenMsg(owner)}`);
+    }
+  }
+  if (lost.length) failToast(lost.slice(0, 3).join("\n"));
+}
+
+// Combinations another program holds: named once the window is on screen, not again until they change.
+let heldTold = "";
+let heldTimer = 0;
+export async function tellHeldHotkeys() {
+  const held = await invoke("held_hotkeys").catch(() => null);
+  if (!held) return;
+  if (held.length && document.hidden) { document.addEventListener("visibilitychange", tellHeldHotkeys, { once: true }); return; }
+  const now = held.join("\n");
+  if (now === heldTold) return;
+  heldTold = now;
+  if (held.length) failToast(t("hotkeysHeld").replace("{keys}", () => held.map(prettyAccel).join(", ")));
+}
+// Storing a refused combination puts the previous one back a moment later: only what stays is named.
+export function heldHotkeysChanged() {
+  clearTimeout(heldTimer);
+  heldTimer = setTimeout(tellHeldHotkeys, 1500);
+}
+
 // Global hotkeys have to be off while a field is capturing: Windows hands a
 // registered combination to the owning process, not to the focused window, so the
 // key press would never reach the field: the prompt behind it would simply be
@@ -236,6 +273,8 @@ export function bindHotkeyField(input, { id = null, slot = null, errEl = null, s
       const stored = await onCommit(accel);
       if (stored === null) return; // aborted silently
       input.value = prettyAccel(stored);
+      const taken = stored && await altGrChar(stored);
+      if (taken) showErr(t("hotkeyAltGr").replace("{char}", () => taken));
     } catch (err) {
       input.value = prettyAccel(current());
       showErr(hotkeyMessage(String(err)));

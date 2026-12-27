@@ -1782,6 +1782,8 @@ export default {
     promptHotkeyTakenVoice: "语音输入快捷键已占用该组合键。",
     promptHotkeyTakenBy: "“{name}”已占用该组合键。",
     promptHotkeyFail: "该快捷键属于其他应用，未能设置。",
+    hotkeysHeld: "另一个程序正在使用 {keys}。该快捷键会保留，等那个程序释放后即可恢复使用。",
+    hotkeyAltGr: "已保存。请注意：设置此快捷键后，在本应用运行期间将无法用 AltGr 输入 {char}。",
     promptHotkeySystem: "该组合已被 Windows 或其他应用占用。换一个按键试试。",
     promptHotkeyConflict: "另一个正在运行的应用已占用该快捷键。换一个按键试试，或者关闭那个程序。",
     hotkeyShowAllBtn: "显示所有快捷键",

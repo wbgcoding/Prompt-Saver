@@ -1782,6 +1782,8 @@ export default {
     promptHotkeyTakenVoice: "De sneltoets voor spraakinvoer gebruikt die combinatie al.",
     promptHotkeyTakenBy: "‘{name}’ gebruikt die combinatie al.",
     promptHotkeyFail: "Een andere app bezet deze sneltoets: hij is niet ingesteld.",
+    hotkeysHeld: "Een ander programma gebruikt {keys}. De sneltoets blijft opgeslagen en werkt weer zodra dat programma hem vrijgeeft.",
+    hotkeyAltGr: "Opgeslagen. Let op: met deze sneltoets kun je {char} niet meer met AltGr typen zolang Prompt Saver draait.",
     promptHotkeySystem: "Windows of een andere app gebruikt die combinatie al. Probeer een andere toets.",
     promptHotkeyConflict: "Een andere actieve app bezet die sneltoets al. Probeer een andere toets, of sluit het andere programma.",
     hotkeyShowAllBtn: "Alle sneltoetsen tonen",

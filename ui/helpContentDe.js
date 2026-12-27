@@ -148,7 +148,7 @@ export const HELP_DE = [
       "„Mein Screenshot ist leer“: Der Aufnahme-Ausschluss ist gewollt; wenn du ihn nicht willst, schalte im Expertenmenü die Screenshot-Option ein.",
       "„Die App startet nicht“: sie benötigt die Microsoft-WebView2-Laufzeit, vom Installer automatisch angeboten.",
       "„Ich finde eine Einstellung nicht“: das Suchfeld im Expertenmenü durchsucht alle Tabs auf einmal.",
-      "„Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; der Editor erklärt, warum.",
+      "„Ein Tastenkürzel bewirkt nichts“: eine andere App hält diese Kombination möglicherweise bereits; Prompt Saver nennt sie dir und versucht es jede Minute wieder.",
     ],
     settings: [],
   },
