@@ -181,6 +181,12 @@ pub(crate) fn visible_origin(
     frame.or(outer).map(|(left, top, ..)| (left, top))
 }
 
+// The size of the picture WGC delivers for a window, by the same rule: the visible frame
+// (x, y, w, h), and the outer size only where the frame cannot be read.
+pub(crate) fn window_size(frame: Option<(i32, i32, i32, i32)>, outer: (i32, i32)) -> (i32, i32) {
+    frame.map_or(outer, |(_, _, w, h)| (w, h))
+}
+
 fn window_origin(hwnd: isize) -> Option<(i32, i32)> {
     visible_origin(frame_bounds(hwnd), external_window_rect(hwnd))
 }
@@ -787,8 +793,8 @@ fn resolve_target_size(target: RecTarget) -> Result<(u32, u32), String> {
             even_dim(m.height().map_err(|e| e.to_string())?),
         )),
         CaptureItem::Window(w) => {
-            let width = w.width().map_err(|e| e.to_string())?;
-            let height = w.height().map_err(|e| e.to_string())?;
+            let outer = (w.width().map_err(|e| e.to_string())?, w.height().map_err(|e| e.to_string())?);
+            let (width, height) = window_size(frame_bounds(w.as_raw_hwnd() as isize), outer);
             if width <= 0 || height <= 0 {
                 return Err("window has no visible size".to_string());
             }

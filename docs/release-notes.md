@@ -6,6 +6,7 @@
 - **Export errors**: "No access to this file" or "Not enough space" also on a Windows that is not in English.
 - **Finished exports**: a virus scanner or sync app briefly holding the file no longer deletes it; if it cannot be placed at all, it is kept and the error names it.
 - **Video editor Stop**: stops the export you just started, not an earlier one that is still running.
+- **Window recordings**: no more black strip along the right and bottom edge.
 - **Recording and sleep**: if the PC sleeps during a recording, the time asleep is left out instead of filling memory and freezing the picture.
 - **Recording**: if the graphics driver stops delivering pictures, the recording ends with a message instead of going on with a frozen picture.
 - **Window recordings**: a black margin that could not be cut off right away is now cut later, also when several recordings wait for your decision.
