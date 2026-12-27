@@ -7,6 +7,7 @@ use super::{
     scale_bitrate_to_used_area, virtual_screen_bounds, recording_limit_reached,
     estimate_recording_seconds_remaining, recording_audio_kbps, active_tick_secs, DISK_CHECK_SECS, UsedAreaTracker,
 };
+use crate::awake_clock::AwakeInstant;
 use crate::keylog;
 use crate::win_windows::frame_bounds;
 use std::fs;
@@ -215,6 +216,8 @@ pub(crate) struct RecHandler {
     // is pushed, so the switch can wait for it before closing the old handler without losing
     // anything at the seam. None for every ordinary handler.
     first_frame_signal: Option<Arc<AtomicBool>>,
+    // Pictures in a row that could not be read.
+    failed_frames: u32,
 }
 impl GraphicsCaptureApiHandler for RecHandler {
     type Flags = (
@@ -228,7 +231,7 @@ impl GraphicsCaptureApiHandler for RecHandler {
     fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
         let (clock, shared, crop, enc_size, placement, first_frame_signal, window_target) = ctx.flags;
         let placement = placement.map(|(hwnd, canvas_origin, used_area)| WindowPlacement { hwnd, canvas_origin, last_origin: None, used_area });
-        Ok(Self { clock, shared, crop, enc_size, placement, window_target, first_frame_signal })
+        Ok(Self { clock, shared, crop, enc_size, placement, window_target, first_frame_signal, failed_frames: 0 })
     }
 
     fn on_frame_arrived(
@@ -240,7 +243,16 @@ impl GraphicsCaptureApiHandler for RecHandler {
             return Ok(());
         }
         let ts = self.clock.now_ticks();
-        let mut fb = frame.buffer()?;
+        // An error returned from here ends the capture without anyone hearing of it, and the take
+        // would go on with a frozen picture.
+        let mut fb = match frame.buffer() {
+            Ok(fb) => fb,
+            Err(e) => {
+                note_unreadable_frame(&self.shared, &mut self.failed_frames, &e.to_string());
+                return Ok(());
+            }
+        };
+        self.failed_frames = 0;
         let (width, height, stride) = (fb.width() as usize, fb.height() as usize, fb.row_pitch() as usize);
         let bytes = if let Some(placement) = &mut self.placement {
             // Place this window's frame at its live screen position inside the fixed canvas. A frame
@@ -309,6 +321,21 @@ pub(crate) fn note_capture_source_lost(shared: &RecFeederShared, window_target: 
     }
     shared.set_encode_error("capture-source-lost".to_string());
     shared.request_stop();
+}
+
+// A single unreadable picture is left out, the next one replaces it. This many in a row mean the
+// source is gone for good (the graphics driver was reset, for example).
+const UNREADABLE_FRAMES_MAX: u32 = 10;
+
+/// Counts a picture that could not be read and stops the take once the source gives no more.
+pub(crate) fn note_unreadable_frame(shared: &RecFeederShared, in_a_row: &mut u32, why: &str) {
+    *in_a_row += 1;
+    if *in_a_row == 1 {
+        append_crash_log(&format!("recording: a picture could not be read: {why}"));
+    }
+    if *in_a_row >= UNREADABLE_FRAMES_MAX {
+        note_capture_source_lost(shared, false);
+    }
 }
 
 // audio_kbps None disables the encoder's audio track (no active source); Some(kbps) enables
@@ -459,6 +486,29 @@ fn drain_pending_frames(
     }
 }
 
+const TICK: Duration = Duration::from_millis(20);
+
+/// The fixed beat of the sound. A loop that was held up makes up for every beat it missed, so the
+/// sound track stays as long as the picture; time the PC slept is none.
+pub(crate) struct Ticker {
+    next: AwakeInstant,
+    missed: u32,
+}
+impl Ticker {
+    pub(crate) fn new(now: AwakeInstant) -> Self {
+        Self { next: now + TICK, missed: 0 }
+    }
+    /// How long to wait for the beat that is due next, and moves on to the one after it. Missed
+    /// beats follow at once, with a short break after every second of sound for the encoder,
+    /// which queues it without a limit.
+    pub(crate) fn wait(&mut self, now: AwakeInstant) -> Duration {
+        let wait = self.next.saturating_since(now);
+        self.next = self.next + TICK;
+        self.missed = if wait.is_zero() { self.missed + 1 } else { 0 };
+        if self.missed > 0 && self.missed % 50 == 0 { Duration::from_millis(5) } else { wait }
+    }
+}
+
 // Audio-enabled variant: a fixed 20ms tick drains the active audio queue(s) (mixed when
 // system and mic are both on) into the encoder's audio track, gated by the same RecordClock
 // pause state as the video path. Video frames are drained non-blockingly between ticks; the
@@ -476,9 +526,8 @@ fn feeder_loop_with_audio(
     clock: Arc<RecordClock>,
     queues: Vec<Arc<AudioQueueShared>>,
 ) {
-    const TICK: Duration = Duration::from_millis(20);
     let samples_per_tick = (REC_AUDIO_SAMPLE_RATE as usize / 50) * REC_AUDIO_CHANNELS as usize; // 20ms
-    let mut next_tick = Instant::now() + TICK;
+    let mut ticker = Ticker::new(AwakeInstant::now());
     let mut video_started = false;
     // WGC calls on_frame_arrived only when the surface changes, so an idle screen can go over a
     // second without a frame. The video track's duration would then trail real elapsed time by up
@@ -495,11 +544,10 @@ fn feeder_loop_with_audio(
         if shared.stopping.load(Ordering::Relaxed) {
             break;
         }
-        let now = Instant::now();
-        if now < next_tick {
-            thread::sleep(next_tick - now);
+        let wait = ticker.wait(AwakeInstant::now());
+        if !wait.is_zero() {
+            thread::sleep(wait);
         }
-        next_tick += TICK;
         // A frame that arrived during the sleep carries an older timestamp than the hold resend
         // below would get, so it goes out first.
         drain_pending_frames(&shared, &mut encoder, &queues, &mut video_started, &mut last_frame, &mut last_frame_at, &mut last_sent);
@@ -576,7 +624,6 @@ pub(crate) fn mic_wav_writer_loop(
     stop: Arc<AtomicBool>,
     path: PathBuf,
 ) {
-    const TICK: Duration = Duration::from_millis(20);
     let samples_per_tick = (REC_AUDIO_SAMPLE_RATE as usize / 50) * REC_AUDIO_CHANNELS as usize;
     let mut writer = match RecWavWriter::create(&path, REC_AUDIO_SAMPLE_RATE, REC_AUDIO_CHANNELS as u16) {
         Ok(w) => w,
@@ -588,16 +635,15 @@ pub(crate) fn mic_wav_writer_loop(
         }
     };
     let mut started = false;
-    let mut next_tick = Instant::now() + TICK;
+    let mut ticker = Ticker::new(AwakeInstant::now());
     loop {
         if stop.load(Ordering::Relaxed) {
             break;
         }
-        let now = Instant::now();
-        if now < next_tick {
-            thread::sleep(next_tick - now);
+        let wait = ticker.wait(AwakeInstant::now());
+        if !wait.is_zero() {
+            thread::sleep(wait);
         }
-        next_tick += TICK;
         if !started {
             if shared.has_first_frame() {
                 started = true;

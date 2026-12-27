@@ -475,8 +475,21 @@ pub(crate) fn cancel_recording_convert() {
 // time (as REC_CONVERT_CANCEL assumes). Keyed by path so a crop request for a superseded
 // recording (the result modal was discarded and a new recording started) is refused.
 // (recording path, crop rect as x, y, w, h)
-pub(crate) type PendingRecCrop = Option<(PathBuf, (u32, u32, u32, u32))>;
-pub(crate) static PENDING_REC_CROP: Mutex<PendingRecCrop> = Mutex::new(None);
+pub(crate) type PendingRecCrop = Vec<(PathBuf, (u32, u32, u32, u32))>;
+pub(crate) static PENDING_REC_CROP: Mutex<PendingRecCrop> = Mutex::new(Vec::new());
+// Results wait behind an open result dialog, so several takes can owe a crop at once; a take that
+// was saved or discarded without one leaves its entry behind, so only the newest are kept.
+const PENDING_REC_CROPS_KEPT: usize = 32;
+
+// Notes what the take at `path` owes, or that it owes nothing.
+pub(crate) fn owe_crop(pending: &mut PendingRecCrop, path: &Path, rect: Option<(u32, u32, u32, u32)>) {
+    pending.retain(|(p, _)| p != path);
+    if let Some(rect) = rect {
+        pending.push((path.to_path_buf(), rect));
+        let old = pending.len().saturating_sub(PENDING_REC_CROPS_KEPT);
+        pending.drain(..old);
+    }
+}
 pub(crate) static REC_CROP_CANCEL: AtomicBool = AtomicBool::new(false);
 
 // Every part a "finish and continue" chain has closed, oldest first. Read when the recording
@@ -540,10 +553,18 @@ pub(crate) async fn crop_recording_to_used_area(app: AppHandle, path: String) ->
 }
 
 // The crop still owed to `src`: the take's own (keyed by its path) or an earlier part's.
-pub(crate) fn pending_crop_rect(pending: &PendingRecCrop, parts: &[RecordingPartInfo], src: &Path) -> Option<(u32, u32, u32, u32)> {
-    match pending {
-        Some((p, rect)) if p == src => Some(*rect),
-        _ => parts.iter().find(|part| Path::new(&part.path) == src).and_then(|part| part.pending_crop),
+pub(crate) fn pending_crop_rect(pending: &[(PathBuf, (u32, u32, u32, u32))], parts: &[RecordingPartInfo], src: &Path) -> Option<(u32, u32, u32, u32)> {
+    let own = pending.iter().find(|(p, _)| p == src).map(|(_, rect)| *rect);
+    own.or_else(|| parts.iter().find(|part| Path::new(&part.path) == src).and_then(|part| part.pending_crop))
+}
+
+// A part whose crop did not run: the result dialog and a quit try it again. The part stands in the
+// list of the running take, in the one of the results, or for a moment in both.
+pub(crate) fn owe_part_crop(src: &Path, rect: (u32, u32, u32, u32)) {
+    for list in [&REC_SESSION_PARTS, &REC_RESULT_PARTS] {
+        for part in list.lock().unwrap_or_else(|e| e.into_inner()).iter_mut().filter(|part| Path::new(&part.path) == src) {
+            part.pending_crop = Some(rect);
+        }
     }
 }
 
@@ -552,9 +573,7 @@ pub(crate) fn finish_crop_slot(pending: &mut PendingRecCrop, parts: &mut [Record
     if result.is_err() {
         return;
     }
-    if pending.as_ref().is_some_and(|(p, _)| p == src) {
-        *pending = None;
-    }
+    owe_crop(pending, src, None);
     for part in parts.iter_mut().filter(|part| Path::new(&part.path) == src) {
         part.pending_crop = None;
     }

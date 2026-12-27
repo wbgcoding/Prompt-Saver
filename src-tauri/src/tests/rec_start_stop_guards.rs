@@ -417,3 +417,29 @@ fn a_stop_keeps_the_earlier_parts_listed_until_the_result_list_has_them() {
         assert!(register < clear, "{name}");
     }
 }
+
+// A picture that cannot be read must not end the capture unheard: one is left out, a run of them
+// stops the take with a message.
+#[test]
+fn unreadable_pictures_stop_the_take_only_in_a_row() {
+    let shared = RecFeederShared::new();
+    let mut in_a_row = 0;
+    for _ in 0..9 {
+        crate::recording::note_unreadable_frame(&shared, &mut in_a_row, "device removed");
+    }
+    assert!(!shared.is_stopping() && shared.peek_encode_error().is_none());
+    crate::recording::note_unreadable_frame(&shared, &mut in_a_row, "device removed");
+    assert!(shared.is_stopping());
+    assert_eq!(shared.peek_encode_error().as_deref(), Some("capture-source-lost"));
+    let source = include_str!("../recording.rs");
+    let handler = &source[source.find("fn on_frame_arrived(").unwrap()..source.find("fn on_closed(").unwrap()];
+    assert!(!handler.contains("frame.buffer()?") && handler.contains("self.failed_frames = 0"));
+}
+
+// The bar's follow loop also notices that the recorded window was closed.
+#[test]
+fn a_healed_bar_follows_its_window_again() {
+    let source = include_str!("../rec_bar.rs");
+    let heal = &source[source.find("fn rec_bar_heal_tick(").unwrap()..source.find("static REC_BAR_TARGET").unwrap()];
+    assert!(heal.contains("spawn_rec_bar_follow(app.clone()"));
+}

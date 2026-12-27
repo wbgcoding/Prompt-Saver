@@ -1,4 +1,5 @@
 use super::append_crash_log;
+use crate::awake_clock::AwakeInstant;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::path::Path;
@@ -31,13 +32,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 // consumer thread, and with it stop(), which joins that thread.
 const UIA_TIMEOUT_MS: u32 = 2000;
 
-static CLOCK_START: OnceLock<Instant> = OnceLock::new();
+static CLOCK_START: OnceLock<AwakeInstant> = OnceLock::new();
 
 // Monotonic milliseconds clock, immune to wall-clock jumps. Every keylog timestamp,
 // including the instants callers pass in, must come from this clock; mixing in now_ms()
 // corrupts every comparison.
 pub fn mono_ms() -> u64 {
-    CLOCK_START.get_or_init(Instant::now).elapsed().as_millis() as u64
+    (CLOCK_START.get_or_init(AwakeInstant::now).elapsed_ticks() / 10_000) as u64
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]

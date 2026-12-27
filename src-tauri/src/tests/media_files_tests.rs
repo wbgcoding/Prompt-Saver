@@ -837,7 +837,7 @@ fn a_quit_owes_the_crops_of_the_take_and_its_pending_parts() {
     let mut take = take_payload(&take_path);
     take.needs_crop = true;
     let rect = (4, 6, 640, 360);
-    let pending: PendingRecCrop = Some((take_path.clone(), rect));
+    let pending: PendingRecCrop = vec![(take_path.clone(), rect)];
     let part = |name: &str, crop: Option<(u32, u32, u32, u32)>, of: &str| RecordingPartInfo {
         path: format!("C:\\Clips\\{name}"),
         mic_wav_path: None,
@@ -854,5 +854,5 @@ fn a_quit_owes_the_crops_of_the_take_and_its_pending_parts() {
     take.needs_crop = false;
     assert_eq!(quit_crop_jobs(&take, &pending, &parts).0, None, "a take with the full canvas needs no crop");
     take.needs_crop = true;
-    assert_eq!(quit_crop_jobs(&take, &None, &parts).0, None, "no rect left, nothing to crop");
+    assert_eq!(quit_crop_jobs(&take, &[], &parts).0, None, "no rect left, nothing to crop");
 }

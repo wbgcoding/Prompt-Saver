@@ -12,6 +12,7 @@
 // the category with real contention relevance; the worst offenders are sampled by the
 // blocking-call audit rather than a lint sweep.
 
+mod awake_clock;
 pub mod brand;
 mod camera;
 mod demo_text;

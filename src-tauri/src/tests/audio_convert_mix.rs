@@ -223,18 +223,19 @@ fn muting_and_clearing_owe_no_silence() {
 // The samples left after `drains` rounds of one push and one drain on a standing backlog.
 fn left_after(backlog: usize, drains: usize) -> usize {
     let q = AudioQueueShared::new();
+    let start = std::time::Instant::now();
     q.push(&vec![1; backlog]);
-    for _ in 0..drains {
+    for i in 0..drains {
         q.push(&vec![1; TICK]);
-        q.drain(TICK);
+        q.drain_at(TICK, start + std::time::Duration::from_millis(20 * i as u64));
     }
     q.drain_available(usize::MAX).len()
 }
 
 #[test]
 fn a_delay_that_stays_for_a_second_is_trimmed() {
-    assert_eq!(left_after(TICK * 5, 49), TICK * 5, "not before a second has passed");
-    assert_eq!(left_after(TICK * 5, 50), TICK, "100 ms standing for a second");
+    assert_eq!(left_after(TICK * 5, 50), TICK * 5, "not before a second has passed");
+    assert_eq!(left_after(TICK * 5, 51), TICK, "100 ms standing for a second");
     assert_eq!(left_after(TICK * 3, 500), TICK * 3, "60 ms is normal");
 }
 
@@ -283,4 +284,52 @@ fn a_default_device_that_does_not_open_leaves_the_working_stream() {
     assert_eq!((switched.unwrap(), stream), (Followed::Switched, "headset"));
     let loop_body = include_str!("../audio.rs").split("pub fn spawn_capture(").nth(1).unwrap();
     assert!(loop_body.contains("follow_default(&mut stream"), "the capture thread follows this way");
+}
+
+// A held-up feeder catches up with drains that take no time: the sound they are about to use must
+// not be thrown away, while a source that really stays behind for a second is still cut.
+#[test]
+fn catching_up_after_a_stall_keeps_the_sound() {
+    let tick = 1920;
+    let q = AudioQueueShared::new();
+    q.push(&vec![7i16; tick * 80]);
+    let now = std::time::Instant::now();
+    let mut silent = 0;
+    for _ in 0..80 {
+        silent += q.drain_at(tick, now).iter().filter(|s| **s == 0).count();
+    }
+    assert_eq!(silent, 0, "samples replaced by silence");
+    q.push(&vec![7i16; tick * 20]);
+    q.drain_at(tick, now);
+    q.drain_at(tick, now + std::time::Duration::from_secs(1));
+    assert!(q.drain_available(tick * 40).len() <= tick, "a lasting delay is still cut down");
+}
+
+// The sound beat makes up for missed time beat by beat, with a pause for the encoder in between,
+// and is back in step afterwards.
+#[test]
+fn the_sound_beat_catches_up_and_lets_the_encoder_breathe() {
+    use crate::awake_clock::AwakeInstant;
+    use std::time::Duration;
+    let start = AwakeInstant::now();
+    let mut ticker = crate::recording::Ticker::new(start);
+    assert_eq!(ticker.wait(start), Duration::from_millis(20));
+    let late = start + Duration::from_secs(10);
+    let waits: Vec<Duration> = (0..499).map(|_| ticker.wait(late)).collect();
+    assert_eq!(waits.iter().filter(|w| !w.is_zero()).count(), 9, "a break after every second of sound");
+    assert!(waits.iter().all(|w| *w <= Duration::from_millis(5)));
+    assert_eq!(ticker.wait(late), Duration::from_millis(20), "caught up");
+}
+
+// Instant keeps counting on Windows while the PC sleeps; no clock of a take may use it.
+#[test]
+fn the_clocks_of_a_take_stand_still_while_the_pc_sleeps() {
+    let engine = include_str!("../rec_engine.rs");
+    let clock = &engine[engine.find("struct RecordClock").unwrap()..engine.find("fn prepare_frame_buf").unwrap()];
+    assert!(clock.contains("AwakeInstant::now()") && !clock.contains("time::Instant"));
+    assert!(include_str!("../keylog.rs").contains("OnceLock<AwakeInstant>"));
+    let a = crate::awake_clock::AwakeInstant::now();
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    let ms = a.elapsed_ticks() / 10_000;
+    assert!((25..2000).contains(&ms), "{ms}");
 }

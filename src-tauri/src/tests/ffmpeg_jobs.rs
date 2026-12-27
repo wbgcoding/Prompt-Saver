@@ -884,7 +884,7 @@ fn crop_part(path: &str, rect: Option<(u32, u32, u32, u32)>) -> RecordingPartInf
 fn a_failed_crop_keeps_its_rect_and_a_finished_one_clears_it() {
     let src = Path::new("C:\\Clips\\take.mp4");
     let rect = (4, 6, 640, 360);
-    let mut pending: PendingRecCrop = Some((src.to_path_buf(), rect));
+    let mut pending: PendingRecCrop = vec![(src.to_path_buf(), rect)];
     let mut parts = vec![crop_part("C:\\Clips\\part1.mp4", Some((2, 2, 320, 200))), crop_part("C:\\Clips\\part2.mp4", None)];
     assert_eq!(pending_crop_rect(&pending, &parts, src), Some(rect));
     // Reading never removes it.
@@ -900,4 +900,35 @@ fn a_failed_crop_keeps_its_rect_and_a_finished_one_clears_it() {
     finish_crop_slot(&mut pending, &mut parts, part1, &Ok("done".to_string()));
     assert_eq!(pending_crop_rect(&pending, &parts, part1), None);
     assert_eq!(pending_crop_rect(&pending, &parts, Path::new("C:\\Clips\\other.mp4")), None);
+}
+
+// Results wait behind an open dialog: the crop of a queued take survives the next stop.
+#[test]
+fn two_takes_can_owe_a_crop_at_once() {
+    let (a, b) = (Path::new("C:\\Clips\\a.mp4"), Path::new("C:\\Clips\\b.mp4"));
+    let mut pending: PendingRecCrop = Vec::new();
+    owe_crop(&mut pending, a, Some((2, 2, 320, 200)));
+    owe_crop(&mut pending, b, Some((4, 4, 640, 360)));
+    assert_eq!(pending_crop_rect(&pending, &[], a), Some((2, 2, 320, 200)));
+    assert_eq!(pending_crop_rect(&pending, &[], b), Some((4, 4, 640, 360)));
+    owe_crop(&mut pending, a, None);
+    assert_eq!(pending_crop_rect(&pending, &[], a), None);
+    for i in 0..100 {
+        owe_crop(&mut pending, Path::new(&format!("C:\\Clips\\{i}.mp4")), Some((0, 0, 2, 2)));
+    }
+    assert_eq!(pending.len(), 32, "the list stays short");
+}
+
+// A part whose background crop failed keeps its rect, so the result dialog and a quit retry it.
+#[test]
+fn a_part_whose_crop_failed_still_owes_it() {
+    let path = format!("C:\\Clips\\owed-{}.mp4", std::process::id());
+    REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).push(crop_part(&path, None));
+    owe_part_crop(Path::new(&path), (2, 4, 320, 200));
+    let mut parts = REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner());
+    assert_eq!(pending_crop_rect(&[], &parts, Path::new(&path)), Some((2, 4, 320, 200)));
+    parts.retain(|p| p.path != path);
+    drop(parts);
+    let source = include_str!("../rec_cmds.rs");
+    assert!(!source.contains("let _ = crop_recording_blocking("), "a failed crop of a part is not dropped");
 }

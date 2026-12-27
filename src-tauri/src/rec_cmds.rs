@@ -564,14 +564,28 @@ pub(crate) async fn finish_and_continue_recording(
                 // Crop during the next part when ffmpeg is available. A per-job cancel flag
                 // lets a whole-take cancel wait for ffmpeg before deleting the file. The
                 // result dialog can offer the download for any crop that had to wait.
-                let mut pending_crop = None;
-                if let Some(rect) = crop_rect.filter(|_| needs_crop) {
+                let owed = crop_rect.filter(|_| needs_crop);
+                // On the list before the crop starts, so a crop that fails finds its part there.
+                REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).push(RecordingPartInfo {
+                    path: path.to_string_lossy().to_string(),
+                    mic_wav_path: mic_wav_path.map(|p| p.to_string_lossy().to_string()),
+                    pending_crop: None,
+                    take: String::new(),
+                });
+                if let Some(rect) = owed {
                     if let Some(ffmpeg) = ffmpeg_search_path() {
                         let crop_path = path.clone();
                         let cancel_flag = Arc::new(AtomicBool::new(false));
                         let cancel_flag2 = cancel_flag.clone();
                         let spawned = std::thread::Builder::new().name("rec-continue-crop".into()).spawn(move || {
-                            let _ = crop_recording_blocking(&ffmpeg, &crop_path, rect, move || cancel_flag2.load(Ordering::SeqCst), |_| {});
+                            let cancelled = cancel_flag2.clone();
+                            let result = crop_recording_blocking(&ffmpeg, &crop_path, rect, move || cancel_flag2.load(Ordering::SeqCst), |_| {});
+                            if let Err(e) = result {
+                                if !cancelled.load(Ordering::SeqCst) {
+                                    append_crash_log(&format!("recording: a finished part was not cropped: {}", ffmpeg_error_log_text(&e)));
+                                    owe_part_crop(&crop_path, rect);
+                                }
+                            }
                             let me = std::thread::current().id();
                             REC_INTERIM_CROPS.lock().unwrap_or_else(|e| e.into_inner()).retain(|(_, h, _)| h.thread().id() != me);
                         });
@@ -585,18 +599,15 @@ pub(crate) async fn finish_and_continue_recording(
                                     crops.push((cancel_flag, handle, path.to_string_lossy().to_string()));
                                 }
                             }
-                            Err(_) => append_crash_log("recording: could not start the interim-part crop thread"),
+                            Err(_) => {
+                                append_crash_log("recording: could not start the interim-part crop thread");
+                                owe_part_crop(&path, rect);
+                            }
                         }
                     } else {
-                        pending_crop = Some(rect);
+                        owe_part_crop(&path, rect);
                     }
                 }
-                REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).push(RecordingPartInfo {
-                    path: path.to_string_lossy().to_string(),
-                    mic_wav_path: mic_wav_path.map(|p| p.to_string_lossy().to_string()),
-                    pending_crop,
-                    take: String::new(),
-                });
                 ContinueOutcome::Continued(Box::new(new_session), RecordingContinuedPayload {
                     finished_part_path: path.to_string_lossy().to_string(),
                     finished_part_dropped_frames: dropped,
@@ -609,10 +620,7 @@ pub(crate) async fn finish_and_continue_recording(
             Err(start_err) => {
                 // This file becomes the final one after all: same crop/result path as a real stop, with
                 // every earlier part folded in (its key-overlay sidecar was written before the start).
-                if needs_crop {
-                    let mut pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
-                    *pending = Some((path.clone(), crop_rect.unwrap()));
-                }
+                owe_crop(&mut PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner()), &path, crop_rect.filter(|_| needs_crop));
                 // Copied, and cleared only after the result list has them: the stale sweep must find
                 // the parts in one of the two lists at any moment.
                 let parts = REC_SESSION_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -819,10 +827,7 @@ fn stop_recording_with(app: &AppHandle, mode: StopMode, take_closed: &dyn Fn()) 
     // Crop only when the union of every placed frame is smaller than the canvas; a window that
     // used the whole canvas leaves nothing to trim.
     let needs_crop = crop_rect.is_some_and(|(x, y, w, h)| x > 0 || y > 0 || w < canvas_size.0 || h < canvas_size.1);
-    if needs_crop {
-        let mut pending = PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner());
-        *pending = Some((path.clone(), crop_rect.unwrap()));
-    }
+    owe_crop(&mut PENDING_REC_CROP.lock().unwrap_or_else(|e| e.into_inner()), &path, crop_rect.filter(|_| needs_crop));
     // Parts an earlier "finish and continue" chain closed (empty for a plain recording). Copied,
     // and cleared only after the result list has them: the stale sweep must find the parts in one
     // of the two lists at any moment.

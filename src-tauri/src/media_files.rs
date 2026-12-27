@@ -888,7 +888,7 @@ type CropJob = (PathBuf, (u32, u32, u32, u32));
 
 // The crops a quit still owes: the take's own (when it needs one and its rect is still pending)
 // and, apart, every earlier part of that take that kept a pending crop.
-pub(crate) fn quit_crop_jobs(take: &RecordingStoppedPayload, pending: &PendingRecCrop, parts: &[RecordingPartInfo]) -> (Option<CropJob>, Vec<CropJob>) {
+pub(crate) fn quit_crop_jobs(take: &RecordingStoppedPayload, pending: &[CropJob], parts: &[RecordingPartInfo]) -> (Option<CropJob>, Vec<CropJob>) {
     let take_path = Path::new(&take.path);
     let own = take.needs_crop.then(|| pending_crop_rect(pending, &[], take_path)).flatten().map(|rect| (take_path.to_path_buf(), rect));
     let earlier = parts.iter().filter(|p| p.take == take.path).filter_map(|p| p.pending_crop.map(|rect| (PathBuf::from(&p.path), rect))).collect();
