@@ -158,6 +158,19 @@ async function main() {
     for (const v of deFuncValues) if (!fv.has(v)) problems.push(`${lang}: VOICE_FUNCS has no word for the '${JSON.stringify(v)}' function`);
   }
 
+  // The voice tip names words to say: its command words and, last, the escape word must be the
+  // ones the code knows, and it says how a command works with Whisper.
+  const { LANGS: textLangs, I18N } = require("./i18n_load.js");
+  for (const lang of textLangs) {
+    const tip = I18N[lang].tipVoicePunct;
+    const quoted = [...tip.matchAll(/[\u201C\u201E\u00AB\u300C]\s*([^\u201C\u201D\u201E\u00AB\u00BB\u300C\u300D]+?)\s*[\u201C\u201D\u00BB\u300D]/g)].map((m) => m[1].toLocaleLowerCase(lang));
+    check(`${lang}: the tip quotes two command words and the escape word`, quoted.length, 3);
+    for (const word of quoted.slice(0, 2)) check(`${lang}: '${word}' from the tip is a command`, word in VOICE_PUNCT[lang] || word in VOICE_FUNCS[lang], true);
+    check(`${lang}: the tip names the escape word`, quoted[quoted.length - 1], VOICE_LITERAL_WORD[lang].toLocaleLowerCase(lang));
+    check(`${lang}: the tip covers Whisper`, tip.includes("Whisper"), true);
+  }
+  for (const word of ["\u30B3\u30F3\u30DE", "\u30AB\u30F3\u30DE"]) check(`ja: '${word}' is a comma`, on(word, { lang: "ja" }), ",");
+
   finished();
   if (problems.length) {
     console.log(`voice_check: ${problems.length} problem(s)`);

@@ -335,7 +335,7 @@ export default {
     flagVoiceHotkey: "Atajo global de entrada de voz",
     tipVoice: "Convierte voz a texto. Con Whisper el audio se queda en este PC; con Windows (en línea) se envía a Microsoft mientras hablas, y solo después de que lo aceptes. Añade un botón de micrófono a la barra de entrada y al editor.",
     tipVoiceInterim: "Muestra el texto reconocido mientras hablas, reemplazándolo una vez que la oración es definitiva.",
-    tipVoicePunct: "Convierte palabras habladas como «coma» o «nueva línea» en puntuación y saltos de línea. Di «literal» antes de una palabra para escribirla tal cual.",
+    tipVoicePunct: "Convierte palabras habladas como «coma» o «nueva línea» en puntuación y saltos de línea. Di «literal» antes de una palabra para escribirla tal cual. Con Whisper, di la palabra sola, entre dos pausas.",
     tipVoiceAutoCaps: "Escribe con mayúscula la siguiente palabra justo después de un punto, signo de interrogación, exclamación o salto de párrafo que la propia entrada de voz acaba de insertar.",
     tipVoiceAutoStop: "Termina la sesión por sí sola tras un rato de silencio, en lugar de esperar a la duración máxima indicada abajo.",
     tipVoiceSounds: "Reproduce un sonido breve y suave cuando el micrófono empieza a escuchar y otro cuando deja de hacerlo, para que siempre sepas si se está grabando. Desactívalo, por ejemplo, en reuniones.",

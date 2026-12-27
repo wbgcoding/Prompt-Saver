@@ -312,7 +312,7 @@ export default {
     flagVoiceHotkey: "Raccourci clavier global de saisie vocale",
     tipVoice: "Transforme la parole en texte. Avec Whisper, l'audio reste sur ce PC ; avec Windows (en ligne), il est envoyé à Microsoft pendant que vous parlez, et seulement après votre accord. Ajoute un bouton microphone à la barre de saisie et à l'éditeur.",
     tipVoiceInterim: "Affiche le texte reconnu pendant que vous parlez, puis le remplace une fois la phrase terminée.",
-    tipVoicePunct: "Transforme les mots prononcés comme « virgule » ou « nouvelle ligne » en ponctuation et en sauts de ligne. Dites « littéralement » avant un mot pour le saisir tel quel.",
+    tipVoicePunct: "Transforme les mots prononcés comme « virgule » ou « nouvelle ligne » en ponctuation et en sauts de ligne. Dites « littéralement » avant un mot pour le saisir tel quel. Avec Whisper, dites le mot seul, entre deux pauses.",
     tipVoiceAutoCaps: "Met en majuscule le mot suivant juste après un point, un point d'interrogation, un point d'exclamation ou un saut de paragraphe que la saisie vocale vient d'insérer.",
     tipVoiceAutoStop: "Termine la session d'elle-même après un moment de silence, au lieu de n'attendre que la durée maximale ci-dessous.",
     tipVoiceSounds: "Joue un son bref et doux quand le micro commence à écouter et un autre quand l'écoute s'arrête, pour que vous sachiez toujours si l'enregistrement est en cours. À désactiver par exemple pendant les réunions.",

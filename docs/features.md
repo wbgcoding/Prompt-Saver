@@ -6,7 +6,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 
 | | |
 |---|---|
-| **Grid & views** | Free placement on a per-view grid (1×1 up to 20×20), drag tiles anywhere, drop on an occupied cell to swap. Up to 20 named views, each with its own size and layout. Drop a tile on a view tab to move it into that view, Ctrl to copy it there instead |
+| **Grid & views** | Free placement on a per-view grid (1×1 up to 20×20 by default, more in the expert menu), drag tiles anywhere, drop on an occupied cell to swap. Up to 20 named views by default (more in the expert menu), each with its own size and layout. Drop a tile on a view tab to move it into that view, Ctrl to copy it there instead |
 | **Library** | Every saved prompt in one searchable list: copy, edit, drag onto the grid, filter by type or tag |
 | **Search & sort** | Typo-tolerant search ("promt" still finds "prompt"), sorted by most used or recently used |
 | **Pinned searches** | Pin a query with its tag filters and sort; it stays at the top of the recent searches and comes back with one click |
@@ -69,7 +69,7 @@ Everything the app does, grouped by what you use it for. The [README](../README.
 | **Colors & fonts** | Tint tiles and floating buttons from a palette or a color picker; six fonts, per prompt if you like |
 | **Readable text on color** | Tile, folder, view-tab and message text picks black or white automatically from the color underneath; switch it off or move the brightness cutoff in the expert menu |
 | **Auto-fit text** | Tile text fills the tile, or pick a fixed size |
-| **Scaling** | Separate size control for UI, popups, icons and buttons, from 50 % up |
+| **Scaling** | Separate size control for UI, popups, icons and buttons; the UI size starts at 75 % |
 | **Distraction-free** | Hide the top and bottom bars; the grid takes over the freed space |
 | **12 languages** | Auto-detected from the system: EN, DE, ES, FR, IT, PT, PL, ZH, JA, NL, TR, RO |
 

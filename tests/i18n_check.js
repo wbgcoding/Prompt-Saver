@@ -43,6 +43,14 @@ for (const lang of langs) {
   }
 }
 
+// A text that English closes with a sentence mark is closed in every language.
+const closed = (s) => /[.!?\u2026\u3002\uFF01\uFF1F\uFF0E][)\]"'\u201C\u201D\u00BB\u300D\u300F\uFF09]*\s*$/.test(String(s));
+for (const lang of LANGS) {
+  for (const [k, v] of Object.entries(I18N[lang])) {
+    if (I18N.en[k] !== undefined && closed(I18N.en[k]) && !closed(v)) problems.push(`${lang}: '${k}' lacks the closing mark English has`);
+  }
+}
+
 // Every language file under ui/i18n/ (float.js aside) must belong to a code in LANGS,
 // and every code in LANGS must have its file.
 const files = fs.readdirSync(path.join(UI, "i18n")).filter((f) => f.endsWith(".js") && f !== "float.js").map((f) => f.slice(0, -3));

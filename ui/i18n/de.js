@@ -313,7 +313,7 @@ export default {
     flagVoiceHotkey: "Globales Tastenkürzel für die Spracheingabe",
     tipVoice: "Wandelt Sprache in Text um. Mit Whisper bleibt die Aufnahme auf diesem PC; mit Windows (online) geht sie während der Spracheingabe an Microsoft, und zwar erst nach deiner Zustimmung. Fügt einen Mikrofon-Button in der Eingabeleiste und im Editor hinzu.",
     tipVoiceInterim: "Zeigt den erkannten Text schon beim Sprechen und ersetzt ihn, sobald der Satz feststeht.",
-    tipVoicePunct: "Wandelt gesprochene Wörter wie „Komma“ oder „neue Zeile“ in Satzzeichen und Zeilenumbrüche um. Sag „wörtlich“ vor einem Wort, um es unverändert zu schreiben.",
+    tipVoicePunct: "Wandelt gesprochene Wörter wie „Komma“ oder „neue Zeile“ in Satzzeichen und Zeilenumbrüche um. Sag „wörtlich“ vor einem Wort, um es unverändert zu schreiben. Bei Whisper sag das Wort für sich allein, zwischen zwei Pausen.",
     tipVoiceAutoCaps: "Schreibt das nächste Wort groß, wenn die Spracheingabe gerade selbst einen Punkt, ein Frage- oder Ausrufezeichen oder einen Absatz gesetzt hat.",
     tipVoiceAutoStop: "Beendet die Sitzung von selbst nach einer Weile Stille, statt erst bei der maximalen Länge unten.",
     tipVoiceSounds: "Spielt einen kurzen, leisen Ton, sobald das Mikrofon zuhört, und einen zweiten, wenn es aufhört, damit du immer weißt, ob aufgenommen wird. Zum Beispiel für Besprechungen ausschalten.",

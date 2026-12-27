@@ -313,7 +313,7 @@ export default {
     flagVoiceHotkey: "Global voice input hotkey",
     tipVoice: "Turns speech into text. With Whisper the audio stays on this PC; with Windows (online) it goes to Microsoft while you speak, and only after you agree. Adds a microphone button to the input bar and the editor.",
     tipVoiceInterim: "Shows the recognized text as you speak, replacing it once the sentence is final.",
-    tipVoicePunct: "Turns spoken words like “comma” or “new line” into punctuation and line breaks. Say “literal” before a word to type it as is.",
+    tipVoicePunct: "Turns spoken words like “comma” or “new line” into punctuation and line breaks. Say “literal” before a word to type it as is. With Whisper, say the word on its own, between two pauses.",
     tipVoiceAutoCaps: "Capitalizes the next word right after a period, question mark, exclamation mark or paragraph break that voice input itself just inserted.",
     tipVoiceAutoStop: "Ends the session on its own after a stretch of silence, instead of only at the maximum length below.",
     tipVoiceSounds: "Plays a short soft sound when the microphone starts listening and another when listening ends, so you always know whether it is recording. Turn it off for meetings.",
