@@ -941,10 +941,6 @@ pub(crate) fn do_backup(app: &AppHandle, keep: usize, gfs: Option<GfsConfig>, ro
 
 // The restore's safety snapshot: rotation never drops `protect`, the snapshot about to be
 // restored.
-pub(crate) fn do_backup_protecting(app: &AppHandle, keep: usize, gfs: Option<GfsConfig>, protect: &str, rotate: bool) -> Result<String, String> {
-    do_backup_protecting_at(&data_dir(app), &backups_dir(app), keep, gfs, protect, rotate)
-}
-
 pub(crate) fn do_backup_protecting_at(dir: &std::path::Path, root: &std::path::Path, keep: usize, gfs: Option<GfsConfig>, protect: &str, rotate: bool) -> Result<String, String> {
     let pending = backup_snapshot(dir, root)?;
     backup_pack_protecting(pending, root, keep, gfs, Some(protect), rotate)
@@ -1701,6 +1697,51 @@ pub(crate) fn set_aside_restored_leftovers(dir: &Path, scope: &str) {
     }
 }
 
+// The part of a restore the window and the command line share: the undo snapshot of the current
+// library, then the staged backup takes its place ("all") or has its tables merged in, and the
+// leftover files of the restored halves are set aside. A restore without its own undo point is
+// one-way: if the snapshot cannot be written (disk full, permissions, locked file), nothing is
+// overwritten. The staged file is gone afterwards either way.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn snapshot_and_swap(
+    dir: &Path,
+    backups_root: &Path,
+    keep: usize,
+    gfs: Option<GfsConfig>,
+    name: &str,
+    rotate: bool,
+    scope: &str,
+    staged: &Path,
+) -> Result<(), String> {
+    if let Err(e) = do_backup_protecting_at(dir, backups_root, keep, gfs, name, rotate) {
+        log_err("backups remove file staged", fs::remove_file(staged));
+        return Err(format!("safety-snapshot-failed: {e}"));
+    }
+    let target = dir.join("data.db");
+    if scope == "all" {
+        // Writing straight onto data.db truncates it first, so a disk that fills up halfway would
+        // leave neither the old nor the restored database: swap via rename instead.
+        if let Err(e) = keep_machine_in_staged(&target, staged) {
+            log_err("backups remove file staged", fs::remove_file(staged));
+            return Err(e);
+        }
+        if let Err(e) = fs::rename(staged, &target) {
+            log_err("backups remove file staged", fs::remove_file(staged));
+            return Err(e.to_string());
+        }
+        // The renamed-in file must not pair with the old database's journal; a selective restore
+        // keeps the live database, so its journal may hold committed rows and stays.
+        log_err("backups remove file wal", fs::remove_file(dir.join("data.db-wal")));
+        log_err("backups remove file shm", fs::remove_file(dir.join("data.db-shm")));
+    } else {
+        let result = restore_selective(&target, staged, scope);
+        log_err("backups remove file staged", fs::remove_file(staged));
+        result?;
+    }
+    set_aside_restored_leftovers(dir, scope);
+    Ok(())
+}
+
 // Everything a restore does except the relaunch. The command line and the receiver call this,
 // answer their caller, and only then restart: a restart inside the call drops the connection
 // before any answer is written, and a script would read a working restore as a failure.
@@ -1742,31 +1783,7 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
         // full, permissions, locked file), stop rather than overwrite the live database with nothing
         // to fall back to.
         let rotate = rotation_allowed_for(&store);
-        if let Err(e) = do_backup_protecting(&app, keep, gfs, &name, rotate) {
-            log_err("backups remove file staged", fs::remove_file(&staged));
-            return Err(format!("safety-snapshot-failed: {e}"));
-        }
-        let target = dir.join("data.db");
-        if scope == "all" {
-            // Writing straight onto data.db truncates it first, so a disk that fills up halfway would
-            // leave neither the old nor the restored database: swap via rename instead.
-            if let Err(e) = keep_machine_in_staged(&target, &staged) {
-                log_err("backups remove file staged", fs::remove_file(&staged));
-                return Err(e);
-            }
-            if let Err(e) = fs::rename(&staged, &target) {
-                log_err("backups remove file staged", fs::remove_file(&staged));
-                return Err(e.to_string());
-            }
-            // The renamed-in file must not pair with the old database's journal.
-            log_err("backups remove file wal", fs::remove_file(dir.join("data.db-wal")));
-            log_err("backups remove file shm", fs::remove_file(dir.join("data.db-shm")));
-        } else {
-            let result = restore_selective(&target, &staged, &scope);
-            log_err("backups remove file staged", fs::remove_file(&staged));
-            result?;
-        }
-        set_aside_restored_leftovers(&dir, &scope);
+        snapshot_and_swap(&dir, &backups_dir(&app), keep, gfs, &name, rotate, &scope, &staged)?;
         // Every prompt row on disk now comes from the backup. The relaunch rebuilds the store anyway,
         // but a write slipping in before it must not trust any of the old hashes.
         store.forget_written_rows();

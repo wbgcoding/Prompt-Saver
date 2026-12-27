@@ -671,12 +671,11 @@ pub(crate) fn cmd_backup_list(store: &Store, dir: &Path, json: bool) -> Outcome 
 
 // Shared by both callers of `backup restore`, which is special-cased outside exec(): the
 // live path reuses the production restore_backup command end to end, including its app
-// restart. This is the standalone half: the same safety snapshot, staging and swap, minus
+// restart. This is the standalone half: the same staging, safety snapshot and swap, minus
 // anything that needs a running app.
 pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, scope: &str, store: &Store) -> Result<usize, String> {
     let settings = &store.settings;
-    let target = dir.join("data.db");
-    if crate::db_schema_is_newer(&target) {
+    if crate::db_schema_is_newer(&dir.join("data.db")) {
         return Err(crate::NEWER_DB_ERROR.to_string());
     }
     let backups_root = crate::backups_dir_for(dir, settings);
@@ -684,29 +683,7 @@ pub(crate) fn restore_backup_standalone(dir: &Path, name: &str, keep: usize, sco
     let gfs = gfs_from_settings(settings);
     // Before the safety snapshot: a refused backup leaves the store and the backup list as they are.
     let (staged, dropped) = stage_restorable_backup(&backup_db, dir, scope)?;
-    if let Err(e) = crate::do_backup_protecting_at(dir, &backups_root, keep, gfs, name, !store.prompts_locked) {
-        let _ = std::fs::remove_file(&staged);
-        return Err(format!("safety-snapshot-failed: {e}"));
-    }
-    if scope == "all" {
-        if let Err(e) = crate::keep_machine_in_staged(&target, &staged) {
-            let _ = std::fs::remove_file(&staged);
-            return Err(e);
-        }
-        if let Err(e) = std::fs::rename(&staged, &target) {
-            let _ = std::fs::remove_file(&staged);
-            return Err(e.to_string());
-        }
-        // The old journal files belong to the replaced database; a selective restore keeps the
-        // live database, so its journal may hold committed rows and stays.
-        let _ = std::fs::remove_file(dir.join("data.db-wal"));
-        let _ = std::fs::remove_file(dir.join("data.db-shm"));
-    } else {
-        let result = restore_selective(&target, &staged, scope);
-        let _ = std::fs::remove_file(&staged);
-        result?;
-    }
-    crate::set_aside_restored_leftovers(dir, scope);
+    crate::snapshot_and_swap(dir, &backups_root, keep, gfs, name, !store.prompts_locked, scope, &staged)?;
     // A restore that brings settings may have switched the picture-text index off while the
     // prompts that stay still carry its text.
     if scope != "data" {
