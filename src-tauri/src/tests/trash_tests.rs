@@ -363,7 +363,7 @@ fn a_data_wipe_with_folder_sync_on_does_not_bring_the_prompts_back() {
 }
 
 #[test]
-fn a_jump_of_the_clock_skips_the_age_purges_once() {
+fn a_jump_of_the_clock_pauses_the_age_purges_for_three_days() {
     let conn = Connection::open_in_memory().unwrap();
     conn.execute_batch("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)").unwrap();
     let (day, start) = (86_400, 1_700_000_000);
@@ -371,13 +371,19 @@ fn a_jump_of_the_clock_skips_the_age_purges_once() {
     assert!(purge_clock_check(&conn, start + 30 * day, true), "30 days is still a normal gap");
     let jumped = start + 395 * day;
     assert!(!purge_clock_check(&conn, jumped, true), "a year ahead purges nothing");
-    assert!(purge_clock_check(&conn, jumped + day, true), "the next plausible start purges again");
+    assert!(!purge_clock_check(&conn, jumped + 60, true), "a second start with the same wrong date purges nothing");
+    assert!(!purge_clock_check(&conn, jumped + 2 * day, true));
+    assert!(purge_clock_check(&conn, jumped + 3 * day, true), "a real long absence purges three days later");
+    // A clock that goes back ends the pause.
+    assert!(!purge_clock_check(&conn, jumped + 100 * day, true));
+    assert!(purge_clock_check(&conn, jumped + 4 * day, true));
     // An earlier date is recorded too, so the way forward from it counts as a gap again.
     assert!(purge_clock_check(&conn, start, true));
     assert!(!purge_clock_check(&conn, jumped, true));
     // Without the right to write nothing is recorded.
     assert!(!purge_clock_check(&conn, jumped + 100 * day, false));
-    assert!(purge_clock_check(&conn, jumped + day, false));
+    assert!(!purge_clock_check(&conn, jumped + day, false), "the pause seen earlier still holds");
+    assert!(purge_clock_check(&conn, jumped + 3 * day, false));
 }
 
 #[test]
