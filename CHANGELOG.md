@@ -119,6 +119,12 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Setup texts**: a running app that the setup may not close is now explained in German, French, Polish and Romanian, the reinstall page has its subtitle again, and German says "du" throughout.
 - **Resizing in the video editor**: a box dragged past the picture edge now stops there instead of moving its other side.
 - **Dragging in the video editor**: text typed just before a drag is kept, and a box held while another recording opens no longer lands in the new one.
+- **Dictation**: a last short word spoken right after a very long sentence is no longer lost.
+- **Dictation with your own model file**: if the file disappears just as dictation starts, the message now says that the file is missing.
+- **Dictation**: a sentence no longer ends in an error when only the check for a repeated phrase fails.
+- **Dictation in Turkish**: an invented closing line written in lower case is now filtered out like the capitalised one.
+- **Own speech model files**: a file that was replaced and added again now shows its real size, and the memory check uses it.
+- **Text recognition**: after installing the matching language pack in Windows, the automatic language uses it right away instead of only after a restart.
 
 ### Changed
 

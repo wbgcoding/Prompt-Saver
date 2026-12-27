@@ -157,7 +157,7 @@ fn frame_rms(frame: &[f32]) -> f32 {
 }
 
 // Cuts a live 16 kHz mono stream into phrases. Feed it samples in any chunk size; every finished
-// phrase comes back from `push` (a pause of 600 ms ends one) or from `flush` at the end of the session.
+// phrase comes back from `push` (a pause of about 1 s ends one) or from `flush` at the end of the session.
 pub(crate) struct Segmenter {
     pending: Vec<f32>,
     pre_roll: VecDeque<(Vec<f32>, f32)>,
@@ -167,6 +167,8 @@ pub(crate) struct Segmenter {
     in_phrase: bool,
     speech_frames: usize,
     trailing_silence: usize,
+    // The phrase is the rest of one that hit its cap and went out: however short, it is speech.
+    continues_cut: bool,
     levels: VecDeque<f32>,
     // Whether any frame of the most recent push was loud.
     loud_in_push: bool,
@@ -188,6 +190,7 @@ impl Segmenter {
             in_phrase: false,
             speech_frames: 0,
             trailing_silence: 0,
+            continues_cut: false,
             levels: std::iter::repeat_n(SPEECH_FLOOR_RMS / NOISE_MARGIN, FLOOR_WINDOW_FRAMES).collect(),
             loud_in_push: false,
             limits,
@@ -248,6 +251,7 @@ impl Segmenter {
             self.in_phrase = true;
             self.speech_frames = 0;
             self.trailing_silence = 0;
+            self.continues_cut = false;
             self.phrase.clear();
             self.phrase_frames.clear();
             for (f, level) in self.pre_roll.drain(..) {
@@ -285,7 +289,8 @@ impl Segmenter {
         let head_speech = self.phrase_frames.iter().filter(|f| f.1).count();
         let head = std::mem::replace(&mut self.phrase, tail);
         self.phrase_frames = tail_frames;
-        if head_speech >= MIN_SPEECH_FRAMES {
+        self.continues_cut = head_speech >= MIN_SPEECH_FRAMES;
+        if self.continues_cut {
             done.push(head);
         }
         self.speech_frames = self.phrase_frames.iter().filter(|f| f.1).count();
@@ -302,9 +307,10 @@ impl Segmenter {
         self.phrase.truncate(keep);
         let phrase = std::mem::take(&mut self.phrase);
         self.phrase_frames.clear();
-        if self.speech_frames >= MIN_SPEECH_FRAMES {
+        if self.speech_frames >= MIN_SPEECH_FRAMES || (self.continues_cut && self.speech_frames > 0) {
             done.push(phrase);
         }
+        self.continues_cut = false;
         self.in_phrase = false;
         self.speech_frames = 0;
         self.trailing_silence = 0;

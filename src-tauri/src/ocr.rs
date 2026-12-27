@@ -52,10 +52,11 @@ fn engine_tag(engine: &OcrEngine) -> String {
 }
 
 // "auto" -> the user's profile languages; if none has a recognition pack installed, fall
-// back to any installed recognition language. Only when nothing is installed is it an error.
-fn create_auto_engine() -> Result<OcrEngine, String> {
+// back to any installed recognition language, and the flag says that this happened. Only when
+// nothing is installed is it an error.
+pub(super) fn create_auto_engine() -> Result<(OcrEngine, bool), String> {
     if let Ok(e) = OcrEngine::TryCreateFromUserProfileLanguages() {
-        return Ok(e);
+        return Ok((e, false));
     }
     let langs = OcrEngine::AvailableRecognizerLanguages().map_err(|e| e.to_string())?;
     let size = langs.Size().map_err(|e| e.to_string())?;
@@ -63,7 +64,8 @@ fn create_auto_engine() -> Result<OcrEngine, String> {
         return Err("ocr-no-language".to_string());
     }
     let first = langs.GetAt(0).map_err(|e| e.to_string())?;
-    OcrEngine::TryCreateFromLanguage(&first).map_err(|_| "ocr-no-language".to_string())
+    let fallback = OcrEngine::TryCreateFromLanguage(&first).map_err(|_| "ocr-no-language".to_string())?;
+    Ok((fallback, true))
 }
 
 // Resolve (and cache) the OcrEngine for `lang` ("auto" or a BCP-47 tag). For an explicit
@@ -75,18 +77,29 @@ pub(super) fn resolve_engine(lang: &str, auto_pick: bool) -> Result<OcrEngine, S
     // One guard spans the whole check-then-insert so two concurrent calls cannot both miss the
     // cache and each build an engine.
     let mut cache = engine_cache().lock().unwrap_or_else(|e| e.into_inner());
+    resolve_in(&mut cache, lang, auto_pick, create_auto_engine)
+}
+
+// The same over a given cache and "auto" builder.
+pub(super) fn resolve_in(
+    cache: &mut HashMap<String, OcrEngine>,
+    lang: &str,
+    auto_pick: bool,
+    auto: impl FnOnce() -> Result<(OcrEngine, bool), String>,
+) -> Result<OcrEngine, String> {
     if let Some(e) = cache.get(lang) {
         return Ok(e.clone());
     }
     let (engine, cacheable) = if lang == "auto" {
-        (create_auto_engine()?, true)
+        let (engine, fell_back) = auto()?;
+        (engine, !fell_back)
     } else {
         let explicit = Language::CreateLanguage(&HSTRING::from(lang))
             .ok()
             .and_then(|language| OcrEngine::TryCreateFromLanguage(&language).ok());
         match explicit {
             Some(e) => (e, true),
-            None if auto_pick => (create_auto_engine()?, false),
+            None if auto_pick => (auto()?.0, false),
             None => return Err("ocr-no-language".to_string()),
         }
     };

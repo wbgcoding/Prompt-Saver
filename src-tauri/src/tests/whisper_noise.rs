@@ -62,6 +62,8 @@ fn known_lines_match_whole_and_ignore_case_punctuation_and_repeats() {
     assert!(is_stock_line("Vielen Dank. Vielen Dank."));
     assert!(is_stock_line("THANK YOU"));
     assert!(is_stock_line("Mulțumesc."));
+    assert!(is_stock_line("izlediğiniz için teşekkürler"));
+    assert!(is_stock_line("İzlediğiniz için teşekkürler."));
     assert!(is_stock_line("谢谢观看"));
     assert!(!is_stock_line("Vielen Dank für die Blumen."));
     assert!(!is_stock_line("Thank you, Anna."));

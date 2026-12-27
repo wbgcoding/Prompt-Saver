@@ -1530,14 +1530,15 @@ fn a_phrase_that_repeats_the_end_of_the_context_is_caught() {
 #[test]
 fn an_echo_of_the_context_is_decoded_again_without_it() {
     let again = || Ok("Untertitel".to_string());
-    assert_eq!(without_context_echo(SAID, ECHO.to_string(), again).unwrap(), "Untertitel");
+    assert_eq!(without_context_echo(SAID, ECHO.to_string(), again), "Untertitel");
     // A user who really says the same words again gets them from the second pass as well.
     let same = || Ok(" ihm nicht gewachsen.".to_string());
-    assert_eq!(without_context_echo(SAID, " Ihm nicht gewachsen.".to_string(), same).unwrap(), " ihm nicht gewachsen.");
+    assert_eq!(without_context_echo(SAID, " Ihm nicht gewachsen.".to_string(), same), " ihm nicht gewachsen.");
     // A phrase that does not repeat the context costs no second pass.
     let never = || -> Result<String, String> { panic!("no second pass expected") };
-    assert_eq!(without_context_echo(SAID, " Der Bus fährt.".to_string(), never).unwrap(), " Der Bus fährt.");
-    assert!(without_context_echo(SAID, ECHO.to_string(), || Err("abort".to_string())).is_err());
+    assert_eq!(without_context_echo(SAID, " Der Bus fährt.".to_string(), never), " Der Bus fährt.");
+    // A second pass that fails leaves what the first one heard.
+    assert_eq!(without_context_echo(SAID, ECHO.to_string(), || Err("broke".to_string())), ECHO);
 }
 
 #[test]
@@ -1690,4 +1691,32 @@ fn a_load_nobody_gave_up_on_is_handed_over_untouched() {
     let looked = session.find("abort.load(Ordering::Relaxed) {").expect("no give-up check before the load");
     assert!(joined < looked, "the give-up is not looked at after the wait");
     assert!(session.contains("settle_load(&abort, "), "the session loader keeps what it built too late");
+}
+
+#[test]
+fn a_few_words_left_after_a_cut_are_not_dropped_as_a_click() {
+    // Whole 30 ms frames of one level: speech with short gaps, one dead quiet frame near the cap
+    // where the cut falls, and five loud frames after it.
+    let frame = |level: f32| vec![level; 480];
+    let mut signal = Vec::new();
+    for _ in 0..40 {
+        signal.extend(frame(0.0));
+    }
+    for i in 0..818 {
+        signal.extend(frame(if i % 20 >= 16 { 0.001 } else { 0.3 }));
+    }
+    signal.extend(frame(0.0));
+    for _ in 0..5 {
+        signal.extend(frame(0.3));
+    }
+    let done = phrases_of(&signal, 1600);
+    assert_eq!(done.len(), 2, "the rest of the cut phrase was lost");
+    assert_eq!(done[1].len(), 5 * 480);
+}
+
+#[test]
+fn the_microphone_is_closed_before_a_failed_load_is_looked_into() {
+    let stop = AtomicBool::new(false);
+    let closed_during_work = after_closing(&stop, || stop.load(Ordering::SeqCst));
+    assert!(closed_during_work);
 }

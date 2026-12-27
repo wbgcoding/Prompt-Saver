@@ -88,3 +88,13 @@ fn a_pooled_worker_follows_a_longer_keep_time() {
     }
     assert_eq!(gone.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn freeing_the_model_leaves_the_waiting_timer_the_only_one() {
+    let cache: ModelCache<u32> = ModelCache::new();
+    cache.acquire("base", None, || Ok(1)).unwrap();
+    assert!(cache.release(Instant::now()), "the first release starts the timer");
+    cache.clear();
+    cache.acquire("base", None, || Ok(2)).unwrap();
+    assert!(!cache.release(Instant::now()), "a second timer would be started beside the first");
+}
