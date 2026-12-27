@@ -404,6 +404,10 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
         true => Some(crate::snip::DataMoveGuard),
         false => None,
     };
+    // A recording on its way to another drive would be copied half way, or twice.
+    if adopt && take_moves_running() > 0 {
+        return Err("data-move-jobs".to_string());
+    }
     let dir = data_dir(&app);
     let src = appdata_store_dir(&app, &dir);
     let mut kept = None;
@@ -447,7 +451,7 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
             end_session_if_vault_changed(&store.settings, &fresh.settings);
             *store = fresh;
             // The rows still name the installed app's folders, which its uninstall empties.
-            if let Err(e) = rebase_live_store_media(&app, &mut store, &src, &dir) {
+            if let Err(e) = late_media_then_paths(&src, &dir, || rebase_live_store_media(&app, &mut store, &src, &dir)) {
                 append_crash_log(&format!("takeover: attachment paths not updated ({e})"));
                 kept = Some(src.to_string_lossy().to_string());
             }

@@ -475,8 +475,24 @@ pub(crate) fn move_file(src: &std::path::Path, dst: &std::path::Path) -> std::io
     copy_then_remove(src, dst)
 }
 
+// move_file for a move whose caller still has something to do before the marker may go.
+fn move_keeping_marker(src: &Path, dst: &Path) -> std::io::Result<()> {
+    match fs::rename(src, dst) {
+        Err(e) if e.raw_os_error() == Some(CROSS_DEVICE_ERROR) => copy_keeping_marker(src, dst),
+        other => other,
+    }
+}
+
 // The cross-device half of move_file, apart so a test can run it on one volume.
 pub(crate) fn copy_then_remove(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    copy_keeping_marker(src, dst)?;
+    if is_staged_take(src) {
+        drop_keep_marker(src);
+    }
+    Ok(())
+}
+
+fn copy_keeping_marker(src: &Path, dst: &Path) -> std::io::Result<()> {
     // Copied to a hidden sibling first and renamed onto dst, so a copy cut short (disk full, a
     // dropped drive) never leaves a truncated file at the final name for a scan to pick up.
     let mut temp_name = std::ffi::OsString::from(".");
@@ -486,8 +502,7 @@ pub(crate) fn copy_then_remove(src: &std::path::Path, dst: &std::path::Path) -> 
     // A take leaving the capture folder keeps a marker until it has arrived: after a kill or a
     // power loss the next start finishes the move instead of sweeping the original.
     // The marker names the destination, so sidecars still to be moved can follow.
-    let staged = is_staged_take(src);
-    if staged {
+    if is_staged_take(src) {
         log_err("media_files write keep marker", fs::write(keep_marker_path(src), dst.to_string_lossy().as_bytes()));
     }
     if let Err(e) = fs::copy(src, &temp).and_then(|_| flush_to_disk(&temp)).and_then(|_| fs::rename(&temp, dst)) {
@@ -497,9 +512,6 @@ pub(crate) fn copy_then_remove(src: &std::path::Path, dst: &std::path::Path) -> 
     if let Err(e) = fs::remove_file(src) {
         let _ = fs::remove_file(dst);
         return Err(e);
-    }
-    if staged {
-        drop_keep_marker(src);
     }
     Ok(())
 }
@@ -591,15 +603,21 @@ fn is_unused_file(path: &Path) -> bool {
 }
 
 // Saves of a finished take under way (Save, Copy, Save as, the earlier parts). Across drives each
-// is a full copy, so a quit asks first and the exit waits for them.
+// is a full copy, so a quit asks first, the exit waits for them and no data folder move starts.
 static TAKE_MOVES: AtomicUsize = AtomicUsize::new(0);
 
 pub(crate) struct TakeMove;
 
 impl TakeMove {
-    pub(crate) fn begin() -> Self {
+    // Refused while the data folder moves. Counted before the look at that move, which claims
+    // first and counts second, so one of the two sides always sees the other.
+    pub(crate) fn begin() -> Result<Self, String> {
         TAKE_MOVES.fetch_add(1, Ordering::SeqCst);
-        TakeMove
+        let held = TakeMove;
+        if crate::snip::DATA_MOVE_BUSY.load(Ordering::SeqCst) {
+            return Err("data-move-busy".to_string());
+        }
+        Ok(held)
     }
 }
 
@@ -772,7 +790,7 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
         Some(p) => {
             // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
             let (move_src, move_dest) = (src.clone(), p.clone());
-            let held = TakeMove::begin();
+            let held = TakeMove::begin()?;
             tauri::async_runtime::spawn_blocking(move || {
                 let _held = held;
                 move_take_with_sidecars(&move_src, &move_dest, move_tracked_export_output).map_err(|e| e.to_string())?;
@@ -985,18 +1003,58 @@ pub(crate) fn unmark_attached_takes(staging: &Path, attached: &std::collections:
 
 // The start-up pass over the marked takes. While a prompt cannot be read, its file is unknown:
 // every marker waits, so no take moves away from the prompt that names it.
-pub(crate) fn settle_marked_takes(staging: &Path, dest: &Path, attached: &std::collections::HashSet<String>, prompts_unreadable: bool) -> u32 {
+pub(crate) fn settle_marked_takes(staging: &Path, dest: &Path, attached: &std::collections::HashSet<String>, prompts_unreadable: bool, follow: Follow) -> u32 {
     if prompts_unreadable {
         return 0;
     }
+    // While the data folder moves, every marker waits for the next start.
+    let Ok(_held) = TakeMove::begin() else { return 0 };
     unmark_attached_takes(staging, attached);
-    rescue_marked_takes(staging, dest)
+    rescue_marked_takes_following(staging, dest, follow)
+}
+
+// What has to follow a take to its new place (old path, new path). An error keeps the marker, so
+// the next start runs it again.
+pub(crate) type Follow<'a> = &'a mut dyn FnMut(&Path, &Path) -> Result<(), String>;
+
+#[cfg(test)]
+pub(crate) fn rescue_marked_takes(staging: &Path, dest: &Path) -> u32 {
+    rescue_marked_takes_following(staging, dest, &mut |_, _| Ok(()))
+}
+
+// The video has arrived at `target`: the follow-up, then the sidecars, then the marker.
+fn finish_rescue(take: &Path, target: &Path, follow: Follow) {
+    let followed = follow(take, target);
+    move_mic_sidecar_alongside(take, target);
+    match followed {
+        Ok(()) => drop_keep_marker(take),
+        Err(e) => append_crash_log(&format!("start-up: saved editor work not moved with a recording: {e}")),
+    }
+}
+
+// Moves a marked take into `dir`. The marker names the target before the video leaves and stays
+// until the follow-up is done, so a start cut off in between finishes the job.
+fn rescue_take(take: &Path, dir: &Path, follow: Follow) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    if take.parent().and_then(|p| p.canonicalize().ok()).zip(dir.canonicalize().ok()).is_some_and(|(a, b)| a == b) {
+        drop_keep_marker(take);
+        return Ok(());
+    }
+    let ext = take.extension().and_then(|e| e.to_str()).unwrap_or("mp4");
+    let stem = take.file_stem().and_then(|e| e.to_str()).unwrap_or("Recording");
+    let target = reserve_unique_dest_path(dir, stem, ext)?;
+    if let Err(e) = fs::write(keep_marker_path(take), target.to_string_lossy().as_bytes()).and_then(|_| move_keeping_marker(take, &target)) {
+        let _ = fs::remove_file(&target);
+        return Err(e);
+    }
+    finish_rescue(take, &target, follow);
+    Ok(())
 }
 
 // Start-up counterpart: every marked take moves into the recordings folder now, and the sidecars
 // of a take whose video already arrived follow it. A take the open window holds is left alone, one
 // that was on its way into the discard folder is not brought back. Returns how many takes moved.
-pub(crate) fn rescue_marked_takes(staging: &Path, dest: &Path) -> u32 {
+pub(crate) fn rescue_marked_takes_following(staging: &Path, dest: &Path, follow: Follow) -> u32 {
     let Ok(entries) = fs::read_dir(staging) else { return 0 };
     let mut moved = 0;
     let held = protected_take_paths();
@@ -1011,8 +1069,7 @@ pub(crate) fn rescue_marked_takes(staging: &Path, dest: &Path) -> u32 {
         if !take.is_file() {
             if let Some(target) = &noted {
                 if noted_len.is_some_and(|len| len > 0) {
-                    move_mic_sidecar_alongside(&take, target);
-                    drop_keep_marker(&take);
+                    finish_rescue(&take, target, &mut *follow);
                     continue;
                 }
                 // The drive is not there right now: try again at a later start.
@@ -1033,12 +1090,22 @@ pub(crate) fn rescue_marked_takes(staging: &Path, dest: &Path) -> u32 {
             if claim && noted_len == Some(0) {
                 let _ = fs::remove_file(target);
             }
-        }
-        match place_in_dir(&take, dest) {
-            Ok(_) => {
-                drop_keep_marker(&take);
-                moved += 1;
+            // The copy arrived and only the delete is missing: no second copy. The noted target
+            // can also be the take itself, after a save onto its own place.
+            let elsewhere = target.canonicalize().ok().zip(take.canonicalize().ok()).is_some_and(|(a, b)| a != b);
+            if elsewhere && noted_len.is_some_and(|len| len > 0) && crate::snip::same_content(&take, target).unwrap_or(false) {
+                match fs::remove_file(&take) {
+                    Ok(()) => {
+                        finish_rescue(&take, target, &mut *follow);
+                        moved += 1;
+                    }
+                    Err(e) => append_crash_log(&format!("start-up: a copied recording could not be removed: {e}")),
+                }
+                continue;
             }
+        }
+        match rescue_take(&take, dest, &mut *follow) {
+            Ok(()) => moved += 1,
             Err(e) => append_crash_log(&format!("start-up: a kept recording could not be moved: {e}")),
         }
     }
@@ -1058,7 +1125,7 @@ pub(crate) async fn save_recording_parts(app: AppHandle, state: State<'_, Db>, b
     } else {
         recording_dir(&custom)
     };
-    let held = TakeMove::begin();
+    let held = TakeMove::begin()?;
     // A part can be many gigabytes and the move copies across drives: the list is taken out so
     // the lock is not held for that, and the worker thread does the copying.
     tauri::async_runtime::spawn_blocking(move || {
@@ -1172,6 +1239,7 @@ pub(crate) fn discard_recording_parts_in(parts: &mut Vec<RecordingPartInfo>, all
 pub(crate) fn discard_recording_parts(app: AppHandle, state: State<'_, Db>, take: String) -> u32 {
     let allowed = recording_source_dirs(&app, &state);
     wait_for_interim_crops(&REC_INTERIM_CROPS, REC_INTERIM_CROP_WAIT);
+    let Ok(_held) = TakeMove::begin() else { return 0 };
     discard_take_parts(&REC_RESULT_PARTS, &take, &allowed, &allowed[1])
 }
 
@@ -1222,7 +1290,7 @@ pub(crate) async fn save_recording_now(app: AppHandle, state: State<'_, Db>, src
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
-    let held = TakeMove::begin();
+    let held = TakeMove::begin()?;
     let dest = tauri::async_runtime::spawn_blocking(move || {
         let _held = held;
         place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string())
@@ -1260,7 +1328,7 @@ pub(crate) async fn copy_recording_to_clipboard(app: AppHandle, state: State<'_,
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     // A cross-drive move is a full copy of a possibly multi-GB file: off the async runtime.
-    let held = TakeMove::begin();
+    let held = TakeMove::begin()?;
     let dest = tauri::async_runtime::spawn_blocking(move || {
         let _held = held;
         place_in_dir(&src, &recording_dir(&custom)).map_err(|e| e.to_string())
@@ -1454,6 +1522,8 @@ pub(crate) fn discard_or_remove_take(path: &std::path::Path, recording_root: &Pa
 pub(crate) fn discard_recording_file(app: AppHandle, state: State<'_, Db>, path: String) -> Option<f64> {
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
     let allowed = [data_dir(&app).join("recordings"), recording_dir(&custom)];
+    // The discard folder can lie on another drive, which makes this a copy out of the data folder.
+    let _held = TakeMove::begin().ok()?;
     discard_recording_file_in(&allowed, &allowed[1], std::path::Path::new(&path))?;
     Some(discard_keep_hours(&state))
 }

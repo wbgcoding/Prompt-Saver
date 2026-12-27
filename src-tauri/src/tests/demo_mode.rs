@@ -786,6 +786,8 @@ fn every_way_to_another_data_folder_asks_about_the_demo() {
 
 #[test]
 fn a_data_folder_move_drops_a_leftover_demo_record() {
+    // The move sets the remembered old folder, one global for all tests.
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let root = scratch_dir("demo", "leftover-record");
     let (current, new, canonical) = (root.join("current"), root.join("new"), root.join("canonical"));
     for dir in [&current, &new, &canonical] {

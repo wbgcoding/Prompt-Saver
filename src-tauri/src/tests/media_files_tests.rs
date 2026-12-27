@@ -314,7 +314,7 @@ fn move_file_copies_only_after_a_cross_device_rename_error() {
     let body = &body[..body.find("\n}\n").unwrap()];
     assert!(body.contains("raw_os_error() != Some(CROSS_DEVICE_ERROR)"), "other rename errors are returned");
     assert!(body.contains("copy_then_remove(src, dst)"));
-    let copy = &src[src.find("pub(crate) fn copy_then_remove(").unwrap()..];
+    let copy = &src[src.find("fn copy_keeping_marker(").unwrap()..];
     let copy = &copy[..copy.find("
 }
 ").unwrap()];

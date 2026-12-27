@@ -77,37 +77,99 @@ pub(crate) fn edit_state_seal_all(conn: &Connection) -> usize {
     done
 }
 
-// Points every saved editor state whose source file lay below the old data folder at the same
-// file in the new one. A row is keyed by a hash of its path, so it is rewritten under the new
-// key and the old one dropped, keeping its timestamp. Returns how many rows moved.
+// Points saved editor states at the new data folder: the state of a file that lay below the old
+// one, and every clip or overlay path (ops and vetted list) that named such a file.
 pub(crate) fn rebase_edit_state(conn: &Connection, old: &Path, new: &Path) -> Result<usize, String> {
-    type Row = (String, String, i64, i64, String, String, i64);
+    rebase_rows(conn, &|path| rebase_media_path(path, old, new))
+}
+
+// Whether two spellings name the same file (case and separators ignored).
+fn same_spelling(a: &str, b: &str) -> bool {
+    let parts = |p: &str| crate::snip::split_path_parts(p).iter().map(|c| c.to_lowercase()).collect::<Vec<_>>();
+    parts(a) == parts(b)
+}
+
+// The state's JSON with every clip or overlay path `moved_to` answers for replaced; None when
+// none is.
+fn ops_with_paths(ops: &str, moved_to: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let mut value = serde_json::from_str::<serde_json::Value>(ops).ok()?;
+    let mut changed = false;
+    for op in value.get_mut("ops")?.as_array_mut()? {
+        let Some(path) = op.get_mut("path") else { continue };
+        if let Some(new) = path.as_str().and_then(moved_to) {
+            *path = serde_json::Value::from(new);
+            changed = true;
+        }
+    }
+    changed.then(|| value.to_string())
+}
+
+// rebase_edit_state for one moved file: the state of `old` is stored under `new`, and states that
+// name it as a clip or overlay (ops and vetted list) name `new`. Running it again changes nothing.
+pub(crate) fn rebase_edit_state_file(conn: &Connection, old: &Path, new: &Path) -> Result<usize, String> {
+    let old = old.to_string_lossy().to_string();
+    let new = new.to_string_lossy().to_string();
+    rebase_rows(conn, &|path| same_spelling(path, &old).then(|| new.clone()))
+}
+
+// Rewrites each row that names a file `moved_to` gives a new path for. A row is keyed by a hash
+// of its own file's path, so that one is written under the new key and the old one dropped,
+// keeping its timestamp. The new file's time replaces the stored one when the target drive only
+// rounded it. Returns how many rows changed.
+fn rebase_rows(conn: &Connection, moved_to: &dyn Fn(&str) -> Option<String>) -> Result<usize, String> {
+    type Row = (String, String, i64, i64, String, String, i64, Option<String>);
     let rows: Vec<Row> = {
         let mut st = conn
-            .prepare("SELECT kind, target, size, mtime, ops, id, updated_at FROM edit_state")
+            .prepare("SELECT kind, target, size, mtime, ops, id, updated_at, vetted FROM edit_state")
             .map_err(|e| e.to_string())?;
         let it = st
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)))
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))
             .map_err(|e| e.to_string())?;
-        it.flatten().collect()
+        it.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
     let mut moved = 0;
     let reader = RowReader::for_conn(conn);
-    for (kind, target, size, mtime, ops, old_id, updated_at) in rows {
-        let Some(new_target) = rebase_media_path(&reader.dec(&target), old, new) else { continue };
-        // The sealed vetted list moves with the row as it is: it names files, not the data folder.
-        let vetted: Option<String> = match conn.query_row("SELECT vetted FROM edit_state WHERE id = ?1", params![old_id], |r| r.get::<_, Option<String>>(0)) {
-            Ok(v) => v,
-            Err(rusqlite::Error::QueryReturnedNoRows) => None,
-            Err(e) => return Err(e.to_string()),
+    for (kind, target, size, mtime, ops, id, updated_at, vetted) in rows {
+        let new_target = moved_to(&reader.dec(&target));
+        let plain_ops = reader.dec(&ops);
+        let new_ops = ops_with_paths(&plain_ops, moved_to);
+        let new_vetted = vetted.as_ref().and_then(|raw| {
+            let mut list = serde_json::from_str::<Vec<String>>(&reader.dec(raw)).ok()?;
+            let mut changed = false;
+            for path in list.iter_mut() {
+                if let Some(new) = moved_to(path) {
+                    *path = new;
+                    changed = true;
+                }
+            }
+            changed.then(|| serde_json::to_string(&list).ok().map(|json| enc_row(conn, &json))).flatten()
+        });
+        if new_target.is_none() && new_ops.is_none() && new_vetted.is_none() {
+            continue;
+        }
+        let stored_vetted = new_vetted.or(vetted);
+        let row_id = if let Some(new_target) = new_target {
+            let stat = fs::metadata(&new_target).ok().map(|m| {
+                let secs = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+                (m.len() as i64, secs)
+            });
+            let mtime = match stat {
+                Some((len, time)) if len == size && (time - mtime).abs() <= 2 => time,
+                _ => mtime,
+            };
+            edit_state_write(conn, &kind, &new_target, size, mtime, new_ops.as_deref().unwrap_or(&plain_ops), updated_at)?;
+            let row_id = edit_state_id(&kind, &new_target);
+            if id != row_id {
+                conn.execute("DELETE FROM edit_state WHERE id = ?1", params![id]).map_err(|e| e.to_string())?;
+            }
+            row_id
+        } else {
+            if let Some(ops) = new_ops {
+                conn.execute("UPDATE edit_state SET ops = ?1 WHERE id = ?2", params![enc_row(conn, &ops), id]).map_err(|e| e.to_string())?;
+            }
+            id
         };
-        edit_state_write(conn, &kind, &new_target, size, mtime, &reader.dec(&ops), updated_at)?;
-        if let Some(v) = vetted {
-            conn.execute("UPDATE edit_state SET vetted = ?1 WHERE id = ?2", params![v, edit_state_id(&kind, &new_target)]).map_err(|e| e.to_string())?;
-        }
-        if old_id != edit_state_id(&kind, &new_target) {
-            conn.execute("DELETE FROM edit_state WHERE id = ?1", params![old_id]).map_err(|e| e.to_string())?;
-        }
+        conn.execute("UPDATE edit_state SET vetted = ?1 WHERE id = ?2", params![stored_vetted, row_id]).map_err(|e| e.to_string())?;
         moved += 1;
     }
     Ok(moved)
@@ -612,13 +674,19 @@ pub(crate) fn edit_state_keep_days(app: &AppHandle) -> f64 {
         .unwrap_or_else(|| ui_default("editStateKeepDays"))
 }
 
+// A state's source is there, or its keep marker says a move of it is still to be finished.
+pub(crate) fn state_source_present(path: &str) -> bool {
+    let path = Path::new(path);
+    path.exists() || crate::keep_marker_path(path).exists()
+}
+
 pub(crate) fn sweep_edit_state_tick(app: &AppHandle) {
     // "Path missing" is judged on this machine; in a folder another machine owns that would
     // delete the owner's saved editor states.
     let Some(conn) = db_conn_write(app) else { return };
     // After a jump of the clock no row expires by age (0 days); rows of gone files still go.
     let keep = if age_purges_paused() { 0.0 } else { edit_state_keep_days(app) };
-    sweep_edit_state_conn(&conn, |p| std::path::Path::new(p).exists(), keep);
+    sweep_edit_state_conn(&conn, state_source_present, keep);
 }
 
 // The edit-states row's on-demand trigger: runs the same rule as the periodic tick, so a
@@ -630,7 +698,7 @@ pub(crate) fn sweep_edit_states_now(app: AppHandle) -> u32 {
         return 0;
     }
     let Some(conn) = db_conn_write(&app) else { return 0 };
-    sweep_edit_state_conn(&conn, |p| std::path::Path::new(p).exists(), edit_state_keep_days(&app)) as u32
+    sweep_edit_state_conn(&conn, state_source_present, edit_state_keep_days(&app)) as u32
 }
 
 // Emergency purge: something sensitive (a password) in the clipboard inbox may also sit in

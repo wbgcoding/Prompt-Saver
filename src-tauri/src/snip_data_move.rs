@@ -8,7 +8,7 @@ use super::*;
 pub(crate) static LAST_OLD_DATA_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 // Whether two files hold the same bytes, read side by side (recordings are large).
-fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+pub(crate) fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
     use std::io::BufRead;
     if fs::metadata(a)?.len() != fs::metadata(b)?.len() {
         return Ok(false);
@@ -74,6 +74,32 @@ fn copy_late_files(src: &Path, dst: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+// The late pass over every media folder. All of them are tried; the error names those that failed.
+fn copy_late_media(src: &Path, dst: &Path) -> Result<(), String> {
+    let mut failed = Vec::new();
+    for sub in MEDIA_SUBDIRS {
+        let from = src.join(sub);
+        if !from.is_dir() {
+            continue;
+        }
+        if let Err(e) = copy_late_files(&from, &dst.join(sub)) {
+            failed.push(format!("late files in {sub}/ not copied: {e}"));
+        }
+    }
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(failed.join("; "))
+    }
+}
+
+// What was added to the folder being taken over while the first pass ran comes along before any
+// path is changed to point here: the database copied afterwards may already name it.
+pub(crate) fn late_media_then_paths(src: &Path, dst: &Path, paths: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    copy_late_media(src, dst)?;
+    paths()
 }
 
 // Copy every file a store can consist of into another folder, stopping at the
@@ -501,15 +527,9 @@ pub(crate) fn move_store_dir(
     // The app went on running during the copy: a picture attached in that time lies only in the old
     // folder. From here on every new file goes to the new one.
     if !adopted {
-        for sub in MEDIA_SUBDIRS {
-            let from = current.join(sub);
-            if !from.is_dir() {
-                continue;
-            }
-            if let Err(e) = copy_late_files(&from, &new.join(sub)) {
-                append_crash_log(&format!("data dir move: late files in {sub}/ not copied, old folder kept ({e})"));
-                all_copied = false;
-            }
+        if let Err(e) = copy_late_media(current, new) {
+            append_crash_log(&format!("data dir move: old folder kept ({e})"));
+            all_copied = false;
         }
     }
     // Everything the move consists of has landed, so the folder we came from is now

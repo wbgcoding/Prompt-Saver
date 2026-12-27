@@ -11,8 +11,9 @@ macro_rules! source {
 
 #[test]
 fn a_move_under_way_counts_for_the_quit_question_and_the_exit_waits_for_it() {
+    let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     assert!(wait_for_take_moves(Duration::from_millis(1)));
-    let held = TakeMove::begin();
+    let held = TakeMove::begin().unwrap();
     assert_eq!(take_moves_running(), 1);
     assert!(!wait_for_take_moves(Duration::from_millis(100)), "a move is still running");
     drop(held);
@@ -269,10 +270,10 @@ fn marked_takes_wait_while_a_prompt_cannot_be_read() {
     fs::write(&take, b"x").unwrap();
     fs::write(keep_marker_path(&take), b"").unwrap();
     let none = std::collections::HashSet::new();
-    assert_eq!(settle_marked_takes(&staging, &dest, &none, true), 0);
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, true, &mut |_, _| Ok(())), 0);
     assert!(take.is_file() && keep_marker_path(&take).is_file(), "waits for a start that reads every prompt");
-    assert_eq!(settle_marked_takes(&staging, &dest, &none, false), 1);
-    assert!(source!("../startup.rs").contains("settle_marked_takes(&staging, &rescue_to, &attached, unreadable)"));
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, false, &mut |_, _| Ok(())), 1);
+    assert!(source!("../startup.rs").contains("settle_marked_takes(&staging, &rescue_to, &attached, unreadable, &mut follow)"));
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -301,5 +302,119 @@ fn a_copy_is_on_the_drive_before_the_original_goes() {
     let media = source!("../media_files.rs");
     assert!(media.contains("fs::copy(src, &temp).and_then(|_| flush_to_disk(&temp)).and_then(|_| fs::rename(&temp, dst))"));
     assert!(media.contains("f.sync_all()"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn saved_editor_work_follows_a_take_the_next_start_moves() {
+    let dir = scratch_dir("keep", "follow");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    fs::create_dir_all(&staging).unwrap();
+    let take = staging.join("rec-a.mp4");
+    fs::write(&take, b"video").unwrap();
+    fs::write(keep_marker_path(&take), b"").unwrap();
+    let meta = fs::metadata(&take).unwrap();
+    let time = meta.modified().unwrap().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let conn = edit_state_test_conn();
+    conn.execute("ALTER TABLE edit_state ADD COLUMN vetted TEXT", []).unwrap();
+    let old = take.to_string_lossy().to_string();
+    let ops = serde_json::json!({"v": 1, "ops": [{"tool": "clip", "path": old}]}).to_string();
+    // A time one second off stands for a drive that rounds it.
+    edit_state_write(&conn, "video", &old, 5, time - 1, "{\"v\":1}", 77).unwrap();
+    crate::drafts::edit_state_write_vetted(&conn, "video", "E:/other.mp4", 1, 2, &ops, std::slice::from_ref(&old), 78).unwrap();
+
+    // The first start ends between the move and the rows: nothing is swept, the marker stays.
+    assert_eq!(rescue_marked_takes_following(&staging, &dest, &mut |_, _| Err("cut off".into())), 1);
+    let moved = dest.join("rec-a.mp4");
+    assert!(moved.is_file() && !take.exists() && keep_marker_path(&take).is_file());
+    assert_eq!(crate::drafts::sweep_edit_state_conn(&conn, |p| p == "E:/" || p.ends_with("other.mp4") || crate::drafts::state_source_present(p), 0.0), 0);
+
+    let mut follow = |from: &Path, to: &Path| crate::drafts::rebase_edit_state_file(&conn, from, to).map(|_| ());
+    rescue_marked_takes_following(&staging, &dest, &mut follow);
+    assert!(!keep_marker_path(&take).exists());
+    let new = moved.to_string_lossy().to_string();
+    assert_eq!(edit_state_read(&conn, "video", &new, 5, time).map(|r| r.1).as_deref(), Some("{\"v\":1}"));
+    assert!(edit_state_read(&conn, "video", &old, 5, time - 1).is_none());
+    let other = edit_state_read(&conn, "video", "E:/other.mp4", 1, 2).unwrap().1;
+    let other: serde_json::Value = serde_json::from_str(&other).unwrap();
+    assert_eq!(other["ops"][0]["path"], new.as_str());
+    assert_eq!(crate::drafts::edit_state_vetted_read(&conn, "video", "E:/other.mp4"), Some(vec![new]));
+    assert_eq!(crate::drafts::rebase_edit_state_file(&conn, &take, &moved), Ok(0), "a second run finds nothing");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_take_move_and_a_data_folder_move_never_run_together() {
+    let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = scratch_dir("keep", "datamove");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    fs::create_dir_all(&staging).unwrap();
+    let take = staging.join("rec-a.mp4");
+    fs::write(&take, b"video").unwrap();
+    fs::write(keep_marker_path(&take), b"").unwrap();
+    let none = std::collections::HashSet::new();
+
+    crate::snip::DATA_MOVE_BUSY.store(true, std::sync::atomic::Ordering::SeqCst);
+    let moving = crate::snip::DataMoveGuard;
+    assert_eq!(TakeMove::begin().err().as_deref(), Some("data-move-busy"));
+    assert_eq!(take_moves_running(), 0, "a refused move is not counted");
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, false, &mut |_, _| Ok(())), 0);
+    assert!(take.is_file() && keep_marker_path(&take).is_file(), "the rescue waits for the next start");
+    drop(moving);
+
+    // The folder move sees the rescue while it runs.
+    let mut seen = 0;
+    let mut follow = |_: &Path, _: &Path| {
+        seen = take_moves_running();
+        Ok::<(), String>(())
+    };
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, false, &mut follow), 1);
+    assert_eq!((seen, take_moves_running()), (1, 0));
+
+    // The adoption claims the folder move first and then looks for takes on their way.
+    let cmds = source!("../data_cmds.rs");
+    let adoption = &cmds[cmds.find("fn takeover_apply(").unwrap()..];
+    let claim = adoption.find("DATA_MOVE_BUSY.compare_exchange").unwrap();
+    let look = adoption.find("take_moves_running() > 0").expect("looks for takes on their way");
+    assert!(claim < look && look < adoption.find("copy_media_subdirs(").unwrap());
+    let media = source!("../media_files.rs");
+    for command in ["discard_recording_file", "discard_recording_parts"] {
+        let body = media.split(&format!("fn {command}(")).nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(body.contains("TakeMove::begin()"), "{command} holds the move guard");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_take_whose_copy_already_arrived_is_not_stored_twice() {
+    let dir = scratch_dir("keep", "arrived");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    fs::create_dir_all(&staging).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    let take = staging.join("rec-a.mp4");
+    let target = dest.join("rec-a.mp4");
+    let note = |to: &Path| fs::write(keep_marker_path(&take), to.to_string_lossy().as_bytes()).unwrap();
+    fs::write(&take, b"video").unwrap();
+    fs::write(&target, b"video").unwrap();
+    fs::write(take.with_extension("mic.wav"), b"mic").unwrap();
+    note(&target);
+    assert_eq!(rescue_marked_takes(&staging, &dest), 1);
+    assert!(!take.exists() && !keep_marker_path(&take).exists());
+    assert!(target.with_extension("mic.wav").is_file(), "the sidecar followed");
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), 2, "one video and its sidecar");
+    // The same length with other bytes is another file: the take is stored beside it.
+    fs::write(&take, b"other").unwrap();
+    note(&target);
+    assert_eq!(rescue_marked_takes(&staging, &dest), 1);
+    assert_eq!(fs::read(&target).unwrap(), b"video");
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), 3);
+    // A noted target that is the take itself never deletes it.
+    fs::write(&take, b"own").unwrap();
+    note(&take);
+    assert_eq!(rescue_marked_takes(&staging, &dest), 1);
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), 4);
     let _ = fs::remove_dir_all(&dir);
 }

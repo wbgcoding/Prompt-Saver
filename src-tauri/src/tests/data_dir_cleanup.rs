@@ -378,6 +378,7 @@ fn the_data_folder_move_runs_off_the_runtime_and_one_at_a_time() {
     let mv = work.find("move_store_dir(&current, &new").unwrap();
     assert!(flush < rebase && rebase < mv);
     // The guard really is exclusive.
+    let _serial = crate::tests::take_keep::SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     assert!(DATA_MOVE_BUSY.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok());
     {
         let _g = DataMoveGuard;
@@ -592,4 +593,29 @@ fn cleaning_the_old_data_folder_keeps_foreign_json_files() {
     assert_eq!(fs::read_to_string(dir.join("settings.json")).unwrap(), r#"{"editor.fontSize": 14}"#);
     assert_eq!(fs::read_to_string(dir.join("Prompts.json")).unwrap(), "[]");
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn overlay_paths_in_saved_editor_state_follow_the_data_folder() {
+    let conn = edit_state_test_conn();
+    conn.execute("ALTER TABLE edit_state ADD COLUMN vetted TEXT", []).unwrap();
+    let (old, new) = (Path::new("C:/data/old"), Path::new("D:/data/new"));
+    let logo = "C:/data/old/files/logo.png".to_string();
+    let ops = serde_json::json!({"v": 1, "ops": [{"tool": "image", "path": logo}]}).to_string();
+    // Neither row's own file is inside the old folder or both are: the overlay follows either way.
+    let inside = "C:/data/old/recordings/r.mp4";
+    for target in ["E:/clips/other.mp4", inside] {
+        crate::drafts::edit_state_write_vetted(&conn, "video", target, 1, 2, &ops, std::slice::from_ref(&logo), 5).unwrap();
+    }
+    assert_eq!(rebase_edit_state(&conn, old, new), Ok(2));
+    let moved_logo = rebase_media_path(&logo, old, new).unwrap();
+    let moved = rebase_media_path(inside, old, new).unwrap();
+    for target in ["E:/clips/other.mp4", moved.as_str()] {
+        let state = edit_state_read(&conn, "video", target, 1, 2).expect("row").1;
+        let state: serde_json::Value = serde_json::from_str(&state).unwrap();
+        assert_eq!(state["ops"][0]["path"], moved_logo.as_str(), "{target}");
+        assert_eq!(crate::drafts::edit_state_vetted_read(&conn, "video", target), Some(vec![moved_logo.clone()]), "{target}");
+    }
+    assert!(edit_state_read(&conn, "video", inside, 1, 2).is_none());
+    assert_eq!(rebase_edit_state(&conn, old, new), Ok(0), "a second run finds nothing");
 }

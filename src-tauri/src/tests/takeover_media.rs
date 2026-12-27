@@ -1,4 +1,5 @@
 use super::*;
+use super::data_lock_common::DDLOCK_TEST_LOCK;
 
 macro_rules! source {
     ($path:literal) => {
@@ -102,6 +103,8 @@ fn a_retry_after_a_later_failure_takes_the_finished_recording() {
 
 #[test]
 fn a_move_that_cannot_write_its_pointer_takes_the_attachments_back() {
+    // The move sets the remembered old folder, one global for all tests.
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (current, new) = installed_and_portable("pointer");
     let pointer = current.parent().unwrap().join("pointer");
     fs::create_dir_all(pointer.join("datapath")).unwrap();
@@ -127,4 +130,30 @@ fn an_adoption_with_paths_left_behind_says_so_and_stays_undecided() {
     assert!(body.contains("kept = Some("), "the old folder is not carried out");
     assert!(body.contains("remember && kept.is_none()"), "the answer is recorded although the old folder is needed");
     assert!(body.trim_end().ends_with("Ok(kept)"));
+}
+
+#[test]
+fn an_adoption_brings_files_added_during_the_copy_before_it_changes_paths() {
+    let (src, dst) = installed_and_portable("late");
+    copy_media_subdirs(&src, &dst).unwrap();
+    touch(&src.join("files").join("late.png"));
+    let mut seen = false;
+    late_media_then_paths(&src, &dst, || {
+        seen = dst.join("files").join("late.png").is_file();
+        Ok(())
+    })
+    .unwrap();
+    assert!(seen, "the late file is here when the paths change");
+    // A late copy that fails leaves the paths alone.
+    fs::create_dir_all(dst.join("files").join("blocked.png")).unwrap();
+    touch(&src.join("files").join("blocked.png"));
+    let mut changed = false;
+    let failed = late_media_then_paths(&src, &dst, || {
+        changed = true;
+        Ok(())
+    });
+    assert!(failed.is_err() && !changed);
+    let takeover = source!("../data_cmds.rs");
+    let body = body_of(&takeover, "pub(crate) fn takeover_apply");
+    assert!(body.find("copy_live_store_files(").unwrap() < body.find("late_media_then_paths(&src, &dir,").expect("late pass"));
 }
