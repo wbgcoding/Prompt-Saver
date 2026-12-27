@@ -323,6 +323,12 @@ fn a_failed_load_of_a_custom_file_never_deletes_it() {
     let key = crate::whisper_engine::real::load_failure_key("load: broken", &path, &found.asset);
     assert_eq!(key, VOICE_ERR_LOAD);
     assert!(path.is_file());
+    // A file that vanished between the start and the load keeps the message that says so.
+    fs::remove_file(&path).unwrap();
+    let models = scratch_dir("custom", "failed-models");
+    let err = verify_engine_files(&models, found).unwrap_err();
+    assert_eq!(crate::whisper_engine::real::load_failure_key(&err, &path, &found.asset), VOICE_ERR_CUSTOM_MISSING);
+    let _ = fs::remove_dir_all(&models);
     register(&[]);
     let _ = fs::remove_dir_all(&dir);
 }

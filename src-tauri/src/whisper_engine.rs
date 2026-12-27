@@ -170,6 +170,14 @@ pub(crate) fn settle_load<T>(abort: &AtomicBool, built: Result<T, String>, relea
     Err(crate::whisper::VOICE_ERR_LOAD.to_string())
 }
 
+// What follows a model load that failed: the microphone closes first, so whatever `work` takes
+// is not recorded and does not keep the device open.
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+pub(crate) fn after_closing<T>(mic_stop: &AtomicBool, work: impl FnOnce() -> T) -> T {
+    mic_stop.store(true, Ordering::SeqCst);
+    work()
+}
+
 // The last two steps of a session: giving the model back and telling the window it is over.
 // `late`: a load given up on may still hold the cache, and the release waits for it. The window
 // hears of the end first then; the release still follows, or the model that arrives later would
@@ -1275,7 +1283,7 @@ pub(crate) mod real {
             Ok(e) => e,
             Err(e) => {
                 append_crash_log(&format!("voice: local engine did not start: {e}"));
-                return fail(load_failure_key(&e, &dir.join(model.asset.file), &model.asset));
+                return fail(after_closing(&cap_stop, || load_failure_key(&e, &dir.join(model.asset.file), &model.asset)));
             }
         };
         progress.finish();
@@ -1328,11 +1336,11 @@ pub(crate) mod real {
         if err.starts_with(VOICE_ERR_RAM) {
             return err.to_string();
         }
-        if err == VOICE_ERR_MODEL_DAMAGED {
-            return VOICE_ERR_MODEL_DAMAGED.to_string();
+        if err == VOICE_ERR_MODEL_DAMAGED || err == crate::whisper_custom::VOICE_ERR_CUSTOM_MISSING {
+            return err.to_string();
         }
         // A file with no pin is the user's own: a failed load never deletes it.
-        if !asset.sha256.is_empty() && matches!(read_against_pin(path, asset, &mut |_| {}), Ok(false)) {
+        if !asset.sha256.is_empty() && damaged_since_verified(path, asset, &mut || read_against_pin(path, asset, &mut |_| {})) {
             let _ = std::fs::remove_file(path);
             VOICE_ERR_MODEL_DAMAGED.to_string()
         } else {

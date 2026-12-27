@@ -1712,3 +1712,10 @@ fn a_few_words_left_after_a_cut_are_not_dropped_as_a_click() {
     assert_eq!(done.len(), 2, "the rest of the cut phrase was lost");
     assert_eq!(done[1].len(), 5 * 480);
 }
+
+#[test]
+fn the_microphone_is_closed_before_a_failed_load_is_looked_into() {
+    let stop = AtomicBool::new(false);
+    let closed_during_work = after_closing(&stop, || stop.load(Ordering::SeqCst));
+    assert!(closed_during_work);
+}

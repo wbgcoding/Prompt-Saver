@@ -40,6 +40,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Folder sync, renamed files**: a file renamed only in upper or lower case no longer turns into a second prompt.
 - **Folder sync, note in the folder**: a newly written AGENTS.md also says to leave the delete markers and the folder id file in place.
 - **Dictation**: a last short word spoken right after a very long sentence is no longer lost.
+- **Dictation with your own model file**: if the file disappears just as dictation starts, the message now says that the file is missing.
 
 ### Changed
 
