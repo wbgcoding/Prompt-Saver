@@ -238,10 +238,10 @@ fn a_take_in_the_editor_is_marked_so_a_crash_does_not_lose_it() {
     release_take(&staging, &take.to_string_lossy(), None);
     assert!(keep_marker_path(&take).is_file(), "marked while the editor holds it");
     show_pending_take(&staging, None);
-    // Replaced without a save: the earlier file is let go.
+    // Replaced by another file: the earlier one is let go.
     editor_holds(&staging, text(&other), true, &none);
     assert!(!keep_marker_path(&take).exists() && keep_marker_path(&other).is_file());
-    // The page going away, and a save that put the file elsewhere, leave the marker.
+    // The page going away leaves the marker.
     editor_holds(&staging, None, false, &none);
     assert!(keep_marker_path(&other).is_file());
     editor_holds(&staging, text(&other), false, &none);
@@ -253,7 +253,7 @@ fn a_take_in_the_editor_is_marked_so_a_crash_does_not_lose_it() {
     assert!(!keep_marker_path(&saved).exists());
     editor_holds(&staging, None, true, &none);
     let session = source!("../../../ui/editorSession.js");
-    assert!(session.contains("reportEditorFile(\"\", how !== \"saved\")") && session.contains("closeModal(\"saved\")"));
+    assert!(session.contains("reportEditorFile(\"\", true)"));
     let _ = fs::remove_dir_all(&dir);
 }
 

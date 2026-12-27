@@ -455,7 +455,7 @@ pub(crate) fn protected_take_paths() -> Vec<PathBuf> {
 static EDITOR_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 // The editor reports its attached file on open and on every change, and null when it closes.
-// `discarded` says it let the earlier file go without saving.
+// `discarded` says it is done with the earlier file, saved or not.
 #[tauri::command(async)]
 pub(crate) fn set_editor_recording(app: AppHandle, state: State<'_, Db>, path: Option<String>, discarded: Option<bool>) {
     let named = orphan_referenced_set(&lock(&state));
@@ -503,7 +503,7 @@ pub(crate) fn keep_undecided_takes(staging: &Path) -> usize {
 
 // The result dialog reports the file it shows on open and after every change
 // of that path (conversion, move), and null when it closes.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn set_pending_recording(app: AppHandle, path: Option<String>) {
     show_pending_take(&data_dir(&app).join("recordings"), path);
 }

@@ -40,7 +40,8 @@ function tileOnShow(id) {
 
 // The recording sweep spares the file the editor holds: until the save no prompt names it.
 let reportedFile = "";
-// `discarded`: the earlier file was let go without a save, so nothing keeps it past the sweep.
+// `discarded`: the editor is done with the earlier file. A saved prompt names it by now, or its own
+// stored copy; otherwise nothing keeps it past the sweep.
 export function reportEditorFile(path, discarded = false) {
   if (path === reportedFile) return;
   reportedFile = path;
@@ -153,7 +154,7 @@ export function trackFilePreview(work) {
   const done = () => { if (filePreviewPending === work) filePreviewPending = null; };
   work.then(done, done);
 }
-export function closeModal(how) {
+export function closeModal() {
   // A save in flight still reads modalState after its awaits: a close request waits for it.
   if (modalSaving) return;
   if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice(); // its field is about to disappear
@@ -173,7 +174,7 @@ export function closeModal(how) {
   // offer back for nothing.
   disarmDraftAutosave();
   if (modalState) discardEditorDraft();
-  reportEditorFile("", how !== "saved");
+  reportEditorFile("", true);
   assignModalState(null);
   assignModalInitial("");
   // A tile the editor was opened from can be gone by the time it closes (deleted mid-edit, or
@@ -358,7 +359,7 @@ export async function confirmModal() {
   // (primeRotateState only ever peeks once per id otherwise).
   if (saved) rotateState.delete(saved.id);
   const before = wasEdit && saved ? prompts.find((p) => p.id === saved.id) : null;
-  closeModal("saved");
+  closeModal();
   // A plain edit redraws only its own tile (what update_prompt returned is the stored state);
   // everything else, creation included, takes the fetching full render.
   const patched = !!before && !targetCell && patchPromptTile(saved);
