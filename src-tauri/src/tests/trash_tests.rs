@@ -193,7 +193,7 @@ fn snap_dirs(tag: &str) -> (PathBuf, PathBuf, PathBuf) {
 }
 
 fn snap_file(files: &Path, name: &str) -> PathBuf {
-    let p = files.join(name);
+    let p = files.join(format!("p1760000000000000000_0_{name}"));
     std::fs::write(&p, b"x").unwrap();
     p
 }

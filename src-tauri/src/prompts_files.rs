@@ -174,6 +174,9 @@ pub(crate) fn sweep_orphan_files_in(
     let mut candidates: Vec<std::path::PathBuf> = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
+        if !is_attachment_copy_name(&entry.file_name().to_string_lossy()) {
+            continue;
+        }
         if path.is_file() && !referenced.contains(&norm(&path.to_string_lossy())) && !pending_attachments_contain(&path.to_string_lossy()) {
             candidates.push(path);
         }

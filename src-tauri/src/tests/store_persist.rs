@@ -480,7 +480,7 @@ fn a_restore_sets_the_leftovers_of_the_restored_halves_aside() {
     assert_eq!(leftover_names(&dir, "settings.json.pre-restore-").len(), 1);
 
     // Nothing is owed any more: a file that shows up later is left alone by a later save.
-    fs::write(dir.join("prompts.json"), "x").unwrap();
+    fs::write(dir.join("prompts.json"), format!("{ENC_PREFIX}x")).unwrap();
     drop_saved_leftovers(&dir, &["prompts", "trash", "settings"]);
     assert!(dir.join("prompts.json").is_file());
     set_aside_restored_leftovers(&dir, "all");

@@ -61,10 +61,11 @@ pub(crate) fn sweep_stale_recordings(
 ) -> (u32, u64) {
     // A read-only instance judges "unreferenced" against a store that may be stale and must not
     // delete files in the folder another machine owns.
-    if data_dir_write_blocked_quiet() || plan.held_back {
+    let staging = data_dir(app).join("recordings");
+    if data_dir_write_blocked_quiet() || plan.held_back || plan.saves_into(&staging) {
         return (0, 0);
     }
-    sweep_stale_recordings_in(&data_dir(app).join("recordings"), &plan.referenced, &[], broken_grace, plan.retention)
+    sweep_stale_recordings_in(&staging, &plan.referenced, &[], broken_grace, plan.retention)
 }
 
 // Split out from sweep_stale_recordings so it is testable against a plain tempdir. Three
@@ -88,6 +89,9 @@ pub(crate) fn sweep_stale_recordings_in(
     let mut bytes = 0u64;
     for e in entries.flatten() {
         let path = e.path();
+        if !is_app_recording_name(&e.file_name().to_string_lossy()) {
+            continue;
+        }
         if !path.is_file() || protected.iter().any(|p| p == &path) || camera::is_kept_abandoned(&path) || is_kept_by_marker(&path) {
             continue;
         }
@@ -189,6 +193,8 @@ pub(crate) struct RecordingSweepPlan {
     referenced: std::collections::HashSet<String>,
     retention: Option<Duration>,
     discard: Option<DiscardSweep>,
+    // The folder recordings are saved to.
+    save_dir: PathBuf,
     // Nothing may be deleted: the store was not read completely.
     held_back: bool,
 }
@@ -227,6 +233,7 @@ impl RecordingSweepPlan {
             referenced: orphan_referenced_set(store),
             retention: recording_retention_age(&store.settings),
             discard: DiscardSweep::of(&store.settings),
+            save_dir: recording_dir(&store.settings.ui_texts.get("recordingDir").cloned().unwrap_or_default()),
             held_back: store.prompts_locked,
         }
     }
@@ -238,14 +245,23 @@ impl RecordingSweepPlan {
         self
     }
 
+    // Chosen as the save folder, the staging folder holds saved recordings, which never age out.
+    fn saves_into(&self, staging: &Path) -> bool {
+        path_matches_configured_dir(staging, &self.save_dir)
+    }
+
     // The recording folder inside `dir` and the discard trash, in one total. `protected` is what a
     // running app is using right now (empty for a run with no app).
     pub(crate) fn run(&self, dir: &Path, protected: &[PathBuf]) -> (u32, u64) {
         if self.held_back {
             return (0, 0);
         }
-        let (mut count, mut bytes) =
-            sweep_stale_recordings_in(&dir.join("recordings"), &self.referenced, protected, recording_broken_grace(), self.retention);
+        let staging = dir.join("recordings");
+        let (mut count, mut bytes) = if self.saves_into(&staging) {
+            (0, 0)
+        } else {
+            sweep_stale_recordings_in(&staging, &self.referenced, protected, recording_broken_grace(), self.retention)
+        };
         let (c, b) = self.discard.as_ref().map_or((0, 0), DiscardSweep::run);
         count += c;
         bytes += b;

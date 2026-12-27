@@ -119,9 +119,9 @@ fn a_converted_recordings_sidecars_stay_referenced_through_the_sweep() {
     let dir = std::env::temp_dir().join(format!("ps-test-rec-converted-sidecars-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let video = dir.join("2026-09-04_07-00-00.webm");
-    let mic = dir.join("2026-09-04_07-00-00.mic.wav");
-    let keys = dir.join("2026-09-04_07-00-00.keys.json");
+    let video = dir.join("rec-2026-09-04_07-00-00.webm");
+    let mic = dir.join("rec-2026-09-04_07-00-00.mic.wav");
+    let keys = dir.join("rec-2026-09-04_07-00-00.keys.json");
     for f in [&video, &mic, &keys] {
         fs::write(f, b"data").unwrap();
         backdate(f, Duration::from_secs(45 * 60));

@@ -19,7 +19,30 @@ pub(crate) fn resolve_relative_file_paths(dir: &Path, rows: &mut [Prompt]) {
                 p.file_path.clear();
             }
         }
+        // A row from a backup made before the data folder moved still names the old folder, which
+        // may be cleaned up by now. The move brought the file along under the same unique name.
+        for field in [&mut p.file_path, &mut p.icon_path] {
+            if let Some(here) = moved_media_path(field, dir).filter(|h| h.is_file()) {
+                if !Path::new(field.as_str()).exists() {
+                    *field = here.to_string_lossy().to_string();
+                }
+            }
+        }
     }
+}
+
+// Where a file the app stored in another data folder lies if it was moved to `dir`: the same
+// subfolder and name. None for a path that is not such a file or already lies in `dir`.
+pub(crate) fn moved_media_path(path: &str, dir: &Path) -> Option<PathBuf> {
+    let from = Path::new(path);
+    let name = from.file_name()?.to_str()?;
+    let sub = match from.parent()?.file_name()?.to_str()?.to_ascii_lowercase().as_str() {
+        "files" if is_attachment_copy_name(name) => "files",
+        "recordings" if is_app_recording_name(name) => "recordings",
+        _ => return None,
+    };
+    let here = dir.join(sub).join(name);
+    (pending_key(&here.to_string_lossy()) != pending_key(path)).then_some(here)
 }
 
 // True when dir is exactly where demo mode's redirect points: an exact path comparison,

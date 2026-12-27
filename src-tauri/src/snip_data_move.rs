@@ -7,8 +7,31 @@ use super::*;
 // at another app's folder full of same-named files (settings.json / data.db).
 pub(crate) static LAST_OLD_DATA_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-// Plain recursive copy, used to bring backups/ along on a data-dir move or adopt so the
-// Backup panel is not empty at the new location.
+// Whether two files hold the same bytes, read side by side (recordings are large).
+fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+    use std::io::BufRead;
+    if fs::metadata(a)?.len() != fs::metadata(b)?.len() {
+        return Ok(false);
+    }
+    let open = |p: &Path| fs::File::open(p).map(|f| std::io::BufReader::with_capacity(64 * 1024, f));
+    let (mut a, mut b) = (open(a)?, open(b)?);
+    loop {
+        let (x, y) = (a.fill_buf()?, b.fill_buf()?);
+        let n = x.len().min(y.len());
+        if n == 0 {
+            return Ok(x.len() == y.len());
+        }
+        if x[..n] != y[..n] {
+            return Ok(false);
+        }
+        a.consume(n);
+        b.consume(n);
+    }
+}
+
+// Recursive copy that never overwrites, used for the folders a data-dir move or adopt brings
+// along: a file already there with the same content is kept, one with other content stops the
+// copy with AlreadyExists and is named.
 pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
     fs::create_dir_all(dst)?;
     for entry in fs::read_dir(src)? {
@@ -16,8 +39,11 @@ pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std:
         let target = dst.join(entry.file_name());
         if entry.file_type()?.is_dir() {
             copy_dir_all(&entry.path(), &target)?;
-        } else {
+        } else if !target.exists() {
             fs::copy(entry.path(), &target)?;
+        } else if !(target.is_file() && same_content(&entry.path(), &target)?) {
+            let message = format!("{} is already there with other content", target.display());
+            return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, message));
         }
     }
     Ok(())
@@ -54,6 +80,44 @@ fn copy_file_atomic(from: &Path, to: &Path) -> std::io::Result<()> {
     placed
 }
 
+// Which store files go along, settled before anything is written. A foreign prompts.json or
+// settings.json is not part of the store, and one already in the target is never replaced. One of
+// the app's own there would be read over the arriving library at the next start, so it stops the
+// copy unless it is the very file being brought.
+fn store_files_to_copy(src: &Path, dst: &Path) -> Result<Vec<&'static str>, String> {
+    // SQLite would replay the journal of a database that is gone into the one that arrives.
+    let journal = dst.join("data.db-wal");
+    if !dst.join("data.db").exists() && fs::metadata(&journal).is_ok_and(|m| m.len() > 0) {
+        return Err("data.db-wal in the target folder belongs to another library".to_string());
+    }
+    let mut todo = Vec::new();
+    for f in STORE_FILES {
+        let (from, to) = (src.join(f), dst.join(f));
+        if f == "data.db" {
+            if from.exists() {
+                todo.push(f);
+            }
+            continue;
+        }
+        // One already saved into the database is old by now and would undo later changes.
+        let brings = from.exists()
+            && crate::fallback_file(&from) != crate::FallbackFile::Foreign
+            && !crate::leftover_is_owed_removal(&from);
+        if !to.exists() {
+            if brings {
+                todo.push(f);
+            }
+        } else if brings {
+            if !(to.is_file() && same_content(&from, &to).map_err(|e| format!("{f}: {e}"))?) {
+                return Err(format!("{f} in the target folder is a different file"));
+            }
+        } else if crate::fallback_pending(&to) {
+            return Err(format!("{f} in the target folder belongs to another library"));
+        }
+    }
+    Ok(todo)
+}
+
 // `placed` collects the names of the files that arrived, so a caller that owns the whole
 // destination can take them back out again after a later failure.
 fn copy_store_files_from(
@@ -63,11 +127,8 @@ fn copy_store_files_from(
     live: bool,
     placed: &mut Vec<&'static str>,
 ) -> Result<(), String> {
-    for f in STORE_FILES {
+    for f in store_files_to_copy(src, dst)? {
         let from = src.join(f);
-        if !from.exists() {
-            continue;
-        }
         if live && f == "data.db" {
             let tmp = dst.join("data.db.adopting");
             let _ = fs::remove_file(&tmp);
@@ -90,16 +151,20 @@ fn copy_store_files_from(
 // The store copy of a data folder move. The target held no data.db (otherwise the move adopts
 // it), so on a failure everything that arrived is taken back out: a leftover data.db would be
 // adopted by the retry as the user's library.
-fn copy_store_files_or_undo(src: &Path, dst: &Path) -> Result<(), String> {
+fn copy_store_files_or_undo(src: &Path, dst: &Path) -> Result<Vec<&'static str>, String> {
     let mut landed = false;
     let mut placed = Vec::new();
     let copied = copy_store_files_from(src, dst, &mut landed, false, &mut placed);
     if copied.is_err() {
-        for f in placed {
-            let _ = fs::remove_file(dst.join(f));
-        }
+        remove_placed(dst, &placed);
     }
-    copied
+    copied.map(|_| placed)
+}
+
+fn remove_placed(dst: &Path, placed: &[&'static str]) {
+    for f in placed {
+        let _ = fs::remove_file(dst.join(f));
+    }
 }
 
 // Folds the WAL into data.db. A busy answer (another connection still reads an old
@@ -282,7 +347,11 @@ pub(crate) fn move_store_dir(
     // files are copied, a legacy prompts.json or settings.json that was never imported included,
     // because delete_data_dir removes the app's data from the old folder right after.
     let adopted = new.join("data.db").exists();
+    let mut all_copied = true;
+    let mut placed = Vec::new();
     if !adopted {
+        // Checked before the large folders are copied; the store copy below checks again.
+        store_files_to_copy(current, new).map_err(|e| format!("copy store: {e}"))?;
         // Attachments and unsaved recordings come first and are critical: stored rows name them
         // by absolute path and the cleanup deletes the old copies. Copying them before the store
         // also means a failure leaves no data.db behind that a retry would take for a library
@@ -299,27 +368,47 @@ pub(crate) fn move_store_dir(
             }
             copy_dir_all(&from, &new.join(sub)).map_err(|e| format!("copy {sub}/: {e}"))?;
         }
-        copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
         // Bring the local backup history along, or the Backup panel shows no snapshots at the new
-        // location while the old backups/ folder is offered for deletion. Best-effort; the store
-        // copy above is the critical part.
+        // location while the old backups/ folder is offered for deletion. A copy that fails does not
+        // stop the move, but then the old folder keeps the only copy and is not offered. Another file
+        // in the way does stop it: before the store, so the target holds no library yet.
         let old_backups = current.join("backups");
         // A target inside old_backups is refused above, so the copy cannot recurse into itself.
         if old_backups.is_dir() {
             if let Err(e) = copy_dir_all(&old_backups, &new.join("backups")) {
-                append_crash_log(&format!("data dir move: could not copy backups/ ({e})"));
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    return Err(format!("copy backups/: {e}"));
+                }
+                append_crash_log(&format!("data dir move: could not copy backups/, old folder kept ({e})"));
+                all_copied = false;
             }
         }
+        // The copies of an unreadable database may hold the only rows from before, and the cleanup
+        // deletes them, so they come along or the old folder stays.
+        for (_, from) in crate::locked_backups(current) {
+            let to = new.join(from.file_name().unwrap_or_default());
+            let there = if to.exists() { same_content(&from, &to) } else { copy_file_atomic(&from, &to).map(|_| true) };
+            if !matches!(there, Ok(true)) {
+                append_crash_log(&format!("data dir move: {} not copied, old folder kept", from.display()));
+                all_copied = false;
+            }
+        }
+        placed = copy_store_files_or_undo(current, new).map_err(|e| format!("copy store: {}", e))?;
     }
     rebind();
     // Point future launches at the new folder (pointer lives in the canonical dir).
     let pointer_written = write_bytes_atomic(&pointer_dir.join("datapath"), new.to_string_lossy().as_bytes());
     drop(gate);
-    pointer_written.map_err(|e| e.to_string())?;
+    if let Err(e) = pointer_written {
+        // The app stays in the old folder: the copy would be adopted by a retry in place of
+        // whatever is changed until then.
+        remove_placed(new, &placed);
+        return Err(e.to_string());
+    }
     // Everything the move consists of has landed, so the folder we came from is now
     // a redundant copy: and the only one delete_data_dir is allowed to clean. An adopted
     // library took nothing along, so the old folder stays the only copy of what is in it.
-    *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = (!adopted).then(|| current.to_path_buf());
+    *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = (!adopted && all_copied).then(|| current.to_path_buf());
     if !adopted {
         if let Err(e) = rebase() {
             // The rows could not be repointed (save failed, or a locked store cannot be rewritten),
@@ -499,8 +588,9 @@ pub(crate) fn is_app_data_file(name: &str, keep_pointer: bool) -> bool {
 
 // Removes what the app created inside a data folder and nothing else: the store files and
 // their leftovers, vault backups, the pointer (unless it is the live redirect), and the
-// backups/, files/ and recordings/ subfolders. A file or folder the app did not create stays,
-// and the folder itself goes only when it is empty afterwards. True when everything went.
+// snapshots in backups/ and the app's own files in files/ and recordings/. Vault files (.psb) and
+// whatever else the app did not create stay, and a folder goes only when it is empty afterwards.
+// True when everything of the app's went.
 pub(crate) fn remove_app_data_in(dir: &Path, keep_pointer: bool) -> bool {
     wait_for_closes(CLOSE_WAIT); // a connection still closing holds data.db
     let Ok(rd) = fs::read_dir(dir) else { return false };
@@ -510,16 +600,57 @@ pub(crate) fn remove_app_data_in(dir: &Path, keep_pointer: bool) -> bool {
         let path = e.path();
         let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
         if is_dir {
-            if matches!(name.to_lowercase().as_str(), "backups" | "files" | "recordings") {
-                ok &= fs::remove_dir_all(&path).is_ok();
+            ok &= match name.to_lowercase().as_str() {
+                "backups" => remove_snapshots_in(&path),
+                "files" => remove_own_files_in(&path, is_attachment_copy_name),
+                "recordings" => {
+                    let discarded = path.join(crate::stats::DISCARD_SUBDIR);
+                    let trash = !discarded.is_dir() || remove_own_files_in(&discarded, is_app_recording_name);
+                    remove_own_files_in(&path, is_app_recording_name) && trash
+                }
+                _ => true,
+            };
+        } else if matches!(name.to_ascii_lowercase().as_str(), "prompts.json" | "settings.json") {
+            // Another program's file of that name stays.
+            match crate::fallback_file(&path) {
+                crate::FallbackFile::Own => ok &= fs::remove_file(&path).is_ok(),
+                crate::FallbackFile::Unread => ok = false,
+                _ => {}
             }
-        } else if is_app_data_file(&name, keep_pointer) {
+        } else if is_app_data_file(&name, keep_pointer) && !name.to_ascii_lowercase().ends_with(".psb") {
             ok &= fs::remove_file(&path).is_ok();
         }
     }
     if ok && fs::read_dir(dir).map(|mut r| r.next().is_none()).unwrap_or(false) {
         let _ = fs::remove_dir(dir);
     }
+    ok
+}
+
+// Removes the files `own` names, then the folder itself if that left it empty. Folders and links
+// inside stay.
+fn remove_own_files_in(dir: &Path, own: fn(&str) -> bool) -> bool {
+    let Ok(rd) = fs::read_dir(dir) else { return false };
+    let mut ok = true;
+    for e in rd.flatten() {
+        if e.file_type().is_ok_and(|t| t.is_file()) && own(&e.file_name().to_string_lossy()) {
+            ok &= fs::remove_file(e.path()).is_ok();
+        }
+    }
+    let _ = fs::remove_dir(dir); // fails while something of the user is in it
+    ok
+}
+
+// The same for the backup folder, where only real snapshots are the app's to remove.
+fn remove_snapshots_in(dir: &Path) -> bool {
+    let Ok(rd) = fs::read_dir(dir) else { return false };
+    let mut ok = true;
+    for e in rd.flatten() {
+        if e.file_type().is_ok_and(|t| t.is_dir()) && is_snapshot_dir(&e) {
+            ok &= fs::remove_dir_all(e.path()).is_ok();
+        }
+    }
+    let _ = fs::remove_dir(dir);
     ok
 }
 
