@@ -902,6 +902,8 @@ input[type="password"]::-ms-clear { display: none; }
 }
 /* The full content viewer opened per backup row: header counts (reuses
    .stat-cards), a search + restore toolbar, then a sortable detail table. */
+/* A full date fits beside the counts in a small window. */
+.backup-content-cards .stat-val { font-size: 1.28571429rem; }
 .backup-content {
   margin: -6px 0 0; padding: 10px; display: flex; flex-direction: column; gap: 8px;
   border: 1px solid var(--border); border-top: none; border-radius: 0 0 8px 8px;
