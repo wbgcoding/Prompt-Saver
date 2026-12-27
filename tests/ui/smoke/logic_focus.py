@@ -74,11 +74,17 @@ EXPERT_FOCUS_PROBE = """
       old.focus();
       old.click();
       await sleep(300);
+      if (document.activeElement !== sw()) errs.push('expert-focus: the switch ' + found + ' itself lost the focus, it is on ' + where());
+      // The rows fold in place, a late answer still redraws the page.
+      const menu = await import('./expertMenu.js');
+      menu.renderExpert();
+      await sleep(300);
       if (sw() === old) errs.push('expert-focus: the row was not rebuilt, the case proves nothing (' + found + ')');
       if (document.activeElement !== sw()) errs.push('expert-focus: after toggling ' + found + ' focus is on ' + where());
       // Focus the user put elsewhere (the search box) is not taken over by a rebuild.
       $('expert-search').focus();
       sw().click();
+      menu.renderExpert();
       await sleep(300);
       if (document.activeElement !== $('expert-search')) errs.push('expert-focus: a rebuild took focus from the search box, it is on ' + where());
     }

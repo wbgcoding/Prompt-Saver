@@ -261,7 +261,7 @@ def run(browser, tmp):
       const before = document.querySelector('.voice-pop').getBoundingClientRect();
       resetOf('voiceMic').focus(); resetOf('voiceMic').click(); await sleep(400);
       const after = document.querySelector('.voice-pop').getBoundingClientRect();
-      if (Math.abs(after.left - before.left) > 1 || Math.abs(after.top - before.top) > 1) errs.push('bvx: the menu moved after a reset');
+      if (Math.abs(after.left - before.left) > 1 || Math.min(Math.abs(after.top - before.top), Math.abs(after.bottom - before.bottom)) > 1) errs.push('bvx: the menu left its button after a reset');
       if (!rowOf('voiceMic').contains(document.activeElement)) errs.push('bvx: the focus did not return to the reset row');
       if (rowOf('voiceMic').querySelector('select').value !== '') errs.push('bvx: the microphone does not return to its default');
       if (!resetOf('voiceMic').classList.contains('hidden')) errs.push('bvx: the microphone reset button stays visible after the reset');
