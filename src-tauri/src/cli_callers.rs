@@ -142,6 +142,16 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
         return 0;
     }
     let dir = resolve_dir();
+    // Declared first, so it is given back last: after the write and the folder claim.
+    let _turn = if writes_data_folder(&cmd) {
+        let Some(turn) = crate::cli::take_write_turn(&dir, crate::cli::WRITE_TURN_WAIT) else {
+            errln(format_args!("another command is still changing the data, try again"));
+            return 3;
+        };
+        Some(turn)
+    } else {
+        None
+    };
     if writes_data_folder(&cmd) && crate::db_schema_is_newer(&dir.join("data.db")) {
         errln(format_args!("{}", crate::newer_db_message()));
         return 3;

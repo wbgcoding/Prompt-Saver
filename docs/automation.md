@@ -32,6 +32,8 @@ to that instance over a local named pipe and prints whatever it answers.
 Either way exactly one process ever touches the database at a time, and the
 caller cannot tell the difference from the outside: same exit codes, same
 stdout, same stderr, whether or not a window happens to be open.
+Commands that change something and find no running app take turns: a second one waits for the
+first, and after 30 seconds it gives up with exit 3.
 
 The first word decides what a launch is: nothing, `--minimized`, `--demo`,
 `--demo-off` or a file path opens the window, anything else is a command. A mistyped command (or a
@@ -174,7 +176,7 @@ parse stdout as JSON once it is 0.
 | 0 | ok |
 | 1 | bad invocation (missing or unknown argument, wrong flag value, an empty or too long name, text or tag name, a bad view color or backup name), a file type `edit-image` does not open, or a file that cannot be read or written (`import`, `export`) |
 | 2 | not found (unknown id, a tag the prompt does not carry, unknown backup name, a key `settings get` has no value for, which includes most settings never changed from their default, or an `import` or `edit-image` file that does not exist). `settings set` stores an unknown key without complaint |
-| 3 | store locked or unavailable (another machine holds the data folder, the database did not open, a row failed to decrypt, or a prompts.json / settings.json is waiting beside the database for the app to take in at its next start, which refuses every command that needs `--yes` except `backup restore` until then; reads still work), or a command handed to the running instance gave no result: it was busy and did not accept the request within 5 seconds, could not be reached, or returned nothing within 10 minutes (the command may still be running) |
+| 3 | store locked or unavailable (another machine holds the data folder, the database did not open, a row failed to decrypt, or a prompts.json / settings.json is waiting beside the database for the app to take in at its next start, which refuses every command that needs `--yes` except `backup restore` until then; reads still work), or a command handed to the running instance gave no result: it was busy and did not accept the request within 5 seconds, could not be reached, or returned nothing within 10 minutes (the command may still be running), or another changing command kept its turn for 30 seconds |
 | 4 | refused (a mutating command run without `--yes`, `export` onto an existing file without `--yes`, a confidential prompt that can only be read, copied or changed in the app, a setting only the app may change, capture tools switched off, a network path for `edit-image`, removing the last view, an `import` file with no prompts in it, a bad `--color`, `--tags` or `--notes` on `add` or `edit`, or a bad value for `settings set`) |
 
 A lock written by another computer counts as live until it has been seen unchanged for about 90 seconds, so a standalone write right after that computer stopped can still exit 3; retry later.

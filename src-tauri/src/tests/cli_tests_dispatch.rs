@@ -256,3 +256,19 @@ fn a_standalone_delete_whose_row_write_fails_does_not_write_the_settings_row() {
     assert_eq!(settings_row(&conn), before, "the settings half of the change must not reach the disk alone");
     assert!(load_store_headless(tmp.path()).prompts.iter().any(|p| p.id == id), "the prompt stays");
 }
+
+// Two writing commands must not both load the store before either has written it.
+#[test]
+fn a_writing_command_waits_for_the_turn_of_another_one() {
+    let tmp = TempDir::new("write-turn");
+    ensure_test_schema(tmp.path());
+    let turn = take_write_turn(tmp.path(), std::time::Duration::ZERO).expect("free folder");
+    let dir = tmp.path().to_path_buf();
+    let second = std::thread::spawn(move || {
+        run_standalone_with(move || dir, &args(&["settings", "set", "theme", "dark", "--yes"]), Path::new("."))
+    });
+    std::thread::sleep(std::time::Duration::from_millis(700));
+    assert!(!second.is_finished(), "the command ran beside the one holding the turn");
+    drop(turn);
+    assert_eq!(second.join().unwrap(), 0);
+}
