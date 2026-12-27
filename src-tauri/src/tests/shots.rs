@@ -213,6 +213,10 @@ fn a_picked_file_name_decides_the_format_written() {
     assert_eq!(bytes_for_picked_path(Path::new("shot.JPEG"), "jpg", jpeg.clone(), &png, 90).unwrap(), jpeg);
     assert_eq!(bytes_for_picked_path(Path::new("shot"), "jpg", jpeg.clone(), &png, 90).unwrap(), jpeg);
     assert_eq!(bytes_for_picked_path(Path::new("shot.dat"), "jpg", jpeg.clone(), &png, 90).unwrap(), jpeg);
+    // a picture ending that cannot be written is refused, never filled with another format
+    for name in ["shot.gif", "shot.TIFF"] {
+        assert!(bytes_for_picked_path(Path::new(name), "png", png.clone(), &png, 90).is_err(), "{name}");
+    }
 }
 
 // ---- a stale preview encode never lands in the slot ----
