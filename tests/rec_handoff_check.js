@@ -51,7 +51,7 @@ function dialogSandbox() {
   const handlers = {};
   const sb = sandbox({
     recCopiedNotSaved: false, recLateOutput: "", recProgressOff: null, recModal: { classList: { add: () => { sb.hidden = true; }, contains: () => sb.hidden } },
-    recPreview: el, recStatus: el, closeRecMorePop() {}, setRecActionsBusy() {}, adoptRecPath(p) { if (p) sb.pendingRecPath = p; },
+    recPreview: el, recStatus: el, offerRecCancel() {}, closeRecMorePop() {}, setRecActionsBusy() {}, adoptRecPath(p) { if (p) sb.pendingRecPath = p; },
     setPendingRec(p) { sb.pendingRecPath = p; }, keepRecParts: async () => {}, asked: 0, answer: false,
     confirmDialog: async () => { sb.asked += 1; return sb.answer; }, confirmDiscardOrProceed: (go) => go(), openFileCreate: (p) => sb.calls.push(["create", p]),
     $: (id) => ({ addEventListener: (_, fn) => { handlers[id] = fn; } }),
@@ -286,7 +286,7 @@ const finished = require("./finish_guard.js")();
       pendingRecPath: "C:/rec/first.mp4", recTakeKey: "C:/rec/first-last.mp4",
       recSavedOrAttached: false, recCopiedNotSaved: true, recGen: 3, recLateOutput: "", recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false, recEditBusy: false, recCloseAsking: -1,
       recWork: Promise.resolve(), recProgressOff: null,
-      recModal: el(), recPreview: el(), recStatus: { classList: { remove() {} }, onclick: null },
+      recModal: el(), recPreview: el(), offerRecCancel() {},
       confirmDialog: () => new Promise((r) => { answer = r; }),
       invoke: async (cmd, args) => { sb.calls.push([cmd, args && (args.path || args.take)]); return null; },
       closeRecMorePop() {}, setPendingRec(p) { sb.pendingRecPath = p; },

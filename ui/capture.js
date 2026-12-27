@@ -17,7 +17,12 @@ import { ocrErrToast, openOcrLangsModal } from "./dictation.js";
 // ---- Colour-pick history popover (right-click on #picker-btn) ----
 export const pickHistoryPop = document.createElement("div");
 
-function closePickHistoryPop() { pickHistoryPop.classList.add("hidden"); }
+function closePickHistoryPop() {
+  if (pickHistoryPop.classList.contains("hidden")) return;
+  const hadFocus = pickHistoryPop.contains(document.activeElement);
+  pickHistoryPop.classList.add("hidden");
+  if (hadFocus) $("picker-btn").focus();
+}
 
 export function bindCapture() {
   const controls = {};
@@ -117,7 +122,7 @@ export function bindCapture() {
   }
   // Arrow keys, Home and End walk the visible entries of a menu; the first entry has focus on open.
   function bindMenuArrows(pop) {
-    const entries = () => [...pop.querySelectorAll('button[role="menuitem"]:not(.hidden)')];
+    const entries = () => [...pop.querySelectorAll('button[role="menuitem"]:not(.hidden):not(:disabled)')];
     pop.addEventListener("keydown", (e) => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
       const items = entries();
@@ -317,9 +322,10 @@ export function bindCapture() {
     let n = Math.round(val("recCountdownS"));
     if (n <= 0) { await startNow(); return; }
     const tick = () => {
-      toast(t("recCountdownToast").replace("{n}", () => n), n > 0 ? { label: t("cancel"), onClick: cancelRecCountdown } : null);
+      // The notice is gone before the capture starts, or the recording opens with it.
+      if (n <= 0) { recCountdownTimer = 0; hideToast(); startNow(); return; }
+      toast(t("recCountdownToast").replace("{n}", () => n), { label: t("cancel"), onClick: cancelRecCountdown });
       n -= 1;
-      if (n < 0) { recCountdownTimer = 0; startNow(); return; }
       recCountdownTimer = setTimeout(tick, 1000);
     };
     tick();
@@ -332,6 +338,23 @@ export function bindCapture() {
   const recModal = $("rec-modal");
   const recPreview = $("rec-preview");
   const recStatus = $("rec-modal-status");
+  const recCancelBtn = $("rec-modal-cancel");
+  // The Cancel button beside a running crop or conversion; null takes it away again.
+  function offerRecCancel(run) {
+    const hadFocus = document.activeElement === recCancelBtn;
+    recCancelBtn.classList.toggle("hidden", !run);
+    recCancelBtn.onclick = run;
+    if (hadFocus && !run) recMoreBtn.focus();
+  }
+  // The line of a running crop or conversion. The seconds sit in a part screen readers skip, so the
+  // line is read once and not every second.
+  function recProgress(key) {
+    const [lead, unit = ""] = t(key).split("{s}");
+    const clock = document.createElement("span");
+    clock.setAttribute("aria-hidden", "true");
+    recStatus.replaceChildren(lead, clock);
+    return (secs) => { clock.textContent = secs + unit; };
+  }
   const recFolderOut = $("rec-modal-folder");
   const recFolderChangeBtn = $("rec-modal-folder-change");
   const recMoreBtn = $("rec-modal-more");
@@ -456,8 +479,7 @@ export function bindCapture() {
     recPreview.pause();
     recPreview.removeAttribute("src");
     recPreview.load(); // removing the attribute alone neither stops playback nor frees the file
-    recStatus.classList.remove("rec-status-cancellable");
-    recStatus.onclick = null;
+    offerRecCancel(null);
     setPendingRec("");
     recSavedOrAttached = false;
     recCopiedNotSaved = false;
@@ -477,15 +499,12 @@ export function bindCapture() {
   // like the format conversion, before the raw preview or the conversion. A cancel or failure
   // keeps the untouched, letterboxed recording without an error toast.
   async function runRecCrop(rawPath, gen, offerTools) {
-    let secs = 0;
-    const showCropping = () => { recStatus.textContent = t("recCropping").replace("{s}", String(secs)); };
-    showCropping();
-    recStatus.classList.add("rec-status-cancellable");
-    recStatus.onclick = () => { if (gen === recGen) invoke("cancel_recording_crop").catch(() => {}); };
+    const showCropping = recProgress("recCropping");
+    showCropping(0);
+    offerRecCancel(() => { if (gen === recGen) invoke("cancel_recording_crop").catch(() => {}); });
     recProgressOff = await listen("recording-crop-progress", (e) => {
       if (gen !== recGen) return;
-      secs = Math.floor((e.payload?.ms || 0) / 1000);
-      showCropping();
+      showCropping(Math.floor((e.payload?.ms || 0) / 1000));
     });
     const myOff = recProgressOff;
     if (gen === recGen) {
@@ -498,8 +517,7 @@ export function bindCapture() {
     myOff();
     if (recProgressOff === myOff) recProgressOff = null;
     if (gen !== recGen) return;
-    recStatus.classList.remove("rec-status-cancellable");
-    recStatus.onclick = null;
+    offerRecCancel(null);
     recStatus.textContent = "";
   }
   // Save, Save as, Copy, Attach and the video editor all act on pendingRecPath. While the crop
@@ -628,18 +646,15 @@ export function bindCapture() {
       return;
     }
     recPreview.classList.add("hidden");
-    let secs = 0;
-    const showConverting = () => { recStatus.textContent = t("recConverting").replace("{s}", String(secs)); };
-    showConverting();
-    recStatus.classList.add("rec-status-cancellable");
-    recStatus.onclick = () => { if (gen === recGen) invoke("cancel_recording_convert").catch(() => {}); };
+    const showConverting = recProgress("recConverting");
+    showConverting(0);
+    offerRecCancel(() => { if (gen === recGen) invoke("cancel_recording_convert").catch(() => {}); });
     recProgressOff = await listen("recording-convert-progress", (e) => {
       if (gen !== recGen) return;
       // The video editor's own exports tag their ticks with a job; only this conversion's
       // untagged ticks belong here.
       if (e.payload?.job) return;
-      secs = Math.floor((e.payload?.ms || 0) / 1000);
-      showConverting();
+      showConverting(Math.floor((e.payload?.ms || 0) / 1000));
     });
     const myOff = recProgressOff;
     if (gen !== recGen) {
@@ -652,8 +667,7 @@ export function bindCapture() {
     try {
       const outPath = await withRecordingFfmpeg(() => invoke("convert_recording", { srcPath: rawPath, format, lossless }), gen, offerTools);
       if (gen !== recGen) { recLateOutput = outPath; return; }
-      recStatus.classList.remove("rec-status-cancellable");
-      recStatus.onclick = null;
+      offerRecCancel(null);
       recStatus.textContent = "";
       // Another action already moved the working file elsewhere: its path stands, the
       // converted copy must not overwrite it.
@@ -663,8 +677,7 @@ export function bindCapture() {
       recPreview.src = convertFileSrc(outPath);
     } catch (err) {
       if (gen !== recGen) return;
-      recStatus.classList.remove("rec-status-cancellable");
-      recStatus.onclick = null;
+      offerRecCancel(null);
       // Cancelled by the user, ffmpeg missing, or a real failure: the untouched raw recording is
       // still there to fall back to, and only a real failure gets the "Technical details" row.
       const raw = String(err);
@@ -747,11 +760,12 @@ export function bindCapture() {
     if (e.target === recModal) closeRecModal();
   });
   $("rec-modal-discard").addEventListener("click", () => closeRecModal());
+  const focusRecMore = bindMenuArrows(recMorePop);
   recMoreBtn.addEventListener("click", () => {
     if (!recMorePop.classList.contains("hidden")) { closeRecMorePop(); return; }
     placePopover(recMorePop, recMoreBtn.getBoundingClientRect());
     recMoreBtn.setAttribute("aria-expanded", "true");
-    recMorePop.querySelector("button:not(.hidden)")?.focus();
+    focusRecMore();
   });
   // Capture phase: any menu item closes the menu first, then runs its own listener.
   recMorePop.addEventListener("click", (e) => { if (e.target.closest("button")) closeRecMorePop(); }, true);
@@ -922,6 +936,7 @@ export function bindCapture() {
       for (const h of hex) {
         const row = document.createElement("button");
         row.type = "button";
+        row.setAttribute("role", "menuitem");
         row.className = "pick-history-row";
         const sw = document.createElement("span");
         sw.className = "pick-history-swatch";
@@ -941,12 +956,14 @@ export function bindCapture() {
       }
     }
   }
+  const focusPickHistory = bindMenuArrows(pickHistoryPop);
   onControl("picker-btn", "contextmenu", async (e) => {
     e.preventDefault();
     let hex = [];
     try { hex = (await invoke("pick_history")) || []; } catch { /* history stays empty */ }
     renderPickHistoryPop(hex);
     placePopover(pickHistoryPop, $("picker-btn").getBoundingClientRect());
+    focusPickHistory();
   });
   onCapture("color-picked", async (e) => {
     const value = e.payload?.text || "";
@@ -1045,21 +1062,25 @@ export function bindCapture() {
     if (shot.gen === snipCaptureGen) snipCopyImage(editedImage, false).catch((err) => errToast(err));
     if (writeFile && optFlag("screenshotSave")) await saveSnipToFolder(editedImage, shot);
   }
+  // The capture goes on, but the user must know when the copy or the folder file did not happen.
+  function tellLostShot(payload) {
+    const lost = [];
+    if (payload?.clipboard_failed) lost.push(errText("clipboard write failed"));
+    if (payload?.save_failed) lost.push(t("snipSaveFailed"));
+    if (lost.length) failToast(lost.join(". "));
+  }
   onCapture("snip-captured", async (e) => {
     const shot = e.payload?.data_url || "";
     // A shot arriving over an open editor must not wipe the open session's state before the user
     // agrees: the editor asks first when it holds unsaved edits, then closes without a clipboard copy.
     if (shot && snipEditState().active) {
-      if (!(await snipEditRequestClose({ replacing: true }))) return; // the new shot stays as every capture does (clipboard, folder)
+      // Declined: the new shot stays as every capture does (clipboard, folder).
+      if (!(await snipEditRequestClose({ replacing: true }))) { tellLostShot(e.payload); return; }
     }
     if (!shot) return;
     snipCaptureGen++;
     recordToolUsage("screenshot");
-    // The capture goes on, but the user must know when the copy or the folder file did not happen.
-    const lost = [];
-    if (e.payload?.clipboard_failed) lost.push(errText("clipboard write failed"));
-    if (e.payload?.save_failed) lost.push(t("snipSaveFailed"));
-    if (lost.length) failToast(lost.join(". "));
+    tellLostShot(e.payload);
     pendingSnipPath = e.payload?.path || "";
     // The backend names the shot in English; the leading word becomes the UI language's own.
     pendingSnipName = (e.payload?.name || "").replace(/^Screenshot/, () => t("snipTitle"));
@@ -1125,6 +1146,7 @@ export function bindCapture() {
   // ocr-captured event: one place decides "empty -> toast only" and "auto-copy -> copy now +
   // footer note".
   let lastOcrText = "";
+  let ocrEdited = false; // the open box holds the user's own changes
   function showOcrResult(result) {
     const text = (result?.text || "").trim();
     if (!text) {
@@ -1134,7 +1156,8 @@ export function bindCapture() {
     const autoCopy = flag("ocrAutoCopy");
     const box = $("ocr-result-text");
     // A result the user is still editing stays: the new text goes below it instead of over it.
-    const edited = !ocrModal.classList.contains("hidden") && box.value.trim() && box.value !== lastOcrText;
+    const edited = !ocrModal.classList.contains("hidden") && !!box.value.trim() && (ocrEdited || box.value !== lastOcrText);
+    ocrEdited = edited;
     box.value = edited ? `${box.value.trimEnd()}\n\n${text}` : text;
     lastOcrText = box.value;
     $("ocr-result-meta").textContent = `${result.lang || ""} · ${text.length}`;
@@ -1240,7 +1263,7 @@ export function bindCapture() {
   }
   // Screenshot-into-OCR result, emitted by capture_region's OCR branch; a separate event from
   // "snip-captured" so the normal flow is unaffected.
-  onCapture("ocr-captured", (e) => showOcrResult(e.payload));
+  onCapture("ocr-captured", (e) => { recordToolUsage("ocr"); showOcrResult(e.payload); });
   $("ocr-modal-copy").addEventListener("click", () => {
     const text = $("ocr-result-text").value;
     copyTextChecked(invoke, text).then(() => toast(t("copied"))).catch((err) => errToast(err));
@@ -1268,7 +1291,7 @@ export function bindCapture() {
     if (!$("batch-export-modal").classList.contains("hidden")) $("batch-export-cancel").click();
   }
   return {
-    controls, events, openEditorPop, closeOpenEditorPop, ocrMenuPop, closeOcrMenu, openExternalFileInEditor,
+    controls, events, openEditorPop, closeOpenEditorPop, ocrMenuPop, closeOcrMenu, pickHistoryPop, closePickHistoryPop, openExternalFileInEditor,
     openRequestedEditImage, closeRecMorePop, closeRecModal, suspend, syncRecordBtnFromStatus,
     openScreenshotManager, openVideoCleanup, openVideoEditor,
   };
@@ -1277,6 +1300,7 @@ export function bindCapture() {
 export function wireCapture() {
   pickHistoryPop.id = "pick-history-pop";
   pickHistoryPop.className = "pick-history-pop hidden";
+  pickHistoryPop.setAttribute("role", "menu");
   document.body.appendChild(pickHistoryPop);
   document.addEventListener("pointerdown", (e) => {
     if (pickHistoryPop.classList.contains("hidden")) return;
