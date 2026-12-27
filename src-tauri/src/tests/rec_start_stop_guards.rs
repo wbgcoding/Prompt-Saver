@@ -377,7 +377,7 @@ fn a_take_without_audio_resends_its_last_frame_before_it_closes() {
 fn the_heal_tick_resets_the_reused_rec_bar_page_after_showing_it() {
     let bar = source!("../rec_bar.rs");
     let heal = bar.split("fn rec_bar_heal_tick(").nth(1).unwrap().split("\n}\n").next().unwrap();
-    let show = heal.find("win.show()").expect("the heal tick shows the bar");
+    let show = heal.find("show_without_focus(&win)").expect("the heal tick shows the bar");
     let reset = heal.find("\"rec-bar-reset\"").expect("the heal tick must reset the reused bar page");
     assert!(show < reset, "the reset follows the show so the page re-arms its buttons and poll");
 }
@@ -394,4 +394,11 @@ fn only_a_claimed_overlay_session_sets_the_switch_flag() {
     let switch = src.split("pub(crate) async fn open_recorder_switch(").nth(1).unwrap().split("\n}\n").next().unwrap();
     assert!(switch.contains("begin_capture(app, state, preview, false, true, true)"));
     assert_eq!(src.matches(", true, true).await").count(), 1, "only the switch picker asks for a switch");
+}
+
+// The recorded app keeps the keyboard: the bar and the outline are never activated.
+#[test]
+fn the_recording_bar_and_outline_never_take_the_focus() {
+    let bar = source!("../rec_bar.rs");
+    assert!(!bar.contains(".show()"), "a plain show activates the window");
 }

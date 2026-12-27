@@ -445,16 +445,19 @@ fn is_cloaked(hwnd: isize) -> bool {
 }
 
 fn frame_is_empty(hwnd: isize) -> bool {
-    let mut r = Rect::default();
-    let hr = unsafe { DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut Rect as *mut c_void, std::mem::size_of::<Rect>() as u32) };
-    hr != 0 || rect_is_empty(r.left, r.top, r.right, r.bottom)
+    frame_bounds(hwnd).is_none()
 }
 
 /// The visible frame of a window (DWM extended frame bounds: no invisible resize border, title
 /// bar and borders included) as x, y, width, height in global physical pixels.
 pub(crate) fn frame_rect(id: u32) -> Option<(i32, i32, i32, i32)> {
+    frame_bounds(hwnd_of(id))
+}
+
+/// [`frame_rect`] for a window handle.
+pub(crate) fn frame_bounds(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
     let mut r = Rect::default();
-    let hr = unsafe { DwmGetWindowAttribute(hwnd_of(id), DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut Rect as *mut c_void, std::mem::size_of::<Rect>() as u32) };
+    let hr = unsafe { DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut Rect as *mut c_void, std::mem::size_of::<Rect>() as u32) };
     if hr != 0 || rect_is_empty(r.left, r.top, r.right, r.bottom) {
         return None;
     }

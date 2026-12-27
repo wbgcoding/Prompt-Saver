@@ -105,6 +105,7 @@ mod rec_audio_real;
 mod frame_canvas_ops;
 mod export_paths_names;
 mod rec_start_stop_guards;
+mod window_show_state;
 mod prompts_voice_common;
 mod slim_prompt_takeover;
 mod ocr_text_helpers;
