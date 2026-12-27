@@ -13,6 +13,7 @@ import { autoPasteNow } from "./tiles.js";
 import { jumpToExpertSetting } from "./expertMenuControls.js";
 import { applyVoiceCommands } from "./voice.js";
 import { modalSession } from "./editorKernel.js";
+import { renderRotateAutoBtn, renderRotateEntries, rotationUiOn } from "./editorRotate.js";
 import { focusModalText } from "./editorMd.js";
 import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
 import { setFill } from "./motion.js";
@@ -416,6 +417,7 @@ export let voiceInterim = null; // {start, len} inside voiceTargetEl.value, or n
 export let voiceSuppressInput = false; // true while a programmatic .value write is in flight
 export let voiceResolvedLang = ""; // BCP-47 tag voice_start actually recognized with, for command post-processing
 export let voiceArmCancelled = false; // stopVoice() was called before voice_start's invoke() resolved
+export let voiceByHotkey = false; // the running session was started by the global hotkey
 // The just-ended session's target, for one late voice-text that WinRT's unordered
 // ResultGenerated/Completed handlers let land after voice-stopped: delivered instead of
 // dropped, but only within the grace window and only to its own target, never adopted by a
@@ -480,6 +482,7 @@ export function endVoiceUi() {
     };
   }
   voiceState = "idle";
+  voiceByHotkey = false;
   voiceSessionId = null;
   voiceTargetEl = null;
   voiceInterim = null;
@@ -594,18 +597,32 @@ export function deliverLateVoiceText(payload) {
     return;
   }
   const el = prev.el;
-  if (!el || el.classList.contains("hidden") || voiceFieldStale(el, prev.modalSession)) return;
+  if (!el || !voiceFieldTakes(el) || voiceFieldStale(el, prev.modalSession)) return;
+  const before = el.value;
   const part = prev.interim;
   if (part && el.value.substr(part.start, part.len) === part.text) {
     // Still exactly the partial the session left behind: swap it for the final text.
     el.value = el.value.slice(0, part.start) + processed + el.value.slice(part.start + part.len);
     el.selectionStart = el.selectionEnd = part.start + processed.length;
     el.dispatchEvent(new Event("input", { bubbles: true }));
-    return;
+  } else {
+    const atEnd = txt("voiceInsert") === "end";
+    const at = atEnd ? el.value.length : (prev.caret ?? el.value.length);
+    insertLateVoiceText(el, processed, at);
   }
-  const atEnd = txt("voiceInsert") === "end";
-  const at = atEnd ? el.value.length : (prev.caret ?? el.value.length);
-  insertLateVoiceText(el, processed, at);
+  carryVoiceIntoRotation(el, before, processed);
+}
+// Rotation switched on during a dictation hides the editor field while its last phrase is still
+// on the way: the field keeps taking it and hands it on to entry 1.
+function voiceFieldTakes(el) {
+  return !el.classList.contains("hidden") || (el === modal.text && rotationUiOn());
+}
+function carryVoiceIntoRotation(el, before, text) {
+  if (el !== modal.text || !rotationUiOn()) return;
+  const entries = modalState.rotateEntries;
+  entries[0] = entries[0] === before ? el.value : entries[0] + voiceJoiner(entries[0]) + text; // edited meanwhile: append
+  renderRotateEntries();
+  renderRotateAutoBtn();
 }
 export function wireVoiceButton(btn, targetFn) {
   if (!btn) return;
@@ -810,7 +827,7 @@ export function voiceInterimAt(value, part) {
 // the user put it. A partial the user edited stays as plain text.
 export function insertVoiceText(text, interim) {
   const el = voiceTargetEl;
-  if (!el || el.classList.contains("hidden") || voiceFieldStale(el, voiceModalSession)) return; // its field disappeared mid-session
+  if (!el || !voiceFieldTakes(el) || voiceFieldStale(el, voiceModalSession)) return; // its field disappeared mid-session
   const value = el.value;
   const part = voiceInterim;
   const partAt = part ? voiceInterimAt(value, part) : -1;
@@ -847,6 +864,7 @@ export function insertVoiceText(text, interim) {
   voiceInterim = interim && text
     ? { start: newStart, len: text.length, text, after: newValue.length - newStart - text.length, userActed: keepCaret }
     : null;
+  carryVoiceIntoRotation(el, value, text);
 }
 // Sibling of insertVoiceText for deliverLateVoiceText's one-shot delivery; it does not touch
 // voiceInterim/voiceSuppressInput, since no live session is left to track.
@@ -1196,6 +1214,7 @@ export function bindDictation() {
     flushVoiceHotkeyHold();
     if (hadHold && voicePrev?.hotkey) voicePrev = null;
     voiceHotkeyBuffer.value = "";
+    voiceByHotkey = true;
     startVoice(voiceHotkeyBuffer, null);
   });
   $("ocr-langs-close-x").addEventListener("click", closeLangsModal);

@@ -158,6 +158,18 @@ pub(crate) fn spawn_sweeper<T: Send + Sync + 'static>(cache: &'static ModelCache
     }
 }
 
+// What a loader does with what it built once the session may have given up on it: an engine
+// nobody will use goes, and `release` marks its model idle so the keep time can free it.
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
+pub(crate) fn settle_load<T>(abort: &AtomicBool, built: Result<T, String>, release: impl FnOnce()) -> Result<T, String> {
+    if !abort.load(Ordering::SeqCst) {
+        return built;
+    }
+    drop(built);
+    release();
+    Err(crate::whisper::VOICE_ERR_LOAD.to_string())
+}
+
 // The last two steps of a session: giving the model back and telling the window it is over.
 // `late`: a load given up on may still hold the cache, and the release waits for it. The window
 // hears of the end first then; the release still follows, or the model that arrives later would
@@ -1180,6 +1192,10 @@ pub(crate) mod real {
         load_if_supported(&system_profile(), || {
             check_ram(model, &system_profile())?;
             verify_engine_files_reporting(dir, model, None, Some(progress))?;
+            // Hashing a large file takes long enough for the caller to have given up.
+            if abort.load(Ordering::Relaxed) {
+                return Err(VOICE_ERR_LOAD.to_string());
+            }
             crate::whisper_gpu::build_engine(app, model, dir, abort, use_gpu, progress)
         })
     }
@@ -1220,7 +1236,11 @@ pub(crate) mod real {
                 &mut |stage, pct| load_progress.forwarded(stage, pct),
                 &|| abort.load(Ordering::Relaxed) || Instant::now() >= deadline,
             );
-            load_engine(&app, model, dir, abort, use_gpu, &load_progress)
+            if abort.load(Ordering::Relaxed) {
+                return Err(VOICE_ERR_LOAD.to_string());
+            }
+            let built = load_engine(&app, model, dir, abort.clone(), use_gpu, &load_progress);
+            settle_load(&abort, built, release_late_model)
         };
         let load_in_thread = load.clone();
         let loader = std::thread::Builder::new()
@@ -1312,11 +1332,11 @@ pub(crate) mod real {
             return VOICE_ERR_MODEL_DAMAGED.to_string();
         }
         // A file with no pin is the user's own: a failed load never deletes it.
-        if asset.sha256.is_empty() || file_matches_pin(path, asset) {
-            VOICE_ERR_LOAD.to_string()
-        } else {
+        if !asset.sha256.is_empty() && matches!(read_against_pin(path, asset, &mut |_| {}), Ok(false)) {
             let _ = std::fs::remove_file(path);
             VOICE_ERR_MODEL_DAMAGED.to_string()
+        } else {
+            VOICE_ERR_LOAD.to_string()
         }
     }
 

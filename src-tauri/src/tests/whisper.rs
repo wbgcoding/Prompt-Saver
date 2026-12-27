@@ -817,3 +817,54 @@ fn an_idle_worker_is_freed_before_its_model_file_goes_and_never_for_a_model_in_u
     assert!(!file.exists());
     let _ = fs::remove_dir_all(&dir);
 }
+
+// Holds the file so it cannot be read while removing it would still go through.
+#[cfg(windows)]
+fn locked_against_reading(path: &std::path::Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_DELETE: u32 = 4;
+    fs::File::options().read(true).share_mode(FILE_SHARE_DELETE).open(path).unwrap()
+}
+
+#[cfg(windows)]
+#[test]
+fn a_model_that_cannot_be_read_is_reported_and_kept() {
+    let dir = scratch_dir("whisper", "engine-locked");
+    let m = whisper_model(WHISPER_BASE).unwrap();
+    let model = dir.join(m.asset.file);
+    fs::write(&model, b"the model").unwrap();
+    let held = locked_against_reading(&model);
+    assert_eq!(verify_engine_files(&dir, m), Err(VOICE_ERR_LOAD.to_string()));
+    assert!(model.exists(), "a failed read cost the file");
+    drop(held);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_voice_file_that_cannot_be_read_is_reported_and_kept() {
+    let dir = scratch_dir("whisper", "engine-vad-locked");
+    let m = whisper_model(WHISPER_BASE).unwrap();
+    let model = dir.join(m.asset.file);
+    let vad = dir.join(WHISPER_VAD.file);
+    fs::write(&model, b"trusted by its stamp").unwrap();
+    fs::write(&vad, vec![0u8; WHISPER_VAD.bytes as usize]).unwrap();
+    let held = locked_against_reading(&vad);
+    assert_eq!(verify_engine_files_trusting(&dir, m, FileStamp::of(&model)), Err(VOICE_ERR_LOAD.to_string()));
+    assert!(vad.exists(), "a failed read cost the file");
+    drop(held);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(all(windows, feature = "whisper"))]
+#[test]
+fn a_failed_load_never_removes_a_model_it_cannot_read() {
+    let dir = scratch_dir("whisper", "load-failure-locked");
+    let path = dir.join(ABC_PIN.file);
+    fs::write(&path, b"abc").unwrap();
+    let held = locked_against_reading(&path);
+    assert_eq!(crate::whisper_engine::real::load_failure_key("load: broken", &path, &ABC_PIN), VOICE_ERR_LOAD);
+    assert!(path.exists(), "a failed read cost the file");
+    drop(held);
+    let _ = fs::remove_dir_all(&dir);
+}

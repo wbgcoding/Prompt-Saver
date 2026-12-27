@@ -92,6 +92,16 @@ fn a_subtitle_credit_is_dropped_on_its_text() {
     }
 }
 
+// "community" and "funk" are words people say: a credit naming only those goes over weak audio,
+// like the stock lines.
+#[test]
+fn a_credit_naming_a_common_word_needs_weak_audio() {
+    for line in ["Untertitel der Community", "Subtitles by the community", "Untertitel für funk, 2017"] {
+        assert!(is_noise(line, &spoken(0.05)), "{line} over noise");
+        assert!(!is_noise(line, &spoken(2.0)), "{line} was spoken");
+    }
+}
+
 #[test]
 fn dictated_text_about_subtitles_stays() {
     for text in [
@@ -100,6 +110,9 @@ fn dictated_text_about_subtitles_stays() {
         "Untertitel für den Standard-Export einschalten.",
         "Subtitles by default should be on.",
         "Copyright notice goes at the bottom.",
+        "Untertitel für unsere Community schreiben",
+        "Copyright notice for the community page",
+        "Untertitel zum Thema funk prüfen",
         "Untertitelung des ZDF ist bei Livesendungen oft zu spät, weil die Redaktion die Texte erst nach der Ausstrahlung bekommt.",
     ] {
         assert!(!is_credit_line(text), "{text}");
