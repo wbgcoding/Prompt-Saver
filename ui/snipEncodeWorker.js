@@ -1,5 +1,5 @@
-// Encodes a screenshot bitmap to png off the main thread. The page sends { id, bitmap } (the
-// bitmap is transferred, not copied) and gets { id, blob } or { id, error } back.
+// Encodes a screenshot bitmap to png off the main thread. The page sends { id, bitmap } (an
+// ImageBitmap is shared with the worker, not copied; the page keeps its handle) and gets { id, blob } or { id, error } back.
 self.onmessage = async (e) => {
   const { id, bitmap } = e.data;
   try {
