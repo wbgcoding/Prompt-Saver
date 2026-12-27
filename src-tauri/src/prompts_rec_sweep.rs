@@ -92,6 +92,14 @@ pub(crate) fn keep_saved_takes(data: &Path, settings: &Settings) {
     mark_saved_takes(&data.join("recordings"), &recording_dir(&custom));
 }
 
+// A finished export that landed in the capture folder is a saved file, not an undecided take.
+pub(crate) fn mark_saved_export(data: &Path, export: &Path) {
+    let swept = export.file_name().is_some_and(|n| is_app_recording_name(&n.to_string_lossy()));
+    if swept && export.parent().is_some_and(|p| path_matches_configured_dir(p, &data.join("recordings"))) {
+        log_err("recording saved mark", fs::write(saved_mark_path(export), b""));
+    }
+}
+
 // Removes recordings in <data>/recordings that nobody decided on. They sit there from the
 // moment WGC finishes writing until the post-capture menu decides attach, save or discard;
 // one never decided on (app closed with the menu open) would otherwise stay forever.

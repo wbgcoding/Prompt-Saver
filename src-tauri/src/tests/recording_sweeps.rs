@@ -592,6 +592,34 @@ fn a_library_takeover_marks_the_saved_takes_before_the_settings_are_replaced() {
     assert!(takeover.contains("keep_saved_takes("), "the takeover swaps the settings without a write");
 }
 
+// The editor puts an export beside its source, which for a fresh take is the capture folder.
+#[test]
+fn a_finished_export_in_the_capture_folder_is_never_swept() {
+    let dir = scratch_dir("rec-sweep", "export-in-capture");
+    let staging = dir.join("recordings");
+    fs::create_dir_all(&staging).unwrap();
+    let store = capture_folder_store(&dir, &dir.join("videos"));
+    let take = staging.join("rec-2026-01-01_100000.mp4");
+    let export = staging.join("rec-2026-01-01_100000-edit.mp4");
+    old_take(&take);
+    old_take(&export);
+    mark_saved_export(&dir, &export);
+    let elsewhere = dir.join("rec-2026-01-01_100000-edit.mp4");
+    old_take(&elsewhere);
+    mark_saved_export(&dir, &elsewhere);
+    assert!(!saved_mark_path(&elsewhere).exists(), "only the capture folder is swept");
+    assert_eq!(RecordingSweepPlan::of(&store).run(&dir, &[]).0, 1, "the undecided take goes");
+    assert!(export.exists() && !take.exists());
+    for (file, start) in [
+        (include_str!("../video_editor_export.rs"), "async fn export_video("),
+        (include_str!("../video_editor_batch.rs"), "async fn await_batch_export("),
+    ] {
+        let body = file.split(start).nth(1).unwrap().split("\n}").next().unwrap();
+        assert!(body.contains("mark_saved_export("), "{start}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
 // A snapshot holds the database only, so the recording it names has to stay on disk.
 #[test]
 fn the_recording_sweep_spares_what_a_kept_backup_names() {
