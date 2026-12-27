@@ -1608,7 +1608,7 @@ export default {
     errFfmpegHashMismatch: "Download abgelehnt: Er stimmt nicht mit seiner Prüfsumme überein",
     errFfmpegInvalidExe: "Die entpackte Datei ist kein gültiges Programm. Versuche es später erneut.",
     errReleaseNotesTooLarge: "Die Versionshinweise sind zu groß oder unvollständig",
-    errPasswordTooLong: "Dieses Passwort ist zu lang",
+    errPasswordTooLong: "Dieses Passwort ist zu lang. Die Grenze sind {n} Byte: einfache Buchstaben und Ziffern zählen einfach, Umlaute und Buchstaben mit Akzent doppelt, andere Zeichen noch mehr.",
     errBackupNameTaken: "Eine Sicherung mit diesem Namen existiert bereits",
     errFolderNotFound: "Dieser Ordner wurde nicht gefunden",
     errRecordingFileNotFound: "Die Aufnahmedatei wurde nicht gefunden",

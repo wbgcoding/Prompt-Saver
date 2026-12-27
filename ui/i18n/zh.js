@@ -1601,7 +1601,7 @@ export default {
     errFfmpegHashMismatch: "下载已被拒绝：与其校验和不一致",
     errFfmpegInvalidExe: "解压出的文件不是有效的程序，请稍后再试。",
     errReleaseNotesTooLarge: "发行说明过大或不完整",
-    errPasswordTooLong: "该密码过长",
+    errPasswordTooLong: "该密码过长。上限为 {n} 字节：不带重音的字母和数字计 1，带重音的字母计 2，其他字符计得更多。",
     errBackupNameTaken: "已存在同名备份",
     errFolderNotFound: "找不到该文件夹",
     errRecordingFileNotFound: "找不到录制文件",

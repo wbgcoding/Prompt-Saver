@@ -74,7 +74,7 @@ export const ERROR_MSG_KEYS = {
   "ffmpeg download hash mismatch, rejected": "errFfmpegHashMismatch",
   "extracted file is not a valid executable": "errFfmpegInvalidExe",
   "release notes too large / truncated": "errReleaseNotesTooLarge",
-  "password too long": "errPasswordTooLong",
+  "password too long (limit {} bytes)": "errPasswordTooLong",
   "password-too-short": "errPasswordTooShort",
   "password-mismatch": "errPasswordMismatch",
   "backup-name-taken": "errBackupNameTaken",

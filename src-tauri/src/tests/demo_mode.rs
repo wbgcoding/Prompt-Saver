@@ -484,6 +484,20 @@ fn strip_data_dir_prefix_reverses_load_stores_own_resolution() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// A full backup leaves the machine: a demo attachment goes into it without the folder it sits in,
+// which names the Windows account.
+#[test]
+fn a_full_backup_of_the_demo_library_holds_no_demo_folder_path() {
+    let dir = std::env::temp_dir().join("demo-backup").join(DEMO_SUBFOLDER);
+    let demo = Prompt { file_path: dir.join("Anhang.txt").to_string_lossy().to_string(), ..test_prompt("demo") };
+    assert_eq!(backup_prompts(&dir, true, std::slice::from_ref(&demo))[0].file_path, "Anhang.txt");
+    assert_eq!(backup_prompts(&dir, false, std::slice::from_ref(&demo))[0].file_path, demo.file_path);
+    assert!(
+        include_str!("../vault_export.rs").contains("prompts: backup_prompts("),
+        "export_all builds the backup from the stripped prompts"
+    );
+}
+
 // A real (non-demo) attachment's absolute path, whose parent is NOT the
 // data dir, must never be touched by strip_data_dir_prefix: it is
 // already exactly what the file picker produced.

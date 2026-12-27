@@ -1601,7 +1601,7 @@ export default {
     errFfmpegHashMismatch: "İndirme reddedildi: sağlama toplamıyla eşleşmiyor",
     errFfmpegInvalidExe: "Çıkarılan dosya geçerli bir program değil. Daha sonra tekrar deneyin.",
     errReleaseNotesTooLarge: "Sürüm notları çok büyük ya da eksik",
-    errPasswordTooLong: "Bu şifre çok uzun",
+    errPasswordTooLong: "Bu şifre çok uzun. Sınır {n} bayt: aksansız harfler ve rakamlar bir, aksanlı harfler iki, diğer karakterler daha fazla sayılır.",
     errBackupNameTaken: "Bu adda bir yedek zaten var",
     errFolderNotFound: "Bu klasör bulunamadı",
     errRecordingFileNotFound: "Kayıt dosyası bulunamadı",

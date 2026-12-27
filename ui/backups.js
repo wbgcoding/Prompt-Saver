@@ -694,7 +694,7 @@ async function drawBackupPanel(body) {
   const pwLabel = document.createElement("span"); pwLabel.textContent = t("backupPasswordLabel");
   const pwWrap = document.createElement("div"); pwWrap.className = "backup-pw-wrap";
   const pwIn = document.createElement("input");
-  pwIn.type = "password"; pwIn.className = "modal-input"; pwIn.maxLength = 128;
+  pwIn.type = "password"; pwIn.className = "modal-input";
   pwIn.autocomplete = "new-password";
   let hasPw = hadPw; // placeholder + the remove button follow this (syncPwButtons)
   pwIn.value = backupPwDraft; // survives the re-render a setting change triggers
@@ -702,7 +702,7 @@ async function drawBackupPanel(body) {
   // The repeat field is never kept as a draft: a re-render asks for it again.
   const pwWrap2 = document.createElement("div"); pwWrap2.className = "backup-pw-wrap";
   const pwIn2 = document.createElement("input");
-  pwIn2.type = "password"; pwIn2.className = "modal-input"; pwIn2.maxLength = 128;
+  pwIn2.type = "password"; pwIn2.className = "modal-input";
   pwIn2.autocomplete = "new-password";
   pwIn2.placeholder = t("pwConfirmPh");
   pwWrap2.appendChild(pwIn2);

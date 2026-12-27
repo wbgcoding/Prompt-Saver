@@ -344,6 +344,7 @@ export async function runImportAll() {
   // the user back through the file picker.
   let password = null;
   let asked = false;
+  let tooLong = ""; // the refusal of an over-long entry, shown in place of "wrong password"
   let res = null;
   for (;;) {
     try {
@@ -355,9 +356,10 @@ export async function runImportAll() {
         await infoDialog(t("importFailed"), errText(err)); // the reason, not just "failed"
         return;
       }
+      tooLong = m.startsWith("password too long") ? errText(err) : "";
       password = await confirmDialog({
         title: t("backupPwTitle"),
-        message: asked ? t("backupPwWrong") : t("backupPwBody"),
+        message: tooLong || (asked ? t("backupPwWrong") : t("backupPwBody")),
         confirmLabel: t("backupRestore"),
         cancelLabel: t("cancel"),
         icon: LOCK_SVG,

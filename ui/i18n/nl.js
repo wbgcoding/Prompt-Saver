@@ -1601,7 +1601,7 @@ export default {
     errFfmpegHashMismatch: "Download geweigerd: hij komt niet overeen met de controlesom",
     errFfmpegInvalidExe: "Het uitgepakte bestand is geen geldig programma. Probeer het later opnieuw.",
     errReleaseNotesTooLarge: "De release-opmerkingen zijn te groot of onvolledig",
-    errPasswordTooLong: "Dat wachtwoord is te lang",
+    errPasswordTooLong: "Dat wachtwoord is te lang. De grens is {n} bytes: gewone letters en cijfers tellen één keer, letters met accent twee keer, andere tekens meer.",
     errBackupNameTaken: "Er bestaat al een back-up met die naam",
     errFolderNotFound: "Die map is niet gevonden",
     errRecordingFileNotFound: "Het opnamebestand is niet gevonden",
