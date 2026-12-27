@@ -78,6 +78,9 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Help search**: a new search starts at the best hits instead of further down the list.
 - **Keyboard**: closing the help, language, speech model or update dialog with its X or a click beside it puts the focus back where it was.
 - **Screen readers**: floating buttons no longer say "Copied!" when settings change.
+- **Command line**: the automation guide now says that a portable copy's command is answered by a running installed copy and works on that library.
+- **Command line**: a changing command no longer runs on its own when another Windows account or program holds the app's command channel; it exits with 3 and changes nothing.
+- **Second start**: opening the app again while it is still starting slowly no longer ends the first one. The second start waits and then shows the window.
 - **Always on top**: when the setting cannot be saved, the switch goes back and the app says so; the command line exits with 3 instead of 0.
 - **Command line**: `export`, `import` and `backup list` on a slow or unreachable network drive no longer freeze the running app.
 - **Command line**: a refused command without a running app no longer adds an empty line to its error message.

@@ -467,6 +467,15 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         );
     }
 
+    // Queued from a thread, so it runs on the main thread only after setup has returned: from then
+    // on a second launch's ping is answered by the main thread itself.
+    {
+        let h = handle.clone();
+        std::thread::spawn(move || {
+            let _ = h.run_on_main_thread(cli::mark_started);
+        });
+    }
+
     // OCR language-pack "updatable" watcher: delayed, silent when there is nothing to do, never
     // run at window build.
     #[cfg(windows)]

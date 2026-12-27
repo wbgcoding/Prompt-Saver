@@ -216,3 +216,58 @@ fn a_client_that_hangs_up_before_it_is_accepted_does_not_end_the_server() {
         drop(client);
     });
 }
+
+#[test]
+fn a_second_launch_asks_a_starting_instance_again_instead_of_ending_it() {
+    use tokio::net::windows::named_pipe::ServerOptions;
+    let rt = time_rt();
+    rt.block_on(async {
+        let name = probe_pipe_name("starting");
+        let first = ServerOptions::new().first_pipe_instance(true).create(&name).unwrap();
+        let instance = tokio::spawn({
+            let name = name.clone();
+            async move {
+                let mut server = first;
+                // Answered instances stay open until the launch has read its answer.
+                let mut answered = Vec::new();
+                for resp in [show_ping_response(false, false, true), show_ping_response(true, false, false)] {
+                    server.connect().await.unwrap();
+                    read_frame(&mut server, MAX_FRAME_BYTES).await.unwrap();
+                    let next = ServerOptions::new().create(&name).unwrap();
+                    write_frame(&mut server, &serde_json::to_vec(&resp).unwrap()).await.unwrap();
+                    answered.push(std::mem::replace(&mut server, next));
+                }
+                answered
+            }
+        });
+        let wait = std::time::Duration::from_secs(10);
+        let (_, frame) = ping_past_start(&name, wait, std::time::Duration::from_millis(10)).await.unwrap();
+        assert!(frame.as_deref().is_some_and(show_ping_proves_life), "the answer after the start decides");
+        drop(instance.await.unwrap());
+    });
+}
+
+#[test]
+fn a_changing_command_never_runs_beside_a_pipe_owner_it_does_not_trust() {
+    use tokio::net::windows::named_pipe::ServerOptions;
+    let rt = time_rt();
+    rt.block_on(async {
+        for (tag, argv, expected) in [
+            ("foreign-write", &["settings", "set", "alwaysOnTop", "true", "--yes"][..], Some(3)),
+            ("foreign-backup", &["backup", "create"][..], Some(3)),
+            ("foreign-read", &["list"][..], None),
+        ] {
+            let name = probe_pipe_name(tag);
+            let _server = ServerOptions::new().first_pipe_instance(true).create(&name).unwrap();
+            let wait = std::time::Duration::from_millis(150);
+            let out = try_forward_trusting(&name, wait, &args(argv), Path::new("."), |_| false).await;
+            assert_eq!(out, expected, "{argv:?}");
+        }
+    });
+}
+
+#[test]
+fn the_automation_guide_says_which_library_a_command_reaches() {
+    let guide = include_str!("../../../docs/automation.md").replace("\r\n", "\n");
+    assert!(guide.contains("The pipe belongs to your account, not to one copy of the app"));
+}

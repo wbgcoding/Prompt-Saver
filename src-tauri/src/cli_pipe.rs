@@ -137,6 +137,16 @@ pub(super) async fn try_forward(argv: &[String], cwd: &Path) -> Option<i32> {
 }
 
 pub(crate) async fn try_forward_at(name: &str, busy_wait: std::time::Duration, argv: &[String], cwd: &Path) -> Option<i32> {
+    try_forward_trusting(name, busy_wait, argv, cwd, forward_target_trusted).await
+}
+
+pub(crate) async fn try_forward_trusting(
+    name: &str,
+    busy_wait: std::time::Duration,
+    argv: &[String],
+    cwd: &Path,
+    trusted: impl Fn(Option<u32>) -> bool,
+) -> Option<i32> {
     use tokio::net::windows::named_pipe::ClientOptions;
     let deadline = std::time::Instant::now() + busy_wait;
     let mut client = loop {
@@ -158,10 +168,15 @@ pub(crate) async fn try_forward_at(name: &str, busy_wait: std::time::Duration, a
             },
         }
     };
-    // The argv (paths, passwords of an import) goes only to a server of this same user; any
-    // other owner of the pipe name is not the app, so the command runs standalone instead.
-    if !forward_target_trusted(named_pipe_server_pid(&client)) {
-        return None;
+    // The argv (paths, passwords of an import) goes only to a server of this same user. Any other
+    // owner of the pipe name is not the app, but it keeps the app from serving the name, so a
+    // running instance cannot be ruled out: only a command that writes nothing runs standalone.
+    if !trusted(named_pipe_server_pid(&client)) {
+        if !run_cmd_of(argv).is_some_and(|cmd| writes_data_folder(&cmd)) {
+            return None;
+        }
+        errln(format_args!("prompt-saver: the command pipe is held by another account or program, so a running instance cannot be ruled out; nothing was changed"));
+        return Some(3);
     }
     let req = PipeRequest { argv: argv.to_vec(), cwd: cwd.to_string_lossy().to_string() };
     let bytes = serde_json::to_vec(&req).ok()?;
@@ -333,8 +348,10 @@ pub(super) async fn respond_to_show_ping(pipe: &mut tokio::net::windows::named_p
     // An orderly exit is answered from here, not from the main thread: that thread is busy in the
     // exit handler (part saves, settings and sync flush) and would never reach the closure below.
     let mut exiting = EXITING.load(Ordering::SeqCst);
+    // The same while the app starts: the main thread is still in setup.
+    let starting = !STARTED.load(Ordering::SeqCst);
     let mut reached = false;
-    if !exiting {
+    if !exiting && !starting {
         let (tx, mut rx) = tokio::sync::oneshot::channel();
         let app2 = app.clone();
         let queued = app
@@ -363,7 +380,7 @@ pub(super) async fn respond_to_show_ping(pipe: &mut tokio::net::windows::named_p
             }
         }
     }
-    let resp = show_ping_response(reached, exiting);
+    let resp = show_ping_response(reached, exiting, starting);
     if let Ok(bytes) = serde_json::to_vec(&resp) {
         let _ = write_frame(pipe, &bytes).await;
     }
@@ -376,11 +393,21 @@ pub(crate) fn mark_exiting() {
     EXITING.store(true, Ordering::SeqCst);
 }
 
-pub(super) const PING_EXITING: i32 = 2;
+// Set by the first main-thread turn after setup. The pipe is served before that.
+static STARTED: AtomicBool = AtomicBool::new(false);
 
-pub(crate) fn show_ping_response(reached_main_thread: bool, exiting: bool) -> PipeResponse {
+pub(crate) fn mark_started() {
+    STARTED.store(true, Ordering::SeqCst);
+}
+
+pub(super) const PING_EXITING: i32 = 2;
+pub(super) const PING_STARTING: i32 = 3;
+
+pub(crate) fn show_ping_response(reached_main_thread: bool, exiting: bool, starting: bool) -> PipeResponse {
     let code = if exiting {
         PING_EXITING
+    } else if starting {
+        PING_STARTING
     } else if reached_main_thread {
         0
     } else {
@@ -397,6 +424,11 @@ pub(crate) fn show_ping_proves_life(frame: &[u8]) -> bool {
 // The running instance is flushing on its way out: it has to finish, never be terminated.
 pub(crate) fn show_ping_says_exiting(frame: &[u8]) -> bool {
     serde_json::from_slice::<PipeResponse>(frame).map(|r| r.code == PING_EXITING).unwrap_or(false)
+}
+
+// The running instance is alive but not yet able to show itself.
+pub(crate) fn show_ping_says_starting(frame: &[u8]) -> bool {
+    serde_json::from_slice::<PipeResponse>(frame).map(|r| r.code == PING_STARTING).unwrap_or(false)
 }
 
 // A second launch waits for an instance that announced its exit instead of ending it; only a
