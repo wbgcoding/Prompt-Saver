@@ -8,7 +8,7 @@ import { loadPalette, refreshColorUI } from "./theme.js";
 import { attachSelectPicker } from "./selectpop.js";
 import { runStatsExport, syncSettingsControls } from "./settingsPanel.js";
 import { dropFromLibSelection, invalidateLibrarySearch, lastEdited, libLabel, libQuery, presetLibQuery, refreshImageHits, refreshLastEdited, renderLibrary, restoreBatchDelete } from "./library.js";
-import { renderGrid, renderViews } from "./views.js";
+import { renderGrid, renderViews, armVaultRelock } from "./views.js";
 import { confirmDialog } from "./dialog.js";
 import { copyTextChecked, varPreview } from "./floatShared.js";
 import { saveBackupSetting, saveUiState, statCard } from "./backups.js";
@@ -513,9 +513,12 @@ export async function openCompareView(ids, dupGroup = null) {
   renderCompareView();
   rememberOpener($("compare-modal"));
   $("compare-modal").classList.remove("hidden");
+  if (fetched.some((p) => p.secret)) armVaultRelock();
 }
 export function closeCompareView() {
   hideRestoringFocus($("compare-modal"));
+  // A hidden column would still hold the confidential text.
+  if (compareState?.prompts.some((p) => p.secret)) $("compare-body").replaceChildren();
   compareState = null;
 }
 // A rotating prompt's full entry list, entry 1 first.

@@ -1159,6 +1159,7 @@ export default {
     secretPasswordPh: "Wachtwoord",
     secretWrongPassword: "Verkeerd wachtwoord.",
     secretNeedsSaveFirst: "Sla je wijzigingen eerst op.",
+    editorLockedMsg: "Vergrendeld. Ontgrendel om verder te schrijven.",
     editGoneTitle: "Prompt bestaat niet meer",
     editGoneMsg: "Deze prompt is verwijderd terwijl je hem bewerkte. Je tekst opslaan als nieuwe prompt?",
     editGoneSaveNew: "Opslaan als nieuw",

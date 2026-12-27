@@ -234,6 +234,14 @@
           </svg>
         </button>
       </div>
+      <div id="modal-lock" class="modal-lock hidden">
+        <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true">
+          <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M7 10.5V7a5 5 0 0 1 10 0v3.5"/>
+          <rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        </svg>
+        <p id="modal-lock-msg" data-i18n="editorLockedMsg">Locked. Unlock to go on editing.</p>
+        <button type="button" id="modal-unlock" class="primary-btn" aria-describedby="modal-lock-msg" data-i18n="secretUnlockConfirmBtn">Unlock</button>
+      </div>
       <div class="modal-name-row">
         <button type="button" id="modal-color-dot" class="color-dot" data-i18n-title="viewColor" data-i18n-aria="viewColor"></button>
         <input id="modal-name" class="modal-input" type="text" data-i18n-ph="namePh" maxlength="80" />

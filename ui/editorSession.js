@@ -7,7 +7,7 @@ import { normSize } from "./settingsPanel.js";
 import { closeTagSuggest, commitTagInput, renderTagChips, resetTagQuickAdd } from "./tags.js";
 import { HOTKEY_ERRORS, hotkeyMessage, renderPromptHotkey, setPromptHotkey, showHotkeyError } from "./hotkeys.js";
 import { confirmDialog } from "./dialog.js";
-import { patchPromptTile, renderGrid } from "./views.js";
+import { armVaultRelock, patchPromptTile, renderGrid } from "./views.js";
 import { hasMarkdownSyntax } from "./markdown.js";
 import { mediaKind } from "./media.js";
 import { dropLateVoice, stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
@@ -23,6 +23,7 @@ import { updateSecretToggleUi, ensureSecretVaultUnlocked } from "./editorVault.j
 import { setNotesOpen, focusModalText } from "./editorMd.js";
 import { syncModalImageUi } from "./editorFile.js";
 import { rotationActive, rotationUiOn } from "./editorRotate.js";
+import { confirmDiscardLocked, editorLocked, resetEditorLock } from "./editorLock.js";
 import { captureSaveBase, editorTexts, editorValues, saveEdit } from "./editorSave.js";
 
 // Whatever had keyboard focus before the editor opened, so closing returns focus there instead
@@ -67,6 +68,7 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
     draftless: !!draftless,
     locked: !!locked,
   });
+  resetEditorLock();
   modal.title.textContent = title;
   modal.fav.classList.toggle("active", !!favorite);
   modal.fav.setAttribute("aria-pressed", String(!!favorite));
@@ -105,6 +107,7 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
   if (mode === "edit") captureSaveBase(text, variants);
   armDraftAutosave();
   if (secret) discardEditorDraft();
+  if (secret || draftless) armVaultRelock();
   growFrom(tile, dialogBox());
   focusOnOpen(mode);
 }
@@ -171,6 +174,7 @@ export function closeModal() {
 // image, file, screenshot) always holds unsaved work; an edit only when changed.
 export async function confirmDiscardIfDirty() {
   if (modalSaving) return false; // Escape, X, cancel and the backdrop are ignored while the save runs
+  if (editorLocked()) return confirmDiscardLocked();
   commitTagInput();
   const isNew = modalState && modalState.mode !== "edit";
   if (!isNew && modalSnapshot() === modalInitial) return true;
@@ -226,7 +230,7 @@ function pointAtMissing(focusField) {
 }
 
 export async function confirmModal() {
-  if (!modalState || modalSaving) return;
+  if (!modalState || modalSaving || editorLocked()) return;
   // Saving ends a dictation session targeting this dialog's text field (one of the five stop
   // paths), so the recognizer never keeps listening into a field that just closed.
   if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
@@ -249,6 +253,7 @@ export async function confirmModal() {
       danger: false,
     });
     if (!proceed) { if (!rotating) focusModalText(); return; }
+    if (editorLocked()) return; // locked while asking: the fields are empty now
   }
   // NOTE: Tauri expects camelCase keys for snake_case Rust args.
   const values = editorValues();

@@ -14,6 +14,7 @@ import { tagKey } from "./tags.js";
 import { closeGlobalSearch } from "./globalSearch.js";
 import { redrawKbFocus } from "./copyFlow.js";
 import { pruneChain } from "./chain.js";
+import { confidentialOnShow, lockOpenViews } from "./editorLock.js";
 
 // ---- Grid-size value picker ----
 // Scrollable popup under a grid-size input: lists every value with a visible scrollbar,
@@ -218,13 +219,14 @@ function gridMemberIds(view) {
 let vaultRelockTimer = 0;
 let vaultRelockAt = 0;
 let vaultRelockAsking = false;
-async function armVaultRelock() {
-  if (vaultRelockAsking || !prompts.some((p) => p.secret && !p.locked)) return;
+export async function armVaultRelock() {
+  if (vaultRelockAsking || !(prompts.some((p) => p.secret && !p.locked) || confidentialOnShow())) return;
   vaultRelockAsking = true; // claimed while the status call is in flight
   let st = null;
   try { st = await invoke("secret_vault_status"); } catch (_) { /* no timer; copies still re-check */ }
   vaultRelockAsking = false;
-  if (!st || !st.unlocked || st.remaining_secs == null) return;
+  if (st && !st.unlocked) { lockOpenViews(); return; } // it ran out before anything was armed
+  if (!st || st.remaining_secs == null) return;
   const at = Date.now() + (st.remaining_secs + 1) * 1000;
   if (vaultRelockTimer && vaultRelockAt <= at) return;
   clearTimeout(vaultRelockTimer);
@@ -232,6 +234,9 @@ async function armVaultRelock() {
   vaultRelockTimer = setTimeout(async () => {
     vaultRelockTimer = 0;
     closeGlobalSearch(); // its hits show the text that was just locked
+    // A use since the arming may have extended the key: the open views stay while it lives.
+    const now = await invoke("secret_vault_status").catch(() => null);
+    if (!now?.unlocked || !now.remaining_secs) lockOpenViews();
     await renderGrid().catch(() => {});
     if (!libraryEl.classList.contains("hidden")) renderLibrary();
   }, at - Date.now());

@@ -134,7 +134,8 @@ later(async () => {
 // editor.js onModalSecretToggle: closing and reopening the same prompt while the vault answers
 // leaves the new session alone.
 later(async () => {
-  const code = extractBlock(readEditor(), "export async function onModalSecretToggle").replace(/export /g, "");
+  const code = (extractBlock(readEditor(), "export async function onModalSecretToggle") + "\n"
+    + extractBlock(readEditor(), "async function toggleSecret")).replace(/export /g, "");
   const gate = deferred();
   const log = { closed: 0, ui: 0 };
   const sandbox = run("let modalSession = 0; let modalInitial = ''; function assignModalInitial(v) { modalInitial = v; }\n" + code + "\n;globalThis.toggle = onModalSecretToggle; globalThis.reopen = () => { modalSession += 2; };", {
@@ -146,7 +147,8 @@ later(async () => {
     updateSecretToggleUi: () => { log.ui++; },
     renderGrid: async () => {},
     closeModal: () => { log.closed++; },
-    prompts: [], modal: { text: {} },
+    commitTagInput() {},
+    prompts: [], modal: { text: {}, secret: { focus() {} }, root: { querySelector: () => ({}) } },
   });
   const p = sandbox.toggle();
   await tick();
