@@ -272,3 +272,14 @@ fn a_writing_command_waits_for_the_turn_of_another_one() {
     drop(turn);
     assert_eq!(second.join().unwrap(), 0);
 }
+
+// A message that brings its own line break is written as it is, so stderr is the same as the
+// running app's answer.
+#[test]
+fn a_standalone_refusal_ends_in_exactly_one_line_break() {
+    let src = include_str!("../cli_callers.rs");
+    for line in src.lines().filter(|l| l.contains("errln(")) {
+        assert!(!line.contains("\\n\""), "{line}");
+        assert!(!line.contains("locked_write_message(") && !line.contains("LEFTOVER_FILES_MESSAGE"), "{line}");
+    }
+}
