@@ -488,7 +488,7 @@ fn strip_data_dir_prefix_reverses_load_stores_own_resolution() {
 // which names the Windows account.
 #[test]
 fn a_full_backup_of_the_demo_library_holds_no_demo_folder_path() {
-    let dir = std::env::temp_dir().join("demo-backup").join(DEMO_SUBFOLDER);
+    let dir = std::env::temp_dir().join(format!("demo-backup-{}", std::process::id())).join(DEMO_SUBFOLDER);
     let demo = Prompt { file_path: dir.join("Anhang.txt").to_string_lossy().to_string(), ..test_prompt("demo") };
     assert_eq!(backup_prompts(&dir, true, std::slice::from_ref(&demo))[0].file_path, "Anhang.txt");
     assert_eq!(backup_prompts(&dir, false, std::slice::from_ref(&demo))[0].file_path, demo.file_path);
