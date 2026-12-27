@@ -1,19 +1,11 @@
 use super::*;
 use super::md_sync_common::*;
 
-// The pending set is one per process: whoever stages takes a turn, so "nothing in flight" holds.
-static STAGING_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-fn staging_turn() -> std::sync::MutexGuard<'static, ()> {
-    STAGING_TURN.lock().unwrap_or_else(|e| e.into_inner())
-}
-
 // The race: a staged copy sits in <data>/files while no prompt references it yet;
 // a concurrent sweep (whose referenced sets lack it) must leave it alone, and it
 // must still survive once the insert completed and the pending entry is released.
 #[test]
 fn sweep_keeps_a_staged_copy_while_the_add_is_in_flight() {
-    let _turn = staging_turn();
     let base = staging_test_dir("race");
     let files = base.join("files");
     let orig = base.join("orig.txt");
@@ -37,7 +29,6 @@ fn sweep_keeps_a_staged_copy_while_the_add_is_in_flight() {
 
 #[test]
 fn a_panic_with_a_live_guard_keeps_the_staged_copy_but_releases_the_pending_entry() {
-    let _turn = staging_turn();
     let base = staging_test_dir("panic");
     let files = base.join("files");
     let orig = base.join("orig.txt");
@@ -59,7 +50,6 @@ fn a_panic_with_a_live_guard_keeps_the_staged_copy_but_releases_the_pending_entr
 // A failed add (validation error after staging) must not leave the copy behind.
 #[test]
 fn a_failed_add_leaves_no_staged_copy_behind() {
-    let _turn = staging_turn();
     let base = staging_test_dir("fail");
     let files = base.join("files");
     let orig = base.join("orig.txt");
@@ -72,29 +62,6 @@ fn a_failed_add_leaves_no_staged_copy_behind() {
     assert!(!Path::new(&copy).exists(), "the copy of a failed add stayed on disk");
     assert!(!pending_attachments_contain(&copy), "the pending entry leaked");
     assert!(orig.is_file(), "the user's original must never be touched");
-    let _ = fs::remove_dir_all(&base);
-}
-
-// The data folder move asks this: an add or update between its copy and its save must count, and
-// one that ended in either way must not.
-#[test]
-fn a_staged_copy_counts_as_a_save_in_flight_until_it_is_released() {
-    let _turn = staging_turn();
-    let base = staging_test_dir("inflight");
-    let files = base.join("files");
-    let orig = base.join("orig.txt");
-    fs::write(&orig, b"data").unwrap();
-    assert!(!attachment_save_in_flight());
-    for commit in [true, false] {
-        let mut staged = StagedCopies::new();
-        staged.stage(&files, &orig.to_string_lossy());
-        assert!(attachment_save_in_flight());
-        if commit {
-            staged.commit();
-        }
-        drop(staged);
-        assert!(!attachment_save_in_flight(), "commit={commit}");
-    }
     let _ = fs::remove_dir_all(&base);
 }
 
@@ -432,4 +399,17 @@ fn the_attachment_sweep_removes_only_the_apps_own_copies() {
         assert!(files.join(name).exists(), "{name} is the user's and stays");
     }
     let _ = fs::remove_dir_all(&base);
+}
+
+// A save counts from its start: with copies switched off it stages nothing, and before the copy
+// it has staged nothing yet. The move is refused either way and leaves its gate open.
+#[test]
+fn a_running_save_with_nothing_staged_keeps_the_move_gate_open() {
+    let gate = std::sync::atomic::AtomicBool::new(false);
+    let saving = SaveRunning::begin();
+    assert_eq!(close_gate_unless_saving(&gate), Err("data-move-jobs".to_string()));
+    assert!(!gate.load(std::sync::atomic::Ordering::SeqCst));
+    drop(saving);
+    assert_eq!(close_gate_unless_saving(&gate), Ok(()));
+    assert!(gate.load(std::sync::atomic::Ordering::SeqCst));
 }

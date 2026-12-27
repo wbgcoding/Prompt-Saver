@@ -34,11 +34,26 @@ pub(crate) fn pending_attachments_contain(path: &str) -> bool {
     guard.as_ref().is_some_and(|s| s.contains(&pending_key(path)))
 }
 
-// Whether an add or update is still on its way: its copy lies in the files folder and the prompt
-// naming it may not be in the store yet.
-pub(crate) fn attachment_save_in_flight() -> bool {
-    let guard = PENDING_ATTACHMENTS.lock().unwrap_or_else(|e| e.into_inner());
-    guard.as_ref().is_some_and(|s| !s.is_empty())
+// Adds and updates that have started and not ended yet, whether or not they staged a copy.
+static RUNNING_SAVES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub(crate) struct SaveRunning;
+
+impl SaveRunning {
+    pub(crate) fn begin() -> Self {
+        RUNNING_SAVES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        SaveRunning
+    }
+}
+
+impl Drop for SaveRunning {
+    fn drop(&mut self) {
+        RUNNING_SAVES.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+pub(crate) fn prompt_save_running() -> bool {
+    RUNNING_SAVES.load(std::sync::atomic::Ordering::SeqCst) > 0
 }
 
 // Owns the copies one add/update made before the store lock. While alive they are

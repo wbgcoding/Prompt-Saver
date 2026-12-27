@@ -575,7 +575,7 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
     // A video still being processed lands in the folder being left, after the copy.
     // So does a recording on its way to another drive, and a prompt still being saved has its
     // attachment there while the rebase cannot see it yet.
-    if attachment_save_in_flight() || bg_ops_running_count() > 0 || video_jobs_running() > 0 || take_moves_running() > 0 {
+    if prompt_save_running() || bg_ops_running_count() > 0 || video_jobs_running() > 0 || take_moves_running() > 0 {
         return Err("data-move-jobs".to_string());
     }
     if !consume_granted_dir(Path::new(trimmed), "data") {
@@ -600,6 +600,19 @@ impl Drop for DataMoveWriteGate {
     fn drop(&mut self) {
         DATA_MOVE_IN_PROGRESS.store(false, Ordering::SeqCst);
     }
+}
+
+// Closes the write gate for a move unless a prompt save is on its way. Order: a save counts itself
+// first and reads the gate second, the move closes the gate first and reads the count second, so one
+// of the two always sees the other. Neither waits for the other, so holding the store lock here
+// cannot deadlock.
+pub(crate) fn close_gate_unless_saving(gate: &AtomicBool) -> Result<(), String> {
+    gate.store(true, Ordering::SeqCst);
+    if prompt_save_running() {
+        gate.store(false, Ordering::SeqCst);
+        return Err("data-move-jobs".to_string());
+    }
+    Ok(())
 }
 
 // Lets exactly one data folder move run at a time; set by set_data_dir, cleared on drop.
@@ -636,15 +649,10 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
             if !save_settings(app, &store.settings) {
                 return Err("the settings could not be saved to the folder being left".to_string());
             }
-            // A save that began after the first check: it needs this lock to land, so it is still
-            // pending here unless its prompt is already in the store.
-            if attachment_save_in_flight() {
-                return Err("data-move-jobs".to_string());
-            }
             // Set while the store lock is still held, so no save can slip in between the flush and
             // the gate. From here no other writer may touch the folder; move_store_dir clears this
             // on every way out. The checkpoint opens its own connection, as db_conn now refuses.
-            DATA_MOVE_IN_PROGRESS.store(true, Ordering::SeqCst);
+            close_gate_unless_saving(&DATA_MOVE_IN_PROGRESS)?;
         }
         // Fold the WAL back into data.db so the single-file copy is complete
         // (recent copy_log appends can otherwise still live in data.db-wal).

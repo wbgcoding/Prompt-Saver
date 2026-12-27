@@ -87,6 +87,8 @@ pub(crate) async fn add_prompt(
     // plain text never reaches the database, a backup or the Markdown sync folder.
     secret: Option<bool>,
 ) -> Result<Prompt, String> {
+    // Counted until the command ends: a data folder move is refused meanwhile.
+    let _saving = SaveRunning::begin();
     // Text from outside (a pasted prompt, an old client) may still use the retired
     // placeholder spelling; the stored prompt never does.
     let text = unix_line_breaks(&upgrade_placeholders(&text));
@@ -414,6 +416,8 @@ pub(crate) async fn update_prompt(
     base_text: Option<String>,
     base_variants: Option<Vec<String>>,
 ) -> Result<Option<SlimPrompt>, String> {
+    // Counted until the command ends: a data folder move is refused meanwhile.
+    let _saving = SaveRunning::begin();
     // Upgraded before anything below (the version snapshot included) sees the text.
     let text = text.map(|t| unix_line_breaks(&upgrade_placeholders(&t)));
     let variants = variants.map(|v| sanitize_variants(v.iter().map(|s| unix_line_breaks(&upgrade_placeholders(s))).collect()));
