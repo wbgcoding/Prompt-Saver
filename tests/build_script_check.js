@@ -141,6 +141,9 @@ try {
     const r = runTail(folder("plain"), { breakCopy });
     expect(!r.stamped, `the build counts as fresh although the ${breakCopy} did not reach dist`, r);
   }
+
+  const edited = runTail(folder("plain"), { editDuringBuild: true });
+  expect(!edited.stamped, "a source edited during the build counts as built", edited);
 } finally {
   for (const dir of made) {
     for (const f of fs.readdirSync(dir, { recursive: true })) {

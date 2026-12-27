@@ -176,6 +176,9 @@ if errorlevel 1 (
 rem Full bundle: produces BOTH the portable exe (target\release\<slug>.exe)
 rem AND the NSIS installer (target\release\bundle\nsis). Never pass --no-bundle
 rem here or the installer is skipped (that was the "no installer created" bug).
+rem Taken before the compile, so an edit made while it runs does not count as built.
+set "BSPRINT="
+if exist "%BS%" for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Fingerprint -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%"`) do set "BSPRINT=%%A"
 call npm run build
 if errorlevel 1 (
     rem Measured 05.09.: neither a running instance nor the single-instance
@@ -268,7 +271,7 @@ rem missing), otherwise a later run with the key would report "up to date" and n
 if defined BSSETUP if not exist "!DIST_SETUP!.sha256" goto :bs_nosave
 if defined BSSETUP if not exist "!DIST_SETUP!.sig" goto :bs_nosave
 if defined BSSETUP set "BSART=!BSART!,!BSSETUP!.sha256,!BSSETUP!.sig"
-if exist "%BS%" powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Save -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%" -Artifact "!BSART!" >nul 2>&1
+if exist "%BS%" powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Save -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%" -Expect "%BSPRINT%" -Artifact "!BSART!" >nul 2>&1
 :bs_nosave
 
 echo.
