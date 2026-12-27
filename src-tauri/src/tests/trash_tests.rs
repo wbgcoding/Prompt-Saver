@@ -166,7 +166,7 @@ fn adopting_a_running_store_takes_a_snapshot_with_its_wal_rows() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// The empty-library check and the swap run under one hold of the store lock, so a prompt added in
+// The deciding empty-library check and the swap run under one hold of the store lock, so a prompt added in
 // between cannot be replaced by the adopted database.
 #[test]
 fn adopting_checks_and_swaps_under_one_store_lock() {
@@ -174,7 +174,8 @@ fn adopting_checks_and_swaps_under_one_store_lock() {
     let at = src.find("pub(crate) fn takeover_apply").unwrap();
     let body = &src[at..];
     let body = &body[..body.find("\n}\n").unwrap()];
-    let adopt = &body[body.find("if adopt {").unwrap()..body.find("if remember {").unwrap()];
+    let adopt = &body[body.find("let mut store = lock(&state);").unwrap()..body.find("if remember ").unwrap()];
+    let adopt = &adopt[..adopt.find("drop(store);").unwrap()];
     assert_eq!(adopt.matches("lock(&state)").count(), 1, "one acquisition for check and swap");
     assert!(adopt.find("lock(&state)").unwrap() < adopt.find("takeover_store_empty").unwrap());
     assert!(adopt.find("takeover_store_empty").unwrap() < adopt.find("copy_live_store_files").unwrap());
