@@ -262,6 +262,26 @@ function cardRows(card) {
 const depthOf = (row) => (row.classList.contains("expert-sub") ? row.style.getPropertyValue("--expert-depth") : "");
 const partsOfRow = (row) => (row.classList.contains("expert-cols") ? [...row.children] : [row]);
 
+// What a row shows: its text, attributes and the state of its controls. Left out is what differs
+// without a change of content: numbered ids, marks of an opened list, a fold on its way, and
+// whether the row itself is hidden, which folds.
+const ROW_NOISE = ["id", "for", "aria-expanded", "aria-haspopup", "aria-activedescendant", "data-select-picker"];
+function rowLook(row) {
+  const copy = row.cloneNode(true);
+  copy.querySelectorAll(".motion-edge").forEach((el) => el.remove());
+  for (const part of new Set([copy, ...partsOfRow(copy)])) {
+    part.classList.remove("hidden", "unrolling", "motion-host", "settings-search-hit");
+    part.removeAttribute("style");
+    part.removeAttribute("inert");
+  }
+  for (const el of [copy, ...copy.querySelectorAll("*")]) {
+    ROW_NOISE.forEach((name) => el.removeAttribute(name));
+    if (!el.getAttribute("style")) el.removeAttribute("style");
+  }
+  const states = [...row.querySelectorAll("input, select, textarea, button")].map((el) => [el.value, el.checked, el.disabled]);
+  return copy.outerHTML + JSON.stringify(states);
+}
+
 // What turns the card on screen into the one just built, or null when only a redraw can.
 function cardChange(card, built) {
   const old = cardRows(card);
@@ -270,6 +290,8 @@ function cardChange(card, built) {
   const kept = [...next.keys()].filter((key) => old.has(key));
   if ([...old.keys()].filter((key) => next.has(key)).join("\n") !== kept.join("\n")) return null;
   if (kept.some((key) => depthOf(old.get(key)) !== depthOf(next.get(key)))) return null;
+  // A row that stays is not touched, so it has to show already what a new one would.
+  if (kept.some((key) => rowLook(old.get(key)) !== rowLook(next.get(key)))) return null;
   // A row that changes between a line of its own and a pair would have to move there.
   const gone = [...old].filter(([key]) => !next.has(key)).map(([, row]) => row);
   const fresh = [...next].filter(([key]) => !old.has(key)).map(([, row]) => row);

@@ -201,9 +201,9 @@ export function flagRow(key, after) {
     // this flag's own value.
     // Colour rows are read here, not into GATING_FLAGS: that module and theirs load each other.
     const gatesColor = Object.values(EXPERT_COLORS).some((c) => c.gate === key);
+    syncRowReset("flags", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
     if (expertOnlyChanged) renderExpert();
     else if (GATING_FLAGS.has(key) || gatesColor) foldExpertRows();
-    syncRowReset("flags", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
     renderViews();
     // Only these flags change what a tile contains; the rest are body classes,
     // so a full grid rebuild (and its flash) is unnecessary.

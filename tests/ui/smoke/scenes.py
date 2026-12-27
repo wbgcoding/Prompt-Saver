@@ -403,6 +403,76 @@ GATES = r"""
 """
 
 
+FRESH = r"""
+    // Every switch that shows or hides rows, off and on again: what the menu then shows is what a
+    // new drawing of it would show, in every row that stayed.
+    await bootReady();
+    const { flagState, settings } = await import('./core.js');
+    const { EXPERT_TABS, FLAG_GATES } = await import('./expertConfig.js');
+    const { EXPERT_COLORS } = await import('./expertMenuLive.js');
+    const { GATING_FLAGS } = await import('./expertMenuRegistry.js');
+    const { expertTabIndexOf, jumpToExpertSetting } = await import('./expertMenuControls.js');
+    const { renderExpert } = await import('./expertMenu.js');
+    const TAG = '%s';
+    const say = (ok, text) => { if (!ok) errs.push(TAG + ': ' + text); };
+    const page = document.getElementById('expert-flags');
+    const row = (key) => page.querySelector('[data-setting-row="' + key + '"]');
+    // Text, attributes and the state of each control; numbered ids and marks of an open list are no content.
+    const NOISE = ['id', 'for', 'aria-controls', 'aria-expanded', 'aria-haspopup', 'aria-activedescendant', 'data-select-picker'];
+    const look = (el) => {
+      const attrs = [...el.attributes].filter((a) => !NOISE.includes(a.name) && !(a.name === 'style' && !a.value))
+        .map((a) => a.name + '=' + (a.name === 'class' ? [...el.classList].filter((c) => c !== 'settings-search-hit').sort().join(' ') : a.value)).sort();
+      const state = 'value' in el ? [el.value, el.checked, el.disabled].join('/') : '';
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('');
+      return [el.tagName + ' ' + attrs.join(' ') + ' ' + state + ' ' + own, ...[...el.children].flatMap(look)];
+    };
+    const picture = () => [...page.querySelectorAll('.expert-group')].sort((a, b) => a.dataset.group.localeCompare(b.dataset.group)).flatMap(look);
+    const same = (name) => {
+      const shown = picture();
+      renderExpert();
+      const fresh = picture();
+      const at = fresh.findIndex((line, i) => line !== shown[i]);
+      say(at < 0 && shown.length === fresh.length, name + ': shows "' + (shown[at] || 'nothing').slice(0, 160) + '" instead of "' + (fresh[at] || 'nothing').slice(0, 160) + '"');
+    };
+    const gates = [...new Set([...GATING_FLAGS, ...Object.values(EXPERT_COLORS).map((c) => c.gate).filter(Boolean)])];
+    const known = new Set(EXPERT_TABS.flatMap((tab) => tab.groups.flatMap((g) => (g.flags || []).map((f) => f.key || f))));
+    %s
+    let tested = 0;
+    let folded = 0;
+    for (const key of gates.filter((k) => known.has(k)).sort((a, b) => expertTabIndexOf(a, 'flags') - expertTabIndexOf(b, 'flags'))) {
+      // A switch below others that are off is reached by switching those on first.
+      for (let up = FLAG_GATES[key]; up; up = FLAG_GATES[up.replace('!', '')]) settings.ui_flags[up.replace('!', '')] = up[0] !== '!';
+      jumpToExpertSetting(key, 'flags');
+      await sleep(20);
+      if (!row(key)) { say(false, key + ' has no row'); continue; }
+      for (const way of [1, 2]) {
+        const want = !flagState(key);
+        const press = row(key).querySelector('input.switch');
+        press.click();
+        await sleep(20);
+        const ask = document.getElementById('confirm-modal');
+        if (visible(ask)) { document.getElementById('confirm-ok').click(); await sleep(20); }
+        say(flagState(key) === want, key + ' does not switch');
+        folded += press.isConnected ? 1 : 0;
+        same(key + (want ? ' on' : ' off'));
+      }
+      tested += 1;
+    }
+    say(tested > 20, 'only ' + tested + ' switches were tried');
+    say(folded > tested * 1.8, 'only ' + folded + ' of ' + tested * 2 + ' presses left the rows where they are');
+
+    // Changed from elsewhere since the menu was drawn: the next fold shows it as well.
+    settings.ui_flags = { ...settings.ui_flags, voice: true, voiceAutoStop: true };
+    jumpToExpertSetting('voiceAutoStop', 'flags');
+    await sleep(20);
+    settings.ui_values = { ...(settings.ui_values || {}), voiceMaxMin: 17 };
+    settings.ui_flags.voiceSounds = !flagState('voiceSounds');
+    row('voiceAutoStop').querySelector('input.switch').click();
+    await sleep(20);
+    same('a value and a switch changed from elsewhere');
+"""
+
+
 def run(browser, tmp):
     ar_probe = make_ar_probe(browser, tmp)
     failed = ar_probe("scn01", "large movements: fast changes leave nothing behind and take no press",
@@ -419,5 +489,12 @@ def run(browser, tmp):
                        "index", "1000x780", "", GATES % ("true", "scn07"), motion=True)
     failed += ar_probe("scn08", "a switch in the expert menu: with reduced motion the rows are simply there",
                        "index", "1000x780", "", GATES % ("false", "scn08"))
+    every = "settings.ui_flags = { ...(settings.ui_flags || {}), ...Object.fromEntries(gates.map((k) => [k, true])) };"
+    other = ("settings.ui_flags = {}; settings.ui_texts = { ...(settings.ui_texts || {}), voiceEngine: 'whisper', "
+             "screenshotFormat: 'jpeg', recQuality: 'lossless', recFormat: 'gif' };")
+    failed += ar_probe("scn09", "after each switch the expert menu shows what a new drawing shows, all features on",
+                       "index", "1000x780", "", FRESH % ("scn09", every))
+    failed += ar_probe("scn10", "after each switch the expert menu shows what a new drawing shows, as shipped",
+                       "index", "1000x780", "", FRESH % ("scn10", other))
     return failed + ar_probe("scn02", "large movements: with reduced motion the result is simply there",
                              "index", "1000x780", "", BODY % ("false", "scn02"))
