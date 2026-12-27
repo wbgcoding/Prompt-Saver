@@ -423,6 +423,45 @@ fn the_video_editor_pickers_name_their_kind_and_share_one_in_flight_guard() {
     assert!(js.contains("let picking = false;") && js.contains("kind: \"image\"") && js.contains("kind: \"video\""));
 }
 
+// Taking the parts out and listing them as in flight is one step: while the second half waits,
+// the shared list stays locked, so the sweep never finds a part in neither.
+#[test]
+fn the_taken_parts_are_never_in_neither_list() {
+    use std::time::{Duration, Instant};
+    let part = |n: &str| RecordingPartInfo { path: n.to_string(), mic_wav_path: None, pending_crop: None, take: String::new() };
+    for _ in 0..60 {
+        let shared = std::sync::Mutex::new(vec![part("ps-handover.mp4")]);
+        let in_flight = REC_PARTS_SAVING.lock().unwrap_or_else(|e| e.into_inner());
+        let (held, empty_and_free) = std::thread::scope(|s| {
+            let worker = s.spawn(|| with_parts_outside_lock(&shared, |_| {}));
+            let began = Instant::now();
+            let mut locked_since = None;
+            let seen = loop {
+                match shared.try_lock() {
+                    Ok(list) if list.is_empty() => break (false, true),
+                    Ok(_) => locked_since = None,
+                    Err(_) if locked_since.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(200) => break (true, false),
+                    Err(_) => {}
+                }
+                // Another test's save holds the gate and may itself need the in-flight list.
+                if locked_since.is_none() && began.elapsed() > Duration::from_secs(1) {
+                    break (false, false);
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            };
+            drop(in_flight);
+            worker.join().unwrap();
+            seen
+        });
+        assert!(!empty_and_free, "the parts left the list before they were listed as in flight");
+        if held {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("the save never got its turn");
+}
+
 // Two "finish and continue" takes wait in the result list at once when a new result arrives
 // while the dialog still shows the earlier take: each take's Save or Discard moves only its
 // own parts, and no part file of either is left behind.

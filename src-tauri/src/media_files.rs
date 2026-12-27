@@ -1208,8 +1208,12 @@ pub(crate) fn with_parts_outside_lock_for<R>(
     work: impl FnOnce(&mut Vec<RecordingPartInfo>) -> R,
 ) -> R {
     let _gate = REC_PARTS_GATE.lock().unwrap_or_else(|e| e.into_inner());
-    let mut mine = split_take_parts(&mut shared.lock().unwrap_or_else(|e| e.into_inner()), take);
+    // The shared list stays locked until the taken parts are listed as in flight, so the sweep
+    // finds them in one of the two at any moment. Lock order as in protected_take_paths.
+    let mut list = shared.lock().unwrap_or_else(|e| e.into_inner());
+    let mut mine = split_take_parts(&mut list, take);
     *REC_PARTS_SAVING.lock().unwrap_or_else(|e| e.into_inner()) = mine.clone();
+    drop(list);
     let _mark = PartsInFlight;
     let result = work(&mut mine);
     if !mine.is_empty() {
