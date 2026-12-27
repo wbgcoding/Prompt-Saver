@@ -330,7 +330,13 @@ fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder, clock: A
             note_first_video_frame(&shared);
         }
         let ts = strictly_increasing_ts(&mut last_sent, item.ts);
-        if let Err(e) = encoder.send_frame_buffer(&item.bytes, ts) {
+        // No audio waits on this thread, so a refused picture is offered again until a newer
+        // one is there: a screen that stays still from here on still shows it.
+        let sent = shared.hand_over(
+            || encoder.send_frame_buffer(&item.bytes, ts),
+            || !shared.has_queued() && !shared.is_stopping(),
+        );
+        if let Err(e) = sent {
             append_crash_log(&format!("recording: send_frame_buffer failed: {e}"));
             shared.set_encode_error(e.to_string());
             shared.request_stop(); // further frames would just fail the same way
@@ -343,13 +349,23 @@ fn feeder_loop(shared: Arc<RecFeederShared>, mut encoder: VideoEncoder, clock: A
     }
     if let (false, Some(bytes)) = (failed, &last_frame) {
         let ts = strictly_increasing_ts(&mut last_sent, clock.now_ticks());
-        if let Err(e) = encoder.send_frame_buffer(bytes, ts) {
-            append_crash_log(&format!("recording: send_frame_buffer (final hold) failed: {e}"));
-            shared.set_encode_error(e.to_string());
-        }
+        send_closing_frame(&shared, &mut encoder, bytes, ts);
     }
     if let Err(e) = encoder.finish() {
         append_crash_log(&format!("recording: encoder finish failed: {e}"));
+        shared.set_encode_error(e.to_string());
+    }
+}
+
+// How long the closing picture of a take waits for room in a busy encoder.
+const CLOSING_FRAME_WAIT: Duration = Duration::from_secs(5);
+
+// The picture as it stands at the stop: waited for, so the take is neither cut short nor left
+// ending on an older one.
+fn send_closing_frame(shared: &RecFeederShared, encoder: &mut VideoEncoder, bytes: &[u8], ts: i64) {
+    let until = Instant::now() + CLOSING_FRAME_WAIT;
+    if let Err(e) = shared.hand_over(|| encoder.send_frame_buffer(bytes, ts), || Instant::now() < until) {
+        append_crash_log(&format!("recording: send_frame_buffer (final hold) failed: {e}"));
         shared.set_encode_error(e.to_string());
     }
 }
@@ -394,7 +410,9 @@ fn drain_pending_frames(
             }
         }
         let ts = strictly_increasing_ts(last_sent, item.ts);
-        if let Err(e) = encoder.send_frame_buffer(&item.bytes, ts) {
+        // Never waited for: this thread also feeds the audio the encoder may be waiting on. A
+        // refused picture stays the last one and goes out with a later hold resend.
+        if let Err(e) = shared.hand_over(|| encoder.send_frame_buffer(&item.bytes, ts), || false) {
             append_crash_log(&format!("recording: send_frame_buffer failed: {e}"));
             shared.set_encode_error(e.to_string());
             shared.request_stop(); // further frames would just fail the same way
@@ -489,12 +507,18 @@ fn feeder_loop_with_audio(
     // when the capture callback saw the stop signal, as in the plain feeder_loop.
     while let Some(item) = shared.pop_or_stop() {
         let ts = strictly_increasing_ts(&mut last_sent, item.ts);
-        if let Err(e) = encoder.send_frame_buffer(&item.bytes, ts) {
+        if let Err(e) = shared.hand_over(|| encoder.send_frame_buffer(&item.bytes, ts), || false) {
             append_crash_log(&format!("recording: send_frame_buffer failed: {e}"));
             shared.set_encode_error(e.to_string());
             break;
         }
-        shared.frames.give(item.bytes);
+        if let Some(old) = last_frame.replace(item.bytes) {
+            shared.frames.give(old);
+        }
+    }
+    if let (None, Some(bytes)) = (shared.peek_encode_error(), &last_frame) {
+        let ts = strictly_increasing_ts(&mut last_sent, clock.now_ticks());
+        send_closing_frame(&shared, &mut encoder, bytes, ts);
     }
     if let Err(e) = encoder.finish() {
         append_crash_log(&format!("recording: encoder finish failed: {e}"));

@@ -876,11 +876,13 @@ pub(crate) struct RecFrameItem {
     pub(crate) ts: i64,
 }
 
+// Between two offers of a picture the encoder had no room for.
+const REC_OFFER_RETRY: std::time::Duration = std::time::Duration::from_millis(10);
+
 // Shared between the WGC capture callback (producer) and the encoder feeder thread
-// (consumer). windows-capture's own channel to its transcode thread is unbounded and
-// un-instrumentable, so a slow encoder must be caught here: a full queue drops the oldest
-// frame rather than block the capture callback (and with it the desktop compositor).
-// Dropped frames are counted and logged.
+// (consumer). A slow encoder is bounded twice: the encoder takes only a few frames ahead and
+// refuses the next one, and a full queue here drops the oldest frame rather than block the
+// capture callback (and with it the desktop compositor). Both kinds of loss are counted.
 pub(crate) struct RecFeederShared {
     pub(crate) queue: Mutex<std::collections::VecDeque<RecFrameItem>>,
     pub(crate) cv: std::sync::Condvar,
@@ -1023,6 +1025,26 @@ impl RecFeederShared {
         q.push_back(item);
         drop(q);
         self.cv.notify_one();
+    }
+    pub(crate) fn has_queued(&self) -> bool {
+        !self.queue.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    }
+    // Hands one picture to an encoder that may be behind: `offer` answers false while the
+    // encoder has no room, `keep_waiting` says whether another try is still worth it. A picture
+    // given up on counts as dropped.
+    pub(crate) fn hand_over<E>(
+        &self, mut offer: impl FnMut() -> Result<bool, E>, keep_waiting: impl Fn() -> bool,
+    ) -> Result<bool, E> {
+        loop {
+            if offer()? {
+                return Ok(true);
+            }
+            if !keep_waiting() {
+                self.dropped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                return Ok(false);
+            }
+            std::thread::sleep(REC_OFFER_RETRY);
+        }
     }
     pub(crate) fn pop_or_stop(&self) -> Option<RecFrameItem> {
         let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
