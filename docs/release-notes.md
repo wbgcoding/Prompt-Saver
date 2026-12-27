@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- **Floating buttons**: a button whose screen comes back while the app is running now returns to its place by itself, and one whose screen goes away is shown as parked right away.
 - **Floating buttons**: no more second copy of a button that nothing can close, and a button removed or hidden while the others are still opening stays away.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.

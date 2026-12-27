@@ -133,8 +133,14 @@ pub(super) fn keep_moved_spot(app: &AppHandle, id: &str, is_folder: bool, at: (i
     // the window, so the spot counts although the stored screen is no longer there.
     // The arrow keys move it with no button down and say so beforehand.
     let nudged = nudged_by_hand(&if is_folder { folder_label(id) } else { flabel(id) });
-    let placed_by_hand = nudged || float_parked(app, id) || mouse_button_down();
-    keeps_moved_spot(at, stored.as_deref(), placed_by_hand, &screen_snapshot(app))
+    let by_hand = nudged || mouse_button_down();
+    moved_spot_counts(at, stored.as_deref(), by_hand, float_parked(app, id), &screen_snapshot(app))
+}
+
+// A parked window sits away from its stored home: only a move by hand may replace that home, not
+// one Windows makes when the screens change.
+pub(crate) fn moved_spot_counts(at: (i32, i32), stored_screen: Option<&str>, by_hand: bool, parked: bool, screens: &[ScreenRect]) -> bool {
+    (by_hand || !parked) && keeps_moved_spot(at, stored_screen, by_hand, screens)
 }
 
 // The screen each pill and folder was last placed on, readable while the store is busy: a screen
