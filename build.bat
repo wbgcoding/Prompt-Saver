@@ -211,9 +211,11 @@ rem straight onto a running exe can fail, so land the new build under a
 rem temporary name first and only then try to swap it onto the final name -
 rem a locked destination then leaves a clearly-named ".new.exe" behind instead
 rem of failing the whole build.
+set "STAGE_FAILED="
 copy /y "%EXE%" "%DIST%\%APP_NAME%.new.exe" >nul
 if errorlevel 1 (
     echo [WARN] Could not stage the portable exe in dist - disk or permissions problem, leaving the old one in place.
+    set "STAGE_FAILED=1"
 ) else (
     move /y "%DIST%\%APP_NAME%.new.exe" "%DIST%\%APP_NAME%.exe" >nul 2>nul
     if errorlevel 1 (
@@ -254,6 +256,9 @@ if defined DIST_SETUP (
 
 rem === build freshness: save (skipped while the new exe is still waiting for its swap) ===
 if exist "%DIST%\%APP_NAME%.new.exe" goto :bs_nosave
+rem Nor after a failed copy: the older build left in dist would then count as current.
+if defined STAGE_FAILED goto :bs_nosave
+if not defined DIST_SETUP goto :bs_nosave
 set "BSART=dist\%APP_NAME%.exe"
 set "BSSETUP="
 if defined DIST_SETUP for %%I in ("!DIST_SETUP!") do set "BSSETUP=dist\%%~nxI"

@@ -136,6 +136,11 @@ try {
     expect(r.stamped, `no freshness stamp in a folder named "${name}"`, r);
     devInstanceCase(folder(name));
   }
+
+  for (const breakCopy of ["installer", "portable"]) {
+    const r = runTail(folder("plain"), { breakCopy });
+    expect(!r.stamped, `the build counts as fresh although the ${breakCopy} did not reach dist`, r);
+  }
 } finally {
   for (const dir of made) {
     for (const f of fs.readdirSync(dir, { recursive: true })) {
