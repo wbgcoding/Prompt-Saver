@@ -580,6 +580,7 @@ export default {
     mmSelected: "{n} geselecteerd, {size}",
     mmEmpty: "Hier staan nog geen bestanden.",
     mmEmptyFilter: "Niets voldoet aan deze filters.",
+    mmMeasuring: "Lengtes worden gemeten…",
     managerFolderUnreachable: "Deze map is nu niet bereikbaar: {path}",
     mmOpenEditor: "Openen in editor",
     mmShowInFolder: "Tonen in map",

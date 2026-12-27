@@ -135,6 +135,8 @@ let ctxNames = [];
 let syncWinButtons = null;
 let toastTimer = 0;
 let noPosterNote = false;
+// The listing whose lengths are being measured.
+let measuringFor = 0;
 // Why the folder could not be listed; shown instead of "no files" while there is nothing to keep.
 let listError = "";
 
@@ -359,7 +361,9 @@ function renderEmpty() {
   const failed = files.length === 0 && listError;
   if (failed) $("mm-empty-text").textContent = listError;
   else if (shotsOff) $("mm-empty-text").textContent = t("mmShotsSaveOff");
-  else $("mm-empty-text").textContent = t(files.length === 0 ? "mmEmpty" : "mmEmptyFilter");
+  else if (files.length === 0) $("mm-empty-text").textContent = t("mmEmpty");
+  // A length filter hides every file that is not measured yet: that is not "nothing matches".
+  else $("mm-empty-text").textContent = t(kind === "recordings" && viewPrefs.dur && measuringFor === epoch ? "mmMeasuring" : "mmEmptyFilter");
   $("mm-empty-btn").classList.toggle("hidden", !shotsOff || !!failed);
 }
 
@@ -671,8 +675,18 @@ async function refreshListIfChanged() {
   loadList({ keepSelection: true });
 }
 
+function renderFiles() {
+  computeView();
+  renderGrid();
+  renderFooter();
+}
+
 async function probeMissing(mine) {
   const todo = files.filter((f) => !probes.has(fileKey(f))).map((f) => f.name);
+  if (todo.length) {
+    measuringFor = mine;
+    renderEmpty();
+  }
   for (let i = 0; i < todo.length; i += PROBE_CHUNK) {
     if (mine !== epoch) return;
     const chunk = todo.slice(i, i + PROBE_CHUNK);
@@ -682,6 +696,8 @@ async function probeMissing(mine) {
     } catch (err) {
       if (mine === epoch && String(err) === "ffmpeg-missing") {
         noPosterNote = true;
+        measuringFor = 0;
+        renderEmpty();
         $("mm-note").classList.remove("hidden");
         $("mm-get-ffmpeg").classList.remove("hidden");
         return;
@@ -694,9 +710,11 @@ async function probeMissing(mine) {
       if (f) probes.set(fileKey(f), p);
     }
     applyProbes(chunk);
+    if (i + PROBE_CHUNK >= todo.length) measuringFor = 0;
+    // The sort and the length filter may depend on lengths that just arrived: every block
+    // shows, so a long folder does not look empty until the last one.
+    if (viewPrefs.sort === "longest" || viewPrefs.sort === "shortest" || viewPrefs.dur) renderFiles();
   }
-  // The sort and the length filter may depend on lengths that just arrived.
-  if (mine === epoch && (viewPrefs.sort === "longest" || viewPrefs.sort === "shortest" || viewPrefs.dur)) renderAll();
 }
 
 function applyProbes(names) {
@@ -746,12 +764,21 @@ function setKind(next) {
 
 function renderDiscarded() {
   const box = $("mm-disc");
+  const list = $("mm-disc-list");
+  // The rebuild destroys a focused row button: remember its row, so the focus does not fall to
+  // the page body and leave the next key acting on the tile the grid remembers.
+  const held = list.contains(document.activeElement) ? document.activeElement : null;
+  const at = held ? [...list.children].indexOf(held.closest("li")) : -1;
+  const wasDelete = !!held?.classList.contains("mm-disc-del");
   box.classList.toggle("hidden", discarded.length === 0);
-  if (!discarded.length) return;
+  if (!discarded.length) {
+    // The whole section goes: the search field takes no key as a command.
+    if (held) $("mm-search").focus();
+    return;
+  }
   $("mm-disc-label").textContent = `${t("videoDiscardedLabel")} (${discarded.length})`;
   $("mm-disc-head").setAttribute("aria-expanded", String(discOpen));
   box.classList.toggle("open", discOpen);
-  const list = $("mm-disc-list");
   list.classList.toggle("hidden", !discOpen);
   list.textContent = "";
   if (!discOpen) return;
@@ -777,6 +804,9 @@ function renderDiscarded() {
     li.append(name, size, restore, del);
     list.appendChild(li);
   }
+  if (at < 0) return;
+  const row = list.children[Math.min(at, list.children.length - 1)];
+  (row?.querySelectorAll("button")[wasDelete ? 1 : 0] || $("mm-disc-head")).focus();
 }
 
 // Each entry is a name in the discarded list, or what a discard answered: the holding name can

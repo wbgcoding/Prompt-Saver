@@ -580,6 +580,7 @@ export default {
     mmSelected: "已选 {n} 个，{size}",
     mmEmpty: "这里还没有文件。",
     mmEmptyFilter: "没有符合这些筛选条件的内容。",
+    mmMeasuring: "正在测量时长…",
     managerFolderUnreachable: "目前无法访问此文件夹：{path}",
     mmOpenEditor: "在编辑器中打开",
     mmShowInFolder: "在文件夹中显示",

@@ -580,6 +580,7 @@ export default {
     mmSelected: "{n} selectate, {size}",
     mmEmpty: "Încă nu sunt fișiere aici.",
     mmEmptyFilter: "Nimic nu corespunde acestor filtre.",
+    mmMeasuring: "Se măsoară duratele…",
     managerFolderUnreachable: "Acest dosar nu poate fi accesat momentan: {path}",
     mmOpenEditor: "Deschide în editor",
     mmShowInFolder: "Arată în folder",

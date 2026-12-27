@@ -558,6 +558,7 @@ export default {
     mmSelected: "{n} selected, {size}",
     mmEmpty: "No files here yet.",
     mmEmptyFilter: "Nothing matches these filters.",
+    mmMeasuring: "Measuring lengths…",
     managerFolderUnreachable: "This folder cannot be reached right now: {path}",
     mmOpenEditor: "Open in editor",
     mmShowInFolder: "Show in folder",

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- **Media manager, length filter**: files appear while their lengths are being measured, with a note until then, instead of the window saying nothing matches.
+- **Media manager, keyboard**: after Restore or Delete now in the discarded list the focus stays on the list.
 - **Media manager, Undo**: after deleting a file whose name was already discarded once, Undo brings back the file just deleted.
 - **Media manager, file dates**: a restored picture or recording keeps its original date instead of the time it was deleted.
 - **Media manager, held keys**: holding Delete, or Enter on the large view's Delete button, removes one file instead of one after the other.

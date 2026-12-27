@@ -275,6 +275,61 @@ const finished = require("../finish_guard.js")();
     check("filtered out: the large view keeps its file", sb.shown, "a");
   }
 
+  // Lengths arrive in blocks: the first one shows while the second is still being measured.
+  {
+    const sb = { rendered: [], texts: {}, release: null, calls: 0 };
+    const el = (id) => sb.texts[id] || (sb.texts[id] = { classList: { toggle() {}, add() {}, remove() {} }, textContent: "" });
+    sb.$ = el;
+    sb.invoke = (_, { names }) => {
+      if (++sb.calls === 1) return Promise.resolve(names.map((name) => ({ name, duration_ms: 1000 })));
+      return new Promise((r) => { sb.release = () => r([]); });
+    };
+    vm.createContext(sb);
+    vm.runInContext(`const PROBE_CHUNK = 2, probes = new Map(), fileKey = (f) => f.name, t = (k) => k;
+      let files = [{ name: "a" }, { name: "b" }, { name: "c" }], view = [], kind = "recordings";
+      let epoch = 1, measuringFor = 0, noPosterNote = false, listError = "", settings = null, viewPrefs = { dur: "short" };
+      const byName = (n) => files.find((f) => f.name === n);
+      const applyProbes = () => {};
+      const renderFiles = () => { rendered.push([...probes.keys()]); };
+      ${extractBlock("function renderEmpty() {")}
+      ${extractBlock("async function probeMissing(mine) {")}`, sb);
+    const run = sb.probeMissing(1);
+    check("unmeasured files: the empty text says they are being measured", el("mm-empty-text").textContent, "mmMeasuring");
+    await sleep(5);
+    check("first block shows before the second one is measured", sb.rendered, [["a", "b"]]);
+    sb.release();
+    await run;
+    vm.runInContext("renderEmpty();", sb);
+    check("all measured: a filter without a match says so", el("mm-empty-text").textContent, "mmEmptyFilter");
+  }
+
+  // A row button of the discarded list keeps the focus through the rebuild.
+  {
+    const node = () => ({
+      children: [], classes: new Set(), parent: null,
+      classList: { toggle() {}, contains() { return false; } },
+      setAttribute() {}, addEventListener() {},
+      append(...c) { for (const x of c) { x.parent = this; this.children.push(x); } },
+      appendChild(c) { this.append(c); },
+      set textContent(_) { this.children = []; },
+      contains(x) { return !!x && (x === this || this.children.some((c) => c.contains(x))); },
+      closest() { return this.parent; },
+      querySelectorAll() { return this.children.filter((c) => c.type === "button"); },
+      focus() { doc.activeElement = this; },
+    });
+    const byId = {};
+    const doc = { activeElement: null, createElement: node };
+    const sb = { document: doc, $: (id) => byId[id] || (byId[id] = node()) };
+    vm.createContext(sb);
+    vm.runInContext(`let discarded = [{ name: "a", size: 1 }, { name: "b", size: 1 }], discOpen = true;
+      const t = (k) => k, fmtBytes = () => "", LANG = "en", restoreNames = () => {}, deleteNow = () => {};
+      ${extractBlock("function renderDiscarded() {")}
+      renderDiscarded();`, sb);
+    sb.$("mm-disc-list").children[0].children[2].focus();
+    vm.runInContext('discarded = [{ name: "b", size: 1 }]; renderDiscarded();', sb);
+    check("discarded list: focus stays inside after a rebuild", sb.$("mm-disc-list").contains(doc.activeElement), true);
+  }
+
   for (const p of problems) console.log("FAIL", p);
   finished();
   console.log(problems.length ? `${problems.length} problem(s)` : "PASS");
