@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- **Vault timeout**: confidential text also leaves the library and the copy history when a change is still being saved as the vault locks.
 - **Deleting a view** no longer closes the dialog of another view that you opened while the delete was still running.
 - **Favorite star**: a change from folder sync or the command line arriving while you click the star no longer brings back the old star or the old text.
 - **Undo in the video editor**: after changing a value a second time, Undo takes back the edits in the order they were made and no longer locks the earlier ones.

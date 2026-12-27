@@ -311,9 +311,10 @@ async function relockRedraw() {
     const log = [];
     let fire = null;
     const sb = run(
-      "var vaultRelockTimer = 0, vaultRelockAt = 0, vaultRelockAsking = false;\n" + fns("views.js", "async function armVaultRelock("),
+      "var vaultRelockTimer = 0, vaultRelockAt = 0, vaultRelockAsking = false, vaultRelocking = false, stateWrites = 0, writesStarted = 0;\n" +
+        fns("views.js", "async function armVaultRelock(", "async function relockViews("),
       {
-        prompts: [{ id: "s", secret: true }], confidentialOnShow: () => false, setTimeout: (f) => { fire = f; return 1; }, clearTimeout() {},
+        prompts: [{ id: "s", secret: true }], confidentialOnShow: () => false, writesSettled: () => null, setTimeout: (f) => { fire = f; return 1; }, clearTimeout() {},
         invoke: async () => (fire ? { unlocked: false } : { unlocked: true, remaining_secs: 1 }),
         closeGlobalSearch() {}, lockOpenViews: () => log.push("lock"), renderGrid: async () => log.push("grid"),
         libraryEl: { classList: { contains: () => false } }, renderLibrary: () => log.push("library"),

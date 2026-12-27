@@ -220,8 +220,9 @@ function gridMemberIds(view) {
 let vaultRelockTimer = 0;
 let vaultRelockAt = 0;
 let vaultRelockAsking = false;
+let vaultRelocking = false; // its own render must not arm or relock a second time
 export async function armVaultRelock() {
-  if (vaultRelockAsking || !(prompts.some((p) => p.secret && !p.locked) || confidentialOnShow())) return;
+  if (vaultRelocking || vaultRelockAsking || !(prompts.some((p) => p.secret && !p.locked) || confidentialOnShow())) return;
   vaultRelockAsking = true; // claimed while the status call is in flight
   let st = null;
   try { st = await invoke("secret_vault_status"); } catch (_) { /* no timer; copies still re-check */ }
@@ -232,19 +233,38 @@ export async function armVaultRelock() {
   if (vaultRelockTimer && vaultRelockAt <= at) return;
   clearTimeout(vaultRelockTimer);
   vaultRelockAt = at;
-  vaultRelockTimer = setTimeout(async () => {
+  vaultRelockTimer = setTimeout(() => { vaultRelockTimer = 0; return relockViews(false); }, at - Date.now());
+}
+
+// Takes confidential text off the page once the key is gone and draws the prompts again.
+async function relockViews() {
+  if (vaultRelocking) return;
+  vaultRelocking = true;
+  let expired = false;
+  try {
+    clearTimeout(vaultRelockTimer);
     vaultRelockTimer = 0;
     closeGlobalSearch(); // its hits show the text that was just locked
     // A use since the arming may have extended the key: the open views stay while it lives.
-    const now = await invoke("secret_vault_status").catch(() => null);
     // No seconds at all means no timeout any more, not an expired one.
-    if (!now?.unlocked || now.remaining_secs === 0) lockOpenViews();
-    await renderGrid().catch(() => {});
+    const now = await invoke("secret_vault_status").catch(() => null);
+    expired = !now?.unlocked || now.remaining_secs === 0;
+    if (expired) lockOpenViews();
+    // A write holds fetched prompts back: nothing is drawn until they arrived without one.
+    let seen;
+    do {
+      await writesSettled();
+      seen = writesStarted;
+      await renderGrid().catch(() => {});
+    } while (stateWrites || seen !== writesStarted);
     if (!libraryEl.classList.contains("hidden")) renderLibrary();
     // A drawn copy history is rebuilt too, on screen or behind the other tab.
     if ($("journal-body").childElementCount) renderJournal();
     hideTileTip(); // one raised from an old row meanwhile
-  }, at - Date.now());
+  } finally {
+    vaultRelocking = false;
+  }
+  if (!expired) armVaultRelock();
 }
 
 // A fetching render takes a number before its await: an answer that is no longer the newest
@@ -254,6 +274,9 @@ let renderGridNewest = Promise.resolve();
 let renderGridFetches = 0; // still under way
 let renderGridOwed = false; // a fetch was cut short and no later one has brought its prompts yet
 let stateWrites = 0; // changes made here that the backend has not answered yet
+let writesStarted = 0;
+const writeWaiters = [];
+const writesSettled = () => (stateWrites ? new Promise((resolve) => writeWaiters.push(resolve)) : null);
 
 // A get_state answer still on its way predates a change made here: it must not be laid over it.
 // What it was bringing is fetched again.
@@ -267,12 +290,16 @@ function cutFetches() {
 export async function writeState(write) {
   cutFetches();
   stateWrites++;
+  writesStarted++;
   try {
     return await write();
   } finally {
     stateWrites--;
     cutFetches(); // a fetch may have started meanwhile
-    if (!stateWrites && renderGridOwed) renderGrid().catch(() => {});
+    if (!stateWrites) {
+      if (renderGridOwed) renderGrid().catch(() => {});
+      writeWaiters.splice(0).forEach((resolve) => resolve());
+    }
   }
 }
 
