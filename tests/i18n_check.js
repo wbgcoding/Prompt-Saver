@@ -27,6 +27,13 @@ for (const lang of langs) {
   const empty = [...keys].filter((k) => !String(I18N[lang][k]).trim());
   for (const k of empty) problems.push(`${lang}: '${k}' is empty`);
   // The Escape key is written "ESC" in every visible text.
+  // A help text that quotes a control names it as that language's control is labelled, and a search
+  // operator is typed with the plain colon.
+  const labels = new Set(Object.values(I18N[lang]));
+  for (const [k, v] of Object.entries(I18N[lang])) {
+    for (const m of String(v).matchAll(/\[\[(.*?)\]\]/g)) if (!labels.has(m[1])) problems.push(`${lang}: '${k}' quotes [[${m[1]}]], which no control is called`);
+    if (/\b(tag|var|text|name)：/i.test(String(v))) problems.push(`${lang}: '${k}' shows a search operator with a full-width colon`);
+  }
   for (const [k, v] of Object.entries(I18N[lang])) if (/\bEscape\b|\bEsc\b/.test(String(v))) problems.push(`${lang}: '${k}' names the Escape key other than "ESC"`);
   // A placeholder dropped in translation ships a sentence with a hole in it: the
   // count, the app name or the value never appears. Compare against en.
