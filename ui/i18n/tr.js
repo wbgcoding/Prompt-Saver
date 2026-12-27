@@ -1676,7 +1676,7 @@ export default {
     errDataMoveBusy: "Veri klasörü zaten taşınıyor.",
     errDataMoveJobs: "Arka plan işleri hâlâ çalışıyor. Bitince veri klasörünü taşıyın.",
     errDataMoveDemo: "Veri klasörünü değiştirmeden önce demodan çıkın.",
-    errDataMoveForeign: "Hedef klasörde zaten başka bir Prompt Saver kitaplığının dosyaları var. Boş bir klasör seçin; hiçbir şey taşınmadı.",
+    errDataMoveForeign: "Hedef klasörde zaten bu uygulamanın başka bir kitaplığının dosyaları var. Boş bir klasör seçin; hiçbir şey taşınmadı.",
     errToolStart: "Video aracı başlatılamadı",
     errFfmpegTimeout: "ffmpeg zamanında yanıt vermedi. Dosya yavaş veya bağlantısı kesilmiş bir sürücüde mi?",
     errMicMux: "Mikrofon izi eklenemedi",

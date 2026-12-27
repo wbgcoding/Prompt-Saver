@@ -1676,7 +1676,7 @@ export default {
     errDataMoveBusy: "数据文件夹正在移动中。",
     errDataMoveJobs: "后台任务仍在运行。请等它们完成后再移动数据文件夹。",
     errDataMoveDemo: "请先退出演示，再更改数据文件夹。",
-    errDataMoveForeign: "目标文件夹中已有另一个 Prompt Saver 库的文件。请选择一个空文件夹；没有移动任何内容。",
+    errDataMoveForeign: "目标文件夹中已有本应用另一个库的文件。请选择一个空文件夹；没有移动任何内容。",
     errToolStart: "无法启动视频工具",
     errFfmpegTimeout: "ffmpeg 未能及时响应。该文件是否位于速度较慢或已断开连接的驱动器上？",
     errMicMux: "无法添加麦克风音轨",
