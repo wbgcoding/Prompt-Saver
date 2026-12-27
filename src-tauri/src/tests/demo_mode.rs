@@ -136,6 +136,13 @@ fn demo_text_is_complete_dash_free_and_keeps_the_placeholder_in_every_language()
 }
 
 #[test]
+fn demo_text_calls_the_screen_recording_by_the_name_the_app_uses() {
+    let de = demo_text::demo_text("de");
+    assert_eq!(de.video_name, "Bildschirmaufnahme");
+    assert_eq!(de.video_file, "Bildschirmaufnahme.mp4");
+}
+
+#[test]
 fn demo_text_falls_back_to_english_and_ignores_a_region() {
     let en = demo_text::demo_text("en");
     for odd in ["", "xx", "klingon", "ko-KR"] {
