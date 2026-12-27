@@ -6,6 +6,7 @@ import { tagsOn } from "./tags.js";
 import { notesOn } from "./tiles.js";
 import { editPrompt } from "./editor.js";
 import { switchToView } from "./views.js";
+import { hideSettings } from "./settingsPanel.js";
 import { varPreview } from "./floatShared.js";
 import { clearSearches, forgetPinned, forgetSearch, pinnedList, pinSearch, recentList, recentRow, rememberSearch, unpinSearch } from "./recentSearches.js";
 import { EXPERT_DEFS, EXPERT_LABEL_KEYS } from "./expertMenuRegistry.js";
@@ -240,7 +241,7 @@ export function gsViewHits(q) {
   const ql = q.toLowerCase();
   return (settings.views || [])
     .filter((v) => (v.name || "").toLowerCase().includes(ql))
-    .map((v) => ({ id: v.id, label: v.name || "", sub: "", color: v.color, run: () => switchToView(v.id) }));
+    .map((v) => ({ id: v.id, label: v.name || "", sub: "", color: v.color, run: () => { hideOpenLibrary(); hideSettings(); return switchToView(v.id); } }));
 }
 
 // Walks both settings surfaces: SETTINGS_DIRECTORY (normal page, toolbar, library dialog,

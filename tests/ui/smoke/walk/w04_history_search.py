@@ -520,6 +520,29 @@ SECTION = """\
       document.querySelector('.view-btn[data-view-id="home"]')?.click();
       await sleep(150);
 
+      // A view hit leaves whatever covers the grid: the library and the settings.
+      for (const cover of ['library', 'settings']) {
+        document.getElementById(cover === 'settings' ? 'gear' : 'library-btn').click();
+        await sleep(200);
+        const coverEl = document.getElementById(cover);
+        if (coverEl.classList.contains('hidden')) out.errors.push('view hit: could not open the ' + cover);
+        openGS();
+        await sleep(150);
+        gsInput.value = 'Work';
+        gsInput.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(200);
+        window.__SMOKE_ARGS__ = [];
+        firstRowOfGroup('views')?.click();
+        await sleep(200);
+        if (!coverEl.classList.contains('hidden')) out.errors.push('picking a view in search-everything left the ' + cover + ' open');
+        if (!window.__SMOKE_ARGS__.some(([cmd, a]) => cmd === 'set_active_view' && a.id === 'work')) {
+          out.errors.push('picking a view over the ' + cover + ' did not switch to it');
+        }
+        coverEl.classList.add('hidden');
+        document.querySelector('.view-btn[data-view-id="home"]')?.click();
+        await sleep(150);
+      }
+
       // Settings group: a query matching the theme setting outside the expert menu.
       openGS();
       await sleep(150);
