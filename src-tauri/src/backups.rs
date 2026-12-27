@@ -46,6 +46,8 @@ pub(crate) struct BackupContents {
     // where Windows refused to encrypt while the snapshot was made (see enc_str's plaintext
     // fallback); never about a password, since a local snapshot has none.
     pub(crate) encrypted: bool,
+    // Prompts and trash entries this account cannot open; a restore leaves them out.
+    pub(crate) unreadable: usize,
     pub(crate) items: Vec<BackupContentItem>,
     // The vault the snapshot holds (None without one); only used to fill `vault_other`.
     #[serde(skip)]
@@ -1237,6 +1239,67 @@ pub(crate) fn valid_scope(scope: &str) -> Result<&str, String> {
     }
 }
 
+// Every prompt and trash row of a database: how many this account can open, and which ones it
+// cannot (those would lock a store that loads them). Without a trash table there are no rows there.
+pub(crate) fn sort_prompt_rows(conn: &Connection) -> rusqlite::Result<(usize, Vec<(&'static str, i64)>)> {
+    let reader = RowReader::for_conn(conn);
+    let mut readable = 0;
+    let mut unreadable = Vec::new();
+    for table in ["prompts", "trash"] {
+        if conn.prepare(&format!("SELECT data FROM {table}")).is_err() {
+            continue;
+        }
+        let mut stmt = conn.prepare(&format!("SELECT rowid, data FROM {table}"))?;
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            match row.get::<_, String>(1) {
+                Ok(data) if serde_json::from_str::<Prompt>(&reader.dec(&data)).is_ok() => readable += 1,
+                // A plain row that does not parse is merely damaged: a load passes over it.
+                Ok(data) if !is_sealed(&data) => {}
+                _ => unreadable.push((table, row.get(0)?)),
+            }
+        }
+    }
+    Ok((readable, unreadable))
+}
+
+// The staged copy of a backup, ready to go live for `scope`. A backup with nothing in that scope
+// this account can open (another Windows account or installation) is refused. Rows it cannot open
+// are taken out of the copy, so the restored store does not start locked. The backup file itself
+// is never written.
+pub(crate) fn stage_restorable_backup(backup_db: &std::path::Path, dir: &std::path::Path, scope: &str) -> Result<PathBuf, String> {
+    let staged = stage_and_validate_backup(backup_db, dir)?;
+    if let Err(e) = drop_unreadable_rows(&staged, scope) {
+        log_err("backups remove file staged", fs::remove_file(&staged));
+        return Err(e);
+    }
+    Ok(staged)
+}
+
+fn drop_unreadable_rows(staged: &std::path::Path, scope: &str) -> Result<(), String> {
+    if db_schema_is_newer(staged) {
+        return Err(NEWER_DB_ERROR.to_string());
+    }
+    let mut conn = Connection::open(staged).map_err(|e| e.to_string())?;
+    let (readable, unreadable) = sort_prompt_rows(&conn).map_err(|e| e.to_string())?;
+    let (settings, _, settings_unreadable) = read_db_settings(&conn);
+    // Without a single row there is nothing to judge by: the settings row then tells whose backup it is.
+    let data_opens = readable > 0 || (unreadable.is_empty() && !settings_unreadable);
+    let opens = match scope {
+        "settings" => !settings_unreadable,
+        "data" => data_opens,
+        _ => data_opens || settings.is_some(),
+    };
+    if !opens {
+        return Err("backup-other-account".to_string());
+    }
+    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    for (table, rowid) in unreadable {
+        tx.execute(&format!("DELETE FROM {table} WHERE rowid = ?1"), [rowid]).map_err(|e| e.to_string())?;
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
 // The live settings row, or None when absent or unreadable (an unreadable row has no vault
 // keys to carry).
 pub(crate) fn read_settings_row(conn: &Connection, schema: &str) -> Option<Settings> {
@@ -1266,7 +1329,10 @@ pub(crate) fn keep_machine_in_staged(target: &std::path::Path, staged: &std::pat
     let local = local.unwrap_or_default();
     let conn = Connection::open(staged).map_err(|e| e.to_string())?;
     migrate_db(&conn).map_err(|e| e.to_string())?;
-    if let Some(mut restored) = read_settings_row(&conn, "main") {
+    // A backup's settings row this account cannot open would lock the restored store: this
+    // machine's settings stay instead.
+    let restored = if read_db_settings(&conn).2 { Some(local.clone()) } else { read_settings_row(&conn, "main") };
+    if let Some(mut restored) = restored {
         keep_machine_settings(&local, &mut restored);
         // The same vault in an older state keeps the rows that work now.
         let mut ours = Settings::default();
@@ -1436,7 +1502,12 @@ pub(crate) fn restore_selective(target: &std::path::Path, staged: &std::path::Pa
 // do_backup).
 pub(crate) fn backup_contents_from(conn: &Connection, folder: &std::path::Path) -> BackupContents {
     let mut written = WrittenRows::new();
-    let (prompts, settings, plaintext, _failures, _settings_unreadable) = db_load(conn, &mut written);
+    let (prompts, settings, plaintext, failures, _settings_unreadable) = db_load(conn, &mut written);
+    // An old snapshot has no trash table, which is not a row that failed to open.
+    let trash_failures = match conn.prepare("SELECT data FROM trash") {
+        Ok(_) => db_load_trash(conn, &mut written).1,
+        Err(_) => 0,
+    };
     // Each prompt's most recent edit, from the table the library's "last edited" sort reads,
     // grouped per prompt rather than a single MAX across everything.
     let mut dates: HashMap<String, i64> = HashMap::new();
@@ -1476,6 +1547,7 @@ pub(crate) fn backup_contents_from(conn: &Connection, folder: &std::path::Path) 
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty()),
         encrypted: !plaintext,
+        unreadable: failures + trash_failures,
         items,
         vault_id: settings.as_ref().and_then(vault_identity),
         vault_other: false,
@@ -1571,6 +1643,9 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
     };
     {
         let mut store = lock(&state);
+        let dir = data_dir(&app);
+        // Before anything is written: a refused backup leaves the store and the backup list as they are.
+        let staged = stage_restorable_backup(&backup_db, &dir, &scope)?;
         let ocr_was_on = ocr_index_flag_on(&store);
         let gfs = gfs_from_settings(&store.settings);
         // The safety snapshot is the fallback if the restore goes wrong, so it must carry the
@@ -1581,10 +1656,11 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
         // full, permissions, locked file), stop rather than overwrite the live database with nothing
         // to fall back to.
         let rotate = rotation_allowed_for(&store);
-        do_backup_protecting(&app, keep, gfs, &name, rotate).map_err(|e| format!("safety-snapshot-failed: {e}"))?;
-        let dir = data_dir(&app);
+        if let Err(e) = do_backup_protecting(&app, keep, gfs, &name, rotate) {
+            log_err("backups remove file staged", fs::remove_file(&staged));
+            return Err(format!("safety-snapshot-failed: {e}"));
+        }
         let target = dir.join("data.db");
-        let staged = stage_and_validate_backup(&backup_db, &dir)?;
         if scope == "all" {
             // Writing straight onto data.db truncates it first, so a disk that fills up halfway would
             // leave neither the old nor the restored database: swap via rename instead.

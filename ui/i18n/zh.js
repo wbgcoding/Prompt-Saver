@@ -1588,6 +1588,7 @@ export default {
     errBackupTooLarge: "此备份超过 512 MB，未能恢复",
     errStoreTooLargeForBackup: "数据存储超过 512 MB，无法备份",
     errBackupSchemaMismatch: "此文件看起来不是 {app} 的数据库，未能恢复",
+    errBackupOtherAccount: "此备份是在另一个 Windows 账户或系统安装下创建的，无法在此读取。请改用导出的备份。",
     errNewerDatabase: "这些数据由较新版本的 {app} 保存。请更新应用后再编辑；在此之前将以只读方式打开。",
     errCorruptBackup: "此备份文件已损坏，未能还原",
     errBackupNotPicked: "请重新选择备份文件",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "更换恢复文件或密码并不会改变保险库密钥，所以旧备份仍可用旧密码或旧文件打开。之前的备份保持原样：恢复其中一个会带回旧的保险库，所以如果别人可能知道旧密码或旧文件，请删除它们。之后保险库会被锁定。",
     errRenewFileFailed: "无法保存恢复文件，因此保险库密钥未更新",
     backupRestoreVaultOther: "此备份包含的保险库与当前使用的不同。恢复它会带回那个保险库的密码和恢复文件，当前的将不再有效。",
+    backupUnreadableRows: "此备份中有 {n} 个条目无法读取，恢复后将缺失。",
+    backupUnreadableRowsOne: "此备份中有 1 个条目无法读取，恢复后将缺失。",
     errRecoveryFileKept: "无法把恢复文件放到位，也无法撤销对保险库的更改。新文件保留在这里：{n}。请妥善保管，这是唯一的副本。",
 };

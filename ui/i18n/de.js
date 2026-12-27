@@ -1595,6 +1595,7 @@ export default {
     errBackupTooLarge: "Diese Sicherung ist größer als 512 MB und wurde nicht wiederhergestellt",
     errStoreTooLargeForBackup: "Der Datenspeicher ist größer als 512 MB und kann nicht gesichert werden",
     errBackupSchemaMismatch: "Diese Datei sieht nicht wie eine {app}-Datenbank aus und wurde nicht wiederhergestellt",
+    errBackupOtherAccount: "Diese Sicherung stammt von einem anderen Windows-Konto oder einer anderen Windows-Installation und ist hier nicht lesbar. Nimm stattdessen eine exportierte Sicherung.",
     errNewerDatabase: "Diese Daten stammen aus einer neueren {app}-Version. Aktualisiere die App, um sie zu bearbeiten; bis dahin öffnen sie sich nur zum Lesen.",
     errCorruptBackup: "Diese Sicherungsdatei ist beschädigt und wurde nicht wiederhergestellt",
     errBackupNotPicked: "Wähle die Sicherungsdatei bitte erneut aus",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "Wenn du die Wiederherstellungsdatei oder das Passwort ersetzt, bleibt der Tresorschlüssel gleich, daher lassen sich ältere Sicherungen weiter mit dem alten Passwort oder der alten Datei öffnen. Frühere Sicherungen bleiben unverändert: Wer eine wiederherstellt, bringt den alten Tresor zurück. Lösche sie, falls jemand anderes das alte Passwort oder die alte Datei kennen könnte. Danach wird der Tresor gesperrt.",
     errRenewFileFailed: "Die Wiederherstellungsdatei konnte nicht gespeichert werden, daher wurde der Tresorschlüssel nicht erneuert",
     backupRestoreVaultOther: "Diese Sicherung enthält einen anderen Tresor als den, der gerade verwendet wird. Beim Wiederherstellen kommen dessen Passwort und Wiederherstellungsdatei zurück, die aktuellen funktionieren dann nicht mehr.",
+    backupUnreadableRows: "{n} Einträge dieser Sicherung sind nicht lesbar und würden fehlen.",
+    backupUnreadableRowsOne: "1 Eintrag dieser Sicherung ist nicht lesbar und würde fehlen.",
     errRecoveryFileKept: "Die Wiederherstellungsdatei konnte nicht an ihren Platz gelegt werden, und die Änderung am Tresor ließ sich nicht zurücknehmen. Die neue Datei bleibt hier: {n}. Bewahre sie auf, sie ist die einzige Kopie der neuen Wiederherstellungsdatei.",
 };

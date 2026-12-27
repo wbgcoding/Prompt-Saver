@@ -1588,6 +1588,7 @@ export default {
     errBackupTooLarge: "Questo backup supera i 512 MB e non è stato ripristinato",
     errStoreTooLargeForBackup: "L'archivio dati supera i 512 MB e non può essere sottoposto a backup",
     errBackupSchemaMismatch: "Questo file non sembra un database di {app} e non è stato ripristinato",
+    errBackupOtherAccount: "Questo backup è stato creato con un altro account o un’altra installazione di Windows e non può essere letto qui. Usa invece un backup esportato.",
     errNewerDatabase: "Questi dati sono stati salvati da una versione più recente di {app}. Aggiorna l'app per modificarli; fino ad allora si aprono in sola lettura.",
     errCorruptBackup: "Questo file di backup è danneggiato e non è stato ripristinato",
     errBackupNotPicked: "Scegli di nuovo il file di backup",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "Sostituire il file di ripristino o la password lascia invariata la chiave del caveau, quindi i backup precedenti si aprono con la vecchia password o il vecchio file. I backup precedenti restano invariati: ripristinarne uno riporta il vecchio caveau, quindi eliminali se qualcun altro potrebbe conoscere la vecchia password o il vecchio file. Poi il caveau si blocca.",
     errRenewFileFailed: "Non è stato possibile salvare il file di ripristino, quindi la chiave del caveau non è stata rinnovata",
     backupRestoreVaultOther: "Questo backup contiene un caveau diverso da quello in uso. Ripristinarlo riporta la sua password e il suo file di ripristino, e quelli attuali smettono di funzionare.",
+    backupUnreadableRows: "{n} voci di questo backup non sono leggibili e andrebbero perse.",
+    backupUnreadableRowsOne: "1 voce di questo backup non è leggibile e andrebbe persa.",
     errRecoveryFileKept: "Non è stato possibile mettere a posto il file di ripristino né annullare la modifica del caveau. Il nuovo file resta qui: {n}. Conservalo, è l'unica copia della nuova chiave di ripristino.",
 };

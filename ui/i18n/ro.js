@@ -1588,6 +1588,7 @@ export default {
     errBackupTooLarge: "Această copie de rezervă depășește 512 MB și nu a fost restaurată",
     errStoreTooLargeForBackup: "Depozitul de date depășește 512 MB și nu poate fi salvat într-o copie de rezervă",
     errBackupSchemaMismatch: "Acest fișier nu pare a fi o bază de date {app} și nu a fost restaurat",
+    errBackupOtherAccount: "Această copie de rezervă a fost creată cu alt cont sau altă instalare Windows și nu poate fi citită aici. Folosiți în schimb o copie exportată.",
     errNewerDatabase: "Aceste date au fost salvate de o versiune mai nouă a {app}. Actualizează aplicația pentru a le edita; până atunci se deschid doar pentru citire.",
     errCorruptBackup: "Acest fișier de copie de rezervă este deteriorat și nu a fost restaurat",
     errBackupNotPicked: "Alege din nou fișierul copiei de rezervă",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "Înlocuirea fișierului de recuperare sau a parolei lasă cheia seifului neschimbată, deci copiile de rezervă mai vechi se deschid cu vechea parolă sau cu vechiul fișier. Copiile anterioare rămân neschimbate: restaurarea uneia readuce seiful vechi, deci șterge-le dacă altcineva ar putea cunoaște vechea parolă sau vechiul fișier. După aceea seiful se blochează.",
     errRenewFileFailed: "Fișierul de recuperare nu a putut fi salvat, deci cheia seifului nu a fost reînnoită",
     backupRestoreVaultOther: "Această copie de rezervă conține alt seif decât cel folosit acum. Restaurarea ei readuce parola și fișierul de recuperare ale acelui seif, iar cele actuale nu mai funcționează.",
+    backupUnreadableRows: "{n} intrări din această copie de rezervă nu pot fi citite și ar lipsi.",
+    backupUnreadableRowsOne: "1 intrare din această copie de rezervă nu poate fi citită și ar lipsi.",
     errRecoveryFileKept: "Fișierul de recuperare nu a putut fi pus la locul lui, iar modificarea seifului nu a putut fi anulată. Fișierul nou rămâne aici: {n}. Păstrează-l, este singura copie a noii chei de recuperare.",
 };

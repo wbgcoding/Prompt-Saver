@@ -1588,6 +1588,7 @@ export default {
     errBackupTooLarge: "Ta kopia zapasowa przekracza 512 MB i nie została przywrócona",
     errStoreTooLargeForBackup: "Magazyn danych przekracza 512 MB i nie można wykonać kopii zapasowej",
     errBackupSchemaMismatch: "Ten plik nie wygląda na bazę danych {app} i nie został przywrócony",
+    errBackupOtherAccount: "Ta kopia zapasowa powstała na innym koncie lub w innej instalacji systemu Windows i nie można jej tu odczytać. Użyj zamiast niej wyeksportowanej kopii.",
     errNewerDatabase: "Te dane zostały zapisane w nowszej wersji aplikacji {app}. Zaktualizuj aplikację, aby je edytować; do tego czasu otwierają się tylko do odczytu.",
     errCorruptBackup: "Ten plik kopii zapasowej jest uszkodzony i nie został przywrócony",
     errBackupNotPicked: "Wybierz plik kopii zapasowej jeszcze raz",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "Wymiana pliku odzyskiwania lub hasła nie zmienia klucza skarbca, więc starsze kopie zapasowe nadal otwierają się starym hasłem lub plikiem. Wcześniejsze kopie zostają bez zmian: ich przywrócenie przywraca stary skarbiec, więc usuń je, jeśli ktoś inny może znać stare hasło lub plik. Potem skarbiec zostaje zablokowany.",
     errRenewFileFailed: "Nie udało się zapisać pliku odzyskiwania, więc klucz skarbca nie został odnowiony",
     backupRestoreVaultOther: "Ta kopia zapasowa zawiera inny skarbiec niż ten używany teraz. Jej przywrócenie przywraca hasło i plik odzyskiwania tamtego skarbca, a obecne przestają działać.",
+    backupUnreadableRows: "Wpisy w tej kopii zapasowej, których nie można odczytać: {n}. Po przywróceniu będzie ich brakować.",
+    backupUnreadableRowsOne: "1 wpisu w tej kopii zapasowej nie można odczytać i będzie go brakować.",
     errRecoveryFileKept: "Nie udało się umieścić pliku odzyskiwania na miejscu ani cofnąć zmiany skarbca. Nowy plik zostaje tutaj: {n}. Zachowaj go, to jedyna kopia nowego klucza odzyskiwania.",
 };

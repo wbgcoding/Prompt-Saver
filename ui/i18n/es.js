@@ -1588,6 +1588,7 @@ export default {
     errBackupTooLarge: "Esta copia de seguridad supera los 512 MB y no se restauró",
     errStoreTooLargeForBackup: "El almacén de datos supera los 512 MB y no se puede respaldar",
     errBackupSchemaMismatch: "Este archivo no parece una base de datos de {app} y no se restauró",
+    errBackupOtherAccount: "Esta copia de seguridad se creó con otra cuenta o instalación de Windows y no se puede leer aquí. Usa en su lugar una copia exportada.",
     errNewerDatabase: "Estos datos se guardaron con una versión más reciente de {app}. Actualiza la aplicación para editarlos; hasta entonces se abren solo en modo lectura.",
     errCorruptBackup: "Este archivo de copia de seguridad está dañado y no se restauró",
     errBackupNotPicked: "Vuelve a elegir el archivo de copia de seguridad",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "Al sustituir el archivo de recuperación o la contraseña, la clave de la bóveda sigue siendo la misma, así que las copias de seguridad anteriores se abren con la contraseña o el archivo antiguos. Las copias anteriores no cambian: restaurar una devuelve la bóveda antigua, así que elimínalas si otra persona puede conocer la contraseña o el archivo antiguos. Después la bóveda se bloquea.",
     errRenewFileFailed: "No se pudo guardar el archivo de recuperación, así que la clave de la bóveda no se renovó",
     backupRestoreVaultOther: "Esta copia de seguridad contiene una bóveda distinta de la que se usa ahora. Al restaurarla vuelven su contraseña y su archivo de recuperación, y los actuales dejan de funcionar.",
+    backupUnreadableRows: "{n} entradas de esta copia de seguridad no se pueden leer y faltarían.",
+    backupUnreadableRowsOne: "1 entrada de esta copia de seguridad no se puede leer y faltaría.",
     errRecoveryFileKept: "No se pudo colocar el archivo de recuperación y no se pudo deshacer el cambio de la bóveda. El archivo nuevo queda aquí: {n}. Consérvalo, es la única copia de la nueva clave de recuperación.",
 };

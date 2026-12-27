@@ -1588,6 +1588,7 @@ export default {
     errBackupTooLarge: "Deze back-up is groter dan 512 MB en is niet hersteld",
     errStoreTooLargeForBackup: "De gegevensopslag is groter dan 512 MB en kan niet worden geback-upt",
     errBackupSchemaMismatch: "Dit bestand lijkt geen {app}-database te zijn en is niet hersteld",
+    errBackupOtherAccount: "Deze back-up is gemaakt onder een ander Windows-account of een andere Windows-installatie en kan hier niet worden gelezen. Gebruik in plaats daarvan een geëxporteerde back-up.",
     errNewerDatabase: "Deze gegevens zijn opgeslagen door een nieuwere versie van {app}. Werk de app bij om ze te bewerken; tot die tijd worden ze alleen-lezen geopend.",
     errCorruptBackup: "Dit back-upbestand is beschadigd en is niet teruggezet",
     errBackupNotPicked: "Kies het back-upbestand opnieuw",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "Als je het herstelbestand of het wachtwoord vervangt, blijft de kluissleutel gelijk, dus oudere back-ups openen nog met het oude wachtwoord of bestand. Eerdere back-ups blijven zoals ze waren: een herstel brengt de oude kluis terug, dus verwijder ze als iemand anders het oude wachtwoord of bestand mogelijk kent. Daarna wordt de kluis vergrendeld.",
     errRenewFileFailed: "Het herstelbestand kon niet worden opgeslagen, dus de kluissleutel is niet vernieuwd",
     backupRestoreVaultOther: "Deze back-up bevat een andere kluis dan die nu in gebruik is. Bij het herstellen komen het wachtwoord en het herstelbestand van die kluis terug, en de huidige werken dan niet meer.",
+    backupUnreadableRows: "{n} items in deze back-up kunnen niet worden gelezen en zouden ontbreken.",
+    backupUnreadableRowsOne: "1 item in deze back-up kan niet worden gelezen en zou ontbreken.",
     errRecoveryFileKept: "Het herstelbestand kon niet op zijn plaats worden gezet en de wijziging van de kluis kon niet worden teruggedraaid. Het nieuwe bestand blijft hier staan: {n}. Bewaar het, het is de enige kopie van de nieuwe herstelsleutel.",
 };

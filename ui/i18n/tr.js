@@ -1588,6 +1588,7 @@ export default {
     errBackupTooLarge: "Bu yedek 512 MB'tan büyük olduğu için geri yüklenmedi",
     errStoreTooLargeForBackup: "Veri deposu 512 MB'tan büyük olduğu için yedeklenemiyor",
     errBackupSchemaMismatch: "Bu dosya bir {app} veritabanına benzemiyor ve geri yüklenmedi",
+    errBackupOtherAccount: "Bu yedek başka bir Windows hesabında veya kurulumunda oluşturulmuş ve burada okunamıyor. Bunun yerine dışa aktarılmış bir yedek kullanın.",
     errNewerDatabase: "Bu veriler {app} uygulamasının daha yeni bir sürümüyle kaydedildi. Düzenlemek için uygulamayı güncelleyin; o zamana kadar yalnızca okunur olarak açılır.",
     errCorruptBackup: "Bu yedek dosyası bozuk ve geri yüklenmedi",
     errBackupNotPicked: "Lütfen yedek dosyasını yeniden seçin",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "Kurtarma dosyasını veya şifreyi değiştirmek kasa anahtarını aynı bırakır, bu yüzden eski yedekler eski şifre veya dosyayla açılır. Önceki yedekler olduğu gibi kalır: birini geri yüklemek eski kasayı geri getirir, bu yüzden eski şifreyi veya dosyayı başkası biliyor olabilirse onları silin. Sonrasında kasa kilitlenir.",
     errRenewFileFailed: "Kurtarma dosyası kaydedilemedi, bu yüzden kasa anahtarı yenilenmedi",
     backupRestoreVaultOther: "Bu yedek, şu an kullanılandan farklı bir kasa içeriyor. Geri yüklemek o kasanın şifresini ve kurtarma dosyasını geri getirir, mevcut olanlar artık çalışmaz.",
+    backupUnreadableRows: "Bu yedekteki {n} girdi okunamıyor ve eksik kalacak.",
+    backupUnreadableRowsOne: "Bu yedekteki 1 girdi okunamıyor ve eksik kalacak.",
     errRecoveryFileKept: "Kurtarma dosyası yerine konamadı ve kasadaki değişiklik geri alınamadı. Yeni dosya burada duruyor: {n}. Bu dosyayı saklayın; yeni kurtarma anahtarının tek kopyasıdır.",
 };

@@ -1592,6 +1592,7 @@ export default {
     errBackupTooLarge: "Cette sauvegarde dépasse 512 Mo et n'a pas été restaurée",
     errStoreTooLargeForBackup: "Le magasin de données dépasse 512 Mo et ne peut pas être sauvegardé",
     errBackupSchemaMismatch: "Ce fichier ne ressemble pas à une base de données {app} et n'a pas été restauré",
+    errBackupOtherAccount: "Cette sauvegarde a été créée sous un autre compte ou une autre installation Windows et ne peut pas être lue ici. Utilisez plutôt une sauvegarde exportée.",
     errNewerDatabase: "Ces données ont été enregistrées par une version plus récente de {app}. Mettez l'application à jour pour les modifier ; d'ici là, elles s'ouvrent en lecture seule.",
     errCorruptBackup: "Ce fichier de sauvegarde est endommagé et n'a pas été restauré",
     errBackupNotPicked: "Veuillez choisir à nouveau le fichier de sauvegarde",
@@ -2226,5 +2227,7 @@ export default {
     backupRenewTip: "Remplacer le fichier de récupération ou le mot de passe laisse la clé du coffre inchangée : les anciennes sauvegardes s'ouvrent donc avec l'ancien mot de passe ou l'ancien fichier. Les sauvegardes antérieures restent telles quelles : en restaurer une ramène l'ancien coffre, supprimez-les donc si quelqu'un d'autre peut connaître l'ancien mot de passe ou l'ancien fichier. Le coffre se verrouille ensuite.",
     errRenewFileFailed: "Le fichier de récupération n'a pas pu être enregistré, la clé du coffre n'a donc pas été renouvelée",
     backupRestoreVaultOther: "Cette sauvegarde contient un autre coffre que celui utilisé actuellement. La restaurer ramène son mot de passe et son fichier de récupération, et les actuels ne fonctionnent plus.",
+    backupUnreadableRows: "{n} entrées de cette sauvegarde sont illisibles et manqueraient.",
+    backupUnreadableRowsOne: "1 entrée de cette sauvegarde est illisible et manquerait.",
     errRecoveryFileKept: "Le fichier de récupération n'a pas pu être mis en place et la modification du coffre n'a pas pu être annulée. Le nouveau fichier reste ici : {n}. Conservez-le, c'est la seule copie de la nouvelle clé de récupération.",
 };

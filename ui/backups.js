@@ -836,20 +836,28 @@ async function drawBackupPanel(body) {
 // second one in parallel would rotate the chosen snapshot away and relaunch twice. A cancel
 // or an error clears the flag so the user can retry.
 let restoreBusy = false;
+// Says how many entries of a snapshot this Windows account cannot open.
+function unreadableRowsText(n) {
+  return t(n === 1 ? "backupUnreadableRowsOne" : "backupUnreadableRows").replace("{n}", () => n.toLocaleString(LANG));
+}
+
 // `vaultOther` (the content viewer already knows it) says the snapshot holds a different vault
-// than this PC has now; undefined = ask.
-export async function restoreBackup(name, vaultOther) {
+// than this PC has now; undefined = ask, which also brings the count of unreadable entries.
+export async function restoreBackup(name, vaultOther, unreadable = 0) {
   if (restoreBusy) return;
   restoreBusy = true;
   try {
     if (vaultOther === undefined) {
-      vaultOther = await invoke("backup_contents", { name }).then((d) => !!(d && d.vault_other)).catch(() => false);
+      const contents = await invoke("backup_contents", { name }).catch(() => null);
+      vaultOther = !!(contents && contents.vault_other);
+      unreadable = (contents && contents.unreadable) || 0;
     }
+    const question = vaultOther ? `${t("backupRestoreConfirm")} ${t("backupRestoreVaultOther")}` : t("backupRestoreConfirm");
     // Both checked (the default) = full "all" restore; only one checked = selective merge;
     // the dialog refuses zero checked.
     const ok = await confirmDialog({
       title: t("backupRestore"),
-      message: vaultOther ? `${t("backupRestoreConfirm")} ${t("backupRestoreVaultOther")}` : t("backupRestoreConfirm"),
+      message: unreadable > 0 ? `${question}\n\n${unreadableRowsText(unreadable)}` : question,
       confirmLabel: t("backupRestore"),
       checkboxes: [
         { key: "data", label: t("backupRestoreData"), checked: true },
@@ -887,6 +895,11 @@ export async function renderBackupContent(box, name) {
     statCard(data.encrypted ? t("backupContentEncryptedYes") : t("backupContentEncryptedNo"), t("backupContentEncrypted")),
   );
   box.appendChild(cards);
+  if (data.unreadable > 0) {
+    const missing = document.createElement("p"); missing.className = "modal-hint backup-unreadable";
+    missing.textContent = unreadableRowsText(data.unreadable);
+    box.appendChild(missing);
+  }
 
   const toolbar = document.createElement("div"); toolbar.className = "backup-content-toolbar";
   const search = document.createElement("input");
@@ -894,7 +907,7 @@ export async function renderBackupContent(box, name) {
   search.placeholder = t("backupContentSearch");
   const restoreBtn = document.createElement("button");
   restoreBtn.type = "button"; restoreBtn.className = "ghost-btn"; restoreBtn.textContent = t("backupRestore");
-  restoreBtn.addEventListener("click", () => restoreBackup(name, !!data.vault_other));
+  restoreBtn.addEventListener("click", () => restoreBackup(name, !!data.vault_other, data.unreadable || 0));
   toolbar.append(search, restoreBtn);
   box.appendChild(toolbar);
 

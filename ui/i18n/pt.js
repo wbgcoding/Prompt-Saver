@@ -1588,6 +1588,7 @@ export default {
     errBackupTooLarge: "Este backup ultrapassa 512 MB e não foi restaurado",
     errStoreTooLargeForBackup: "O armazenamento de dados ultrapassa 512 MB e não é possível fazer backup dele",
     errBackupSchemaMismatch: "Este arquivo não parece um banco de dados do {app} e não foi restaurado",
+    errBackupOtherAccount: "Este backup foi criado em outra conta ou instalação do Windows e não pode ser lido aqui. Use um backup exportado.",
     errNewerDatabase: "Estes dados foram salvos por uma versão mais recente do {app}. Atualize o aplicativo para editá-los; até lá, eles abrem somente para leitura.",
     errCorruptBackup: "Este arquivo de backup está danificado e não foi restaurado",
     errBackupNotPicked: "Escolha o arquivo de backup novamente",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "Substituir o arquivo de recuperação ou a senha mantém a chave do cofre, por isso os backups anteriores abrem com a senha ou o arquivo antigos. Os backups anteriores ficam como estavam: restaurar um deles traz de volta o cofre antigo, por isso exclua-os se outra pessoa puder conhecer a senha ou o arquivo antigos. Depois o cofre é bloqueado.",
     errRenewFileFailed: "Não foi possível salvar o arquivo de recuperação, por isso a chave do cofre não foi renovada",
     backupRestoreVaultOther: "Este backup contém um cofre diferente do que está em uso. Restaurá-lo traz de volta a senha e o arquivo de recuperação desse cofre, e os atuais deixam de funcionar.",
+    backupUnreadableRows: "{n} entradas deste backup não podem ser lidas e ficariam faltando.",
+    backupUnreadableRowsOne: "1 entrada deste backup não pode ser lida e ficaria faltando.",
     errRecoveryFileKept: "Não foi possível colocar o arquivo de recuperação no lugar nem desfazer a alteração do cofre. O arquivo novo fica aqui: {n}. Guarde-o, é a única cópia da nova chave de recuperação.",
 };

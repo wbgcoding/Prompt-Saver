@@ -1595,6 +1595,7 @@ export default {
     errBackupTooLarge: "This backup is larger than 512 MB and was not restored",
     errStoreTooLargeForBackup: "The data store is larger than 512 MB and cannot be backed up",
     errBackupSchemaMismatch: "This file does not look like a {app} database and was not restored",
+    errBackupOtherAccount: "This backup was made under another Windows account or installation and cannot be read here. Use an exported backup instead.",
     errNewerDatabase: "This data was saved by a newer {app}. Update the app to edit it; until then it opens read-only.",
     errCorruptBackup: "This backup file is damaged and was not restored",
     errBackupNotPicked: "Please pick the backup file again",
@@ -2233,5 +2234,7 @@ export default {
     backupRenewTip: "Replacing the recovery file or the password leaves the vault key as it was, so older backups still open with the old password or file. Backups made earlier stay as they were: restoring one brings the old vault back, so delete them if the old password or file may be known to someone else. The vault locks afterwards.",
     errRenewFileFailed: "The recovery file could not be saved, so the vault key was not renewed",
     backupRestoreVaultOther: "This backup holds a different vault than the one in use now. Restoring it brings back that vault's password and recovery file, and the current ones stop working.",
+    backupUnreadableRows: "{n} entries in this backup cannot be read and would be missing.",
+    backupUnreadableRowsOne: "1 entry in this backup cannot be read and would be missing.",
     errRecoveryFileKept: "The recovery file could not be put in place and the vault change could not be taken back. The new file stays here: {n}. Keep it, it is the only copy of the new recovery file.",
 };
