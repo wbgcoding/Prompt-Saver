@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- **Missing video in a restored edit**: total length, export note and preview now leave it out at once.
+- **Unfinished edits**: they are offered again after the microphone track is merged into the recording, also when the only change was removing the default size, and "Cancel" at that question keeps them until you edit anew.
 - **Overlay over an inserted video**: an overlay starting in a trimmed or cut part no longer shows on the video inserted there in the export.
 - **"Small" quality**: a short or uncut recording with a high bit rate is now encoded again, instead of being copied at its full size.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.

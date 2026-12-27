@@ -7,6 +7,7 @@ import { exportFormat, exportQuality, effectiveSize, scaleTarget, exportOperatio
 import { $, clamp, ETA_MIN_PCT, ETA_MIN_SECS, EXPORT_KBPS, fmtTime, formatExt, invoke, LANG, showExportErrorDetails, SILENT_FORMAT_LENGTH_WARN_MS, SILENT_FORMATS, t, toast, VE } from "./videoCore.js";
 import { keptSegments, totalOutMs } from "./videoTimeline.js";
 import { editStateText } from "./videoLoad.js";
+import { hasEdits } from "./videoOps.js";
 import { updateAudioLabels } from "./videoPanels.js";
 
 // ---------------------------------------------------------------- export
@@ -309,7 +310,8 @@ export async function startExport(toClipboard) {
         // A finished export leaves nothing "unfinished": clear the remembered row so reopening this
         // recording never offers to restore work that already made it out. Later edits get a fresh row
         // from the next autosave tick.
-        if (covered && VE.editStateKeepOn && src) {
+        // A draft left in place at the restore question is not part of an export without edits.
+        if (covered && VE.editStateKeepOn && src && !(VE.draftKept && !hasEdits())) {
           invoke("discard_edit_state", { kind: "video", target: src }).catch(() => {});
         }
         if (stillHere()) setProgress(100);

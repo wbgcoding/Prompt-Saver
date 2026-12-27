@@ -1739,7 +1739,11 @@ async function reprobeCheck() {
   sb.VE = { src: "C:/a.mp4", overlayPath: "C:/cam.webm", loadGen: 3, playhead: 4000, ops, dirty: true, probe: null, hasMic: false, editStateSize: 10, editStateMtime: 1 };
   sb.addAlignedCameraOverlay = async (path, gen) => { log.push(`camera ${path} ${gen}`); };
   sb.refreshExtraSourceAvailability = async (gen) => { log.push(`extras ${gen}`); };
-  vm.runInContext(extractBlock("reprobeSource", "async function reprobeSource() {"), sb);
+  vm.runInContext([
+    "async " + extractBlock("statSource", "function statSource(path) {"),
+    "async " + extractBlock("muxMicTrack", "function muxMicTrack(path, sidecarPath) {"),
+    extractBlock("reprobeSource", "async function reprobeSource() {"),
+  ].join("\n"), sb);
   await vm.runInContext("reprobeSource()", sb);
   expect("reprobe: the mic track is found", sb.VE.hasMic === true, JSON.stringify(log));
   expect("reprobe: camera take and extra clips are read again", log.includes("camera C:/cam.webm 3") && log.includes("extras 3"), JSON.stringify(log));
@@ -1932,8 +1936,90 @@ async function waveResetCheck() {
   expect("high still copies a rich source", mode(30_000_000) !== null, String(mode(30_000_000)));
 }
 
+// A store with one draft row, keyed by the file's size and time, around the real load path.
+function draftStore(row, state, answer) {
+  const store = { row, muxed: false, asked: 0, calls: [] };
+  const sb = makeSandbox({
+    TXT_READY: true, t: (k) => k, toast() {}, noteFfmpeg() {}, convertFileSrc: (p) => p,
+    videoEl: { load() {}, removeAttribute() {} }, resetForNewSource() {}, stopEditStateAutosave() {},
+    armEditStateAutosave() {}, setZoom() {}, fitZoom: () => 1, loadStrip() {}, scheduleWaves() {},
+    syncAudioButtons() {}, afterOpsChanged() { sb.VE.dirty = true; store.refreshed = (store.refreshed || 0) + 1; },
+    askRestoreEditState: async () => { store.asked++; return answer; },
+    addAlignedCameraOverlay: async (path) => { store.camera = path; },
+    refreshExtraSourceAvailability: async () => {},
+    $: () => ({ classList: { add() {}, remove() {} }, dataset: {}, min: "0", max: "200" }),
+    applyProbe() {},
+    invoke: async (cmd, args) => {
+      store.calls.push(cmd);
+      const key = store.muxed ? [20, 2] : [10, 1];
+      if (cmd === "stat_file") { if (store.gone === args.path) throw new Error("gone"); return key; }
+      if (cmd === "probe_recording") return { mic_sidecar: state.mic && !store.muxed ? "C:/a.wav" : null };
+      if (cmd === "mux_mic_track") { store.muxed = true; return null; }
+      if (cmd === "load_edit_state") return store.row && args.size === store.row.size && args.mtime === store.row.mtime ? store.row.ops : null;
+      if (cmd === "save_edit_state") store.row = { size: args.size, mtime: args.mtime, ops: args.ops };
+      if (cmd === "discard_edit_state") store.row = null;
+      return null;
+    },
+  });
+  vm.runInContext([
+    DRAFT_TEXT + extractBlock("saveEditStateNow", "async function saveEditStateNow() {"),
+    "async " + extractBlock("statSource", "function statSource(path) {"),
+    "async " + extractBlock("muxMicTrack", "function muxMicTrack(path, sidecarPath) {"),
+    extractBlock("storedAudio", "function storedAudio(saved) {"),
+    "async " + extractBlock("checkEditState", "function checkEditState(path, myGen) {"),
+    extractBlock("loadRecording", "async function loadRecording(path, originDir, overlayPath) {"),
+  ].join("\n"), sb);
+  sb.VE = Object.assign(baseState([]), { audio: { sys: { mute: false, vol: 100 }, mic: { mute: true, vol: 100 } }, floor: 0, redo: [], rev: 0, loadGen: 0, dirty: false, editStateKeepOn: true }, state.ve);
+  store.sb = sb;
+  return store;
+}
+const draftRow = (ops) => ({ size: 10, mtime: 1, ops: JSON.stringify({ v: 1, ops }) });
+const draftTrim = { tool: "trim", startMs: 0, endMs: 900 };
+
+async function muxDraftCheck() {
+  const store = draftStore(draftRow([draftTrim]), { mic: true }, false);
+  await store.sb.loadRecording("C:/a.mp4");
+  expect("mux: a draft stored before the mux is still asked about", store.asked === 1, `${store.asked} ${JSON.stringify(store.calls)}`);
+  expect("mux: the draft is keyed by the rewritten file", !!store.row && store.row.size === 20 && store.row.mtime === 2, JSON.stringify(store.row));
+}
+
+async function emptyDraftCheck() {
+  const scale = { tool: "scale", w: 640, h: 360 };
+  const store = draftStore(draftRow([]), { ve: { baseOps: [scale] } }, false);
+  await store.sb.loadRecording("C:/a.mp4");
+  expect("a draft that removed the default scale is asked about", store.asked === 1, String(store.asked));
+  const same = draftStore(draftRow([scale]), { ve: { baseOps: [scale] } }, false);
+  await same.sb.loadRecording("C:/a.mp4");
+  expect("a draft equal to the opening state is not asked about", same.asked === 0, String(same.asked));
+}
+
+async function cancelledDraftCheck() {
+  const row = draftRow([draftTrim]);
+  const store = draftStore(row, {}, false);
+  await store.sb.loadRecording("C:/a.mp4");
+  store.sb.VE.dirty = true;
+  await store.sb.saveEditStateNow();
+  expect("cancelled restore: an undone edit leaves the draft", store.row === row, JSON.stringify(store.row));
+  store.sb.VE.ops = [{ tool: "cut", startMs: 0, endMs: 100 }];
+  await store.sb.saveEditStateNow();
+  expect("cancelled restore: new edits replace the draft", !!store.row && store.row.ops.includes("cut"), JSON.stringify(store.row));
+  store.sb.VE.ops = [];
+  await store.sb.saveEditStateNow();
+  expect("cancelled restore: replaced edits that are undone are dropped", store.row === null, JSON.stringify(store.row));
+}
+
+async function missingSourceCheck() {
+  const store = draftStore(null, { ve: { ops: [{ tool: "clip", path: "C:/gone.mp4", rotQuarters: 0 }], src: "C:/a.mp4" } });
+  const sb = store.sb;
+  store.gone = "C:/gone.mp4";
+  vm.runInContext("async " + extractBlock("refreshExtraSourceAvailability", "function refreshExtraSourceAvailability(myGen) {"), sb);
+  await vm.runInContext("refreshExtraSourceAvailability(0)", sb);
+  expect("a missing source redraws every panel", sb.VE.ops[0].missing === true && store.refreshed === 1, `${store.refreshed}`);
+  expect("that redraw leaves the editor clean", sb.VE.dirty === false, String(sb.VE.dirty));
+}
+
 const finished = require("./finish_guard.js")();
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(() => {
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(muxDraftCheck).then(emptyDraftCheck).then(cancelledDraftCheck).then(missingSourceCheck).then(() => {
 finished();
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);
