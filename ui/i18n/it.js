@@ -1170,7 +1170,7 @@ export default {
     editConflictMine: "Tieni il mio",
     editConflictTheirs: "Tieni quello salvato",
     secretExportTitle: "Prompt riservati in questa esportazione",
-    secretExportMsg: "Questa esportazione include {n} prompt riservati. Se mantenuti, restano cifrati e solo questo caveau può rileggerli. Per portarli su un altro PC, usa un backup. Se esclusi, non compaiono affatto.",
+    secretExportMsg: "Questa esportazione include {n} prompt riservati. Se mantenuti, restano cifrati e solo questo caveau può rileggerli. Le loro immagini non vengono esportate. Per portarli su un altro PC, usa un backup. Se esclusi, non compaiono affatto.",
     secretExportSkipMsg: "{n} prompt riservati non possono restare cifrati in questo formato, quindi vengono esclusi. Esporta in JSON per mantenerli cifrati.",
     secretExportInclude: "Mantieni cifrati",
     secretExportExclude: "Escludili",

@@ -1170,7 +1170,7 @@ export default {
     editConflictMine: "自分の版を残す",
     editConflictTheirs: "保存済みの版を残す",
     secretExportTitle: "このエクスポート内の機密プロンプト",
-    secretExportMsg: "このエクスポートには{n}件の機密プロンプトが含まれます。保持すると暗号化されたまま残り、この保管庫でしか再度読めません。別の PC に移すにはバックアップを使ってください。除外すると全く含まれません。",
+    secretExportMsg: "このエクスポートには{n}件の機密プロンプトが含まれます。保持すると暗号化されたまま残り、この保管庫でしか再度読めません。画像は書き出されません。別の PC に移すにはバックアップを使ってください。除外すると全く含まれません。",
     secretExportSkipMsg: "この形式では{n}件の機密プロンプトを暗号化したまま保てないため、除外されます。暗号化したまま残すには JSON で書き出してください。",
     secretExportInclude: "暗号化のまま保持",
     secretExportExclude: "除外する",

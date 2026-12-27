@@ -1065,7 +1065,7 @@ export default {
     editConflictMine: "Garder le mien",
     editConflictTheirs: "Garder l’enregistré",
     secretExportTitle: "Prompts confidentiels dans cet export",
-    secretExportMsg: "Cet export contient {n} prompts confidentiels. Conservés, ils restent chiffrés et seul ce coffre peut les relire. Pour les transférer vers un autre PC, utilisez une sauvegarde. Exclus, ils sont entièrement ignorés.",
+    secretExportMsg: "Cet export contient {n} prompts confidentiels. Conservés, ils restent chiffrés et seul ce coffre peut les relire. Leurs images ne sont pas exportées. Pour les transférer vers un autre PC, utilisez une sauvegarde. Exclus, ils sont entièrement ignorés.",
     secretExportSkipMsg: "{n} prompts confidentiels ne peuvent pas rester chiffrés dans ce format et sont donc exclus. Exportez en JSON pour les garder chiffrés.",
     secretExportInclude: "Les garder chiffrés",
     secretExportExclude: "Les exclure",

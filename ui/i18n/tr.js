@@ -1170,7 +1170,7 @@ export default {
     editConflictMine: "Benimkini tut",
     editConflictTheirs: "Kayıtlı olanı tut",
     secretExportTitle: "Bu dışa aktarımdaki gizli istemler",
-    secretExportMsg: "Bu dışa aktarım {n} gizli istem içeriyor. Dahil edilirse şifreli kalırlar ve onları yalnızca bu kasa tekrar okuyabilir. Başka bir bilgisayara taşımak için yedek kullanın. Hariç tutulursa hiç dışa aktarılmazlar.",
+    secretExportMsg: "Bu dışa aktarım {n} gizli istem içeriyor. Dahil edilirse şifreli kalırlar ve onları yalnızca bu kasa tekrar okuyabilir. Resimleri dışa aktarılmaz. Başka bir bilgisayara taşımak için yedek kullanın. Hariç tutulursa hiç dışa aktarılmazlar.",
     secretExportSkipMsg: "{n} gizli istem bu biçimde şifreli kalamaz, bu yüzden hariç tutulur. Şifreli tutmak için JSON olarak dışa aktarın.",
     secretExportInclude: "Şifreli tut",
     secretExportExclude: "Hariç tut",

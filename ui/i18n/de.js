@@ -1066,7 +1066,7 @@ export default {
     editConflictMine: "Meinen behalten",
     editConflictTheirs: "Gespeicherten behalten",
     secretExportTitle: "Vertrauliche Prompts in diesem Export",
-    secretExportMsg: "Dieser Export enthält {n} vertrauliche Prompts. Werden sie beibehalten, bleiben sie verschlüsselt und nur dieser Tresor kann sie wieder lesen. Für einen anderen PC nimm eine Sicherung. Werden sie ausgelassen, fehlen sie im Export ganz.",
+    secretExportMsg: "Dieser Export enthält {n} vertrauliche Prompts. Werden sie beibehalten, bleiben sie verschlüsselt und nur dieser Tresor kann sie wieder lesen. Ihre Bilder fehlen im Export. Für einen anderen PC nimm eine Sicherung. Werden sie ausgelassen, fehlen sie im Export ganz.",
     secretExportSkipMsg: "{n} vertrauliche Prompts können in diesem Format nicht verschlüsselt bleiben und werden ausgelassen. Exportiere als JSON, um sie verschlüsselt zu behalten.",
     secretExportInclude: "Verschlüsselt beibehalten",
     secretExportExclude: "Auslassen",

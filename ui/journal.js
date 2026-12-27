@@ -227,7 +227,12 @@ export async function restoreCopyHistory(rows, usage, lastUsed, daily) {
       lastUsed: merged.lastUsed,
       daily: Array.isArray(daily) ? daily : null,
     });
-  } catch (err) { errToast(err); return; }
+  } catch (err) {
+    errToast(err);
+    // The entries can be back although the counters after them failed.
+    await loadJournal();
+    return;
+  }
   settings.usage = merged.usage;
   settings.last_used = merged.lastUsed;
   await loadJournal();

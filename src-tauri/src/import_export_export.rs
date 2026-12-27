@@ -172,7 +172,8 @@ fn export_item(p: &Prompt) -> ExportPrompt {
         name: p.name.clone(),
         text: p.text.clone(),
         color: p.color.clone(),
-        image: p.image.clone(),
+        // The tile picture has no sealed form, and a picture is as private as the text.
+        image: if p.secret { String::new() } else { p.image.clone() },
         show_image: p.show_image,
         copy_image: p.copy_image,
         file_path: p.file_path.clone(),

@@ -292,18 +292,21 @@ pub(crate) async fn set_prompt_secret(app: AppHandle, state: State<'_, Db>, id: 
         // through leaves it to the next start.
         mark_scrub_pending(&data_dir(&app));
         // A draft written before the entry turned confidential holds its plain text.
+        // Older versions of the entry hold its plain text as well. A busy database says nothing about
+        // them: they stay, and are sealed before the repack below or at the next unlock.
+        let mut versions_owed = true;
         if let Some(mut conn) = db_conn(&app) {
             discard_editor_draft_if(&conn, |t| t == id);
-            // Older versions of the entry hold its plain text as well.
-            if let Err(e) = db_seal_versions(&mut conn, &id, &key) {
-                append_crash_log(&format!("could not seal version history of a confidential prompt: {e}"));
-                db_delete_versions(&conn, &id);
-            }
+            versions_owed = seal_versions_logged(&mut conn, &id, &key).is_none();
         }
         // The repack runs off the store lock.
         let app = app.clone();
+        let id = id.clone();
         std::thread::spawn(move || {
-            if let Some(conn) = db_conn_write(&app) {
+            if let Some(mut conn) = db_conn_write(&app) {
+                if versions_owed {
+                    seal_versions_logged(&mut conn, &id, &key);
+                }
                 scrub_and_settle(&data_dir(&app), &conn);
             }
         });

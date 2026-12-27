@@ -1170,7 +1170,7 @@ export default {
     editConflictMine: "保留我的",
     editConflictTheirs: "保留已保存的",
     secretExportTitle: "此导出中的机密提示词",
-    secretExportMsg: "此导出包含 {n} 个机密提示词。保留时它们仍保持加密，只有此保险库能再次读取；要转移到另一台电脑，请使用备份。排除时它们完全不会出现。",
+    secretExportMsg: "此导出包含 {n} 个机密提示词。保留时它们仍保持加密，只有此保险库能再次读取；其图片不会导出；要转移到另一台电脑，请使用备份。排除时它们完全不会出现。",
     secretExportSkipMsg: "此格式无法让 {n} 个机密提示词保持加密，因此它们会被排除。请导出为 JSON 以保持加密。",
     secretExportInclude: "保留加密内容",
     secretExportExclude: "排除它们",

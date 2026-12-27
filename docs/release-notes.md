@@ -2,6 +2,11 @@
 
 ### Fixed
 
+- **Recording and sleep**: if the PC sleeps during a recording, the time asleep is left out instead of filling memory and freezing the picture.
+- **Recording**: if the graphics driver stops delivering pictures, the recording ends with a message instead of going on with a frozen picture.
+- **Window recordings**: a black margin that could not be cut off right away is now cut later, also when several recordings wait for your decision.
+- **Exporting confidential prompts**: pictures of confidential prompts no longer end up readable in a JSON file.
+- **Confidential prompts**: making a prompt confidential no longer deletes its earlier versions when the database is busy at that moment.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.

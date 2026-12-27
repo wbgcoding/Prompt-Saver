@@ -365,6 +365,14 @@ pub(crate) struct RotationChanged {
     pub(crate) text: String,
 }
 
+// Every open window hears this event, so the text of a confidential entry stays out of it: the
+// window that shows it asks through rotation_peek.
+pub(crate) fn rotation_payload(plain: &Prompt, settings: &Settings) -> RotationChanged {
+    let (index, pos, text) = rotation_next(plain, settings);
+    let text = if plain.secret { String::new() } else { text };
+    RotationChanged { id: plain.id.clone(), index, pos, total: rotation_total(plain), text }
+}
+
 pub(crate) fn emit_rotation_changed(app: &AppHandle, p: &Prompt, settings: &Settings) {
     if p.variants.is_empty() {
         return;
@@ -375,11 +383,7 @@ pub(crate) fn emit_rotation_changed(app: &AppHandle, p: &Prompt, settings: &Sett
     let Some(plain) = revealed_prompt(p, key.as_deref()) else {
         return;
     };
-    let (index, pos, text) = rotation_next(&plain, settings);
-    let _ = app.emit(
-        "rotation-changed",
-        RotationChanged { id: plain.id.clone(), index, pos, total: rotation_total(&plain), text },
-    );
+    let _ = app.emit("rotation-changed", rotation_payload(&plain, settings));
 }
 
 // The advance behind rotation_commit. With the index the peek reported (`served`) it moves the
@@ -844,8 +848,8 @@ pub(crate) fn db_restore_copy_log(conn: &Connection, rows: &[CopyLogRow]) -> rus
 // a copy made between the clear and the undo), so they replace the maps as they are.
 // The frontend holds the snapshot (read via recent_copies before the clear), so this only
 // replays what existed a moment ago, through the same insert clause a live copy uses, never
-// a raw table swap. Counters are written after the rows commit, so a failed restore
-// changes nothing.
+// a raw table swap. The rows commit first: when they fail nothing changes, when only the
+// counters after them fail the entries are back and the caller hears of the rest.
 #[tauri::command]
 pub(crate) async fn restore_copy_history(
     app: AppHandle,
@@ -864,10 +868,12 @@ pub(crate) async fn restore_copy_history(
     }
     // The per-day counts of the statistics periods come back with the history; counts made
     // since the clear stay and the snapshot adds to them.
+    let mut counted = true;
     if let Some(daily) = daily {
         let rows: Vec<(u64, String, usize)> = daily.into_iter().map(|r| (r.day, r.id, r.n as usize)).collect();
         if db_restore_usage_daily(&conn, &rows).is_err() {
             append_crash_log("restore_copy_history: the per-day counts could not be reinserted");
+            counted = false;
         }
     }
     let saved = {
@@ -879,6 +885,9 @@ pub(crate) async fn restore_copy_history(
     rebuild_tray(&app);
     if !saved {
         return Err("save-failed".into());
+    }
+    if !counted {
+        return Err("history-failed".into());
     }
     Ok(())
 }

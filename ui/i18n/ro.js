@@ -1170,7 +1170,7 @@ export default {
     editConflictMine: "Păstrează-l pe al meu",
     editConflictTheirs: "Păstrează-l pe cel salvat",
     secretExportTitle: "Prompturi confidențiale în acest export",
-    secretExportMsg: "Acest export include {n} prompturi confidențiale. Dacă sunt păstrate, rămân criptate și doar acest seif le poate citi din nou. Pentru a le muta pe alt PC, folosește o copie de rezervă. Dacă sunt excluse, nu apar deloc.",
+    secretExportMsg: "Acest export include {n} prompturi confidențiale. Dacă sunt păstrate, rămân criptate și doar acest seif le poate citi din nou. Imaginile lor nu sunt exportate. Pentru a le muta pe alt PC, folosește o copie de rezervă. Dacă sunt excluse, nu apar deloc.",
     secretExportSkipMsg: "{n} prompturi confidențiale nu pot rămâne criptate în acest format, deci sunt excluse. Exportă ca JSON pentru a le păstra criptate.",
     secretExportInclude: "Păstrează-le criptate",
     secretExportExclude: "Exclude-le",

@@ -1170,7 +1170,7 @@ export default {
     editConflictMine: "Conservar el mío",
     editConflictTheirs: "Conservar el guardado",
     secretExportTitle: "Prompts confidenciales en esta exportación",
-    secretExportMsg: "Esta exportación incluye {n} prompts confidenciales. Si se conservan, siguen cifrados y solo esta bóveda puede volver a leerlos. Para llevarlos a otro PC, usa una copia de seguridad. Si se excluyen, no aparecen en absoluto.",
+    secretExportMsg: "Esta exportación incluye {n} prompts confidenciales. Si se conservan, siguen cifrados y solo esta bóveda puede volver a leerlos. Sus imágenes no se incluyen. Para llevarlos a otro PC, usa una copia de seguridad. Si se excluyen, no aparecen en absoluto.",
     secretExportSkipMsg: "{n} prompts confidenciales no pueden seguir cifrados en este formato, así que se omiten. Exporta como JSON para conservarlos cifrados.",
     secretExportInclude: "Conservar cifrados",
     secretExportExclude: "Excluirlos",

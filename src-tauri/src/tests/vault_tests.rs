@@ -562,3 +562,30 @@ fn derived_and_session_keys_are_held_in_wiping_buffers() {
     let _: fn(u32) -> Option<SecretKey> = secret_session_key;
     let _: fn(&str, &str, &str, u32) -> Result<SecretKey, String> = secret_vault_verify;
 }
+
+#[test]
+fn an_export_never_holds_a_confidential_picture() {
+    let key = [7u8; 32];
+    let mut p = Prompt { name: "n".into(), image: "data:image/png;base64,AAAA".into(), ..Prompt::default() };
+    p.text = secret_encrypt_if_plain("hidden", &key);
+    p.secret = true;
+    assert!(!to_json(std::slice::from_ref(&p)).contains("base64,AAAA"));
+    p.secret = false;
+    assert!(to_json(&[p]).contains("base64,AAAA"), "a plain entry keeps its picture");
+}
+
+#[test]
+fn the_rotation_event_carries_no_confidential_text() {
+    let mut p = Prompt { id: "r".into(), text: "one".into(), variants: vec!["two".into()], ..Prompt::default() };
+    let settings = Settings::default();
+    assert!(!rotation_payload(&p, &settings).text.is_empty());
+    p.secret = true;
+    assert_eq!(rotation_payload(&p, &settings).text, "");
+}
+
+#[test]
+fn a_busy_database_costs_no_version_of_a_prompt_that_turns_confidential() {
+    let source = include_str!("../vault_unlock.rs");
+    assert!(!source.contains("db_delete_versions("), "a failed seal keeps the history");
+    assert!(source.contains("if versions_owed {"), "the seal is tried again before the repack");
+}

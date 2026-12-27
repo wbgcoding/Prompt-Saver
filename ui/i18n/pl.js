@@ -1170,7 +1170,7 @@ export default {
     editConflictMine: "Zachowaj mój",
     editConflictTheirs: "Zachowaj zapisany",
     secretExportTitle: "Poufne prompty w tym eksporcie",
-    secretExportMsg: "Ten eksport zawiera {n} poufnych promptów. Zachowane pozostaną zaszyfrowane i tylko ten skarbiec może je ponownie odczytać. Aby przenieść je na inny komputer, użyj kopii zapasowej. Pominięte nie pojawią się wcale.",
+    secretExportMsg: "Ten eksport zawiera {n} poufnych promptów. Zachowane pozostaną zaszyfrowane i tylko ten skarbiec może je ponownie odczytać. Ich obrazy nie są eksportowane. Aby przenieść je na inny komputer, użyj kopii zapasowej. Pominięte nie pojawią się wcale.",
     secretExportSkipMsg: "{n} poufnych promptów nie może pozostać zaszyfrowanych w tym formacie, więc zostaną pominięte. Wyeksportuj jako JSON, aby zachować je zaszyfrowane.",
     secretExportInclude: "Zachowaj zaszyfrowane",
     secretExportExclude: "Pomiń je",

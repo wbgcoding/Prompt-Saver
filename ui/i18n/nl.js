@@ -1170,7 +1170,7 @@ export default {
     editConflictMine: "Mijne houden",
     editConflictTheirs: "Opgeslagene houden",
     secretExportTitle: "Vertrouwelijke prompts in deze export",
-    secretExportMsg: "Deze export bevat {n} vertrouwelijke prompts. Behouden blijven ze versleuteld en kan alleen deze kluis ze weer lezen. Gebruik een back-up om ze naar een andere pc over te zetten. Weggelaten verschijnen ze helemaal niet.",
+    secretExportMsg: "Deze export bevat {n} vertrouwelijke prompts. Behouden blijven ze versleuteld en kan alleen deze kluis ze weer lezen. Hun afbeeldingen gaan niet mee. Gebruik een back-up om ze naar een andere pc over te zetten. Weggelaten verschijnen ze helemaal niet.",
     secretExportSkipMsg: "{n} vertrouwelijke prompts kunnen in dit formaat niet versleuteld blijven en worden weggelaten. Exporteer als JSON om ze versleuteld te houden.",
     secretExportInclude: "Versleuteld behouden",
     secretExportExclude: "Weglaten",

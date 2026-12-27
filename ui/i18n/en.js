@@ -1066,7 +1066,7 @@ export default {
     editConflictMine: "Keep mine",
     editConflictTheirs: "Keep the stored one",
     secretExportTitle: "Confidential prompts in this export",
-    secretExportMsg: "This export includes {n} confidential prompts. Kept, they stay encrypted and only this vault can read them again. To move them to another PC, use a backup. Left out, they are skipped entirely.",
+    secretExportMsg: "This export includes {n} confidential prompts. Kept, they stay encrypted and only this vault can read them again. Their pictures are left out. To move them to another PC, use a backup. Left out, they are skipped entirely.",
     secretExportSkipMsg: "{n} confidential prompts cannot stay encrypted in this format, so they are left out. Export as JSON to keep them encrypted.",
     secretExportInclude: "Keep them encrypted",
     secretExportExclude: "Leave them out",

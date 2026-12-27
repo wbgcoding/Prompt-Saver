@@ -1170,7 +1170,7 @@ export default {
     editConflictMine: "Manter o meu",
     editConflictTheirs: "Manter o salvo",
     secretExportTitle: "Prompts confidenciais nesta exportação",
-    secretExportMsg: "Esta exportação inclui {n} prompts confidenciais. Se mantidos, permanecem criptografados e só este cofre pode lê-los de novo. Para levá-los a outro PC, use um backup. Se deixados de fora, são omitidos por completo.",
+    secretExportMsg: "Esta exportação inclui {n} prompts confidenciais. Se mantidos, permanecem criptografados e só este cofre pode lê-los de novo. As imagens deles ficam de fora. Para levá-los a outro PC, use um backup. Se deixados de fora, são omitidos por completo.",
     secretExportSkipMsg: "{n} prompts confidenciais não podem permanecer criptografados neste formato, por isso são deixados de fora. Exporte como JSON para mantê-los criptografados.",
     secretExportInclude: "Manter criptografados",
     secretExportExclude: "Deixá-los de fora",
