@@ -263,8 +263,8 @@ const depthOf = (row) => (row.classList.contains("expert-sub") ? row.style.getPr
 const partsOfRow = (row) => (row.classList.contains("expert-cols") ? [...row.children] : [row]);
 
 // What a row shows: its text, attributes and the state of its controls. Left out is what differs
-// without a change of content: numbered ids, marks of an opened list, a fold on its way, and
-// whether the row itself is hidden, which folds.
+// without a change of content: numbered ids, marks of an opened list, a fold on its way, where
+// its hint is kept, and whether the row itself is hidden, which folds.
 const ROW_NOISE = ["id", "for", "aria-expanded", "aria-haspopup", "aria-activedescendant", "data-select-picker"];
 function rowLook(row) {
   const copy = row.cloneNode(true);
@@ -276,6 +276,11 @@ function rowLook(row) {
   }
   for (const el of [copy, ...copy.querySelectorAll("*")]) {
     ROW_NOISE.forEach((name) => el.removeAttribute(name));
+    // The first hover moves a title into data-tip for good; both are the same hint.
+    const hint = el.getAttribute("title") ?? el.getAttribute("data-tip");
+    el.removeAttribute("title");
+    el.removeAttribute("data-tip");
+    if (hint !== null) el.setAttribute("data-tip", hint);
     if (!el.getAttribute("style")) el.removeAttribute("style");
   }
   const states = [...row.querySelectorAll("input, select, textarea, button")].map((el) => [el.value, el.checked, el.disabled]);

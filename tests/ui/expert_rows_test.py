@@ -484,6 +484,66 @@ FINISH = """
   };
 """
 
+# A real mouse hovers a row before it presses its switch: that must not turn the fold into a
+# redraw. Every gating switch is pressed once untouched and once hovered.
+HOVER_FOLD_PROBE = """
+<script>
+(async () => {""" + FIND + """
+  const errs = [];
+  try {
+    await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
+    await sleep(400);
+    await openSettings();
+    await sleep(200);
+    document.getElementById('expert-open').click();
+    await sleep(300);
+    const { GATING_FLAGS } = await import('./expertMenuRegistry.js');
+    const box = document.getElementById('expert-flags');
+    const rowNodes = () => new Map([...box.querySelectorAll('[data-setting-row]')].map((n) => [n.dataset.settingRow, n]));
+    const press = async (tab, key, hover) => {
+      tab.click();
+      await sleep(200);
+      if (hover) {
+        for (const el of [...box.querySelectorAll('*')]) el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+        if (box.querySelector('.expert-group [title]')) errs.push(key + ': the hover left a title in place');
+      }
+      const cards = [...box.querySelectorAll('.expert-group')];
+      const before = rowNodes();
+      const flip = () => box.querySelector('.switch-field[data-setting-row="' + key + '"] input').click();
+      flip();
+      await sleep(500);
+      const after = rowNodes();
+      const folded = cards.every((card) => card.isConnected);
+      const redrawn = [...after].filter(([k, node]) => before.has(k) && before.get(k) !== node).map(([k]) => k);
+      const moved = [...after.keys()].filter((k) => !before.has(k)).length + [...before.keys()].filter((k) => !after.has(k)).length;
+      flip();
+      await sleep(500);
+      return { folded, redrawn, moved };
+    };
+    let pressed = 0, rolled = 0;
+    for (const tab of document.querySelectorAll('#expert-tabs-bar .expert-tab')) {
+      tab.click();
+      await sleep(200);
+      const keys = [...box.querySelectorAll('.switch-field[data-setting-row]')]
+        .map((n) => n.dataset.settingRow).filter((k) => GATING_FLAGS.has(k));
+      for (const key of keys) {
+        if (!box.querySelector('.switch-field[data-setting-row="' + key + '"]')) continue;
+        const plain = await press(tab, key, false);
+        const hovered = await press(tab, key, true);
+        pressed++;
+        if (!plain.folded) continue;
+        if (!hovered.folded) errs.push(key + ': hovering first redraws the tab instead of folding');
+        else if (hovered.redrawn.length) errs.push(key + ': rows replaced after a hover: ' + hovered.redrawn.join());
+        if (plain.moved) rolled++;
+      }
+    }
+    if (pressed < 10 || rolled < 5) errs.push('too little covered: ' + pressed + ' switches, ' + rolled + ' folding rows');
+  } catch (e) { errs.push('probe threw: ' + (e && e.stack || e)); }
+  finish(errs);
+})();
+</script>
+"""
+
 # hoverDim / hoverLift: one strength drives the dimming, one distance the lift, 0 is off.
 HOVER_PROBE = """
 <script>
@@ -838,6 +898,8 @@ def main():
         texts = {"ui_flags": {g: True for g in ("autoPaste", "fileAttach", "attachTextPreview", "floating")},
                  "ui_values": {"autoPasteDelayMs": 80}}
         names = {"ui_flags": {**on["ui_flags"], "autoBackup": True}, "ui_values": {"backupIntervalH": 12}}
+        errs = run(browser, tmp, "index.html", HOVER_FOLD_PROBE, on, budget=600000)
+        problems += [f"[hovered switch] {e}" for e in errs]
         errs = run(browser, tmp, "index.html", NAME_CLICK_PROBE, names)
         problems += [f"[name click] {e}" for e in errs]
         errs = run(browser, tmp, "index.html", SEARCH_PROBE, {})
