@@ -601,14 +601,6 @@ fn enable(start: f64, end: f64) -> Option<String> {
     (end > start).then(|| format!("enable='{}'", between(start, end)))
 }
 
-fn loop_arg(op: &VideoOverlay, start: f64, end: f64) -> String {
-    let Some(duration) = op.video_duration_ms.filter(|duration| op.looping && *duration != 0.0) else {
-        return String::new();
-    };
-    let reads = ((end - start) / duration).ceil();
-    if reads > 1.0 { format!(":loop={reads}") } else { String::new() }
-}
-
 // The length of one pass of a repeating overlay in seconds and how many passes its window needs.
 // None where it shows the file once at most.
 fn repeat(op: &VideoOverlay, start: f64, end: f64) -> Option<(f64, f64)> {
@@ -824,13 +816,19 @@ fn video_overlay(
             let scaled = graph.label();
             let out = graph.label();
             let path = path_arg(&video.path);
-            let loops = loop_arg(video, start, end);
+            let passes = repeat(video, start, end);
+            let loops = passes.map_or_else(String::new, |(_, passes)| format!(":loop={passes}"));
             let alpha = fixed(video.opacity.unwrap_or(100.0).clamp(5.0, 100.0) / 100.0, 2);
             graph.push(format!("movie='{path}'{loops}[{input}]"));
             let turned = turned_movie(graph, input, video.rot_quarters);
             let offset = secs(start);
-            // Movie timestamps begin at zero, while the matching audio begins after adelay.
-            graph.push(format!("[{turned}]setpts=PTS-STARTPTS+{offset}/TB,{cut},scale=iw*sar:ih,scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa={alpha}[{scaled}]"));
+            // Movie timestamps begin at zero, while the matching audio begins after adelay. Read again,
+            // a file starts its timestamps over, so each step back adds one pass. No frame is held for it.
+            let timed = passes.map_or_else(
+                || format!("setpts=PTS-STARTPTS+{offset}/TB"),
+                |(pass, _)| format!("setpts='st(0,ld(0)+lt(PTS,PREV_INPTS));PTS-STARTPTS+ld(0)*{}/TB+{offset}/TB'", fixed(pass, 6)),
+            );
+            graph.push(format!("[{turned}]{timed},{cut},scale=iw*sar:ih,scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,format=rgba,colorchannelmixer=aa={alpha}[{scaled}]"));
             graph.push(format!("[{cur}][{scaled}]overlay={x}:{y}:{enable}[{out}]"));
             cur = out;
         }

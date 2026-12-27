@@ -10,7 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
-- **Repeating video overlay**: its sound is now heard in every pass of an exported video, not only in the first.
+- **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 
 ### Changed
 

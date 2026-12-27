@@ -459,6 +459,40 @@ fn a_repeating_overlay_is_heard_in_every_pass() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// The mean brightness of each 64x64 frame.
+fn frame_levels(ffmpeg: &std::path::Path, file: &std::path::Path) -> Vec<i64> {
+    let gray = decode(ffmpeg, file, &["-an", "-fps_mode", "passthrough", "-pix_fmt", "gray", "-f", "rawvideo"]);
+    gray.chunks_exact(4096).map(|frame| frame.iter().map(|&p| i64::from(p)).sum::<i64>() / 4096).collect()
+}
+
+#[test]
+fn a_repeating_overlay_moves_in_every_pass() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-repeatpicture-{}", std::process::id()));
+    overlay_background(&ffmpeg, &dir);
+    // 1 s that brightens frame by frame, with sound that outlasts it.
+    let clip = dir.join("ramp.mp4");
+    run_ffmpeg(&ffmpeg, &[
+        "-f", "lavfi", "-i", "nullsrc=s=64x64:r=15:d=1,geq=lum=N*16:cb=128:cr=128",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.4",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+    ], &clip);
+    let frames = frame_levels(&ffmpeg, &export_over(&ffmpeg, &dir, "ramp-out.mp4", &clip, 1400, true));
+    assert_eq!(frames.len(), 60, "{frames:?}");
+    assert!(frames[14] - frames[0] > 150, "{frames:?}");
+    for (i, level) in frames.iter().enumerate() {
+        assert!((level - frames[i % 15]).abs() <= 6, "frame {i} differs from the first pass: {frames:?}");
+    }
+    let once = frame_levels(&ffmpeg, &export_over(&ffmpeg, &dir, "ramp-once.mp4", &clip, 1400, false));
+    for i in 0..15 {
+        assert!((once[i] - frames[i]).abs() <= 6, "{once:?}");
+    }
+    // Without repeat the overlay shows for the file's 1.4 s: its last picture stands, then it is gone.
+    assert!(once[15..20].iter().all(|level| (level - once[14]).abs() <= 6), "{once:?}");
+    assert!(once[23..].iter().all(|level| *level < 30), "{once:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // Without it drawtext puts the top of the tallest letter of each text at y, so captions of
 // different letters stand on different lines.
 #[test]
