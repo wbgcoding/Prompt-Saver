@@ -205,7 +205,7 @@ section(() => {
     viewModalId: null, viewModalColor: "",
     settings: { views: [] }, clampGrid: (v) => v,
     invoke: (cmd) => { calls.push(cmd); return new Promise((r) => { release = () => r({}); }); },
-    assignSettings: () => {}, errToast: () => {}, closeViewModal: () => {}, renderViews: () => {}, renderGrid: async () => {},
+    assignSettings: () => {}, errToast: () => {}, closeViewModal: () => {}, renderViews: () => {}, renderGrid: async () => {}, writeState: (write) => write(),
   });
   later(async () => {
     const a = sb.confirmViewModal();
@@ -225,7 +225,7 @@ section(() => {
   const sb2 = run(extractBlock(views, "async function applyViewGrid("), {
     $: (id) => inputs[id], activeView: () => ({ cols: 3, rows: 2 }),
     invoke: async () => { throw new Error("locked"); }, assignSettings: () => {},
-    errToast: (e) => toasts.push(String(e)), renderGrid: async () => { rendered++; },
+    errToast: (e) => toasts.push(String(e)), renderGrid: async () => { rendered++; }, writeState: (write) => write(),
   });
   later(async () => {
     await sb2.applyViewGrid({ id: "v", cols: 3, rows: 2 }, 9, 9);
@@ -518,11 +518,14 @@ section(() => {
   const lib = readLibrary();
   const bc = extractBlock(lib, "export function buildBatchColors(").replace("export ", "");
   let built = 0;
-  const wrap = { childElementCount: 0 };
-  const sb = run(bc, { $: () => wrap, doGridBatch() {}, doBatch() {}, openColorPop() {}, buildSwatches: () => { built++; wrap.childElementCount = 5; } });
+  const wrap = { childElementCount: 0, dataset: {} };
+  const sb = run(bc, { $: () => wrap, COLORS: ["", "#111111"], doGridBatch() {}, doBatch() {}, openColorPop() {}, buildSwatches: () => { built++; wrap.childElementCount = 5; } });
   sb.buildBatchColors("grid-batch-colors");
   sb.buildBatchColors("grid-batch-colors");
   check(built === 1, "the batch palette is built once, not on every checkbox click");
+  sb.COLORS = ["", "#222222"];
+  sb.buildBatchColors("grid-batch-colors");
+  check(built === 2, "a changed palette rebuilds the batch colour row");
   const upd = extractBlock(lib, "export function updateGridBatchBar(").replace("export ", "");
   const make = (hidden) => {
     let filled = 0;

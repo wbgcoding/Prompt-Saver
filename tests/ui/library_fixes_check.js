@@ -112,7 +112,7 @@ async function checkBatchKeepsPlace() {
     libSelected: new Set(["a"]), prompts: [{ id: "a" }], libraryEl: { classList: classList() },
     mirrorBatch: async () => true, assignGridDirty() {}, renderViews() {}, updateBatchBar() {}, glideLibrary: kept,
     invoke: async () => ({ prompts: [], settings: {} }), assignPrompts() {}, assignSettings() {}, errToast() {},
-    adoptRestored() {}, renderGrid: async () => {}, tagKey: (s) => s, invalidateLibrarySearch() {},
+    adoptRestored() {}, renderGrid: async () => {}, tagKey: (s) => s, invalidateLibrarySearch() {}, writeState: (write) => write(),
   };
   vm.createContext(sandbox);
   const names = ["export async function doBatch(", "export async function restoreBatchDelete(", "export async function restoreBatchTag("];
@@ -225,7 +225,7 @@ async function checkViewUndoKeepsTabPlace() {
     prompts: [], settings: answer(), viewModalId: "v1", libraryEl: { classList: { contains: () => true } },
     closeViewModal() {}, renderViews() {}, renderGrid: async () => {}, renderLibrary() {}, errToast() {},
     undoToast(_, f) { undo = f; }, t: (k) => k, val: () => 8,
-    assignSettings(v) { sandbox.settings = v; },
+    assignSettings(v) { sandbox.settings = v; }, writeState: (write) => write(),
     invoke: async (cmd, a) => {
       if (cmd === "delete_view") { state.views = state.views.filter((v) => v.id !== a.id); state.active_view = "v2"; }
       else if (cmd === "add_view") { state.views.push(view("new")); state.active_view = "new"; }

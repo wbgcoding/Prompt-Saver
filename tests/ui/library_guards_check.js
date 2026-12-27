@@ -311,7 +311,7 @@ async function checkViewDeleteUndoFolders() {
     settings: answer(), viewModalId: "v1", libraryEl: { classList: { contains: () => true } },
     closeViewModal() {}, renderViews() {}, renderGrid: async () => {}, renderLibrary() {}, errToast() {}, batchErrorToast() {},
     undoToast(_, fn) { undo = fn; }, t: (k) => k, val: () => 8,
-    assignSettings(v) { sandbox.settings = v; },
+    assignSettings(v) { sandbox.settings = v; }, writeState: (write) => write(),
     invoke: async (cmd, a) => {
       calls.push(cmd);
       if (cmd === "delete_view") {
@@ -350,7 +350,7 @@ async function checkViewDeleteOnce() {
     viewModal: { delete: { addEventListener: (_, fn) => { handler = fn; } } },
     settings: { views: [{ id: "v1", name: "V" }], active_view: "" }, viewModalId: "v1",
     closeViewModal() {}, renderViews() {}, renderGrid: async () => {}, undoToast() {}, assignSettings() {}, errToast() {},
-    restoreDeletedView() {}, t: (k) => k,
+    restoreDeletedView() {}, t: (k) => k, writeState: (write) => write(),
     invoke: async () => { calls++; await sleep(30); return {}; },
   };
   vm.createContext(sandbox);
