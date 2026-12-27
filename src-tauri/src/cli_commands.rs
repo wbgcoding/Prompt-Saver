@@ -623,7 +623,7 @@ pub(super) fn cmd_import(store: &mut Store, dir: &Path, cwd: &Path, path: &str) 
     }
 }
 
-pub(super) fn read_import(cwd: &Path, path: &str) -> Result<Vec<Prompt>, Box<Outcome>> {
+pub(super) fn read_import(cwd: &Path, path: &str) -> Result<Vec<crate::ImportedPrompt>, Box<Outcome>> {
     let in_path = match resolve_path_arg(cwd, path) {
         Ok(p) => p,
         Err(e) => return Err(Box::new(Outcome::err(1, format!("{e}\n")))),
@@ -639,7 +639,7 @@ pub(super) fn read_import(cwd: &Path, path: &str) -> Result<Vec<Prompt>, Box<Out
     }
 }
 
-pub(super) fn apply_import(store: &mut Store, dir: &Path, prompts: Vec<Prompt>) -> Outcome {
+pub(super) fn apply_import(store: &mut Store, dir: &Path, prompts: Vec<crate::ImportedPrompt>) -> Outcome {
     // No app folders are known here beyond the data folder: an attachment path the file names
     // anywhere else is marked untrusted, exactly as the app's own import does.
     let marks_before = store.settings.untrusted_paths.clone();

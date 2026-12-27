@@ -452,7 +452,7 @@ pub(crate) fn export_dest_rules(app: &AppHandle, state: &State<'_, Db>) -> Expor
     let configured = lock(state).settings.ui_texts.get("videoExportDir").cloned();
     // A fresh capture still sits in <data>/recordings when the editor opens it, so that folder
     // counts as a recording folder here.
-    let trusted_src_dirs = recording_source_dirs(app, state);
+    let trusted_src_dirs = recording_source_dirs(app, state).to_vec();
     let own_temp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
     ExportDestRules { last_picked, configured, trusted_src_dirs, own_temp_dir }
 }

@@ -868,24 +868,24 @@ function unreadableRowsText(n) {
 
 // `vaultOther` (the content viewer already knows it) says the snapshot holds a different vault
 // than this PC has now; undefined = ask, which also brings the count of unreadable entries.
-export async function restoreBackup(name, vaultOther, unreadable = 0, button = null) {
+export async function restoreBackup(name, vaultOther, unreadable = 0, pressed = null) {
   if (restoreBusy) return;
   restoreBusy = true;
   try {
     let unchecked = false;
     if (vaultOther === undefined) {
       // The check unpacks the whole copy: the pressed button shows that until the question.
-      const hadFocus = !!button && button.ownerDocument?.activeElement === button;
+      const hadFocus = !!pressed && pressed.ownerDocument?.activeElement === pressed;
       const busy = (on) => {
-        if (!button) return;
-        button.disabled = on;
-        button.classList.toggle("is-busy", on);
-        button.setAttribute("aria-busy", String(on));
+        if (!pressed) return;
+        pressed.disabled = on;
+        pressed.classList.toggle("is-busy", on);
+        pressed.setAttribute("aria-busy", String(on));
       };
       busy(true);
       const contents = await invoke("backup_contents", { name }).catch(() => null);
       busy(false);
-      if (hadFocus) button.focus(); // disabling dropped it; the question returns focus here
+      if (hadFocus) pressed.focus(); // disabling dropped it; the question returns focus here
       unchecked = !contents;
       vaultOther = !!(contents && contents.vault_other);
       unreadable = (contents && contents.unreadable) || 0;
