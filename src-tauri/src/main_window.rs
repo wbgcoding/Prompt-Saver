@@ -478,14 +478,6 @@ fn apply_ui_zoom(app: &AppHandle, factor: f64) -> Result<(), String> {
 
 // ---------- Window geometry ----------
 
-pub(crate) fn point_on_monitor(monitors: &[tauri::Monitor], x: i32, y: i32) -> bool {
-    monitors.iter().any(|m| {
-        let p = m.position();
-        let s = m.size();
-        x >= p.x && x < p.x + s.width as i32 && y >= p.y && y < p.y + s.height as i32
-    })
-}
-
 // The screen a window with its corner at (x, y) can be reached on: the one under its title bar
 // point, else one that still shows a grabbable piece of the title bar. `width` is logical,
 // `screens` carry their scale factor.

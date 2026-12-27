@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- **Screenshot shortcut**: pressing it twice quickly on the first capture no longer ends in an error without a capture.
 - **Main window**: its last size and position are no longer lost when Windows signs out or shuts down, and a window hanging a little over a screen edge is no longer moved back to the middle.
 - **Floating buttons**: a button whose screen comes back while the app is running now returns to its place by itself, and one whose screen goes away is shown as parked right away.
 - **Floating buttons**: no more second copy of a button that nothing can close, and a button removed or hidden while the others are still opening stays away.
