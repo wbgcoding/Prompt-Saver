@@ -271,7 +271,12 @@ export function parseTime(text) {
   return Math.round(mins * 60000 + sec * 1000);
 }
 
-export const frameOf = (ms) => Math.round((ms / 1000) * VE.fps);
+// The frame on screen at this time, counted from zero; the very end still shows the last one.
+// The small offset keeps a frame edge of a broken frame rate in its own frame.
+export function frameOf(ms) {
+  const last = Math.max(0, Math.ceil((VE.dur / 1000) * VE.fps - 0.01) - 1);
+  return Math.min(Math.floor((ms / 1000) * VE.fps + 0.01), last);
+}
 export const frameMs = () => 1000 / (VE.fps || 30);
 
 // This window's toast stays longer than the main window's (the editor reports export

@@ -375,6 +375,8 @@ export async function loadStrip() {
 }
 
 let waveTimer = 0;
+// The bucket count last wanted per track: an answer for any other count is out of date.
+const waveAsked = [0, 0];
 export function scheduleWaves() {
   clearTimeout(waveTimer);
   waveTimer = setTimeout(() => { loadWave(0); if (VE.hasMic) loadWave(1); }, 300);
@@ -383,13 +385,14 @@ export function scheduleWaves() {
 async function loadWave(track) {
   if (!VE.ffmpeg || !VE.src) return;
   const buckets = clamp(Math.round(trackWidth()), 100, WAVE_BUCKET_MAX);
+  waveAsked[track] = buckets;
   const cached = VE.peaks[track];
   if (cached && cached.buckets === buckets) { drawWave(track); return; }
   // Same stale-response race as loadStrip() above, for the waveform.
   const myGen = VE.loadGen;
   try {
     const peaks = await invoke("generate_waveform_peaks", { path: VE.src, track, buckets });
-    if (VE.loadGen !== myGen || !Array.isArray(peaks)) return;
+    if (VE.loadGen !== myGen || waveAsked[track] !== buckets || !Array.isArray(peaks)) return;
     VE.peaks[track] = { buckets, values: peaks };
     drawWave(track);
   } catch (err) {
