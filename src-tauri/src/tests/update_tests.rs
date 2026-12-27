@@ -98,17 +98,18 @@ fn an_update_signature_must_match_the_digest_and_the_key() {
 // named with percent signs must not run an environment lookup, and a quote cannot be escaped.
 #[test]
 fn update_script_escapes_percent_and_refuses_quotes() {
-    let s = update_script_content(Path::new("C:\\t\\%TEMP%\\setup.exe"), Path::new("C:\\a\\x.exe")).unwrap();
-    assert!(s.contains("\"C:\\t\\%%TEMP%%\\setup.exe\" /S /UPDATE\r\n"));
+    let script = |inst: &str, exe: &str| update_script_content(Path::new(inst), Path::new(exe), "9.9.9", Path::new("C:\\r\\result.txt"));
+    let s = script("C:\\t\\%TEMP%\\setup.exe", "C:\\a\\x.exe").unwrap();
+    assert!(s.contains("\"C:\\t\\%%TEMP%%\\setup.exe\" /S /UPDATE\r\n>\"C:\\r\\result.txt\" echo %errorlevel% 9.9.9\r\nstart "));
     assert!(s.contains("del \"%~f0\""));
     // A path with an umlaut only resolves once cmd.exe reads the file as UTF-8.
-    let s = update_script_content(Path::new("C:\\Jürgen\\setup.exe"), Path::new("C:\\Jürgen\\x.exe")).unwrap();
+    let s = script("C:\\Jürgen\\setup.exe", "C:\\Jürgen\\x.exe").unwrap();
     assert!(s.starts_with("@echo off\r\nchcp 65001 >nul\r\n\"C:\\Jürgen\\setup.exe\""));
-    let s = update_script_content(Path::new("C:\\t\\%TEMP%\\setup.exe"), Path::new("C:\\a\\x.exe")).unwrap();
+    let s = script("C:\\t\\%TEMP%\\setup.exe", "C:\\a\\x.exe").unwrap();
     // The unique stage folder does not stay behind in the temp folder.
     assert!(s.trim_end().ends_with("rmdir \"C:\\t\\%%TEMP%%\""));
-    assert!(update_script_content(Path::new("C:\\t\\a\"b.exe"), Path::new("C:\\a\\x.exe")).is_err());
-    assert!(update_script_content(Path::new("C:\\t\\s.exe"), Path::new("C:\\a\nx.exe")).is_err());
+    assert!(script("C:\\t\\a\"b.exe", "C:\\a\\x.exe").is_err());
+    assert!(script("C:\\t\\s.exe", "C:\\a\nx.exe").is_err());
 }
 
 // The renderer may send anything as a version to skip; only version-shaped text is stored
@@ -351,4 +352,17 @@ fn the_installer_pick_ignores_sidecars_and_the_portable_exe() {
     let a = assets(&["prompt-saver.exe", "Prompt-Saver-Setup-3.2.0.exe.sha256", "Prompt-Saver-Setup-3.2.0.exe.sig", "notes.txt"]);
     assert_eq!(pick_installer_url(&a), None);
     assert_eq!(pick_installer_url(&serde_json::json!({})), None, "no asset list");
+}
+
+#[test]
+fn an_update_that_left_the_old_version_is_reported() {
+    assert_eq!(failed_update_version("1 9.9.9\r\n", "3.0.0").as_deref(), Some("9.9.9"));
+    assert_eq!(failed_update_version("0 3.0.0\r\n", "3.0.0"), None, "installed");
+    assert_eq!(failed_update_version("", "3.0.0"), None);
+}
+
+#[test]
+fn a_failed_update_fetch_is_retried_soon() {
+    assert_eq!(next_update_check(true), UPDATE_CHECK_INTERVAL);
+    assert!(next_update_check(false) < Duration::from_secs(3600));
 }

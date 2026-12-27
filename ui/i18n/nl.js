@@ -2041,6 +2041,7 @@ export default {
     storageKeyCrashLog: "Foutlogboek",
     whatsNewTitle: "Wat is er nieuw",
     whatsNewToast: "Deze versie brengt iets nieuws.",
+    updateNotInstalled: "De update naar {v} is niet geïnstalleerd. Je gebruikt nog de vorige versie.",
     whatsNewBtn: "Wat is er nieuw",
     whatsNewOnGithub: "Bekijken op GitHub",
     floatRecallAction: "Alle zwevende vensters terug naar het hoofdscherm halen",

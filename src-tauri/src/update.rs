@@ -96,15 +96,22 @@ pub(crate) fn version_newer(latest: &str, current: &str) -> bool {
     false
 }
 
-pub(crate) fn updater_check() -> Option<UpdateInfo> {
+// None when the release could not be fetched, Some(None) when there is nothing newer.
+pub(crate) fn updater_check() -> Option<Option<UpdateInfo>> {
     let (version, url, notes) = fetch_latest()?;
-    version_newer(&version, APP_VERSION).then_some(UpdateInfo {
+    Some(version_newer(&version, APP_VERSION).then_some(UpdateInfo {
         available: true,
         version,
         url,
         notes,
         skipped: false,
-    })
+    }))
+}
+
+// A fetch that failed (the network is often not up yet right after sign-in) is tried again
+// soon; an answered one waits a day.
+pub(crate) fn next_update_check(fetched: bool) -> Duration {
+    if fetched { UPDATE_CHECK_INTERVAL } else { UPDATE_CHECK_RETRY }
 }
 
 // Far enough past launch that the first check never competes with window build.
@@ -112,6 +119,7 @@ pub(crate) const UPDATE_CHECK_FIRST_DELAY_SECS: u64 = 2;
 
 // The automatic update check runs once a day; the Auto update switch is the only control.
 pub(crate) const UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 3600);
+pub(crate) const UPDATE_CHECK_RETRY: Duration = Duration::from_secs(15 * 60);
 
 // The automatic check goes online only with the switch on AND an explicit yes
 // (or an existing install's migrated choice). An unanswered question counts as no.
@@ -128,7 +136,9 @@ pub(crate) fn update_check_tick(app: &AppHandle) {
     if !enabled {
         return;
     }
-    let Some(info) = updater_check() else { return };
+    let found = updater_check();
+    scheduler::retime("update-check", next_update_check(found.is_some()));
+    let Some(Some(info)) = found else { return };
     // Honour the skip list: a skipped version never pops up on its own, only on
     // a manual check.
     let skipped = app
@@ -596,9 +606,34 @@ pub(crate) fn update_signature_valid(digest: &[u8], sig_text: &str, public_key_b
         .is_ok()
 }
 
+// Where the helper script leaves the setup's result; outside the stage folder, which it removes.
+fn update_result_path() -> PathBuf {
+    std::env::temp_dir().join(brand::TEMP_DIR).join("update-result.txt")
+}
+
+// The version an update did not install: the one in the result line ("<exit code> <version>")
+// when it is still newer than the running one. A successful update reports nothing.
+pub(crate) fn failed_update_version(result: &str, current: &str) -> Option<String> {
+    let version = result.split_whitespace().nth(1)?;
+    version_newer(version, current).then(|| version.to_string())
+}
+
+// Read once at the next start: the file goes with the first answer.
+#[tauri::command(async)]
+pub(crate) fn take_failed_update() -> Option<String> {
+    let path = update_result_path();
+    let text = fs::read_to_string(&path).ok()?;
+    log_err("update result remove", fs::remove_file(&path));
+    let failed = failed_update_version(&text, APP_VERSION);
+    if failed.is_some() {
+        log_err("update setup", Err::<(), _>(std::io::Error::other(format!("not installed (exit code and version: {})", text.trim()))));
+    }
+    failed
+}
+
 /// Text of the helper script. A batch file expands `%NAME%` even inside quotes, so a percent
 /// sign in either path is doubled; a quote or line break cannot be quoted safely and is refused.
-pub(crate) fn update_script_content(installer: &Path, app_exe: &Path) -> Result<String, String> {
+pub(crate) fn update_script_content(installer: &Path, app_exe: &Path, version: &str, result: &Path) -> Result<String, String> {
     fn quoted(p: &Path) -> Result<String, String> {
         let t = p.to_string_lossy();
         if t.contains(['"', '\r', '\n']) {
@@ -608,6 +643,9 @@ pub(crate) fn update_script_content(installer: &Path, app_exe: &Path) -> Result<
     }
     let inst = quoted(installer)?;
     let exe = quoted(app_exe)?;
+    // The setup's exit code and the version it was to install, for the next start to read.
+    let result = quoted(result)?;
+    let version: String = version.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')).collect();
     // The stage folder goes last, on the line that also removes the script itself (the line is
     // already read, so it still runs); the working folder is moved away from it first.
     let stage = quoted(installer.parent().unwrap_or(installer))?;
@@ -617,7 +655,7 @@ pub(crate) fn update_script_content(installer: &Path, app_exe: &Path) -> Result<
     // as they are instead of removing and re-creating them, and skips the pages a silent run
     // never shows anyway.
     Ok(format!(
-        "@echo off\r\nchcp 65001 >nul\r\n\"{inst}\" /S /UPDATE\r\nstart \"\" \"{exe}\"\r\ndel \"{inst}\"\r\ncd /d \"%TEMP%\"\r\ndel \"%~f0\" & rmdir \"{stage}\"\r\n"
+        "@echo off\r\nchcp 65001 >nul\r\n\"{inst}\" /S /UPDATE\r\n>\"{result}\" echo %errorlevel% {version}\r\nstart \"\" \"{exe}\"\r\ndel \"{inst}\"\r\ncd /d \"%TEMP%\"\r\ndel \"%~f0\" & rmdir \"{stage}\"\r\n"
     ))
 }
 
@@ -719,7 +757,12 @@ pub(crate) fn install_update_blocking(
     // Helper script: silent install, relaunch the app, delete the installer + itself.
     let app_exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let script = stage.join("update.cmd");
-    let content = update_script_content(&installer, &app_exe)?;
+    let version = release_page_for(&url).and_then(|page| page.rsplit('/').next().map(|tag| tag.trim_start_matches('v').to_string())).unwrap_or_default();
+    let result = update_result_path();
+    if let Some(dir) = result.parent() {
+        log_err("update result dir", fs::create_dir_all(dir));
+    }
+    let content = update_script_content(&installer, &app_exe, &version, &result)?;
     let held_script = stage_file_locked(&script, content.as_bytes()).map_err(|e| format!("save script: {}", e))?;
 
     // Last look before the installer ends the app: a recording or export started during the

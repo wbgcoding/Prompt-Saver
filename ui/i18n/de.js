@@ -2041,6 +2041,7 @@ export default {
     storageKeyCrashLog: "Fehlerprotokoll",
     whatsNewTitle: "Was ist neu",
     whatsNewToast: "Diese Version bringt etwas Neues.",
+    updateNotInstalled: "Das Update auf {v} wurde nicht installiert. Du nutzt weiter die bisherige Version.",
     whatsNewBtn: "Was ist neu",
     whatsNewOnGithub: "Auf GitHub ansehen",
     floatRecallAction: "Alle schwebenden Fenster auf den Hauptbildschirm holen",
