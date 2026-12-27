@@ -29,6 +29,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- A short read error no longer deletes a downloaded speech model, a move of the models to another folder that was cut short can be repeated, and a model that finishes loading too late no longer stays in memory.
 - **Grid and library stay current**: deleted prompts leave the grid and the selection count, rotating prompts show their new entry count after a sync, and comparing no longer reports success when the other entry is gone.
 - **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.
 - **Backups page**: scrolling or a search hit no longer pushes the settings window up and out of view.
