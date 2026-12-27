@@ -849,3 +849,32 @@ fn multi_a_start_with_the_feature_off_does_not_forget_what_was_deleted() {
     assert!(rig.a.in_trash(&id));
     assert!(!leftover_of(&rig, &id).exists());
 }
+
+// The folder is on a drive that is missing when the app starts and comes back later.
+fn start_without_the_folder(rig: &mut Rig) {
+    let away = rig.dir.with_extension("away");
+    fs::rename(&rig.dir, &away).unwrap();
+    rig.a.restart();
+    rig.a.start(&rig.dir);
+    rig.a.poll(&rig.dir);
+    fs::rename(&away, &rig.dir).unwrap();
+    rig.settle();
+}
+
+#[test]
+fn multi_a_folder_that_returns_while_the_app_runs_does_not_bring_deletes_back() {
+    for off in [true, false] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Old", "text");
+        rig.settle();
+        switch_feature(&rig.a, !off);
+        rig.a.delete(&id);
+        purge_from_trash(&rig.a, &id);
+        switch_feature(&rig.a, true);
+        start_without_the_folder(&mut rig);
+        assert!(rig.a.get(&id).is_none(), "a purged prompt came back with the folder (off: {off})");
+        assert!(rig.b.get(&id).is_none(), "the deleted prompt is still live on B (off: {off})");
+        assert!(!leftover_of(&rig, &id).exists(), "the file stayed (off: {off})");
+        assert_eq!(off_deletes(&rig.a), 0);
+    }
+}

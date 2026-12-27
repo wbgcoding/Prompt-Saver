@@ -134,18 +134,19 @@ fn sync_owe_off_deletes(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost)
     if ids.is_empty() || !dir.is_dir() {
         return;
     }
-    let left: Vec<String> =
-        ids.into_iter().filter(|id| sync_safe_id(id) && dir.join(format!("{id}.md")).is_file()).collect();
+    let left: Vec<&String> =
+        ids.iter().filter(|id| sync_safe_id(id) && dir.join(format!("{id}.md")).is_file()).collect();
     let mut guard = db.lock().unwrap_or_else(|e| e.into_inner());
     let store = &mut *guard;
     // An id that is back in the library (an import brought it) is no delete any more.
     let live: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
     for id in left {
         if !live.contains(id.as_str()) {
-            store.settings.sync_trash_marks.insert(id, 0);
+            store.settings.sync_trash_marks.insert(id.clone(), 0);
         }
     }
-    store.settings.sync_off_deletes.clear();
+    // Only what was looked at: a delete made meanwhile stays remembered.
+    store.settings.sync_off_deletes.retain(|id| !ids.contains(id));
     host.save(store, false, true, false);
 }
 
@@ -162,10 +163,10 @@ fn sync_seed_tomb_seen(dir: &Path, settings: &Settings) {
     }
 }
 
-// The work of a start: learn the folder, settle what an earlier run left unfinished and read
-// the folder once, so a save in the first seconds meets the folder's current text instead of the
-// state the library was closed with. True when a write is due.
-pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
+// Learns the folder and settles what an earlier run left unfinished in it. A folder that is
+// away is learned by the poll that finds it again. True when a write is due.
+fn sync_learn_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
+    sync_state().learn_due.store(!dir.is_dir(), Ordering::SeqCst);
     sync_owe_off_deletes(db, dir, host);
     let (prompts, trash, settings) = {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
@@ -178,11 +179,31 @@ pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoun
         let mut s = db.lock().unwrap_or_else(|e| e.into_inner());
         sync_keep_agreed(host, &mut s, agreed);
     }
-    let ready = {
-        let s = db.lock().unwrap_or_else(|e| e.into_inner());
-        !s.prompts_locked && sync_enabled(&s.settings)
-    };
-    if ready {
+    due
+}
+
+fn sync_ready(db: &Mutex<Store>) -> bool {
+    let s = db.lock().unwrap_or_else(|e| e.into_inner());
+    !s.prompts_locked && sync_enabled(&s.settings)
+}
+
+// A folder that was away at the start is back: without this its files of deleted prompts would
+// be read as new ones.
+pub(crate) fn sync_learn_returned_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
+    if !sync_state().learn_due.load(Ordering::SeqCst) || !dir.is_dir() || !sync_ready(db) {
+        return;
+    }
+    if sync_learn_folder(db, dir, host) {
+        host.write_due(&db.lock().unwrap_or_else(|e| e.into_inner()));
+    }
+}
+
+// The work of a start: learn the folder and read it once, so a save in the first seconds meets
+// the folder's current text instead of the state the library was closed with. True when a write
+// is due.
+pub(crate) fn sync_start_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
+    let due = sync_learn_folder(db, dir, host);
+    if sync_ready(db) {
         sync_poll_core(db, dir, host);
     }
     due

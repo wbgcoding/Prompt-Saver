@@ -30,6 +30,9 @@ pub(crate) struct SyncState {
     /// True from the start of the app until the first poll has read the folder: a write before
     /// that would put a library that may be older than the folder over the folder's text.
     pub(crate) booting: std::sync::atomic::AtomicBool,
+    /// True while the folder has not been learned because it was away at the start: the poll
+    /// makes up for it in the first round that finds it.
+    pub(crate) learn_due: std::sync::atomic::AtomicBool,
     /// Rounds spent on a restore the folder still has not taken (`sync_settle_restore`).
     pub(crate) restore_rounds: std::sync::atomic::AtomicU32,
     /// Seconds this instance's clock runs ahead of the real one (negative: behind). Only a
