@@ -49,10 +49,9 @@ def lower_priority():
 # Commands in the table that are no pass/fail gate.
 SKIP = {
     "python tests/vm/cdp.py list": "VM helper, needs the test VM",
-    "python tests/contrast_check.py": "known findings, not part of the suite",
 }
 SLOW = ("smoke_test.py", "perf_hot_paths.py", "tests/layout/", "expert_rows_test.py",
-        "select_picker_test.py", "minor_layout_test.py", "backup_page_test.py")
+        "select_picker_test.py", "minor_layout_test.py", "backup_page_test.py", "contrast_check.py")
 
 
 GROUPS = ("logic", "ui", "integration")
