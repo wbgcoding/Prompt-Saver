@@ -928,9 +928,9 @@ body:not(.flag-quickGrid) .header-actions > .header-sep:first-of-type { display:
 /* Two-line question under the preview. */
 .snip-question { margin: 0; text-align: center; line-height: 1.5; }
 .snip-question span { display: block; }
-/* #rec-modal-status while an ffmpeg conversion is running: the whole line is
-   the cancel button (no separate control needed for one action). */
-.rec-status-cancellable { cursor: pointer; }
+/* The running seconds stay in the line of the crop or conversion, its Cancel button sits below. */
+#rec-modal-status span { display: inline; color: inherit; font-size: inherit; }
+#rec-modal-cancel { align-self: center; }
 
 
 /* Windows high contrast: system colours for borders, focus and states; colour swatches and status dots keep theirs. */

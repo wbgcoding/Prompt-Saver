@@ -29,7 +29,7 @@ later(async () => {
         + "\nthis.edit = () => trackRecAction(editRecTake()); this.close = closeRecModal;",
       {
         recGen: 1, recTakeKey: "k", pendingRecPath: "a.mp4", recSavedOrAttached: false, recCopiedNotSaved: false, recLateOutput: "",
-        recWork: Promise.resolve(), recProgressOff: null, recModal: media, recPreview: media, recStatus: { classList: list() },
+        recWork: Promise.resolve(), recProgressOff: null, recModal: media, recPreview: media, offerRecCancel() {},
         setRecActionsBusy() {}, closeRecMorePop() {}, setPendingRec(p) { sb.pendingRecPath = p; }, keepRecParts: async () => {},
         recordToolUsage() {}, errToast() {}, toast() {}, t: (k) => k, confirmDialog: async () => true, renderRecFolder() {},
         openVideoEditor: () => new Promise((r) => { reply = r; }),
