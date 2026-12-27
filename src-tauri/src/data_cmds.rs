@@ -398,17 +398,26 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
     let src = appdata_store_dir(&app, &dir);
     if adopt {
         let src = src.clone().ok_or("no-source")?;
-        // One lock from the empty-library check to the swap: the offer was made on an empty store,
-        // and a prompt added in between would be replaced by the adopted database and lost.
+        if !takeover_store_empty(&lock(&state)) {
+            return Err("this library already has prompts".to_string());
+        }
+        // Attachments and recordings first: a copy that fails there leaves this library as it was.
+        // A large library takes minutes, so the store stays unlocked for the window, tray and
+        // hotkey handlers, and saves are refused as during a data folder move.
+        let gate = DataMoveWriteGate;
+        DATA_MOVE_IN_PROGRESS.store(true, Ordering::SeqCst);
+        let media = copy_media_subdirs(&src, &dir)?;
+        // One lock from the second empty-library check to the swap: a prompt added in between would
+        // be replaced by the adopted database and lost.
         let mut store = lock(&state);
+        drop(gate);
         if !takeover_store_empty(&store) {
+            remove_placed_media(&media);
             return Err("this library already has prompts".to_string());
         }
         let mut landed = false;
         // The installed app may be running in the tray and writing to this store.
         wait_for_closes(CLOSE_WAIT); // the copy replaces data.db, which a connection still closing holds
-        // Attachments and recordings first: a copy that fails there leaves this library as it was.
-        let media = copy_media_subdirs(&src, &dir)?;
         let copied = copy_live_store_files(&src, &dir, &mut landed);
         let swapped = copied.is_ok() || landed;
         if !swapped {

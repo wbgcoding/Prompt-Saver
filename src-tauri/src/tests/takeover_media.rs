@@ -109,3 +109,13 @@ fn a_move_that_cannot_write_its_pointer_takes_the_attachments_back() {
     assert!(moved.is_err());
     assert!(!new.join("files").join("a.png").exists());
 }
+
+#[test]
+fn an_adoption_copies_the_attachments_without_holding_the_store() {
+    let takeover = source!("../data_cmds.rs");
+    let body = body_of(&takeover, "pub(crate) fn takeover_apply");
+    let copy = body.find("copy_media_subdirs(").unwrap();
+    assert!(copy < body.find("let mut store = lock(&state);").unwrap());
+    assert!(body.find("DATA_MOVE_IN_PROGRESS.store(true").expect("saves are refused during the copy") < copy);
+    assert!(body.contains("remove_placed_media(&media)"), "a later failure takes the attachments back");
+}

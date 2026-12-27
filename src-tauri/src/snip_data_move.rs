@@ -565,7 +565,7 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
 }
 
 // Clears DATA_MOVE_IN_PROGRESS when move_store_dir ends, whichever way it ends.
-struct DataMoveWriteGate;
+pub(crate) struct DataMoveWriteGate;
 
 impl Drop for DataMoveWriteGate {
     fn drop(&mut self) {
