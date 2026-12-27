@@ -10,6 +10,7 @@ import { syncBannerStack } from "./expertMenuLive.js";
 import { buildSwatches } from "./editor.js";
 import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
 import { buildFolderTile, foldersOfView, saveFolder } from "./gridFolders.js";
+import { renderJournal } from "./journal.js";
 import { tagKey } from "./tags.js";
 import { closeGlobalSearch } from "./globalSearch.js";
 import { redrawKbFocus } from "./copyFlow.js";
@@ -240,6 +241,9 @@ export async function armVaultRelock() {
     if (!now?.unlocked || now.remaining_secs === 0) lockOpenViews();
     await renderGrid().catch(() => {});
     if (!libraryEl.classList.contains("hidden")) renderLibrary();
+    // A drawn copy history is rebuilt too, on screen or behind the other tab.
+    if ($("journal-body").childElementCount) renderJournal();
+    hideTileTip(); // one raised from an old row meanwhile
   }, at - Date.now());
 }
 

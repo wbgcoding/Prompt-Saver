@@ -14,6 +14,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Improved
 
+- **Vault timeout**: the copy history now drops the text and pictures of confidential prompts as soon as the vault locks.
 - **Restoring from the command line**: the answer now says how many unreadable entries were left out, and a backup of which no entry opens is refused.
 - **Restoring a backup**: if its content cannot be checked beforehand, the question now says so.
 - **Taking over your library**: if the attachment paths cannot be updated, a message now says that the files still lie in the old folder and that you must keep it.

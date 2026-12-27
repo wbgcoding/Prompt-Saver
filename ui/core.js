@@ -775,7 +775,8 @@ export const journalThumbCache = new Map();
 export const THUMB_CACHE_MAX = 1500;
 export function pruneThumbCache(cache) {
   if (!cache.size) return;
-  const live = new Set(prompts.map((p) => p.id));
+  // A locked entry shows no picture, so its element goes as well.
+  const live = new Set(prompts.filter((p) => !p.locked).map((p) => p.id));
   for (const id of cache.keys()) {
     if (!live.has(id)) cache.delete(id);
   }

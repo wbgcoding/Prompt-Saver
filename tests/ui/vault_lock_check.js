@@ -304,9 +304,39 @@ async function cutAfterCopy() {
   }
 }
 
+// The timeout runs out with the library open: what was drawn while the vault was open is redrawn.
+async function relockRedraw() {
+  for (const drawn of [2, 0]) {
+    const log = [];
+    let fire = null;
+    const sb = run(
+      "var vaultRelockTimer = 0, vaultRelockAt = 0, vaultRelockAsking = false;\n" + fns("views.js", "async function armVaultRelock("),
+      {
+        prompts: [{ id: "s", secret: true }], confidentialOnShow: () => false, setTimeout: (f) => { fire = f; return 1; }, clearTimeout() {},
+        invoke: async () => (fire ? { unlocked: false } : { unlocked: true, remaining_secs: 1 }),
+        closeGlobalSearch() {}, lockOpenViews: () => log.push("lock"), renderGrid: async () => log.push("grid"),
+        libraryEl: { classList: { contains: () => false } }, renderLibrary: () => log.push("library"),
+        $: () => ({ childElementCount: drawn }), renderJournal: () => log.push("journal"), hideTileTip: () => log.push("tip"),
+      });
+    await sb.armVaultRelock();
+    await fire();
+    const want = drawn ? "lock,grid,library,journal,tip" : "lock,grid,library,tip";
+    check(log.join() === want, `relock with ${drawn} history rows: ${log.join()}, expected ${want}`);
+  }
+}
+
+function lockedThumbs() {
+  const sb = run(fns("core.js", "function pruneThumbCache("), {
+    prompts: [{ id: "s", secret: true, locked: true }, { id: "open", secret: true }, { id: "p" }], THUMB_CACHE_MAX: 10,
+  });
+  const cache = new Map([["s", 1], ["open", 1], ["p", 1], ["gone", 1]]);
+  sb.pruneThumbCache(cache);
+  check([...cache.keys()].join() === "open,p", `thumbnails kept after the lock: ${[...cache.keys()].join()}`);
+}
+
 const finished = require("../finish_guard.js")();
 (async () => {
-  for (const part of [compareQuestion, saveWhileLocking, goneWhileLocking, questionOverCover, coverFocus, oneUnlockQuestion, closeWipes, dictationWhileLocked, restoreAfterLock, cutAfterCopy]) {
+  for (const part of [compareQuestion, saveWhileLocking, goneWhileLocking, questionOverCover, coverFocus, oneUnlockQuestion, closeWipes, dictationWhileLocked, restoreAfterLock, cutAfterCopy, relockRedraw, lockedThumbs]) {
     try { await part(); } catch (e) { check(false, `${part.name}: ${e.message || e}`); }
   }
   finished();
