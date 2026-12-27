@@ -1671,7 +1671,7 @@ export default {
     errExportDest: "De exportbestemming is ongeldig",
     errRecordingUnreadable: "De opname kon niet worden gelezen",
     errSourceNotAllowed: "Dit bestand staat op een andere computer en kan hier niet worden gebruikt.",
-    errRecDirIsCaptureFolder: "Deze map bevat opnamen die nog niet zijn opgeslagen en kan daarom niet de opnamemap zijn. Kies een andere.",
+    errRecDirIsCaptureFolder: "Deze map bevat opnamen die nog niet zijn opgeslagen en kan daarom niet worden gekozen. Kies een andere.",
     errVideoEditorBusy: "De video-editor wordt nog geopend. Probeer het zo meteen opnieuw.",
     errDataMoveRecording: "Stop de opname voordat je de gegevensmap verplaatst.",
     errDataMoveBusy: "De gegevensmap wordt al verplaatst.",

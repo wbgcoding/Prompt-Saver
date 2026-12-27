@@ -1671,7 +1671,7 @@ export default {
     errExportDest: "書き出し先が無効です",
     errRecordingUnreadable: "録画を読み込めませんでした",
     errSourceNotAllowed: "このファイルは別のコンピューターにあるため、ここでは使用できません。",
-    errRecDirIsCaptureFolder: "このフォルダーには未保存の録画があるため、録画フォルダーにはできません。別のフォルダーを選択してください。",
+    errRecDirIsCaptureFolder: "このフォルダーには未保存の録画があるため、選択できません。別のフォルダーを選択してください。",
     errVideoEditorBusy: "動画エディターはまだ開いている途中です。少し待ってからもう一度お試しください。",
     errDataMoveRecording: "データフォルダーを移動する前に録画を停止してください。",
     errDataMoveBusy: "データフォルダーはすでに移動中です。",

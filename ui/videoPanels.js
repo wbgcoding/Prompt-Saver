@@ -489,14 +489,18 @@ $("ve-export-tile").addEventListener("change", persistExportSettings);
 $("ve-export-choose-folder").addEventListener("click", async () => {
   const folder = await invoke("pick_export_folder").catch(() => null);
   if (!folder) return;
+  // The backend only accepts this folder from the setter call that follows its own picker in the
+  // same flow, so it is sent here once rather than via persistExportSettings, which resends the
+  // unchanged VE.destDir on every unrelated change and would be refused after the first.
+  const failed = await invoke("set_dir", { kind: "videoExport", path: folder }).then(() => null, (e) => e);
+  if (String(failed).includes("recording-dir-is-capture-folder")) {
+    toast(errMessageLogged(failed, t, "video"));
+    return;
+  }
   VE.destDir = folder;
   VE.destOverride = null; // the auto filename moves into the new folder
   // A folder picked here beats the suggested folder of an externally opened file.
   VE.originDir = "";
-  // The backend only accepts this folder from the setter call that follows its own picker in the
-  // same flow, so it is sent here once rather than via persistExportSettings, which resends the
-  // unchanged VE.destDir on every unrelated change and would be refused after the first.
-  invoke("set_dir", { kind: "videoExport", path: folder }).catch(() => {});
   persistExportSettings();
   updateExportNote();
 });

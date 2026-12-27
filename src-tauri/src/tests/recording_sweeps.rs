@@ -505,7 +505,7 @@ fn the_capture_folder_is_refused_as_recording_folder_in_any_spelling() {
     use std::os::windows::process::CommandExt;
     let dir = scratch_dir("rec-sweep", "refuse-capture");
     let staging = dir.join("recordings");
-    let refused = |p: &str| refuse_capture_folder(p, &dir) == Err("recording-dir-is-capture-folder".to_string());
+    let refused = |p: &str| refuse_capture_folder(&DirKind::Recording, p, &dir) == Err("recording-dir-is-capture-folder".to_string());
     let text = staging.to_string_lossy().into_owned();
     assert!(refused(&text), "before the folder exists");
     fs::create_dir_all(&staging).unwrap();
@@ -519,8 +519,8 @@ fn the_capture_folder_is_refused_as_recording_folder_in_any_spelling() {
     for spelling in [text.clone(), format!("{text}\\"), text.to_uppercase(), link.to_string_lossy().into_owned()] {
         assert!(refused(&spelling), "{spelling}");
     }
-    assert_eq!(refuse_capture_folder("", &dir), Ok(()));
-    assert_eq!(refuse_capture_folder(&dir.join("videos").to_string_lossy(), &dir), Ok(()));
+    assert_eq!(refuse_capture_folder(&DirKind::Recording, "", &dir), Ok(()));
+    assert_eq!(refuse_capture_folder(&DirKind::Recording, &dir.join("videos").to_string_lossy(), &dir), Ok(()));
     let _ = fs::remove_dir(&link);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -573,6 +573,23 @@ fn a_take_saved_after_the_last_sweep_is_marked_when_the_setting_is_written() {
     let write = include_str!("../store_save.rs").split("pub(crate) fn save_settings(").nth(1).unwrap();
     assert!(write.split("write_settings_outcome").next().unwrap().contains("keep_saved_takes("), "every settings write");
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_capture_folder_is_no_export_folder() {
+    let dir = scratch_dir("rec-sweep", "refuse-export");
+    let staging = dir.join("recordings").to_string_lossy().into_owned();
+    assert!(refuse_capture_folder(&DirKind::VideoExport, &staging, &dir).is_err());
+    assert!(refuse_capture_folder(&DirKind::VideoExport, "", &dir).is_ok(), "beside the source");
+    // Screenshot files carry names the recording sweep never takes.
+    assert!(refuse_capture_folder(&DirKind::Screenshot, &staging, &dir).is_ok());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_library_takeover_marks_the_saved_takes_before_the_settings_are_replaced() {
+    let takeover = include_str!("../data_cmds.rs").split("let media = copy_media_subdirs(&src").next().unwrap();
+    assert!(takeover.contains("keep_saved_takes("), "the takeover swaps the settings without a write");
 }
 
 // A snapshot holds the database only, so the recording it names has to stay on disk.

@@ -6,7 +6,7 @@
 
 ### Improved
 
-- **Recordings stay**: the folder the app captures into can no longer be chosen as the recording folder, and recordings already saved there are kept when you change or reset the setting.
+- **Recordings stay**: the folder the app captures into can no longer be chosen as the recording folder or the video export folder, and recordings already saved there are kept when you change or reset the setting or take over another library.
 - **Restoring from the command line**: the answer now says how many unreadable entries were left out, and a backup of which no entry opens is refused.
 - **Restoring a backup**: if its content cannot be checked beforehand, the question now says so.
 - **Taking over your library**: if the attachment paths cannot be updated, a message now says that the files still lie in the old folder and that you must keep it.

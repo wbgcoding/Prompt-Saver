@@ -1678,7 +1678,7 @@ export default {
     errExportDest: "Das Exportziel ist ungültig",
     errRecordingUnreadable: "Die Aufnahme konnte nicht gelesen werden",
     errSourceNotAllowed: "Diese Datei liegt auf einem anderen PC und kann hier nicht verwendet werden.",
-    errRecDirIsCaptureFolder: "In diesem Ordner liegen noch nicht gespeicherte Aufnahmen, deshalb kann er nicht der Aufnahmeordner sein. Bitte wähle einen anderen.",
+    errRecDirIsCaptureFolder: "In diesem Ordner liegen noch nicht gespeicherte Aufnahmen, deshalb kann er nicht gewählt werden. Bitte wähle einen anderen.",
     errVideoEditorBusy: "Der Video-Editor öffnet sich noch. Versuche es gleich noch einmal.",
     errDataMoveRecording: "Beende zuerst die Aufnahme, dann kannst du den Datenordner verschieben.",
     errDataMoveBusy: "Der Datenordner wird gerade schon verschoben.",

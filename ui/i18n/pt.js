@@ -1671,7 +1671,7 @@ export default {
     errExportDest: "O destino da exportação não é válido",
     errRecordingUnreadable: "Não foi possível ler a gravação",
     errSourceNotAllowed: "Este arquivo está em outro computador, então não pode ser usado aqui.",
-    errRecDirIsCaptureFolder: "Esta pasta guarda gravações ainda não salvas, por isso não pode ser a pasta das gravações. Escolha outra.",
+    errRecDirIsCaptureFolder: "Esta pasta guarda gravações ainda não salvas, por isso não pode ser escolhida. Escolha outra.",
     errVideoEditorBusy: "O editor de vídeo ainda está abrindo. Tente novamente em instantes.",
     errDataMoveRecording: "Pare a gravação antes de mover a pasta de dados.",
     errDataMoveBusy: "A pasta de dados já está sendo movida.",

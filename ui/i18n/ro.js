@@ -1671,7 +1671,7 @@ export default {
     errExportDest: "Destinația exportului nu este validă",
     errRecordingUnreadable: "Înregistrarea nu a putut fi citită",
     errSourceNotAllowed: "Acest fișier se află pe alt calculator, așa că nu poate fi folosit aici.",
-    errRecDirIsCaptureFolder: "Acest folder conține înregistrări nesalvate, așa că nu poate fi folderul de înregistrări. Alege altul.",
+    errRecDirIsCaptureFolder: "Acest folder conține înregistrări nesalvate, așa că nu poate fi ales. Alege altul.",
     errVideoEditorBusy: "Editorul video se deschide încă. Încearcă din nou peste o clipă.",
     errDataMoveRecording: "Oprește înregistrarea înainte de a muta folderul de date.",
     errDataMoveBusy: "Folderul de date este deja în curs de mutare.",
