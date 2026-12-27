@@ -31,6 +31,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Uninstalling next to a portable copy**: removing the installed version no longer switches off the Windows autostart of a portable Prompt Saver.
 - **Menus of floating buttons and folders**, the placeholder form, the quick launcher and the tray menu have a fine outline instead of a shadow that the window edge cut off.
 - **Screen recording on a busy or slow PC** no longer fills up the memory: when the video encoder falls behind, pictures are left out instead of piling up, and stopping no longer waits for a long backlog.
+- **Sound in screen recordings follows your device**: plugging in a headset or switching the output no longer silences the system sound for the rest of the take, and the microphone follows the Windows default too unless you picked one.
+- **Sound stays in step with the picture** in long screen recordings, also after a moment of heavy load or a pause.
 - **Your microphone stays chosen**: voice input, screen recording and the camera window find it again by its name when Windows gives it a new number, for example after replugging. While it is unplugged the Windows default stands in, and your choice returns with the device.
 - **Offline voice input** still types what you said when the microphone is unplugged in the middle of a sentence.
 - **Offline voice input** no longer types a phrase twice when you click or type in the field while its preview is shown, or when a cough or noise follows a sentence.

@@ -469,6 +469,10 @@ fn feeder_loop_with_audio(
         // A frame that arrived during the sleep carries an older timestamp than the hold resend
         // below would get, so it goes out first.
         drain_pending_frames(&shared, &mut encoder, &queues, &mut video_started, &mut last_frame, &mut last_frame_at, &mut last_sent);
+        // What is heard during a pause is no part of the take.
+        if clock.is_paused() {
+            queues.iter().for_each(|q| q.clear());
+        }
         // After the first encoder error nothing more is fed: every further send would fail the same way.
         if video_started && !clock.is_paused() && shared.peek_encode_error().is_none() {
             if let (Some(bytes), Some(at)) = (&last_frame, last_frame_at) {
@@ -569,6 +573,7 @@ pub(crate) fn mic_wav_writer_loop(
             }
         }
         if clock.is_paused() {
+            queue.clear();
             continue;
         }
         let chunk = queue.drain(samples_per_tick);

@@ -1,13 +1,14 @@
 // WASAPI capture only: no knowledge of the video encoder or the feeder thread. Each capture
 // thread owns one endpoint (system loopback on the default render device, or the microphone on
 // the default or a chosen capture device), converts every packet to the fixed target format and
-// pushes it onto a shared queue. A device that disappears mid-recording
-// (AUDCLNT_E_DEVICE_INVALIDATED) ends only that thread and marks the queue "lost"; the
-// recording and the other audio source are unaffected.
+// pushes it onto a shared queue. On the default device the thread follows Windows to whichever
+// endpoint becomes the default. A device it cannot replace ends only that thread and marks the
+// queue "lost"; the recording and the other audio source are unaffected.
 use super::{AudioQueueShared, AudioResampler, REC_AUDIO_CHANNELS, REC_AUDIO_SAMPLE_RATE};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
+use std::time::{Duration, Instant};
 use windows::Win32::Media::Audio::{
     eCapture, eConsole, EDataFlow, ERole, IAudioCaptureClient, IAudioClient, IMMDevice, IMMDeviceCollection,
     IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED,
@@ -27,6 +28,12 @@ use windows::core::HRESULT;
 // AUDCLNT_E_DEVICE_INVALIDATED, from mmreg/audioclient.h: not exposed as
 // a named constant by the windows crate's Win32_Media_Audio feature.
 const AUDCLNT_E_DEVICE_INVALIDATED: HRESULT = HRESULT(0x88890004u32 as i32);
+
+// How often a capture on the default device asks Windows which one that is now.
+const DEFAULT_CHECK: Duration = Duration::from_secs(1);
+// Just after an unplug or a switch Windows can still name the old device or refuse the new one.
+const REOPEN_WAIT: Duration = Duration::from_millis(200);
+const REOPEN_TRIES: u32 = 10;
 
 pub struct MicDevice {
     pub id: String,
@@ -97,13 +104,18 @@ fn list_mic_devices_into(out: &mut Vec<MicDevice>) {
         let Ok(count) = collection.GetCount() else { return };
         for i in 0..count {
             let Ok(device) = collection.Item(i) else { continue };
-            let Ok(id_ptr) = device.GetId() else { continue };
-            let id = id_ptr.to_string().unwrap_or_default();
-            windows::Win32::System::Com::CoTaskMemFree(Some(id_ptr.0 as *const _));
+            let Some(id) = endpoint_id(&device) else { continue };
             let name = device_friendly_name(&device).unwrap_or_else(|| id.clone());
             out.push(MicDevice { id, name });
         }
     }
+}
+
+unsafe fn endpoint_id(device: &IMMDevice) -> Option<String> {
+    let ptr = device.GetId().ok()?;
+    let id = ptr.to_string().unwrap_or_default();
+    windows::Win32::System::Com::CoTaskMemFree(Some(ptr.0 as *const _));
+    Some(id)
 }
 
 unsafe fn device_friendly_name(device: &IMMDevice) -> Option<String> {
@@ -150,10 +162,126 @@ fn open_endpoint(flow: EDataFlow, device_id: &str) -> windows::core::Result<IMMD
     }
 }
 
+// Whether the capture has to open its endpoint afresh. A picked device (`chosen`) is never
+// swapped for another; on the default one the stream follows Windows, also when the endpoint in
+// use (`opened`) is `gone`.
+pub(crate) fn reopen_on_default(chosen: &str, opened: &str, current: Option<&str>, gone: bool) -> bool {
+    chosen.is_empty() && (gone || current.is_some_and(|id| id != opened))
+}
+
+fn default_endpoint_id(flow: EDataFlow) -> Option<String> {
+    let device = open_endpoint(flow, "").ok()?;
+    unsafe { endpoint_id(&device) }
+}
+
+// One opened endpoint and what its packets need to become the target format.
+struct Stream {
+    client: IAudioClient,
+    capture: IAudioCaptureClient,
+    id: String,
+    channels: u32,
+    bits: u16,
+    is_float: bool,
+    resampler: AudioResampler,
+}
+
+impl Drop for Stream {
+    fn drop(&mut self) {
+        // A device that is already gone refuses; there is nothing left to stop then.
+        let _ = unsafe { self.client.Stop() };
+    }
+}
+
+impl Stream {
+    unsafe fn open(flow: EDataFlow, loopback: bool, device_id: &str) -> windows::core::Result<Self> {
+        let device = open_endpoint(flow, device_id)?;
+        let id = endpoint_id(&device).unwrap_or_default();
+        let client: IAudioClient = device.Activate(CLSCTX_ALL, None)?;
+        let wave_format = client.GetMixFormat()?;
+        let channels = (*wave_format).nChannels as u32;
+        let rate = (*wave_format).nSamplesPerSec;
+        let bits = (*wave_format).wBitsPerSample;
+        // GetMixFormat's shared-mode result is WAVEFORMATEXTENSIBLE in practice, and a 32-bit stream
+        // is not always IEEE float: some drivers report 32-bit integer PCM, which decoded as float
+        // would be full-scale noise. With WAVE_FORMAT_EXTENSIBLE the real sample type is in
+        // Format.SubFormat.
+        let is_float = if (*wave_format).wFormatTag == WAVE_FORMAT_EXTENSIBLE {
+            let ext = wave_format as *const WAVEFORMATEXTENSIBLE;
+            std::ptr::addr_of!((*ext).SubFormat).read_unaligned() == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT
+        } else {
+            (*wave_format).wFormatTag == WAVE_FORMAT_IEEE_FLOAT
+        };
+        let stream_flags = if loopback { AUDCLNT_STREAMFLAGS_LOOPBACK } else { 0 };
+        // The mix format is a CoTaskMem block the caller owns; Initialize
+        // copies what it needs, so free it right after, success or not.
+        let init = client.Initialize(AUDCLNT_SHAREMODE_SHARED, stream_flags, 2_000_000, 0, wave_format, None);
+        windows::Win32::System::Com::CoTaskMemFree(Some(wave_format as *const _));
+        init?;
+        let capture: IAudioCaptureClient = client.GetService()?;
+        client.Start()?;
+        let resampler = AudioResampler::new(channels, rate, REC_AUDIO_CHANNELS, REC_AUDIO_SAMPLE_RATE);
+        Ok(Self { client, capture, id, channels, bits, is_float, resampler })
+    }
+
+    // Moves every packet waiting on the endpoint into the queue.
+    unsafe fn pump(&mut self, queue: &AudioQueueShared) -> windows::core::Result<()> {
+        let mut packet_len = self.capture.GetNextPacketSize()?;
+        while packet_len != 0 {
+            let mut data_ptr = std::ptr::null_mut();
+            let mut num_frames = 0u32;
+            let mut flags = 0u32;
+            self.capture.GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)?;
+            let is_silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0;
+            if packet_has_audio(!data_ptr.is_null(), num_frames, is_silent) {
+                let n = (num_frames * self.channels) as usize;
+                let floats: Vec<f32> = if is_silent {
+                    vec![0.0; n]
+                } else if self.bits == 32 && self.is_float {
+                    std::slice::from_raw_parts(data_ptr as *const f32, n).to_vec()
+                } else if self.bits == 32 {
+                    std::slice::from_raw_parts(data_ptr as *const i32, n)
+                        .iter()
+                        .map(|&s| s as f32 / i32::MAX as f32)
+                        .collect()
+                } else if self.bits == 16 {
+                    std::slice::from_raw_parts(data_ptr as *const i16, n)
+                        .iter()
+                        .map(|&s| s as f32 / i16::MAX as f32)
+                        .collect()
+                } else if self.bits == 24 {
+                    int24_to_f32(std::slice::from_raw_parts(data_ptr, n * 3))
+                } else if self.bits == 8 {
+                    uint8_to_f32(std::slice::from_raw_parts(data_ptr, n))
+                } else {
+                    vec![0.0; n] // unsupported native format -- silence rather than garbage
+                };
+                queue.push(&self.resampler.convert(&floats));
+            }
+            self.capture.ReleaseBuffer(num_frames)?;
+            packet_len = self.capture.GetNextPacketSize()?;
+        }
+        Ok(())
+    }
+}
+
+// Opens the default endpoint anew. None when the stop came first.
+unsafe fn reopen_default(flow: EDataFlow, loopback: bool, stop: &AtomicBool) -> windows::core::Result<Option<Stream>> {
+    let mut tries = 0;
+    while !stop.load(Ordering::Relaxed) {
+        match Stream::open(flow, loopback, "") {
+            Ok(stream) => return Ok(Some(stream)),
+            Err(e) if tries == REOPEN_TRIES => return Err(e),
+            Err(_) => tries += 1,
+        }
+        thread::sleep(REOPEN_WAIT);
+    }
+    Ok(None)
+}
+
 // One capture thread. `loopback` selects system-audio capture on a render
 // endpoint vs. plain capture on a capture endpoint; `device_id` picks a
-// specific microphone (empty = the system default). Runs until `stop` is
-// set or the device is invalidated. A refused thread spawn is the caller's start error, not a panic.
+// specific microphone (empty = the system default, followed when it changes). Runs until `stop` is
+// set or the device is lost. A refused thread spawn is the caller's start error, not a panic.
 pub fn spawn_capture(
     label: &'static str,
     flow: EDataFlow,
@@ -167,71 +295,24 @@ pub fn spawn_capture(
         .spawn(move || unsafe {
             let com_ref = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
             let result = (|| -> windows::core::Result<()> {
-                let device = open_endpoint(flow, &device_id)?;
-                let client: IAudioClient = device.Activate(CLSCTX_ALL, None)?;
-                let wave_format = client.GetMixFormat()?;
-                let in_channels = (*wave_format).nChannels as u32;
-                let in_rate = (*wave_format).nSamplesPerSec;
-                let in_bits = (*wave_format).wBitsPerSample;
-                // GetMixFormat's shared-mode result is WAVEFORMATEXTENSIBLE in practice, and a 32-bit stream
-                // is not always IEEE float: some drivers report 32-bit integer PCM, which decoded as float
-                // would be full-scale noise. With WAVE_FORMAT_EXTENSIBLE the real sample type is in
-                // Format.SubFormat.
-                let in_is_float = if (*wave_format).wFormatTag == WAVE_FORMAT_EXTENSIBLE {
-                    let ext = wave_format as *const WAVEFORMATEXTENSIBLE;
-                    std::ptr::addr_of!((*ext).SubFormat).read_unaligned() == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT
-                } else {
-                    (*wave_format).wFormatTag == WAVE_FORMAT_IEEE_FLOAT
-                };
-                let stream_flags = if loopback { AUDCLNT_STREAMFLAGS_LOOPBACK } else { 0 };
-                // The mix format is a CoTaskMem block the caller owns; Initialize
-                // copies what it needs, so free it right after, success or not.
-                let init = client.Initialize(AUDCLNT_SHAREMODE_SHARED, stream_flags, 2_000_000, 0, wave_format, None);
-                windows::Win32::System::Com::CoTaskMemFree(Some(wave_format as *const _));
-                init?;
-                let capture_client: IAudioCaptureClient = client.GetService()?;
-                client.Start()?;
-                let mut resampler = AudioResampler::new(in_channels, in_rate, REC_AUDIO_CHANNELS, REC_AUDIO_SAMPLE_RATE);
+                let mut stream = Stream::open(flow, loopback, &device_id)?;
+                let mut checked = Instant::now();
                 while !stop.load(Ordering::Relaxed) {
-                    let mut packet_len = capture_client.GetNextPacketSize()?;
-                    while packet_len != 0 {
-                        let mut data_ptr = std::ptr::null_mut();
-                        let mut num_frames = 0u32;
-                        let mut flags = 0u32;
-                        capture_client.GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)?;
-                        let is_silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0;
-                        if packet_has_audio(!data_ptr.is_null(), num_frames, is_silent) {
-                            let n = (num_frames * in_channels) as usize;
-                            let floats: Vec<f32> = if is_silent {
-                                vec![0.0; n]
-                            } else if in_bits == 32 && in_is_float {
-                                std::slice::from_raw_parts(data_ptr as *const f32, n).to_vec()
-                            } else if in_bits == 32 {
-                                std::slice::from_raw_parts(data_ptr as *const i32, n)
-                                    .iter()
-                                    .map(|&s| s as f32 / i32::MAX as f32)
-                                    .collect()
-                            } else if in_bits == 16 {
-                                std::slice::from_raw_parts(data_ptr as *const i16, n)
-                                    .iter()
-                                    .map(|&s| s as f32 / i16::MAX as f32)
-                                    .collect()
-                            } else if in_bits == 24 {
-                                int24_to_f32(std::slice::from_raw_parts(data_ptr, n * 3))
-                            } else if in_bits == 8 {
-                                uint8_to_f32(std::slice::from_raw_parts(data_ptr, n))
-                            } else {
-                                vec![0.0; n] // unsupported native format -- silence rather than garbage
-                            };
-                            let pcm = resampler.convert(&floats);
-                            queue.push(&pcm);
-                        }
-                        capture_client.ReleaseBuffer(num_frames)?;
-                        packet_len = capture_client.GetNextPacketSize()?;
+                    let read = stream.pump(&queue);
+                    let gone = read.as_ref().is_err_and(|e| e.code() == AUDCLNT_E_DEVICE_INVALIDATED);
+                    let mut current = None;
+                    if device_id.is_empty() && checked.elapsed() >= DEFAULT_CHECK {
+                        current = default_endpoint_id(flow);
+                        checked = Instant::now();
                     }
-                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    if reopen_on_default(&device_id, &stream.id, current.as_deref(), gone) {
+                        let Some(next) = reopen_default(flow, loopback, &stop)? else { break };
+                        stream = next;
+                    } else {
+                        read?;
+                    }
+                    thread::sleep(Duration::from_millis(10));
                 }
-                client.Stop()?;
                 Ok(())
             })();
             if let Err(e) = result {
