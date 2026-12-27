@@ -129,12 +129,43 @@ later(async () => {
     const state = { filePath: "a.pdf", pdfPage: 0, image: "data:1" };
     const field = { value: "3", addEventListener: (_, fn) => { handler = fn; } };
     run(code, {
-      modal: { pdfPage: field, img: { src: "data:1" } }, modalState: state, modalSession: 1, previewReq: 0,
+      replacing: null, modal: { pdfPage: field, img: { src: "data:1" } }, modalState: state, modalSession: 1, previewReq: 0,
       loadFilePreview: async () => data, trackFilePreview() {}, failToast: () => { told++; }, t: (k) => k,
     });
     await handler();
     check(state.pdfPage === page && state.image === image && told === toasts && field.value === String(page + 1),
       `PDF page 3 ${data ? "drawn" : "missing"}: page ${state.pdfPage + 1}, field ${field.value}, picture ${state.image}, ${told} notice(s)`);
+  }
+});
+
+// The page number typed while a replaced file is still loading: the replacement settles first.
+later(async () => {
+  const bind = read("editorBind.js");
+  const from = bind.indexOf("  let replacing = null;");
+  const code = (from < 0 ? "" : "let replacing = null;\n")
+    + extractBlock(bind, 'modal.replaceFile.addEventListener("click", async () => {') + ");\n"
+    + extractBlock(bind, 'modal.pdfPage.addEventListener("change", async () => {') + ");";
+  for (const path of ["new.pdf", "new.txt"]) {
+    const on = {};
+    const button = (name) => ({ value: "3", addEventListener: (_, fn) => { on[name] = fn; } });
+    const state = { filePath: "old.pdf", pdfPage: 0, image: "data:old", mode: "edit", showImage: false };
+    let first, synced = 0;
+    run(code, {
+      modal: { replaceFile: button("replace"), pdfPage: button("page"), img: {} }, modalState: state, modalSession: 1, previewReq: 0,
+      withDialog: (fn) => fn(), invoke: async () => path, reportEditorFile() {}, mediaKind: () => "", PDF_EXT: /\.pdf$/i,
+      loadFilePreview: (_, page = 0) => (page ? Promise.resolve("data:" + page) : new Promise((r) => { first = r; })),
+      syncModalImageUi: () => { synced++; }, trackFilePreview() {}, failToast() {}, t: (k) => k,
+    });
+    const replaced = on.replace();
+    await tick();
+    const paged = on.page();
+    await tick();
+    const pdf = path.endsWith(".pdf");
+    first(pdf ? "data:0" : "");
+    await replaced; await paged;
+    check(synced === 1, `${path}: the editor still shows the file before it was replaced`);
+    check(state.image === (pdf ? "data:2" : "") && state.pdfPage === (pdf ? 2 : 0) && state.showImage === pdf,
+      `${path}: picture "${state.image}", page ${state.pdfPage}, shown as picture ${state.showImage}`);
   }
 });
 

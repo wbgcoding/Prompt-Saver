@@ -51,7 +51,7 @@
 - **Next recording**: the sound of the take before stops as soon as the new one is being converted.
 - **Camera window**: closing it switches camera and microphone off at once, even while the video editor still has a question open.
 - **Background jobs**: a job that ends just as you open the list is no longer shown as running.
-- **Prompt editor**: a refused shortcut leaves the one stored before, saving an empty rotation points at the first text, a PDF page that cannot be shown puts the page before back, and what you dictate into the composer is no longer lost when you save from there.
+- **Prompt editor**: a refused shortcut leaves the one stored before, saving an empty rotation points at the first text, a PDF page that cannot be shown puts the page before back, a page number typed right after replacing the file no longer keeps the old file on show, and what you dictate into the composer is no longer lost when you save from there.
 - **Vault timeout**: the chain overview no longer names the placeholders of a locked prompt, and a closed editor keeps no picture of a confidential one in memory.
 - **What's new**: the notice waits until the start questions are answered and the window is on screen, so it covers no buttons and is not missed after a start into the tray.
 - **Copying with placeholders**: a prompt without a tile in the open view is copied from the library without an error and counts as used, and a tile stays usable while a fill-in window opened by a shortcut is waiting.

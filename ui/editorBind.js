@@ -372,6 +372,7 @@ export function bindEditor() {
 
   // Replacing the attached file re-classifies the prompt by file type:
   // stills/gifs/videos switch to the media layout, anything else to plain file.
+  let replacing = null; // the replacement whose preview is still loading
   modal.replaceFile.addEventListener("click", async () => {
     if (!modalState) return;
     const session = modalSession;
@@ -392,6 +393,8 @@ export function bindEditor() {
       syncModalImageUi(modalState.mode);
     };
     const work = show();
+    replacing = work;
+    work.catch(() => {}).then(() => { if (replacing === work) replacing = null; });
     trackFilePreview(work);
     await work;
   });
@@ -402,11 +405,16 @@ export function bindEditor() {
     if (!modalState) return;
     const session = modalSession;
     const page = Math.max(0, (Number(modal.pdfPage.value) || 1) - 1);
-    // The page whose picture is on show: an earlier request may still be running.
-    const shown = modalState.pdfPageShown ??= modalState.pdfPage || 0;
-    modalState.pdfPage = page;
-    const req = ++previewReq;
     const show = async () => {
+      // A file just replaced settles its type and layout first; it may not be a PDF any more.
+      if (replacing) {
+        await replacing.catch(() => {});
+        if (!modalState || session !== modalSession || !PDF_EXT.test(modalState.filePath)) return;
+      }
+      // The page whose picture is on show: an earlier request may still be running.
+      const shown = modalState.pdfPageShown ??= modalState.pdfPage || 0;
+      modalState.pdfPage = page;
+      const req = ++previewReq;
       const data = await loadFilePreview(modalState.filePath, page);
       if (req !== previewReq || !modalState || session !== modalSession) return;
       if (data) { modalState.image = data; modalState.pdfPageShown = page; modal.img.src = data; return; }
