@@ -690,7 +690,7 @@ async function probeMissing(mine) {
   for (let i = 0; i < todo.length; i += PROBE_CHUNK) {
     if (mine !== epoch) return;
     const chunk = todo.slice(i, i + PROBE_CHUNK);
-    let out;
+    let out, measured = true;
     try {
       out = await invoke("media_probe", { kind, names: chunk });
     } catch (err) {
@@ -703,6 +703,7 @@ async function probeMissing(mine) {
         return;
       }
       out = [];
+      measured = false;
     }
     if (mine !== epoch) return;
     for (const p of out) {
@@ -711,9 +712,19 @@ async function probeMissing(mine) {
     }
     applyProbes(chunk);
     if (i + PROBE_CHUNK >= todo.length) measuringFor = 0;
-    // The sort and the length filter may depend on lengths that just arrived: every block
-    // shows, so a long folder does not look empty until the last one.
-    if (viewPrefs.sort === "longest" || viewPrefs.sort === "shortest" || viewPrefs.dur) renderFiles();
+    // ffmpeg answers again: the note goes and the pictures it could not make are tried anew.
+    if (measured && noPosterNote && kind === "recordings") {
+      noPosterNote = false;
+      $("mm-note").classList.add("hidden");
+      $("mm-get-ffmpeg").classList.add("hidden");
+      for (const [key, url] of posterUrls) if (url === "") posterUrls.delete(key);
+      renderAll();
+      preview.sync();
+    } else if (viewPrefs.sort === "longest" || viewPrefs.sort === "shortest" || viewPrefs.dur) {
+      // The sort and the length filter may depend on lengths that just arrived: every block
+      // shows, so a long folder does not look empty until the last one.
+      renderFiles();
+    }
   }
 }
 

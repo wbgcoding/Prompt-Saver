@@ -327,6 +327,8 @@ export function createPreview(ctx) {
   // merely left the filtered list stays shown, so Delete and Edit still mean that file.
   function sync() {
     if (!current) return;
+    // Being moved away: drawing it again would take hold of the file and block the move.
+    if (leaving.has(current) && ctx.byName(current)) return;
     if (!ctx.byName(current)) {
       const list = ctx.view();
       if (!list.length) { close(); return; }

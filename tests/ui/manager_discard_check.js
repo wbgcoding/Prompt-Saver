@@ -117,6 +117,53 @@ const finished = require("../finish_guard.js")();
     check(`saved format ${saved} after listing`, sb.format(), expected);
   }
 
+  // Once lengths can be read again, the missing-ffmpeg note goes and failed pictures are retried.
+  for (const [label, fails, expected] of [
+    ["ffmpeg is back", false, [false, ["mm-note", "mm-get-ffmpeg"], ["b"], 1, 1]],
+    ["the probe failed otherwise", true, [true, [], ["a", "b"], 0, 0]],
+  ]) {
+    const hidden = [];
+    const sb = {
+      invoke: async () => { if (fails) throw "disk error"; return [{ name: "a" }]; },
+      $: (id) => ({ classList: { add: () => hidden.push(id), remove() {} } }),
+      renderEmpty() {}, renderFiles() {}, applyProbes() {}, drawn: 0, synced: 0,
+    };
+    vm.createContext(sb);
+    vm.runInContext(`let noPosterNote = true, measuringFor = 0;
+      const epoch = 1, kind = "recordings", PROBE_CHUNK = 8, viewPrefs = {}, probes = new Map(), files = [{ name: "a" }];
+      const fileKey = (f) => f.name, byName = (name) => files.find((f) => f.name === name);
+      const posterUrls = new Map([["a", ""], ["b", "asset:b"]]);
+      const renderAll = () => { drawn++; }, preview = { sync: () => { synced++; } };
+      ${extractBlock("async function probeMissing(mine) {")}
+      globalThis.state = () => [noPosterNote, [...posterUrls.keys()]];`, sb);
+    await sb.probeMissing(1);
+    const [note, keys] = sb.state();
+    check(`${label}: note, hidden parts, cached pictures, redraws`, [note, hidden, keys, sb.drawn, sb.synced], expected);
+  }
+
+  // A redraw while the large view's file is being moved away must not load it again.
+  {
+    const preview = fs.readFileSync(path.join(dir, "managerPreview.js"), "utf8").replace(/\r\n/g, "\n");
+    const block = (marker) => preview.slice(preview.indexOf(marker), preview.indexOf("\n  }\n", preview.indexOf(marker)) + 4);
+    let release;
+    const sb = { drawn: 0, discard: () => new Promise((r) => { release = r; }) };
+    vm.createContext(sb);
+    vm.runInContext(`let current = "a", lastAt = 0;
+      const leaving = new Set(), ctx = { byName: () => ({ name: "a" }), view: () => [], actions: { discard: () => discard() } };
+      const render = () => { drawn++; }, releaseStage = () => {}, close = () => {};
+      ${block("  function sync() {")}
+      ${block("  async function discardCurrent() {")}
+      globalThis.run = () => discardCurrent();
+      globalThis.redraw = () => sync();`, sb);
+    const moving = sb.run();
+    sb.redraw();
+    check("a file being moved is not drawn again", sb.drawn, 0);
+    release();
+    await moving;
+    sb.redraw();
+    check("afterwards it is drawn as before", sb.drawn, 2);
+  }
+
   // A selected file the filter hides is deleted with the others, as the footer counts it.
   {
     const sb = {};
@@ -267,7 +314,7 @@ const finished = require("../finish_guard.js")();
     vm.runInContext(`let current = "a", lastAt = 0;
       const ctx = { byName: (n) => ({ name: n }), view: () => [{ name: "b" }] };
       const indexOf = (n) => ctx.view().findIndex((f) => f.name === n);
-      const close = () => { current = ""; };
+      const close = () => { current = ""; }; const leaving = new Set();
       const render = () => { renders++; };
       ${pv.slice(from, pv.indexOf("\n  }\n", from) + 4)}
       sync();
