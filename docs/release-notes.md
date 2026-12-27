@@ -27,6 +27,7 @@
 - **Offline voice input** no longer types invented lines such as "Vielen Dank." or subtitle credits when only silence, a cough or a click follows a phrase.
 - **Your own files stay**: cleaning up attachments and recordings and deleting the old data folder now remove only files the app made itself. Files you put there, vault backups, and saved recordings in a save folder set to the app's recordings folder are kept.
 - **Your own `prompts.json` and `settings.json`**: files of these names that are not from Prompt Saver are no longer imported, renamed, overwritten by a move of the data folder or deleted with the old one. A move stops if the target folder holds a different file.
+- **Moving the data folder**: the old folder is only offered for deletion once every backup arrived, a move stops at files another library left in the target folder, and attachments of backups made before the move are still found after a restore.
 - **Confidential prompts** in floating buttons and folders now ask for the vault password and copy correctly, and a locked button shows its name with a lock.
 - **Confidential prompts** stay out of the Windows clipboard history and cloud clipboard also when copied with filled placeholders, from a rotation or as part of a chain.
 - **Confidential prompts**: the compare view asks before it writes confidential text into an ordinary prompt, and the export says that only this vault can read encrypted prompts again.

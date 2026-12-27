@@ -499,3 +499,41 @@ fn deleting_a_backup_removes_only_a_snapshot_folder() {
     assert!(delete_backup_in(&dir, "../x").is_err());
     let _ = fs::remove_dir_all(&dir);
 }
+
+// The move takes backups and attachments along, but the rows inside a backup keep the old paths.
+#[test]
+fn a_backup_from_before_a_folder_move_keeps_and_finds_its_attachment() {
+    let (data, root) = small_store("moved-refs");
+    let name = "p1760000000000000000_3_x.png";
+    let old = data.join("before").join("files").join(name);
+    let here = data.join("files").join(name);
+    let unused = data.join("files").join("p1760000000000000000_4_y.png");
+    for f in [&old, &here, &unused] {
+        touch(f);
+    }
+    let p = Prompt { id: "p".into(), file_path: old.to_string_lossy().to_string(), icon_path: old.to_string_lossy().to_string(), ..Default::default() };
+    Connection::open(data.join("data.db"))
+        .unwrap()
+        .execute("INSERT INTO prompts VALUES (?1, 0, ?2)", rusqlite::params![p.id, serde_json::to_string(&p).unwrap()])
+        .unwrap();
+    backup_pack(backup_snapshot(&data, &root).unwrap(), &root, 5, None, true).unwrap();
+    let empty = std::collections::HashSet::new();
+    sweep_orphan_files_in(&data.join("files"), &empty, || Some(std::collections::HashSet::new()), || snapshot_file_refs(&root, &data));
+    assert!(here.exists(), "the backup needs it");
+    assert!(!unused.exists(), "nothing names this one");
+
+    // While the old file is there the row keeps it, afterwards it finds the moved one.
+    let mut rows = vec![p];
+    resolve_relative_file_paths(&data, &mut rows);
+    assert_eq!(Path::new(&rows[0].file_path), old);
+    fs::remove_file(&old).unwrap();
+    resolve_relative_file_paths(&data, &mut rows);
+    assert_eq!((Path::new(&rows[0].file_path), Path::new(&rows[0].icon_path)), (here.as_path(), here.as_path()));
+    // A file of the user's own keeps its path, there or not.
+    let theirs = data.join("before").join("files").join("photo.png").to_string_lossy().to_string();
+    touch(&data.join("files").join("photo.png"));
+    rows[0].file_path = theirs.clone();
+    resolve_relative_file_paths(&data, &mut rows);
+    assert_eq!(rows[0].file_path, theirs);
+    let _ = fs::remove_dir_all(&data);
+}

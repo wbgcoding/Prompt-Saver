@@ -627,6 +627,8 @@ pub(crate) fn snapshot_file_refs(backups: &std::path::Path, data: &std::path::Pa
         });
         match refs {
             Some(refs) => {
+                // A snapshot from before a data folder move names the old place of its files.
+                out.files.extend(refs.iter().filter_map(|r| moved_media_path(r, data)).map(|p| pending_key(&p.to_string_lossy())));
                 out.files.extend(refs.iter().cloned());
                 let mut guard = SNAPSHOT_REFS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
                 guard.get_or_insert_with(Default::default).insert(db, (meta.len(), stamp, refs));
