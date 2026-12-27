@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Command line**: `export`, `import` and `backup list` on a slow or unreachable network drive no longer freeze the running app.
 - **Command line**: a refused command without a running app no longer adds an empty line to its error message.
 - **Command line**: after `screenshot` or `edit-image` started the app from a terminal, pressing Ctrl+C there or closing the terminal no longer ends the app.
 - **Command line**: with only the output or only the error messages redirected to a file, the other one still shows in the terminal.

@@ -563,17 +563,26 @@ pub(super) fn cmd_view_remove(store: &mut Store, id: &str) -> Outcome {
 
 // ---------- Export / import ----------
 
+// Export and import are split at the file: the running app copies its data out or in under the
+// store lock and touches the file without it, so a sleeping network share never holds the lock.
 pub(super) fn cmd_export(store: &Store, cwd: &Path, path: &str, format: &str, ids: Option<&[String]>, confirmed: bool) -> Outcome {
+    match export_selection(store, ids) {
+        Ok(resolved) => cmd_export_file(&resolved, cwd, path, format, confirmed),
+        Err(refusal) => *refusal,
+    }
+}
+
+pub(super) fn export_selection(store: &Store, ids: Option<&[String]>) -> Result<Vec<Prompt>, Box<Outcome>> {
     let selected: Vec<Prompt> = match ids {
         Some(list) => {
             let set: std::collections::HashSet<&str> = list.iter().map(String::as_str).collect();
             let unknown: Vec<&str> = list.iter().map(String::as_str).filter(|id| !store.prompts.iter().any(|p| p.id == *id)).collect();
             if !unknown.is_empty() {
-                return Outcome::err(2, format!("no prompt with id {}\n", unknown.join(", ")));
+                return Err(Box::new(Outcome::err(2, format!("no prompt with id {}\n", unknown.join(", ")))));
             }
             let hidden: Vec<&str> = list.iter().map(String::as_str).filter(|id| store.prompts.iter().any(|p| p.id == *id && p.secret)).collect();
             if !hidden.is_empty() {
-                return Outcome::err(4, format!("confidential prompts cannot be exported here: {}\n", hidden.join(", ")));
+                return Err(Box::new(Outcome::err(4, format!("confidential prompts cannot be exported here: {}\n", hidden.join(", ")))));
             }
             store.prompts.iter().filter(|p| set.contains(p.id.as_str())).cloned().collect()
         }
@@ -583,11 +592,14 @@ pub(super) fn cmd_export(store: &Store, cwd: &Path, path: &str, format: &str, id
     // as with the app's own export.
     let selected = crate::filter_export_secrets(selected, false);
     let remembered = if store.settings.ui_flags.get("varDefaults") != Some(&false) { parse_ui_text_map(&store.settings, "varDefaults") } else { std::collections::HashMap::new() };
-    let resolved: Vec<Prompt> = selected.iter().map(|p| resolved_for_export(p, &remembered)).collect();
+    Ok(selected.iter().map(|p| resolved_for_export(p, &remembered)).collect())
+}
+
+pub(super) fn cmd_export_file(resolved: &[Prompt], cwd: &Path, path: &str, format: &str, confirmed: bool) -> Outcome {
     let content = match format {
-        "csv" => to_csv(&resolved),
-        "txt" => to_txt(&resolved),
-        _ => to_json(&resolved),
+        "csv" => to_csv(resolved),
+        "txt" => to_txt(resolved),
+        _ => to_json(resolved),
     };
     let out_path = match resolve_path_arg(cwd, path) {
         Ok(p) => p,
@@ -605,23 +617,33 @@ pub(super) fn cmd_export(store: &Store, cwd: &Path, path: &str, format: &str, id
 }
 
 pub(super) fn cmd_import(store: &mut Store, dir: &Path, cwd: &Path, path: &str) -> Outcome {
+    match read_import(cwd, path) {
+        Ok(prompts) => apply_import(store, dir, prompts),
+        Err(refusal) => *refusal,
+    }
+}
+
+pub(super) fn read_import(cwd: &Path, path: &str) -> Result<Vec<Prompt>, Box<Outcome>> {
     let in_path = match resolve_path_arg(cwd, path) {
         Ok(p) => p,
-        Err(e) => return Outcome::err(1, format!("{e}\n")),
+        Err(e) => return Err(Box::new(Outcome::err(1, format!("{e}\n")))),
     };
     let bytes = match read_file_capped(&in_path, MAX_IMPORT_BYTES) {
         Ok(b) => b,
         // A bad path is the caller's to fix, not a store problem to retry later.
-        Err(e) => return Outcome::err(if in_path.exists() { 1 } else { 2 }, format!("{e}\n")),
+        Err(e) => return Err(Box::new(Outcome::err(if in_path.exists() { 1 } else { 2 }, format!("{e}\n")))),
     };
-    let data = match parse_import_bytes(&bytes, &in_path) {
-        Ok(d) => d,
-        Err(e) => return Outcome::err(4, format!("{e}\n")),
-    };
+    match parse_import_bytes(&bytes, &in_path) {
+        Ok(data) => Ok(data.prompts),
+        Err(e) => Err(Box::new(Outcome::err(4, format!("{e}\n")))),
+    }
+}
+
+pub(super) fn apply_import(store: &mut Store, dir: &Path, prompts: Vec<Prompt>) -> Outcome {
     // No app folders are known here beyond the data folder: an attachment path the file names
     // anywhere else is marked untrusted, exactly as the app's own import does.
     let marks_before = store.settings.untrusted_paths.clone();
-    let count = append_imported_prompts(store, data.prompts, &[dir.to_path_buf()]);
+    let count = append_imported_prompts(store, prompts, &[dir.to_path_buf()]);
     let out = Outcome::ok(format!("imported {count} prompt(s)\n")).mutating();
     if store.settings.untrusted_paths != marks_before {
         return out.mutating_settings();
@@ -655,7 +677,11 @@ pub(crate) fn cmd_backup_create(store: &Store, dir: &Path, keep: Option<usize>, 
 }
 
 pub(crate) fn cmd_backup_list(store: &Store, dir: &Path, json: bool) -> Outcome {
-    let items = list_backups_impl_at(&crate::backups_dir_for(dir, &store.settings));
+    cmd_backup_list_at(&crate::backups_dir_for(dir, &store.settings), json)
+}
+
+pub(super) fn cmd_backup_list_at(root: &Path, json: bool) -> Outcome {
+    let items = list_backups_impl_at(root);
     if json {
         let rows: Vec<BackupSummary> = items.iter().map(|b| BackupSummary { name: b.name.clone(), size: b.size, prompts: b.prompts }).collect();
         Outcome::ok(format!("{}\n", serde_json::to_string(&rows).unwrap_or_default()))
