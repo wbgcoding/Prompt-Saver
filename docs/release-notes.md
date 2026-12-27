@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- **Folder sync**: a file of your own whose name ends in ".deleted" is no longer removed from the sync folder after 30 days.
 - **Voice models folder**: opening the model list no longer deletes unfinished downloads of other programs when the folder is one you also use for other things.
 - **Demo mode**: the data folder can no longer be changed while the demo runs, which could leave your own library hidden. Leaving the demo also brings it back if that has already happened.
 - **"Delete all data"** now also removes old copies of the library that a restore or an earlier problem had left in the data folder, and the usage counters.

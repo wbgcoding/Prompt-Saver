@@ -31,6 +31,25 @@ fn sync_sweep_leaves_a_users_own_copy_of_one_of_our_files() {
 }
 
 #[test]
+fn sync_sweep_leaves_a_users_own_deleted_file_of_any_age() {
+    let dir = sync_tmp_dir("sweep-own-deleted");
+    let month = Duration::from_secs(31 * 86400);
+    for (name, text) in [("notes.deleted", "my list"), ("empty.deleted", ""), ("gone.deleted", "1")] {
+        let path = dir.join(name);
+        fs::write(&path, text).unwrap();
+        backdate(&path, month);
+    }
+    // The timed marker also needs this machine to have seen it that long ago.
+    let seen_at = sync_now_secs() - month.as_secs();
+    sync_state().tomb_seen.lock().unwrap().insert(sync_seen_key(&dir.join("gone.deleted")), ("1".to_string(), seen_at));
+    sync_sweep_orphans(&dir, &std::collections::HashSet::new());
+    assert!(dir.join("notes.deleted").exists(), "a file with the user's own text is not a delete marker");
+    assert!(!dir.join("empty.deleted").exists(), "an old empty marker goes");
+    assert!(!dir.join("gone.deleted").exists(), "an old timed marker goes");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn sync_poll_never_writes_a_files_plaintext_into_a_confidential_prompt() {
     let mut secret = sync_test_prompt();
     secret.secret = true;

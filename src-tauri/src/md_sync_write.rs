@@ -659,7 +659,9 @@ pub(crate) fn sync_sweep_orphans_checked(dir: &Path, wanted: &std::collections::
         let name = e.file_name().to_string_lossy().to_string();
         if name.strip_suffix(".deleted").is_some_and(sync_safe_id) {
             let path = e.path();
-            if sync_tomb_read(&path).is_some_and(|c| sync_tomb_expired(&path, &c)) {
+            // Ours hold a time, or nothing after a cut-off write; other text is the user's file.
+            let marker = |c: &str| c.is_empty() || c.parse::<u64>().is_ok();
+            if sync_tomb_read(&path).is_some_and(|c| marker(&c) && sync_tomb_expired(&path, &c)) {
                 log_err("md_sync_write remove file path", fs::remove_file(&path));
             }
             continue;
