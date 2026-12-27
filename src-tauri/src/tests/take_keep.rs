@@ -256,3 +256,22 @@ fn a_take_in_the_editor_is_marked_so_a_crash_does_not_lose_it() {
     assert!(session.contains("reportEditorFile(\"\", how !== \"saved\")") && session.contains("closeModal(\"saved\")"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn marked_takes_wait_while_a_prompt_cannot_be_read() {
+    let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = scratch_dir("keep", "unreadable");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    fs::create_dir_all(&staging).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    let take = staging.join("rec-a.mp4");
+    fs::write(&take, b"x").unwrap();
+    fs::write(keep_marker_path(&take), b"").unwrap();
+    let none = std::collections::HashSet::new();
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, true), 0);
+    assert!(take.is_file() && keep_marker_path(&take).is_file(), "waits for a start that reads every prompt");
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, false), 1);
+    assert!(source!("../startup.rs").contains("settle_marked_takes(&staging, &rescue_to, &attached, unreadable)"));
+    let _ = fs::remove_dir_all(&dir);
+}

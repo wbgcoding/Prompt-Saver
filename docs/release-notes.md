@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- **Recordings of a prompt that cannot be read**: the start no longer moves such a recording away from its prompt.
 - **Recordings in an unsaved prompt**: a crash or power cut while the prompt editor holds a new recording no longer loses it. The next start moves it into your recordings folder.
 - **Backups page**: the clean-up table is measured again each time you open it, so it no longer shows old numbers or "nothing to clean" until the next start.
 - **Backup settings**: when a change cannot be saved, the field shows the stored value again instead of the new one.

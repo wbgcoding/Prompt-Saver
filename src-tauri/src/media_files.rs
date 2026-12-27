@@ -965,6 +965,16 @@ pub(crate) fn unmark_attached_takes(staging: &Path, attached: &std::collections:
     }
 }
 
+// The start-up pass over the marked takes. While a prompt cannot be read, its file is unknown:
+// every marker waits, so no take moves away from the prompt that names it.
+pub(crate) fn settle_marked_takes(staging: &Path, dest: &Path, attached: &std::collections::HashSet<String>, prompts_unreadable: bool) -> u32 {
+    if prompts_unreadable {
+        return 0;
+    }
+    unmark_attached_takes(staging, attached);
+    rescue_marked_takes(staging, dest)
+}
+
 // Start-up counterpart: every marked take moves into the recordings folder now, and the sidecars
 // of a take whose video already arrived follow it. A take the open window holds is left alone, one
 // that was on its way into the discard folder is not brought back. Returns how many takes moved.
