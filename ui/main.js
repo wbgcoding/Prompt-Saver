@@ -4,7 +4,7 @@ import EN from "./i18n/en.js";
 import { FOLDER_SVG, trapTabWithin, blockNativeContextMenu } from "./floatShared.js";
 import { confirmDialog, infoDialog, dismissConfirm, initDialogs } from "./dialog.js";
 import { assignVarsWindowPending, varsWindowPending } from "./promptVars.js";
-import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, modal, prompts, setStatusText, settings, settingsEl, stateFlag, failToast, t, toast, wireColorPop } from "./core.js";
+import { $, applyBrand, appVersion, assignAppVersion, autoGrow, closeColorPop, colorPop, ctxEl, demoActive, errToast, flag, gridEl, hideRestoringFocus, ICON_WARN, inputEl, invoke, LANG, libraryEl, listen, markWindowUp, modal, prompts, setStatusText, settings, settingsEl, stateFlag, failToast, t, toast, wireColorPop, whenWindowUp } from "./core.js";
 import { glide } from "./motion.js";
 import { prepareRise } from "./scenes.js";
 import { assignTabDragBlockClick, bindViews, closeMiniMenu, closeViewModal, miniMenu, renderGrid, seedExamplesIfNeeded, switchToView, updateExamplesBanner, viewModal, viewOrder, wireNumPop, wireViews } from "./views.js";
@@ -19,7 +19,7 @@ import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, holdThemeForEd
 import { openBackups } from "./backups.js";
 import { applySettingsCore, applySettingsUi, bindSettingsPanel, closeImportMenu, hideSettings, offerTakeover, runExportAll } from "./settingsPanel.js";
 import { bindHotkeys } from "./hotkeys.js";
-import { bindAbout } from "./about.js";
+import { bindAbout, whatsNewNotice } from "./about.js";
 import { currentSettingsPage, showSettingsPage, bindExpertMenu, renderExpert } from "./expertMenu.js";
 import { applyFlags } from "./expertMenuRegistry.js";
 import { assignCurrentDataDir, assignDefaultSyncDir, assignPersistFailures, assignSettingsWriteFailed, assignStoreSealed, dataDirLockStatus, persistFailureAdd, persistFailureClear, persistFailures, refreshDataDirLock, refreshSettingsLocked, settingsWriteFailed, watchDemoLaunchNotice, storeSealed, warnDataDirSyncFolder } from "./expertMenuLive.js";
@@ -482,6 +482,7 @@ wireTour();
 // the window is first brought up. The page of a hidden window counts as visible, so the app says
 // when it shows; the focus covers every other way it comes up.
 function startRise(rise, shown) {
+  if (shown) markWindowUp();
   if (shown && !document.hidden) { rise(); return; }
   rise(false);
   let done = false;
@@ -489,6 +490,7 @@ function startRise(rise, shown) {
     if (done) return;
     done = true;
     window.removeEventListener("focus", first);
+    markWindowUp();
     prepareRise(gridEl)();
   };
   window.addEventListener("focus", first);
@@ -717,6 +719,8 @@ async function init() {
         await runGuarded(() => maybeAskUpdateConsent(sealWarned));
         await runGuarded(() => maybeOpenFirstRunTour(sealWarned));
         await runGuarded(maybeOfferEditorDraftRecovery);
+        await whenWindowUp();
+        await runGuarded(whatsNewNotice);
       });
     };
     setTimeout(reveal, 1500);

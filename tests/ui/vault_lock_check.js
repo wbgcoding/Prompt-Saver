@@ -145,7 +145,7 @@ function coverFocus() {
       modalState: { rotateEntries: [] },
       modal: {
         root: { contains: (x) => x === field }, text: node("a"), notesText: node(), caption: node(),
-        rotateEntries: node(), rotateNext: node(), mdPreview: node(),
+        rotateEntries: node(), rotateNext: node(), mdPreview: node(), img: node(),
       },
       document: { body, activeElement: { editor: field, nowhere: body, "dialog on top": button }[where] },
       $: () => unlock,
@@ -189,6 +189,7 @@ function editorWorld(state, extra = {}) {
   const modal = {
     root: { ...node(), contains: () => true }, text: node("secret text"), notesText: node("secret note"),
     caption: node("secret caption"), rotateEntries: node(), rotateNext: node("next"), mdPreview: node(), video: node(),
+    img: { ...node(), src: "data:image/png;base64,secret", removeAttribute(k) { delete this[k]; } },
     confirm: {},
   };
   const sb = run(
@@ -217,6 +218,7 @@ function closeWipes() {
       `${what}: the closed confidential editor keeps its text in the hidden page`);
     check(modal.mdPreview.dropped && modal.rotateEntries.dropped && log.includes("history"),
       `${what}: the closed confidential editor keeps preview, entries or versions`);
+    check(!modal.img.src, `${what}: the closed confidential editor keeps its picture in the hidden page`);
   }
   const plain = editorWorld({ mode: "edit", secret: false, rotateEntries: [] });
   plain.sb.closeModal();

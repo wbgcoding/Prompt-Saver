@@ -67,6 +67,9 @@ function wipeEditorText() {
   modal.rotateEntries.replaceChildren();
   modal.rotateNext.textContent = "";
   modal.mdPreview.replaceChildren();
+  // Unlocking draws the picture again from the editor's state.
+  modal.img.onerror = null;
+  modal.img.removeAttribute("src");
   assignMdLastText(null);
   updateCaptionPreview();
   updateLenCounter();

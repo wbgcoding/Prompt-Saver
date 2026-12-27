@@ -2,6 +2,12 @@
 import { $, LANG, appVersion, hideRestoringFocus, rememberOpener, errToast, invoke, listen, setStatusText, settings, t, toast } from "./core.js";
 import { unroll } from "./motion.js";
 
+// Set by bindAbout: marks the running version as seen and tells once what changed in it. Runs
+// after the start questions, with the window on screen: the notice would cover their buttons, or
+// run out unseen in the tray.
+let tellWhatsNew = async () => {};
+export const whatsNewNotice = () => tellWhatsNew();
+
 export function bindAbout() {
   // About dialog: version + project page link.
   const aboutEl = $("about-modal");
@@ -289,9 +295,7 @@ export function bindAbout() {
       errToast(err);
     }
   });
-  // Startup check runs unconditionally (it is what marks the version seen) and
-  // the notice after an update always shows once.
-  invoke("whats_new_check")
+  tellWhatsNew = () => invoke("whats_new_check")
     .then((result) => {
       if (!result?.sections?.length) return;
       toast(t("whatsNewToast"), {

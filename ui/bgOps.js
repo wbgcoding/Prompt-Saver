@@ -195,6 +195,8 @@ export function wireBgOps() {
     renderBgOpsPop(ops);
     bgOpsPop.classList.remove("hidden");
     placePopover(bgOpsPop, $("bg-ops-btn").getBoundingClientRect());
+    // A job may have ended while the list was on its way and the popover still hidden.
+    refreshBgOps();
   });
   // push_bg_op (Rust) broadcasts this on every state change: running tick,
   // done, error: regardless of which window (if any) started the job, so this

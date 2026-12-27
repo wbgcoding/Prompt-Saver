@@ -565,27 +565,33 @@ export function hideRestoringFocus(el) {
   if (opener?.isConnected && opener !== document.body) opener.focus?.();
 }
 
-// An unprompted notice: shown with the long notice lifetime, and only once the window is
-// actually visible (a start into the tray would otherwise let it expire unseen).
+// The page of a window that started into the tray counts as visible, so the start says when the
+// window is really on screen for the first time.
+let windowUp = false;
+const windowUpWaiters = [];
+export function markWindowUp() {
+  if (windowUp) return;
+  windowUp = true;
+  windowUpWaiters.splice(0).forEach((go) => go());
+  showNotices();
+}
+export const whenWindowUp = () => (windowUp ? Promise.resolve() : new Promise((go) => windowUpWaiters.push(go)));
+
+// An unprompted notice: shown with the long notice lifetime, and only once the window is on
+// screen (a start into the tray would otherwise let it expire unseen). One toast slot: the next
+// notice waits until the one before has had its time.
 const hiddenNotices = [];
+let noticeBusy = false;
 function showNotices() {
-  if (document.hidden) return;
   document.removeEventListener("visibilitychange", showNotices);
-  const next = () => {
-    if (document.hidden) { document.addEventListener("visibilitychange", showNotices); return; }
-    const msg = hiddenNotices.shift();
-    if (msg === undefined) return;
-    toast(msg, null, "", null, TOAST_NOTICE_MS);
-    // One toast slot: a second notice waits until the first one has had its time.
-    if (hiddenNotices.length) setTimeout(next, TOAST_NOTICE_MS);
-  };
-  next();
+  if (noticeBusy || !hiddenNotices.length || !windowUp) return;
+  if (document.hidden) { document.addEventListener("visibilitychange", showNotices); return; }
+  toast(hiddenNotices.shift(), null, "", null, TOAST_NOTICE_MS);
+  noticeBusy = true;
+  setTimeout(() => { noticeBusy = false; showNotices(); }, TOAST_NOTICE_MS);
 }
 export function noticeToast(msg) {
-  if (!document.hidden && !hiddenNotices.length) { toast(msg, null, "", null, TOAST_NOTICE_MS); return; }
-  // Hidden: all notices share ONE visibility listener, so none is lost or listener-leaked.
-  if (!hiddenNotices.length) document.addEventListener("visibilitychange", showNotices);
-  hiddenNotices.push(msg);
+  if (hiddenNotices.push(msg) === 1) showNotices();
 }
 
 // Logs the error and returns the text the user is shown for it. A string with no translation

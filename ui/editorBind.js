@@ -19,7 +19,7 @@ import { modalSession, mdEditing, assignMdEditing, assignVarsRevealed } from "./
 import { updateCaptionPreview } from "./editorFields.js";
 import { openModal, closeModal, confirmDiscardIfDirty, confirmDiscardOrProceed, startCreate, confirmModal, trackFilePreview, reportEditorFile } from "./editorSession.js";
 import { onModalSecretToggle } from "./editorVault.js";
-import { bindEditorLock } from "./editorLock.js";
+import { bindEditorLock, editorLocked } from "./editorLock.js";
 import { updateLenCounter, scheduleLenCounter, scheduleMdPreview, syncMdUi, syncVarsUi, setNotesOpen, fitEditorTextHeight, scheduleFitText } from "./editorMd.js";
 import { loadHistory } from "./editorHistory.js";
 import { syncModalImageUi, withDialog, loadFilePreview, openFileCreate } from "./editorFile.js";
@@ -103,12 +103,15 @@ export function bindEditor() {
     } else {
       const hasExtra = (modalState.rotateEntries || []).length > 1;
       if (hasExtra) {
+        const session = modalSession;
         const ok = await confirmDialog({
           title: t("rotateToggle"),
           message: t("rotateDiscardConfirm"),
           confirmLabel: t("discardConfirm"),
           danger: true,
         });
+        // Closed or covered by the vault lock while asking: nothing left to change here.
+        if (!modalState || session !== modalSession || editorLocked()) return;
         if (!ok) { modal.rotateSwitch.checked = true; return; }
       }
       modal.text.value = (modalState.rotateEntries || [])[0] ?? modal.text.value;
@@ -377,6 +380,7 @@ export function bindEditor() {
     modalState.filePath = path;
     reportEditorFile(path, true);
     modalState.pdfPage = 0; // a different file starts back at its own first page
+    modalState.pdfPageShown = 0;
     const kind = mediaKind(path);
     const req = ++previewReq;
     const show = async () => {
@@ -398,12 +402,18 @@ export function bindEditor() {
     if (!modalState) return;
     const session = modalSession;
     const page = Math.max(0, (Number(modal.pdfPage.value) || 1) - 1);
+    // The page whose picture is on show: an earlier request may still be running.
+    const shown = modalState.pdfPageShown ??= modalState.pdfPage || 0;
     modalState.pdfPage = page;
     const req = ++previewReq;
     const show = async () => {
       const data = await loadFilePreview(modalState.filePath, page);
       if (req !== previewReq || !modalState || session !== modalSession) return;
-      if (data) { modalState.image = data; modal.img.src = data; }
+      if (data) { modalState.image = data; modalState.pdfPageShown = page; modal.img.src = data; return; }
+      // No such page, or it cannot be drawn: page and picture stay a pair.
+      modalState.pdfPage = shown;
+      modal.pdfPage.value = String(shown + 1);
+      failToast(t("errThumbFailed"));
     };
     const work = show();
     trackFilePreview(work); // a save right after the page change waits for its picture

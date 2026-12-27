@@ -62,7 +62,7 @@ function dialogSandbox() {
       return null;
     },
   });
-  vm.runInContext("var recSaveBusy = false, recSaveAsBusy = false, recCopyBusy = false;"
+  vm.runInContext("var recSaveBusy = false, recSaveAsBusy = false, recCopyBusy = false, recEditBusy = false;"
     + extractBlock("async function closeRecModal() {")
     + extractBlock("async function saveRecNow() {") + extractBlock("async function saveRecAs() {")
     + extractBlock("async function copyRecToClipboard() {")
@@ -240,7 +240,7 @@ const finished = require("./finish_guard.js")();
     const sb = {
       calls: [], toasts: [],
       pendingRecPath: "C:/rec/first.mp4", recTakeKey: "C:/rec/first-last.mp4",
-      recSavedOrAttached: false, recCopiedNotSaved: true, recGen: 3, recLateOutput: "", recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false, recCloseAsking: -1,
+      recSavedOrAttached: false, recCopiedNotSaved: true, recGen: 3, recLateOutput: "", recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false, recEditBusy: false, recCloseAsking: -1,
       recWork: Promise.resolve(), recProgressOff: null,
       recModal: el(), recPreview: el(), recStatus: { classList: { remove() {} }, onclick: null },
       confirmDialog: () => new Promise((r) => { answer = r; }),
@@ -273,7 +273,7 @@ const finished = require("./finish_guard.js")();
     const handlers = (over) => {
       const sb = Object.assign({
         pendingRecPath: "C:/rec/a.mp4", recSavedOrAttached: false, recGen: 3, recTakeKey: "A-last",
-        recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false, recCopiedNotSaved: false,
+        recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false, recEditBusy: false, recCopiedNotSaved: false,
         partCalls: [], adopted: [], toasts: [], errs: [], closed: 0, gate: null,
         adoptRecPath: (p) => sb.adopted.push(p), recordToolUsage() {}, closeRecModal: () => { sb.closed++; },
         openVideoEditor: () => sb.gate, setRecActionsBusy() {},
