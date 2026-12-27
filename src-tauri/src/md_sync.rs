@@ -357,13 +357,9 @@ pub(crate) fn set_sync_dir_core(
         let owed = store.settings.sync_restore_owed;
         // Nothing is agreed with the files of another folder either.
         let mut agreed = Default::default();
-        // A delete marker seen in one folder is not missing from another: it is owed there.
-        let mut marks = None;
         if dir_of(&store.settings).to_string_lossy().to_lowercase() != old.to_string_lossy().to_lowercase() {
             store.settings.sync_restore_owed = false;
             agreed = std::mem::take(&mut store.settings.sync_agreed);
-            marks = Some(store.settings.sync_trash_marks.clone());
-            store.settings.sync_trash_marks.values_mut().for_each(|m| *m = 0);
         }
         if !save(&store.settings) {
             match previous {
@@ -372,9 +368,6 @@ pub(crate) fn set_sync_dir_core(
             };
             store.settings.sync_restore_owed = owed;
             store.settings.sync_agreed.extend(agreed);
-            if let Some(m) = marks {
-                store.settings.sync_trash_marks = m;
-            }
             return Err("save-failed".to_string());
         }
         if !store.settings.sync_restore_owed {
