@@ -611,3 +611,9 @@ fn walking_a_missing_folder_finds_nothing() {
     let dir = std::env::temp_dir().join(format!("{}-fmt-no-such-folder-{}", brand::SLUG, std::process::id()));
     assert!(fmt_walk(&dir, 3, 10).is_empty());
 }
+
+#[test]
+fn a_json_entry_with_only_a_picture_or_a_file_is_imported() {
+    let data = parse_json_data(r#"[{"image":"data:image/png;base64,AAAA"},{"file_path":"C:/a.pdf"},{}]"#).unwrap();
+    assert_eq!(data.prompts.len(), 2);
+}

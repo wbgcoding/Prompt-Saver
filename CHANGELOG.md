@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **JSON import**: a prompt that has only a picture or an attached file is no longer left out.
 - **Moving the data folder**: the move is refused while any prompt is still being saved, so no prompt keeps pointing into the old folder.
 - **Confidential prompts**: a changed note or caption is no longer dropped while the vault is locked. The app asks for the password or says why it cannot save.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.

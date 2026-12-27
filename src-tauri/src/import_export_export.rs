@@ -203,9 +203,7 @@ pub(crate) fn parse_json_data(content: &str) -> Result<ImportData, String> {
         .map_err(|_| "the file is not valid JSON".to_string())?;
     let mut data = ImportData::default();
     for item in items {
-        // Mirrors parse_csv_data's `row[0].trim().is_empty()` skip: an
-        // entry with neither a name nor any text is not a real prompt.
-        if item.name.trim().is_empty() && item.text.trim().is_empty() {
+        if !holds_a_prompt([&item.name, &item.text, &item.file_path, &item.image]) {
             continue;
         }
         data.prompts.push(ImportedPrompt {

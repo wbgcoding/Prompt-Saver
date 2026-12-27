@@ -263,12 +263,17 @@ pub(crate) fn parse_txt(content: &str) -> ImportData {
     data
 }
 
+// A prompt is anything with a name, a text, an attached file or a picture; both readers ask this.
+pub(crate) fn holds_a_prompt(fields: [&str; 4]) -> bool {
+    fields.iter().any(|f| !f.trim().is_empty())
+}
+
 // Our own CSV export format back into import data.
 pub(crate) fn parse_csv_data(content: &str) -> ImportData {
     let mut data = ImportData::default();
     for row in parse_csv(content).into_iter().skip(1) {
             // Only a row with neither a name, a text nor an attached file or picture is no prompt.
-            if [0, 1, 6, 10].iter().filter_map(|&i| row.get(i)).all(|c| c.trim().is_empty()) {
+            if !holds_a_prompt([0, 1, 6, 10].map(|i| row.get(i).map_or("", |c| c.as_str()))) {
                 continue;
             }
             // A legacy block row has two cells, or empty ones behind them after a spreadsheet saved
