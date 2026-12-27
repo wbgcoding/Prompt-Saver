@@ -7,6 +7,9 @@ pub(crate) struct RecordingProbe {
     pub(crate) height: u32,
     pub(crate) fps: f64,
     pub(crate) has_audio: bool,
+    // Where the file's clock begins, in seconds; not every container starts at zero.
+    #[serde(skip)]
+    pub(crate) start_secs: f64,
     pub(crate) has_mic_track: bool,
     pub(crate) mic_sidecar: Option<String>,
     // The lossless "-c copy" fast path only yields a valid mp4 when every mapped stream is a
@@ -119,6 +122,7 @@ pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
         height: 0,
         fps: 30.0,
         has_audio: false,
+        start_secs: 0.0,
         has_mic_track: false,
         mic_sidecar: None,
         stream_copy_safe: false,
@@ -132,6 +136,7 @@ pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
     for line in lines {
         if let Some(time) = line.strip_prefix("  Duration: ").and_then(|s| s.split(',').next()) {
             probe.duration_ms = ffmpeg_duration_ms(time).unwrap_or(0);
+            probe.start_secs = line.split_once(", start: ").and_then(|(_, rest)| rest.split(',').next()?.parse().ok()).unwrap_or(0.0);
         } else if let Some((_, stream)) = line.strip_prefix("  Stream #0:").and_then(|s| s.split_once(": ")) {
             first_video = false;
             if let Some(video) = stream.strip_prefix("Video: ").filter(|_| !video_found) {

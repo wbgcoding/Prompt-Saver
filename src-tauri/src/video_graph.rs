@@ -85,6 +85,19 @@ pub(crate) struct Clip {
     missing: bool,
     #[serde(default)]
     has_audio: bool,
+    #[serde(skip)]
+    file_start_s: f64,
+}
+
+impl Clip {
+    // A movie= source keeps the file's own clock; this moves it to the zero the picture and the
+    // sound of the section share.
+    fn from_file_start(&self, filter: &str) -> String {
+        if self.file_start_s.abs() < 0.001 {
+            return String::new();
+        }
+        format!("{filter}=PTS-({})/TB,", fixed(self.file_start_s, 6))
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -253,6 +266,14 @@ impl EditOp {
     pub(crate) fn media_path(&self) -> Option<&str> {
         match self {
             Self::Clip(Clip { path, .. }) | Self::Image { path, .. } | Self::Video(VideoOverlay { path, .. }) => Some(path),
+            _ => None,
+        }
+    }
+
+    // A section's file and the place for the start of its clock, which only the file can tell.
+    pub(crate) fn section_start_mut(&mut self) -> Option<(&str, &mut f64)> {
+        match self {
+            Self::Clip(Clip { path, file_start_s, .. }) => Some((path.as_str(), file_start_s)),
             _ => None,
         }
     }
@@ -658,8 +679,12 @@ pub(crate) fn build_graphs(
     Ok(ExportGraphs { video, audio, palette })
 }
 
-// Endless on its own, so a trim has to follow.
-const HOLD_LAST_FRAME: &str = "tpad=stop_mode=clone:stop=-1";
+// Picture and sound are joined separately, so every piece must have its planned length: a
+// picture that starts late or ends early holds its first or last frame. The hold has to end by
+// itself, the trim behind it does not stop an endless one.
+fn held_picture(fps: &str, duration_ms: f64) -> String {
+    format!("fps={fps}:start_time=0,tpad=stop_mode=clone:stop_duration={}", secs(duration_ms))
+}
 
 fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], source: &GraphSource) -> String {
     // Normalize variable frame rate before trimming so the pieces track their audio.
@@ -677,9 +702,7 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
     // pad rounds down to even in subsampled formats, which fails for an odd-sized recording.
     let odd = source.width % 2 == 1 || source.height % 2 == 1 || shown % 2 == 1;
     let (unsampled, resampled) = if odd { ("format=yuv444p,", ",format=yuv420p") } else { ("", "") };
-    // Picture and sound are joined separately, so every piece must have its planned length: a
-    // picture that starts late or ends early holds its first or last frame.
-    let steady = format!("fps={fps}:start_time=0,{HOLD_LAST_FRAME}");
+    let steady = held_picture(&fps, source.duration_ms);
     let splits = if mains.len() > 1 {
         graph.split("0:v", &format!("{steady},split"), mains.len())
     } else {
@@ -704,7 +727,9 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
             // recording has; a square one passes unchanged.
             let squeeze = aspect.map_or(String::new(), |_| format!(",scale={w}:{h}"));
             let length = secs(clip.duration_ms);
-            graph.push(format!("[{turned}]fps={fps},{HOLD_LAST_FRAME},trim=duration={length},scale=iw*sar:ih,scale={shown}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={shown}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{squeeze}{resampled},setsar={sar},setpts=PTS-STARTPTS[{out}]"));
+            let shift = clip.from_file_start("setpts");
+            let held = held_picture(&fps, clip.duration_ms);
+            graph.push(format!("[{turned}]{shift}{held},trim=duration={length},scale=iw*sar:ih,scale={shown}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={shown}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{squeeze}{resampled},setsar={sar},setpts=PTS-STARTPTS[{out}]"));
             out
         }
     }).collect();
@@ -993,8 +1018,8 @@ fn audio_timeline(
             }
             Entry::Main(range) => silence(range.end_ms - range.start_ms),
             Entry::Clip(clip) if clip_host && clip.has_audio => format!(
-                "amovie='{}',aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=0:{}",
-                path_arg(&clip.path), secs(clip.duration_ms),
+                "amovie='{}',aresample=48000,aformat=channel_layouts=stereo,{}{FROM_ZERO},apad,atrim=0:{}",
+                path_arg(&clip.path), clip.from_file_start("asetpts"), secs(clip.duration_ms),
             ),
             Entry::Clip(clip) => silence(clip.duration_ms),
         };

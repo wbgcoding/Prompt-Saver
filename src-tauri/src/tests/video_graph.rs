@@ -275,7 +275,7 @@ fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
     };
     let export = |name: &str, src: &std::path::Path, ops: serde_json::Value, duration_ms: u64| {
         let dest = dir.join(name);
-        let req = ExportRequest {
+        let mut req = ExportRequest {
             src_path: src.to_string_lossy().to_string(),
             dest_path: dest.to_string_lossy().to_string(),
             ops: serde_json::from_value(ops).unwrap(),
@@ -291,6 +291,7 @@ fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
         };
         let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+        req.measure_sections(&ffmpeg);
         run_editor_export(&ffmpeg, src, &dest, &req, my_gen, |_| {}).expect("the export succeeds");
         sound_and_picture_start(&ffmpeg, &dest)
     };
@@ -342,5 +343,13 @@ fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
         "-itsoffset", "2", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=2",
     ]);
     together("late section track", export("quiet-out.mp4", &main, json!([clip(&quiet, "start", 4000)]), 3000), 4.0);
+
+    // The picture track of a section starts 2 s into it.
+    together("late section picture", export("late-picture-out.mp4", &dark, json!([clip(&offset, "start", 6000)]), 1000), 3.0);
+
+    // A section file whose clock starts at 5 s instead of zero.
+    let shifted = dir.join("shifted.mkv");
+    run_ffmpeg(&ffmpeg, &["-i", late.to_str().unwrap(), "-c", "copy", "-output_ts_offset", "5"], &shifted);
+    together("section with a shifted clock", export("shifted-out.mp4", &dark, json!([clip(&shifted, "start", 6000)]), 1000), 3.0);
     let _ = std::fs::remove_dir_all(&dir);
 }

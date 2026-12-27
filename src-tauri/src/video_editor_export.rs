@@ -149,8 +149,15 @@ pub(crate) async fn export_video(app: AppHandle, state: State<'_, Db>, req: Expo
     if !export_dest_dir_is_authorized(&app, &state, &dst, &src) {
         return Err("export destination not recognized".to_string());
     }
-    let graphs = req.validated_graphs(&src, &media_paths)?;
     let ffmpeg = ffmpeg_search_path().ok_or_else(|| "ffmpeg-missing".to_string())?;
+    let (req, ffmpeg) = tauri::async_runtime::spawn_blocking(move || {
+        let mut req = req;
+        req.measure_sections(&ffmpeg);
+        (req, ffmpeg)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let graphs = req.validated_graphs(&src, &media_paths)?;
     let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     register_editor_export_in(&EDITOR_EXPORT_GEN, &EDITOR_CANCEL_PENDING, my_gen);
     // Own registry key per job so a batch shows one row per export; "export" stays the kind the
