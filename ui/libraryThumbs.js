@@ -69,8 +69,9 @@ export function thumbDot(p) {
 // Shared row preview for library and journal: a looping muted inline video for video
 // prompts, an image for image/gif/stored-image prompts, else a color dot. `cache` reuses the
 // element across re-renders of the same panel so the same base64 blob is not re-decoded on
-// every keystroke.
-export function thumbEl(p, cache) {
+// every keystroke. A prompt listed on several rows gets one element per row (`nth`), since
+// appending an element moves it.
+export function thumbEl(p, cache, nth = 0) {
   if (p.locked || !flag("imagePreview")) return thumbDot(p);
   const vsrc = flag("libraryVideoPreview") ? videoSrc(p) : "";
   const src = vsrc ? "" : thumbSrc(p);
@@ -81,12 +82,17 @@ export function thumbEl(p, cache) {
     if (!vsrc && hasImage(p)) dot.dataset[IMG_WAIT] = p.id;
     return dot;
   }
-  const cached = cache.get(p.id);
-  if (cached && cached.key === key) {
+  let cached = cache.get(p.id);
+  if (!cached || cached.key !== key) {
+    cached = { key, els: [] };
+    cache.set(p.id, cached);
+  }
+  const hit = cached.els[nth];
+  if (hit) {
     // Each render builds a fresh IntersectionObserver (disconnecting the old one), so a cache hit
     // must re-observe with the current one or a surviving video stops following scroll.
-    if (vsrc && _activeVidObs) _activeVidObs.observe(cached.el);
-    return cached.el;
+    if (vsrc && _activeVidObs) _activeVidObs.observe(hit);
+    return hit;
   }
   let el;
   if (vsrc) {
@@ -107,7 +113,7 @@ export function thumbEl(p, cache) {
     el.draggable = false;
     el.addEventListener("click", (e) => { e.stopPropagation(); openLightbox(el.src, false); });
   }
-  cache.set(p.id, { key, el });
+  cached.els[nth] = el;
   return el;
 }
 
@@ -205,7 +211,8 @@ async function drainBackfill() {
   }
 }
 export function maybeBackfillMediaMeta(p, rerender) {
-  if (mediaMetaBackfilled.has(p.id)) return;
+  // Checked before the id is noted, so switching the details on measures at once.
+  if (!flag("mediaMeta") || mediaMetaBackfilled.has(p.id)) return;
   if (p.media_duration_ms || p.media_width) return;
   const path = p.file_path || p.icon_path;
   if (!path || (p.media_size_bytes && !BACKFILL_VIDEO_EXT.test(path))) return;

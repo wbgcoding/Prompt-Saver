@@ -99,7 +99,7 @@ export function journalRow(p, meta, onClick) {
     head.append(count);
   }
   body.append(head);
-  row.append(mediaThumb(p, thumbEl(p, journalThumbCache)), body);
+  row.append(mediaThumb(p, thumbEl(p, journalThumbCache, meta?.nth)), body);
   maybeBackfillMediaMeta(p, renderJournal);
   row.addEventListener("click", onClick);
   const edit = document.createElement("span");
@@ -190,7 +190,9 @@ const savedSortMode = () => journalSortMode(settings.ui_texts?.journalSort);
 
 // Refetch the copy log (the query changes: open, grouped entry picked or left, after a copy).
 let journalLoadSeq = 0; // only the newest refetch may write its result
+let cancelUsageReload = () => {}; // a refetch also covers the one a copy has queued
 export async function loadJournal() {
+  cancelUsageReload();
   const seq = ++journalLoadSeq;
   const grouped = journalSortGroups(savedSortMode());
   const [log, inbox] = await Promise.all([
@@ -356,25 +358,30 @@ export function renderJournal() {
   const elsewhereOnly = journalSource === "elsewhere";
   const mode = elsewhereOnly ? "new" : savedSortMode();
   recent = journalOrder(recent, mode);
+  // Most used: copy count + last-used timestamp, busiest first (or least-first).
+  const lastUsed = settings.last_used || {};
+  const counted = (journalSource === "elsewhere" ? [] : Object.entries(settings.usage || {}))
+    .map(([id, n]) => [byId.get(id), n, lastUsed[id] || 0])
+    .filter(([p]) => p);
+  const matching = counted.filter(([p]) => journalMatches(p));
+  const used = [...matching]
+    .sort((a, b) => (journalUsedRev ? a[1] - b[1] : b[1] - a[1]))
+    .slice(0, 20);
   // How hard the filters are biting, in the header where the filters are: counted against
   // entries with a still-existing prompt (a log row for a deleted prompt is not "all").
+  // "Most used" lists prompts, not log entries, so it counts those (before the cut to 20).
+  const shown = mode === "used" ? matching.length : recent.length;
+  const all = mode === "used"
+    ? counted.length
+    : (showApp ? journalLog.filter((e) => byId.get(e.id)).length : 0) + (showElsewhere ? journalInbox.length : 0);
   const jcount = $("journal-count");
   if (jcount) {
-    const all = (showApp ? journalLog.filter((e) => byId.get(e.id)).length : 0) +
-      (showElsewhere ? journalInbox.length : 0);
-    jcount.textContent = recent.length === all
+    jcount.textContent = shown === all
       ? String(all)
-      : t("libraryCount").replace("{n}", recent.length).replace("{v}", () => all);
+      : t("libraryCount").replace("{n}", shown).replace("{v}", () => all);
     const tabCount = $("library-tab-history-count");
     if (tabCount) tabCount.textContent = `(${jcount.textContent})`;
   }
-  // Most used: copy count + last-used timestamp, busiest first (or least-first).
-  const lastUsed = settings.last_used || {};
-  const used = (journalSource === "elsewhere" ? [] : Object.entries(settings.usage || {}))
-    .map(([id, n]) => [byId.get(id), n, lastUsed[id] || 0])
-    .filter(([p]) => p && journalMatches(p))
-    .sort((a, b) => (journalUsedRev ? a[1] - b[1] : b[1] - a[1]))
-    .slice(0, 20);
   body.innerHTML = "";
   const copyAgain = (p) => async () => {
     if (copyOnCooldown(p.id)) return; // same prompt copied moments ago
@@ -394,10 +401,16 @@ export function renderJournal() {
   col.className = "journal-col" + (mode !== "used" ? " journal-col-recent" : "");
   // Recent rows carry a rowid so journalRow() can offer a per-entry delete: "most used"
   // is a usage-count aggregate with no single copy_log row to point at.
+  const rowsSoFar = new Map();
+  const nthRow = (id) => {
+    const n = rowsSoFar.get(id) || 0;
+    rowsSoFar.set(id, n + 1);
+    return n;
+  };
   const rowEls = mode !== "used"
     ? recent.map((e) => (e.clip
       ? journalClipRow(e.clip)
-      : journalRow(e.p, { left: showTime ? fmtWhen(e.ts) : "", title: showTime ? fmtFull(e.ts) : "", rowid: e.rowid }, copyAgain(e.p))))
+      : journalRow(e.p, { left: showTime ? fmtWhen(e.ts) : "", title: showTime ? fmtFull(e.ts) : "", rowid: e.rowid, nth: nthRow(e.p.id) }, copyAgain(e.p))))
     // One meta line: last-used time on the left, copy count on the right.
     : used.map(([p, n, ts]) => journalRow(p, {
       left: showTime && ts ? fmtWhen(ts) : "",
@@ -407,7 +420,7 @@ export function renderJournal() {
   if (!rowEls.length) {
     const e = document.createElement("div");
     e.className = "hint";
-    e.textContent = t(elsewhereOnly ? "clipEmpty" : "journalEmpty");
+    e.textContent = t(all ? "libraryNoResults" : elsewhereOnly ? "clipEmpty" : "journalEmpty");
     col.appendChild(e);
   } else {
     for (const r of rowEls) col.appendChild(r);
@@ -483,6 +496,10 @@ export function bindJournal() {
     flipRows($("journal-body"), renderJournal);
   });
   listen("clip-inbox-changed", () => refreshClipInbox());
+  // A copy from a hotkey, a floating button, the tray or the grid changes the open history too.
+  const reloadAfterCopy = debounced(() => { if (isHistoryTabOpen()) loadJournal(); });
+  cancelUsageReload = reloadAfterCopy.cancel;
+  listen("usage-changed", reloadAfterCopy);
 
   const renderJournalDebounced = debounced(renderJournal);
   $("journal-q").addEventListener("input", (e) => { journalQuery = e.target.value; renderJournalDebounced(); });

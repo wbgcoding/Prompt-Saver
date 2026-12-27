@@ -2,6 +2,10 @@
 
 ### Fixed
 
+- **Copy history thumbnails**: every row of a prompt with a picture or video keeps its thumbnail, not only the last one.
+- **Copy history refresh**: an open history shows a copy made by hotkey, floating button, tray or grid right away.
+- **Copy history counts**: "Most used" counts the prompts it lists, and a search or filter without hits says so instead of "Nothing copied yet".
+- **Media details off**: media is no longer measured, and ffmpeg is no longer offered for it, while the details are switched off.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.
