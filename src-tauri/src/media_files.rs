@@ -490,7 +490,7 @@ pub(crate) fn copy_then_remove(src: &std::path::Path, dst: &std::path::Path) -> 
     if staged {
         log_err("media_files write keep marker", fs::write(keep_marker_path(src), dst.to_string_lossy().as_bytes()));
     }
-    if let Err(e) = fs::copy(src, &temp).and_then(|_| fs::rename(&temp, dst)) {
+    if let Err(e) = fs::copy(src, &temp).and_then(|_| flush_to_disk(&temp)).and_then(|_| fs::rename(&temp, dst)) {
         let _ = fs::remove_file(&temp);
         return Err(e);
     }
@@ -502,6 +502,24 @@ pub(crate) fn copy_then_remove(src: &std::path::Path, dst: &std::path::Path) -> 
         drop_keep_marker(src);
     }
     Ok(())
+}
+
+// The original goes right after the copy, so the copy has to be on the drive by then, not only in
+// the write-back cache. Flushing needs write access, which a read-only source's copy lacks.
+#[allow(clippy::permissions_set_readonly_false)]
+fn flush_to_disk(file: &Path) -> std::io::Result<()> {
+    let permissions = fs::metadata(file)?.permissions();
+    let readonly = permissions.readonly();
+    if readonly {
+        let mut writable = permissions.clone();
+        writable.set_readonly(false);
+        fs::set_permissions(file, writable)?;
+    }
+    let flushed = fs::OpenOptions::new().write(true).open(file).and_then(|f| f.sync_all());
+    if readonly {
+        fs::set_permissions(file, permissions)?;
+    }
+    flushed
 }
 
 fn sidecar_left(take: &Path) -> bool {

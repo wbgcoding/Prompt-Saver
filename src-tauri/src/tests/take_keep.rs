@@ -275,3 +275,31 @@ fn marked_takes_wait_while_a_prompt_cannot_be_read() {
     assert!(source!("../startup.rs").contains("settle_marked_takes(&staging, &rescue_to, &attached, unreadable)"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+// A flush cannot be observed from here: its place is checked in the source, and a read-only take,
+// whose copy cannot be opened for writing as it is, still moves.
+#[test]
+fn a_copy_is_on_the_drive_before_the_original_goes() {
+    let dir = scratch_dir("keep", "flush");
+    let (src, dst) = (dir.join("a.mp4"), dir.join("b.mp4"));
+    fs::write(&src, b"video").unwrap();
+    let mut readonly = fs::metadata(&src).unwrap().permissions();
+    readonly.set_readonly(true);
+    fs::set_permissions(&src, readonly).unwrap();
+    let moved = copy_then_remove(&src, &dst);
+    let kept_readonly = fs::metadata(&dst).map(|m| m.permissions().readonly()).unwrap_or(false);
+    for f in [&src, &dst] {
+        if let Ok(m) = fs::metadata(f) {
+            let mut p = m.permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            p.set_readonly(false);
+            let _ = fs::set_permissions(f, p);
+        }
+    }
+    // The original is removed despite its flag, as before.
+    assert!(moved.is_ok() && kept_readonly && !src.exists(), "{moved:?}");
+    let media = source!("../media_files.rs");
+    assert!(media.contains("fs::copy(src, &temp).and_then(|_| flush_to_disk(&temp)).and_then(|_| fs::rename(&temp, dst))"));
+    assert!(media.contains("f.sync_all()"));
+    let _ = fs::remove_dir_all(&dir);
+}
