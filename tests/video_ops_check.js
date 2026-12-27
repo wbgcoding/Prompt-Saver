@@ -54,6 +54,7 @@ function makeSandbox(extra) {
       extractLine("totalOutMs", "const totalOutMs = () => timelinePlan().reduce((sum, e) => sum + planEntryOutMs(e), 0);"),
       extractBlock("videoOverlayWindowOutMs", "function videoOverlayWindowOutMs(op) {"),
       extractBlock("exportOperations", "function exportOperations() {"),
+      extractLine("EXPORT_KBPS", "const EXPORT_KBPS = { high: 12000, small: 4000, lossless: null };"),
       extractBlock("copyAudioMode", "function copyAudioMode() {"),
       extractBlock("isLosslessCopy", "function isLosslessCopy() {"),
       extractBlock("pushOp", "function pushOp(op, opts) {"),
@@ -1902,6 +1903,33 @@ async function waveResetCheck() {
   expect("a tick with a foreign run id leaves the bar alone", bar.length === 0, JSON.stringify(bar));
   tick({ payload: { job: "export", ms: 250, run: "mine" } });
   expect("a tick of the running export moves the bar", bar.join() === "25", JSON.stringify(bar));
+}
+
+// An overlay that opens in front of a kept part opens with that part, behind the clips inserted
+// there, as it is only shown on the recording itself.
+{
+  const sb = makeSandbox();
+  const clip = { tool: "clip", position: "start", missing: false, path: "C:/x/clip.mp4", durationMs: 3000 };
+  sb.VE = baseState([clip, { tool: "trim", startMs: 5000, endMs: 20000 }]);
+  const at = (ms, atEnd) => vm.runInContext(`outMs(${ms}, ${!!atEnd})`, sb);
+  expect("a range start in front of the trim lands behind the start clip", at(0) === 3000 && at(5000) === 3000, `${at(0)} ${at(5000)}`);
+  expect("a range end in front of the trim stays in front of the clip", at(5000, true) === 0, at(5000, true));
+  sb.VE = baseState([{ tool: "cut", startMs: 5000, endMs: 8000 }, { ...clip, position: "cut", atMs: 5000 }]);
+  expect("a range start inside a cut lands behind the clip inserted there", at(6000) === 8000 && at(8000) === 8000, `${at(6000)} ${at(8000)}`);
+}
+
+// "Small" never copies a file that is richer than the small bit rate.
+{
+  let quality = "small";
+  const sb = makeSandbox({ exportFormat: () => "mp4", exportQuality: () => quality });
+  const mode = (bytes) => {
+    sb.VE = { ...baseState([]), srcBytes: bytes };
+    return vm.runInContext("copyAudioMode()", sb);
+  };
+  expect("small re-encodes a 12 Mbit source", mode(30_000_000) === null, String(mode(30_000_000)));
+  expect("small copies a source already under its rate", mode(5_000_000) !== null, String(mode(5_000_000)));
+  quality = "high";
+  expect("high still copies a rich source", mode(30_000_000) !== null, String(mode(30_000_000)));
 }
 
 const finished = require("./finish_guard.js")();

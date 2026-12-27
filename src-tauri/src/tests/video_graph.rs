@@ -540,3 +540,15 @@ fn every_caption_at_a_fixed_place_starts_at_the_font_ascent() {
     assert_eq!(video.matches("drawtext=").count(), 2, "{video}");
     assert_eq!(video.matches(":y_align=font:").count(), 2, "{video}");
 }
+
+#[test]
+fn an_overlay_opening_in_front_of_the_trim_starts_behind_the_inserted_clip() {
+    let source = serde_json::from_value(json!({"durationMs": 20000, "width": 640, "height": 480, "fps": 30})).unwrap();
+    let ops: Vec<EditOp> = serde_json::from_value(json!([
+        {"type": "trim", "startMs": 5000, "endMs": 20000},
+        {"type": "clip", "path": "C:/x/clip.mp4", "position": "start", "durationMs": 3000, "atMs": 0, "missing": false, "hasAudio": false},
+        {"type": "text", "startMs": 0, "endMs": 9000, "x": 12, "y": 32, "fontPx": 18, "color": "#ffffff", "text": "hi"},
+    ])).unwrap();
+    let video = build_graphs(&source, &ops, "mp4", "C:/fonts").unwrap().video.unwrap();
+    assert!(video.contains("between(t,3.000,7.000)") || video.contains("between(t\\,3.000\\,7.000)"), "{video}");
+}

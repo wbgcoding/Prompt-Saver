@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- **Overlay over an inserted video**: an overlay starting in a trimmed or cut part no longer shows on the video inserted there in the export.
+- **"Small" quality**: a short or uncut recording with a high bit rate is now encoded again, instead of being copied at its full size.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.

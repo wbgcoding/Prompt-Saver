@@ -114,14 +114,18 @@ function planEntryOutMs(entry) {
 // on its way into the filter graph. The walk follows timelinePlan(), so the length of every
 // section clip before the point counts (overlays are applied after the clips are concatenated).
 // A point exactly on the start of a kept stretch lands after the clips in front of it when it
-// opens a range and before them when it closes one (atEnd).
+// opens a range and before them when it closes one (atEnd). A range that opens in front of a kept
+// stretch (trimmed or cut away) opens with that stretch, so behind those clips as well.
 export function outMs(srcMs, atEnd) {
   const rate = speedRate();
   let acc = 0;
   let pending = 0;
   for (const entry of timelinePlan()) {
     if (entry.type === "clip") { pending += planEntryOutMs(entry); continue; }
-    if (srcMs < entry.a || (atEnd && srcMs === entry.a)) break;
+    if (srcMs < entry.a || (atEnd && srcMs === entry.a)) {
+      if (!atEnd) acc += pending;
+      break;
+    }
     acc += pending;
     pending = 0;
     acc += (Math.min(srcMs, entry.b) - entry.a) / rate;

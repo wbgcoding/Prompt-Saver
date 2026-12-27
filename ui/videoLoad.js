@@ -32,6 +32,16 @@ export function armEditStateAutosave() {
   editStateTimer = setInterval(saveEditStateNow, EDIT_STATE_SAVE_SECS * 1000);
 }
 
+// Size and time of a file, or null where there is no usable answer.
+async function statSource(path) {
+  try {
+    const stat = await invoke("stat_file", { path });
+    return Array.isArray(stat) && stat.length === 2 ? stat : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 // What a draft of the current edits holds.
 export const editStateText = () => JSON.stringify({ v: 1, ops: VE.ops.filter((o) => o.tool !== "removal"), audio: VE.audio });
 
@@ -207,6 +217,7 @@ export async function loadRecording(path, originDir, overlayPath) {
   stopEditStateAutosave();
   VE.editStateSize = 0;
   VE.editStateMtime = 0;
+  VE.srcBytes = 0;
   // When this is set, VE.src is a throwaway copy, never the file the user
   // actually opened: destPath() already prefers this folder for the "Save" default,
   // and this note says why the working file's own name looks unfamiliar.
@@ -248,6 +259,9 @@ export async function loadRecording(path, originDir, overlayPath) {
     }
   }
   if (VE.loadGen !== myGen) return;
+  const stat = await statSource(path);
+  if (VE.loadGen !== myGen) return;
+  VE.srcBytes = stat ? stat[0] : 0;
   videoEl.src = convertFileSrc(path);
   videoEl.load();
 
@@ -309,7 +323,7 @@ export async function reprobeSource() {
     try {
       const [size, mtime] = await invoke("stat_file", { path });
       if (VE.loadGen !== myGen) return;
-      VE.editStateSize = size;
+      VE.editStateSize = VE.srcBytes = size;
       VE.editStateMtime = mtime;
       await saveEditStateNow();
     } catch (_) { /* the old stamp stays; the next load finds no draft for it */ }

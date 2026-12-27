@@ -127,6 +127,8 @@ export const VE = {
   // loadRecording(). edit_state matches on this exact triple and it is never re-stat'd
   // mid-session, so a transient touch elsewhere cannot invalidate it.
   editStateSize: 0,
+  // Size of the file on disk, what the "Small" quality measures its bit rate by. 0 = unknown.
+  srcBytes: 0,
   editStateMtime: 0,
   loadGen: 0,           // bumped on every loadRecording() call; a stale call's
                          // own late-arriving results check this before applying
