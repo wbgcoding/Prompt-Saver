@@ -447,7 +447,7 @@ fn a_move_stops_at_the_journal_of_another_database() {
 fn a_move_takes_the_copies_of_an_unreadable_database_along() {
     let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let copies = ["data.db.locked.bak", "data.db.locked.1700000000.bak"];
-    let (root, moved) = move_case("locked", &[("old/data.db", "db"), ("old/data.db.locked.bak", "a"), ("old/data.db.locked.1700000000.bak", "b")]);
+    let (root, moved) = move_case("locked", &[("old/data.db", "db"), ("old/data.db.locked.bak", "a"), ("old/data.db.locked.1700000000.bak", "b"), ("new/readme.txt", "theirs")]);
     assert_eq!(moved, Ok(false));
     for name in copies {
         assert_eq!(content(&root, &format!("new/{name}")), content(&root, &format!("old/{name}")), "{name}");
@@ -472,6 +472,7 @@ fn a_move_that_cannot_write_the_pointer_leaves_no_library_to_adopt() {
     // A file where the pointer folder should be.
     let nowhere = root.join("gone");
     touch(&nowhere);
+    old_folder_offered(); // whatever an earlier test left
     let moved = move_store_dir(&old, &new, &nowhere, &mut || Ok(()), &mut || {}, &mut || Ok(()));
     assert!(moved.is_err());
     assert!(!new.join("data.db").exists(), "a retry would adopt it over newer changes");
