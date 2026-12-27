@@ -768,6 +768,17 @@ fn begin_capture_hides_the_app_only_while_screenshots_are_not_allowed() {
 }
 
 #[test]
+fn a_snip_session_is_released_only_after_its_state_is_cleared() {
+    let src = include_str!("../snip.rs");
+    let body = &src[src.find("fn reset_snip_session_state").unwrap()..];
+    let body = &body[..body.find("\n}").unwrap()];
+    let release = body.find("SNIP_ACTIVE.store(false").unwrap();
+    for cleared in ["PICK_ACTIVE.store(false", "SnipState>", "SnipMode::Capture"] {
+        assert!(body.find(cleared).unwrap() < release, "{cleared} after the release");
+    }
+}
+
+#[test]
 fn snip_restore_set_skips_windows_that_were_hidden_before() {
     let before = vec![
         ("main".to_string(), false),

@@ -244,7 +244,6 @@ pub(crate) async fn pick_color(app: AppHandle, state: State<'_, SnipState>, x: i
         record_pick(rgb, PICK_HISTORY_DEFAULT);
     }
     close_all_snip(&app);
-    state.0.lock().unwrap_or_else(|e| e.into_inner()).clear();
     let _ = app.emit(
         "color-picked",
         ColorPick {

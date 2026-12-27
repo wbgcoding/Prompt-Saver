@@ -213,7 +213,6 @@ fn reset_snip_session_state(app: &AppHandle) {
     // register a file nobody removes.
     SNIP_GEN.fetch_add(1, Ordering::SeqCst);
     remove_snip_preview();
-    SNIP_ACTIVE.store(false, Ordering::SeqCst);
     SNIP_PRESENTED.store(false, Ordering::SeqCst);
     PICK_ACTIVE.store(false, Ordering::SeqCst);
     // The frozen geometry belongs to the ended session.
@@ -225,6 +224,8 @@ fn reset_snip_session_state(app: &AppHandle) {
     if let Some(m) = app.try_state::<SnipModeState>() {
         *m.0.lock().unwrap_or_else(|e| e.into_inner()) = SnipMode::Capture;
     }
+    // Last: a new session may start from here on, and nothing above may undo what it sets.
+    SNIP_ACTIVE.store(false, Ordering::SeqCst);
 }
 
 // Hide the app's own windows (main and floating pills) around a snip so a screenshot never
