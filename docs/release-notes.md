@@ -2,6 +2,9 @@
 
 ### Fixed
 
+- **Video tiles**: an autoplaying video now goes on after you switch to another view and back.
+- **Grid folders**: an open folder now follows changes made from its menu or by sync, instead of showing the old members.
+- **Dragging**: Escape now ends the drag of a tile, a grid folder or a library row, instead of the release still moving it.
 - **Grid folders**: releasing a member over its own open folder now leaves it inside, instead of moving it to the cell underneath.
 - **Grid folders**: dragging a prompt that sits in a folder from the library onto the grid now takes it out and places it, instead of nothing happening.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.

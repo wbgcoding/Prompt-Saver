@@ -59,7 +59,7 @@ async function checkGridSelectionPruned() {
     val: () => 8, foldersOfView: () => [], flag: () => false, isArchived: () => false, cellKey: (c, r) => `${c},${r}`,
     placedPrompts: (l) => sandbox.prompts.filter((p) => l[p.id]), gridMemberIds: () => [],
     buildTile: (p) => ({ dataset: { id: p.id } }), t: (k) => k, syncBannerStack() {}, pruneVideoCache() {}, pruneThumbCache() {}, redrawKbFocus() {},
-    libThumbCache: {}, journalThumbCache: {}, renderViews() {}, fitAllTiles() {},
+    libThumbCache: {}, journalThumbCache: {}, renderViews() {}, fitAllTiles() {}, resumeDragVideos() {}, refreshTileFolderPop() {},
     updateGridBatchBar: () => { bar.updates++; }, pruneChain() {},
   };
   sandbox.document.body.classList.add("grid-selecting");

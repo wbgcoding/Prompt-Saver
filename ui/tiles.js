@@ -875,6 +875,25 @@ export async function placeTile(id, col, row, held) {
 
 let dragPoint = null; // the last pointer position of a tile drag, for the Shift key handlers
 
+// Ends a running drag without a drop: Escape, or the system taking the pointer away.
+export function cancelTileDrag() {
+  if (drag) {
+    drag.el.classList.remove("dragging");
+    drag.ghost?.remove();
+    resumeDragVideos(drag.el);
+    clearViewDropHover();
+  }
+  assignDrag(null);
+  disarmFolder();
+  if (memberDrag) {
+    memberDrag.el.classList.remove("dragging");
+    memberDrag.ghost?.remove();
+  }
+  assignMemberDrag(null);
+  endMemberDragLayers();
+  endDragVisuals();
+}
+
 export function wireTiles() {
   window.addEventListener("resize", () => {
     cancelAnimationFrame(fitRaf);
@@ -1045,23 +1064,7 @@ export function wireTiles() {
       { put, from: fromLibrary ? undefined : at });
     put(); // a refused folder write leaves the tile where it was
   });
-  window.addEventListener("pointercancel", () => {
-    if (drag) {
-      drag.el.classList.remove("dragging");
-      drag.ghost?.remove();
-      resumeDragVideos(drag.el);
-      clearViewDropHover();
-    }
-    assignDrag(null);
-    disarmFolder();
-    if (memberDrag) {
-      memberDrag.el.classList.remove("dragging");
-      memberDrag.ghost?.remove();
-    }
-    assignMemberDrag(null);
-    endMemberDragLayers();
-    endDragVisuals();
-  });
+  window.addEventListener("pointercancel", cancelTileDrag);
   // Double-click an empty cell to create a prompt right there. `.cell` has no children while
   // nothing occupies it (renderGrid appends a tile or folder tile only to a filled one).
   gridEl.addEventListener("dblclick", (e) => {

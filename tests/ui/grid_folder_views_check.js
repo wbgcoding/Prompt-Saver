@@ -77,6 +77,87 @@ section(() => {
   check(armed === 0, "a tile resting on its own cell must not arm a folder");
 });
 
+// Escape ends a running tile drag before anything else, so the release moves nothing.
+section(() => {
+  const main = read("main.js");
+  const at = main.indexOf('document.addEventListener("keydown", (e) => {\n    if (e.key !== "Escape") return;');
+  const end = main.indexOf('listen("theme-changed"', at);
+  let cancelled = 0;
+  let handler = null;
+  run(main.slice(at, end), { drag: { moved: true }, cancelTileDrag: () => { cancelled++; }, document: { addEventListener: (t, fn) => { handler = fn; } } });
+  handler({ key: "Escape", preventDefault() {} });
+  check(cancelled === 1, "Escape during a drag must cancel it");
+});
+
+section(() => {
+  const log = [];
+  const el = { classList: classes() };
+  el.classList.add("dragging");
+  const sb = run(plain(read("tiles.js"), "export function cancelTileDrag("), {
+    drag: { el, ghost: { remove: () => log.push("ghost") } }, memberDrag: null, resumeDragVideos: () => log.push("videos"),
+    clearViewDropHover: () => log.push("tab"), disarmFolder: () => log.push("arm"), endMemberDragLayers() {}, endDragVisuals: () => log.push("visuals"),
+    assignDrag: (v) => { sb.drag = v; }, assignMemberDrag() {},
+  });
+  sb.cancelTileDrag();
+  check(sb.drag === null && !el.classList.contains("dragging") && log.join() === "ghost,videos,tab,arm,visuals", "a cancelled drag leaves nothing behind: " + log);
+});
+
+// A redraw of the grid: the open folder follows it, and a playing video goes on when it returns.
+const gridSandbox = (parts) => {
+  const node = () => ({ dataset: {}, style: { setProperty() {} }, classList: { toggle() {} }, children: [], appendChild(c) { this.children.push(c); return c; } });
+  const sb = {
+    renderGridSeq: 0, hideTileTip() {}, armVaultRelock() {}, activeView: () => ({ id: "v1", color: "", cols: 1, rows: 1 }),
+    document: { hidden: false, documentElement: node(), createElement: node, createDocumentFragment: node },
+    normalizeLayout: () => false, layoutOf: () => ({}), $: node, val: () => 10, foldersOfView: () => [], flag: () => false,
+    placedPrompts: () => [], cellKey: (c, r) => c + "," + r, pruneGridSelection() {}, pruneChain() {}, redrawKbFocus() {}, prompts: [],
+    gridMemberIds: () => [], syncBannerStack() {}, pruneVideoCache() {}, pruneThumbCache() {}, libThumbCache: 0, journalThumbCache: 0,
+    renderViews() {}, fitAllTiles() {}, refreshTileFolderPop() {}, resumeDragVideos() {}, ...parts,
+  };
+  return run(plain(read("views.js"), "export async function renderGrid("), sb);
+};
+section(() => {
+  later(async () => {
+    let refreshed = 0;
+    const gridEl = { style: {}, set innerHTML(v) {}, appendChild() {}, querySelectorAll: () => [] };
+    await gridSandbox({ gridEl, refreshTileFolderPop: () => { refreshed++; } }).renderGrid(true);
+    check(refreshed === 1, "a redraw must refresh the open folder");
+
+    for (const [f, anchor, want] of [[{ id: "f1" }, {}, "open"], [undefined, null, "close"]]) {
+      const log = [];
+      const sb = run(plain(read("gridFolders.js"), "export function refreshTileFolderPop("), {
+        tileFolderPopId: "f1", memberDrag: null, CSS: { escape: (x) => x }, gridEl: { querySelector: () => anchor }, folderById: () => f,
+        tileFolderPop: { contains: () => false }, document: {}, closeTileFolderPop: () => log.push("close"),
+        openTileFolderPop: () => log.push("open"),
+      });
+      sb.refreshTileFolderPop();
+      check(log.join() === want, `an open folder must ${want} after a redraw: ${log}`);
+    }
+  });
+});
+
+section(() => {
+  const resume = plain(read("tiles.js"), "export function resumeDragVideos(");
+  later(async () => {
+    for (const playing of [true, false]) {
+      // The video leaves the page on the first redraw (and is paused there), then comes back.
+      const video = { paused: !playing, dataset: {}, play() { this.paused = false; return Promise.resolve(); } };
+      let shown = [video];
+      let next = [];
+      const gridEl = {
+        style: {}, querySelectorAll: () => shown,
+        set innerHTML(v) { shown.forEach((x) => { x.paused = true; }); shown = []; },
+        appendChild() { shown = next; },
+      };
+      const sb = gridSandbox({ gridEl });
+      sb.resumeDragVideos = run(resume, {}).resumeDragVideos;
+      await sb.renderGrid(true);
+      next = [video];
+      await sb.renderGrid(true);
+      check(video.paused === !playing, `a video that was ${playing ? "playing must go on" : "paused must stay paused"} after a view switch`);
+    }
+  });
+});
+
 Promise.all(pending).then(() => {
   finished();
   problems.forEach((p) => console.log("FAIL " + p));

@@ -3,13 +3,13 @@ import { $, assignPrompts, assignSettings, cellKey, clampGrid, disarmButton, dra
 import { pushContent } from "./scenes.js";
 import { placePopover, placePopoverAt } from "./popover.js";
 import { EXAMPLE_IMAGE_DATA_URL } from "./exampleAssets.js";
-import { buildTile, fitAllTiles, pruneVideoCache } from "./tiles.js";
+import { buildTile, fitAllTiles, pruneVideoCache, resumeDragVideos } from "./tiles.js";
 import { hideTileTip } from "./windowChrome.js";
 import { batchErrorToast, clearGridSelection, isArchived, markLibrarySearchStale, pruneGridSelection, renderLibrary } from "./library.js";
 import { syncBannerStack } from "./expertMenuLive.js";
 import { buildSwatches } from "./editor.js";
 import { attachColorDot, closeColorDotPop, paintColorDot } from "./colorDot.js";
-import { buildFolderTile, foldersOfView, saveFolder } from "./gridFolders.js";
+import { buildFolderTile, foldersOfView, refreshTileFolderPop, saveFolder } from "./gridFolders.js";
 import { renderJournal } from "./journal.js";
 import { tagKey } from "./tags.js";
 import { closeGlobalSearch } from "./globalSearch.js";
@@ -408,8 +408,12 @@ export async function renderGrid(skipFetch = false) {
       frag.appendChild(cellEl);
     }
   }
+  // The browser pauses a video that leaves the page: a playing one is marked, and goes on when
+  // its tile is drawn again. The ones that stay are already in the new cells.
+  gridEl.querySelectorAll("video").forEach((v) => { if (!v.paused) v.dataset.resume = "1"; });
   gridEl.innerHTML = "";
   gridEl.appendChild(frag);
+  if (!document.hidden) resumeDragVideos(gridEl);
   pruneGridSelection();
   pruneChain();
   redrawKbFocus();
@@ -433,6 +437,7 @@ export async function renderGrid(skipFetch = false) {
   pruneThumbCache(journalThumbCache);
   renderViews();
   fitAllTiles();
+  refreshTileFolderPop();
 }
 
 // One edited prompt shown again without refetching and rebuilding the whole grid: its entry in

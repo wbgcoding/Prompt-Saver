@@ -193,6 +193,7 @@ test("keyboard ring over a grid redraw", async () => {
     placedPrompts: (l) => sb.prompts.filter((p) => l[p.id]), gridMemberIds: () => [], buildTile: tile, t: (k) => k,
     syncBannerStack() {}, pruneVideoCache() {}, pruneThumbCache() {}, pruneGridSelection() {}, pruneChain() {},
     libThumbCache: {}, journalThumbCache: {}, renderViews() {}, fitAllTiles() {}, markLibrarySearchStale() {},
+    resumeDragVideos() {}, refreshTileFolderPop() {},
     updateExamplesBanner() {},
   }, "");
   const redraw = read("copyFlow.js").includes("function redrawKbFocus(")

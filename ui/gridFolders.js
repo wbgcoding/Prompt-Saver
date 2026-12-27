@@ -309,6 +309,19 @@ export function closeTileFolderPop() {
 const CLOSE_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/></svg>';
 
+// The grid was redrawn: an open folder shows its members as they are now, or closes with its tile.
+export function refreshTileFolderPop() {
+  const id = tileFolderPopId;
+  if (!id || memberDrag) return;
+  const anchor = gridEl.querySelector(`.folder-tile[data-folder-id="${CSS.escape(id)}"]`);
+  const f = folderById(id);
+  if (!anchor || !f) { closeTileFolderPop(); return; }
+  const held = tileFolderPop.contains(document.activeElement) ? document.activeElement.dataset.id : "";
+  tileFolderPopId = null;
+  openTileFolderPop(f, anchor);
+  if (held) tileFolderPop.querySelector(`.folder-member-tile[data-id="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
+}
+
 function folderPopButton(icon, label, run) {
   const b = document.createElement("button");
   b.type = "button";

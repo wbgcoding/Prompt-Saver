@@ -188,7 +188,7 @@ section(() => {
   const closeFn = extractBlock(gf, "export function closeTileFolderPop(");
   check(/endMemberDragLayers\(\)/.test(closeFn), "closing a folder popover frees the drag layers");
   const tiles = read("tiles.js");
-  const cancelAt = tiles.indexOf('addEventListener("pointercancel"');
+  const cancelAt = tiles.indexOf("export function cancelTileDrag(");
   check(/endMemberDragLayers\(\)/.test(tiles.slice(cancelAt, cancelAt + 700)), "pointercancel frees the folder layers");
   check(!/undoToast/.test(tiles), "moving a tile shows no undo toast (dragging it back is the undo)");
   check(/lock\.innerHTML = LOCK_SVG;/.test(tiles), "the tile lock badge reuses LOCK_SVG");
