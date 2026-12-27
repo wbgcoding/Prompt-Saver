@@ -6,6 +6,7 @@ import { confirmDialog } from "./dialog.js";
 import { mediaKind } from "./media.js";
 import { rotationActive, rotationUiOn } from "./editorRotate.js";
 import { ensureSecretVaultUnlocked } from "./editorVault.js";
+import { writeState } from "./views.js";
 
 // The texts the editor holds, the first one first. While rotating they live in rotateEntries, not
 // in modal.text. With the feature off but entries still stored they are kept: the first comes from
@@ -90,15 +91,18 @@ export function rebaseSaveBase(p) {
   modalState.stored = { text: p.text, variants: p.variants || [] };
 }
 
+// A save changes what the grid shows. The password question is never part of the write.
+const writePrompt = (args) => writeState(() => invoke("update_prompt", args));
+
 // Run a command that needs the vault for a confidential entry. When the key ran out while the
 // dialog was open, ask for the password and run it once more; undefined when that is cancelled.
-async function withVault(cmd, args) {
+async function withVault(run) {
   try {
-    return await invoke(cmd, args);
+    return await run();
   } catch (err) {
     if (String(err) !== "secret-locked") throw err;
     if (!(await ensureSecretVaultUnlocked())) return undefined;
-    return invoke(cmd, args);
+    return run();
   }
 }
 
@@ -108,7 +112,7 @@ async function putBack(id, stored, saved, derived) {
   try {
     const args = { id, text: stored.text, variants: stored.variants || [], rotateMode: stored.rotate_mode || "", rotateAuto: !!stored.rotate_auto };
     if (derived) args.name = stored.name;
-    return (await invoke("update_prompt", args)) || saved;
+    return (await writePrompt(args)) || saved;
   } catch (err) {
     if (String(err) === "save-failed") failToast(t("persistFailed"));
     else errToast(err);
@@ -129,12 +133,12 @@ export async function saveEdit(values) {
   let restore = null;
   for (;;) {
     try {
-      const saved = await withVault("update_prompt", args);
+      const saved = await withVault(() => writePrompt(args));
       return saved && restore ? await putBack(id, restore, saved, derived) : saved;
     } catch (err) {
       if (String(err) !== "edit-conflict") throw err;
     }
-    const stored = await withVault("get_prompt", { id });
+    const stored = await withVault(() => invoke("get_prompt", { id }));
     if (!stored) return stored;
     const history = flag("promptHistory");
     const answer = await confirmDialog({
