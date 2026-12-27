@@ -77,7 +77,11 @@ export function noticeActionRow(id) {
 }
 
 export function actionRow(a) {
-  if (a.type === "hotkey") return hotkeyRow(a.hotkeyKey, a.label);
+  if (a.type === "hotkey") {
+    const row = hotkeyRow(a.hotkeyKey, a.label);
+    row.dataset.action = a.id;
+    return row;
+  }
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "ghost-btn expert-action" + (a.danger ? " danger-btn expert-action-danger" : "");

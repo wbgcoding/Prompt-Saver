@@ -6,10 +6,11 @@ import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
 import { offerClipInboxCleanup } from "./journal.js";
 import { attachSelectPicker } from "./selectpop.js";
-import { unroll, unrollBox } from "./motion.js";
+import { unroll, unrollAll, unrollBox } from "./motion.js";
+import { refitPopover } from "./popover.js";
 import { ffmpegDownloadActive, fmtUnit, fmtUnitName, sizeUnit } from "./floatShared.js";
 import { fillScaleSelect } from "./settingsPanel.js";
-import { renderExpert } from "./expertMenu.js";
+import { foldExpertRows, renderExpert } from "./expertMenu.js";
 import { EXPERT_DROPDOWNS, EXPERT_PATHS, GATING_FLAGS, applyFlags, applyValues } from "./expertMenuRegistry.js";
 import { ensureFfmpegStatusChecked, EXPERT_COLORS, ffmpegAvailable } from "./expertMenuLive.js";
 import { expertOnlyChanged, isRowChanged } from "./expertMenuControls.js";
@@ -201,8 +202,9 @@ export function flagRow(key, after) {
     // this flag's own value.
     // Colour rows are read here, not into GATING_FLAGS: that module and theirs load each other.
     const gatesColor = Object.values(EXPERT_COLORS).some((c) => c.gate === key);
-    if (GATING_FLAGS.has(key) || gatesColor || expertOnlyChanged) renderExpert();
     syncRowReset("flags", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
+    if (expertOnlyChanged) renderExpert();
+    else if (GATING_FLAGS.has(key) || gatesColor) foldExpertRows();
     renderViews();
     // Only these flags change what a tile contains; the rest are body classes,
     // so a full grid rebuild (and its flash) is unnecessary.
@@ -505,17 +507,14 @@ export function dropdownRow(key, after) {
     // expert menu and the dictation button's quick menu may show them.
     if (key === "voiceEngine") {
       const local = cfg.get() === "whisper";
-      const pop = document.querySelector(".voice-pop");
-      for (const el of document.querySelectorAll('[data-setting-row="voiceMic"]')) if (!pop?.contains(el)) unroll(el, local);
-      // Several parts of the quick menu change at once: the menu folds as one.
-      const change = () => {
-        for (const el of pop.querySelectorAll('[data-setting-row="voiceMic"], [data-setting-row="whisperGpu"], .voice-pop-models')) el.classList.toggle("hidden", !local);
-      };
-      if (pop && !pop.classList.contains("hidden")) unrollBox(pop, change);
-      else if (pop) change();
+      const parts = document.querySelectorAll('[data-setting-row="voiceMic"], .voice-pop [data-setting-row="whisperGpu"], .voice-pop-models');
+      unrollAll([...parts].map((el) => ({ el, open: local })));
     }
     if (expertOnlyChanged) renderExpert();
     syncRowReset("dropdowns", key); // reset icon must not wait for an unrelated rebuild, nor stay stale in a second menu
+    // Last: the reset icon makes its row taller.
+    const pop = sel.closest(".voice-pop");
+    if (pop) refitPopover(pop);
   });
   attachSelectPicker(sel); // themed popup instead of the native OS dropdown
   row.append(head, sel);

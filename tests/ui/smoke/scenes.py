@@ -266,26 +266,101 @@ ROWS = r"""
     await sleep(20);
     say(painted(num) && moves(keep), 'the number field pops in');
     await rests();
-    // In the quick menu of the dictation button several parts change at once: the menu folds as one.
-    const pop = document.querySelector('.voice-pop');
-    pop.append(engine, mic);
-    pop.style.cssText = 'left: 20px; top: 20px';
-    pop.classList.remove('hidden');
-    await rests();
-    const tall = pop.offsetHeight;
-    choose(engine, other);
-    await sleep(20);
-    const foldsPop = () => moves(pop) && pop.offsetHeight === tall;
-    say(mic.classList.contains('hidden') && foldsPop(), 'quick menu: it takes its new height at once');
-    await rests();
-    say(!painted(mic) && pop.offsetHeight < tall && !moves(pop), 'quick menu: it is not at rest without the row');
-    choose(engine, 'whisper');
-    await rests();
-    say(painted(mic) && pop.offsetHeight === tall && !moves(pop), 'quick menu: it is not at rest with the row');
-    pop.classList.add('hidden');
     host.remove();
     document.getElementById('settings-close').click();
     await rests();
+
+    // The quick menu of the dictation button: its rows fold, and it stays at that button.
+    const flagsBefore = settings.ui_flags;
+    settings.ui_flags = { ...(settings.ui_flags || {}), voice: true, voiceAutoStop: true };
+    settings.ui_texts.voiceEngine = 'whisper';
+    const button = document.getElementById('voice-btn');
+    const pop = document.querySelector('.voice-pop');
+    const part = (sel) => pop.querySelector(sel);
+    const row = (key) => part('[data-setting-row="' + key + '"]');
+    const ENGINE = ['[data-setting-row="voiceMic"]', '.voice-pop-models', '[data-setting-row="whisperGpu"]'];
+    const open = async () => {
+      button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await sleep(600);
+      await rests();
+    };
+    const engineTo = (value) => choose(row('voiceEngine'), value);
+    const stopSwitch = () => row('voiceAutoStop').querySelector('input.switch');
+    await open();
+    const online = [...row('voiceEngine').querySelector('select').options].find((o) => o.value !== 'whisper').value;
+    const box = () => pop.getBoundingClientRect();
+    const above = pop.style.getPropertyValue('--roll-up') === '1';
+    say(above, 'quick menu: it does not stand above its button, the place checks below prove nothing');
+    const edge = box().bottom;
+    const inPlace = (name) => say(Math.abs(box().bottom - edge) < 2 && box().top >= 0 && box().bottom <= button.getBoundingClientRect().top,
+      name + ': the menu left its place, ' + Math.round(box().top) + ' to ' + Math.round(box().bottom) + ', edge ' + Math.round(edge));
+    const fold = async (name, sels, change) => {
+      for (const want of [false, true]) {
+        const tall = pop.offsetHeight;
+        change(want);
+        await sleep(20);
+        for (const sel of sels) {
+          const el = part(sel);
+          say(el.classList.contains('hidden') === !want, name + ': ' + sel + ' is not ' + (want ? 'shown' : 'hidden'));
+          say(painted(el) && moves(el), name + ': ' + sel + (want ? ' pops in' : ' is gone at once'));
+        }
+        await rests();
+        for (const sel of sels) {
+          const el = part(sel);
+          say(painted(el) === want && !moves(el), name + ': ' + sel + ' is not at rest ' + (want ? 'open' : 'closed'));
+        }
+        say(sels[0] === '.voice-pop-models' || (want ? pop.offsetHeight > tall : pop.offsetHeight < tall), name + ': the height stays ' + tall);
+        inPlace(name + (want ? ' open' : ' closed'));
+      }
+    };
+    await fold('quick menu engine', ENGINE, (on) => engineTo(on ? 'whisper' : online));
+    await fold('quick menu stop by silence', ['[data-setting-row="voiceAutoStopSec"]'],
+      (on) => { if (stopSwitch().checked !== on) stopSwitch().click(); });
+
+    // A reset draws the rows anew; what comes or goes with it still folds.
+    engineTo(online);
+    await rests();
+    row('voiceEngine').querySelector('.expert-row-reset').click();
+    await sleep(20);
+    say(!row('voiceMic').classList.contains('hidden') && painted(row('voiceMic')) && moves(row('voiceMic')), 'quick menu reset: the rows pop in');
+    await rests();
+    say(painted(row('voiceMic')) && row('voiceEngine').querySelector('select').value === 'whisper', 'quick menu reset: the rows stay away');
+    inPlace('quick menu reset');
+
+    // Pressed again while the row is on its way: the last press holds.
+    for (const presses of [3, 2]) {
+      const was = stopSwitch().checked;
+      for (let i = 0; i < presses; i++) { stopSwitch().click(); await sleep(20); }
+      await rests();
+      const secs = row('voiceAutoStopSec');
+      say(stopSwitch().checked === (was !== (presses % 2 === 1)) && painted(secs) === stopSwitch().checked && !moves(pop),
+        'quick menu: ' + presses + ' quick presses end wrong');
+      inPlace('quick menu after quick presses');
+    }
+
+    // A refused write turns the switch back, and the row follows it.
+    if (!stopSwitch().checked) { stopSwitch().click(); await rests(); }
+    window.__FLAG_WRITE_FAIL__ = true;
+    stopSwitch().click();
+    await sleep(100);
+    await rests();
+    window.__FLAG_WRITE_FAIL__ = false;
+    say(stopSwitch().checked && painted(row('voiceAutoStopSec')), 'quick menu: after a refused write the row does not match its switch');
+
+    // Without animations the end state is there at once.
+    document.body.classList.add('noflag-animations');
+    engineTo(online);
+    await sleep(20);
+    say(!painted(row('voiceMic')) && !painted(part('.voice-pop-models')) && !moves(pop), 'quick menu without motion: the rows are not gone at once');
+    inPlace('quick menu without motion');
+    engineTo('whisper');
+    await sleep(20);
+    say(painted(row('voiceMic')) && !moves(pop), 'quick menu without motion: the rows are not back at once');
+    inPlace('quick menu without motion, back');
+    document.body.classList.remove('noflag-animations');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await rests();
+    settings.ui_flags = flagsBefore; // the dictation button makes the editor taller than this window
 
     await (await import('./editorSession.js')).editPrompt(document.querySelector('#grid .tile[data-id]').dataset.id);
     await sleep(1500); // virtual time gives no frames: the timer ends the movement
@@ -450,6 +525,177 @@ DROP = r"""
 """
 
 
+GATES = r"""
+    await bootReady();
+    const { settings } = await import('./core.js');
+    const { jumpToExpertSetting } = await import('./expertMenuControls.js');
+    const MOTION = %s;
+    const say = (ok, text) => { if (!ok) errs.push('%s: ' + text); };
+    const moves = (el) => el.getAnimations({ subtree: true }).some((a) => !(a instanceof CSSTransition));
+    const settle = () => {
+      const all = document.getAnimations();
+      all.forEach((a) => a.finish());
+      all.forEach((a) => a.onfinish?.());
+    };
+    const rests = async () => { for (let i = 0; i < 10; i++) { settle(); await sleep(20); } };
+    const painted = (el) => !!el && el.isConnected && getComputedStyle(el).display !== 'none';
+    const page = document.getElementById('expert-flags');
+    const row = (key) => page.querySelector('[data-setting-row="' + key + '"]');
+    const toggle = (key) => row(key).querySelector('input.switch');
+    const cardOf = (el) => el.closest('.expert-group');
+    const open = async (key) => { jumpToExpertSetting(key, 'flags'); await sleep(400); await rests(); };
+    const on = ['voice', 'voiceAutoStop', 'voicePunct', 'captureTools', 'screenshot', 'snipEditSnap', 'screenRecord', 'recStopHotkey'];
+    settings.ui_flags = { ...(settings.ui_flags || {}), ...Object.fromEntries(on.map((k) => [k, true])) };
+
+    // One switch, one row: what stays is the same element, with its focus, its text and its place.
+    await open('voiceAutoStop');
+    const press = toggle('voiceAutoStop');
+    const secs = row('voiceAutoStopSec');
+    const below = row('voiceMaxMin');
+    say(painted(secs) && painted(below), 'the rows of voice input are missing');
+    press.focus({ preventScroll: true });
+    press.scrollIntoView({ block: 'center', behavior: 'instant' }); // what is out of sight does not move
+    const scrolled = page.scrollTop;
+    const place = () => below.getBoundingClientRect().top;
+    const from = place();
+    press.click();
+    await sleep(30);
+    say(row('voiceAutoStop')?.contains(press) && below.isConnected, 'the switch redraws the rows that stay');
+    say(secs.isConnected === MOTION && painted(secs) === MOTION, 'the leaving row is ' + (MOTION ? 'gone at once' : 'still there'));
+    if (MOTION) say(moves(cardOf(press)) && Math.abs(place() - from) < 3, 'the rows below jump by ' + Math.round(place() - from) + ' px');
+    await rests();
+    say(!row('voiceAutoStopSec') && !moves(page), 'the leaving row stays behind');
+    say(document.activeElement === press, 'the switch loses the focus');
+    say(page.scrollTop === scrolled, 'the page scrolls from ' + scrolled + ' to ' + page.scrollTop);
+    const up = place();
+    say(up < from - 10, 'the rows below do not move up');
+    press.click();
+    await sleep(30);
+    const back = row('voiceAutoStopSec');
+    say(painted(back) && moves(cardOf(back)) === MOTION, 'the row ' + (MOTION ? 'pops in' : 'moves without motion'));
+    if (MOTION) say(Math.abs(place() - up) < 3, 'the rows below jump down by ' + Math.round(place() - up) + ' px');
+    await rests();
+    say(back.previousElementSibling === row('voiceAutoStop') && Math.abs(place() - from) < 1, 'the row comes back at another place');
+
+    // Faster than the fold, both ways round.
+    for (const presses of [2, 3, 4]) {
+      const want = presses %% 2 ? !press.checked : press.checked;
+      for (let i = 0; i < presses; i++) { press.click(); await sleep(30); }
+      await rests();
+      const found = page.querySelectorAll('[data-setting-row="voiceAutoStopSec"]');
+      say(found.length === (want ? 1 : 0) && (!want || painted(found[0])), presses + ' fast presses: ' + found.length + ' rows, switched ' + (want ? 'on' : 'off'));
+      say(press.isConnected && !page.querySelector('.unrolling, .motion-edge'), presses + ' fast presses leave a fold behind');
+    }
+    if (!press.checked) { press.click(); await rests(); }
+
+    // A whole branch goes and comes back in the order of a fresh page.
+    const order = () => [...cardOf(row('voice')).querySelectorAll('[data-setting-row], [data-action]')].filter(painted)
+      .map((el) => el.dataset.settingRow || el.dataset.action).join();
+    const whole = order();
+    toggle('voice').click();
+    await rests();
+    say(!row('voiceInterim') && !row('voiceAutoStop'), 'the branch of a switch stays');
+    toggle('voice').click();
+    await rests();
+    say(order() === whole, 'the branch comes back as ' + order() + ' instead of ' + whole);
+
+    // One switch, two cards.
+    await open('screenshot');
+    const snap = row('snipEditSnap');
+    const delay = row('snipDelayMs');
+    const other = cardOf(snap);
+    say(painted(snap) && painted(delay) && other !== cardOf(delay), 'the rows of two cards are missing');
+    const tops = [cardOf(delay), other].map((el) => el.getBoundingClientRect().top);
+    toggle('screenshot').click();
+    await sleep(30);
+    say(other.isConnected && painted(snap) === MOTION && painted(delay) === MOTION, 'two cards do not fold as one');
+    if (MOTION) say([cardOf(delay), other].every((el, i) => Math.abs(el.getBoundingClientRect().top - tops[i]) < 3), 'one of two cards jumps');
+    await rests();
+    say(!row('snipEditSnap') && !row('snipDelayMs') && !moves(page), 'a row of two cards stays behind');
+
+    // A shortcut field under its switch.
+    await open('recStopHotkey');
+    const field = page.querySelector('[data-action="rec-stop-hotkey-row"]');
+    say(painted(field), 'the shortcut field cannot be told from others');
+    const stop = toggle('recStopHotkey');
+    stop.click();
+    await sleep(30);
+    say(stop.isConnected && painted(field) === MOTION, 'the shortcut field ' + (MOTION ? 'is gone at once' : 'is still there'));
+    await rests();
+    say(!page.querySelector('[data-action="rec-stop-hotkey-row"]'), 'the shortcut field stays');
+"""
+
+
+FRESH = r"""
+    // Every switch that shows or hides rows, off and on again: what the menu then shows is what a
+    // new drawing of it would show, in every row that stayed.
+    await bootReady();
+    const { flagState, settings } = await import('./core.js');
+    const { EXPERT_TABS, FLAG_GATES } = await import('./expertConfig.js');
+    const { EXPERT_COLORS } = await import('./expertMenuLive.js');
+    const { GATING_FLAGS } = await import('./expertMenuRegistry.js');
+    const { expertTabIndexOf, jumpToExpertSetting } = await import('./expertMenuControls.js');
+    const { renderExpert } = await import('./expertMenu.js');
+    const TAG = '%s';
+    const say = (ok, text) => { if (!ok) errs.push(TAG + ': ' + text); };
+    const page = document.getElementById('expert-flags');
+    const row = (key) => page.querySelector('[data-setting-row="' + key + '"]');
+    // Text, attributes and the state of each control; numbered ids and marks of an open list are no content.
+    const NOISE = ['id', 'for', 'aria-controls', 'aria-expanded', 'aria-haspopup', 'aria-activedescendant', 'data-select-picker'];
+    const look = (el) => {
+      const attrs = [...el.attributes].filter((a) => !NOISE.includes(a.name) && !(a.name === 'style' && !a.value))
+        .map((a) => a.name + '=' + (a.name === 'class' ? [...el.classList].filter((c) => c !== 'settings-search-hit').sort().join(' ') : a.value)).sort();
+      const state = 'value' in el ? [el.value, el.checked, el.disabled].join('/') : '';
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('');
+      return [el.tagName + ' ' + attrs.join(' ') + ' ' + state + ' ' + own, ...[...el.children].flatMap(look)];
+    };
+    const picture = () => [...page.querySelectorAll('.expert-group')].sort((a, b) => a.dataset.group.localeCompare(b.dataset.group)).flatMap(look);
+    const same = (name) => {
+      const shown = picture();
+      renderExpert();
+      const fresh = picture();
+      const at = fresh.findIndex((line, i) => line !== shown[i]);
+      say(at < 0 && shown.length === fresh.length, name + ': shows "' + (shown[at] || 'nothing').slice(0, 160) + '" instead of "' + (fresh[at] || 'nothing').slice(0, 160) + '"');
+    };
+    const gates = [...new Set([...GATING_FLAGS, ...Object.values(EXPERT_COLORS).map((c) => c.gate).filter(Boolean)])];
+    const known = new Set(EXPERT_TABS.flatMap((tab) => tab.groups.flatMap((g) => (g.flags || []).map((f) => f.key || f))));
+    %s
+    let tested = 0;
+    let folded = 0;
+    for (const key of gates.filter((k) => known.has(k)).sort((a, b) => expertTabIndexOf(a, 'flags') - expertTabIndexOf(b, 'flags'))) {
+      // A switch below others that are off is reached by switching those on first.
+      for (let up = FLAG_GATES[key]; up; up = FLAG_GATES[up.replace('!', '')]) settings.ui_flags[up.replace('!', '')] = up[0] !== '!';
+      jumpToExpertSetting(key, 'flags');
+      await sleep(20);
+      if (!row(key)) { say(false, key + ' has no row'); continue; }
+      for (const way of [1, 2]) {
+        const want = !flagState(key);
+        const press = row(key).querySelector('input.switch');
+        press.click();
+        await sleep(20);
+        const ask = document.getElementById('confirm-modal');
+        if (visible(ask)) { document.getElementById('confirm-ok').click(); await sleep(20); }
+        say(flagState(key) === want, key + ' does not switch');
+        folded += press.isConnected ? 1 : 0;
+        same(key + (want ? ' on' : ' off'));
+      }
+      tested += 1;
+    }
+    say(tested > 20, 'only ' + tested + ' switches were tried');
+    say(folded > tested * 1.8, 'only ' + folded + ' of ' + tested * 2 + ' presses left the rows where they are');
+
+    // Changed from elsewhere since the menu was drawn: the next fold shows it as well.
+    settings.ui_flags = { ...settings.ui_flags, voice: true, voiceAutoStop: true };
+    jumpToExpertSetting('voiceAutoStop', 'flags');
+    await sleep(20);
+    settings.ui_values = { ...(settings.ui_values || {}), voiceMaxMin: 17 };
+    settings.ui_flags.voiceSounds = !flagState('voiceSounds');
+    row('voiceAutoStop').querySelector('input.switch').click();
+    await sleep(20);
+    same('a value and a switch changed from elsewhere');
+"""
+
+
 def run(browser, tmp):
     ar_probe = make_ar_probe(browser, tmp)
     failed = ar_probe("scn01", "large movements: fast changes leave nothing behind and take no press",
@@ -466,5 +712,17 @@ def run(browser, tmp):
                        "index", "1000x780", "", DROP % ("true", "scn12"), motion=True)
     failed += ar_probe("scn13", "with reduced motion a dropped tile is simply in its cell",
                        "index", "1000x780", "", DROP % ("false", "scn13"))
+
+    failed += ar_probe("scn07", "a switch in the expert menu folds its rows and leaves the others alone",
+                       "index", "1000x780", "", GATES % ("true", "scn07"), motion=True)
+    failed += ar_probe("scn08", "a switch in the expert menu: with reduced motion the rows are simply there",
+                       "index", "1000x780", "", GATES % ("false", "scn08"))
+    every = "settings.ui_flags = { ...(settings.ui_flags || {}), ...Object.fromEntries(gates.map((k) => [k, true])) };"
+    other = ("settings.ui_flags = {}; settings.ui_texts = { ...(settings.ui_texts || {}), voiceEngine: 'whisper', "
+             "screenshotFormat: 'jpeg', recQuality: 'lossless', recFormat: 'gif' };")
+    failed += ar_probe("scn09", "after each switch the expert menu shows what a new drawing shows, all features on",
+                       "index", "1000x780", "", FRESH % ("scn09", every))
+    failed += ar_probe("scn10", "after each switch the expert menu shows what a new drawing shows, as shipped",
+                       "index", "1000x780", "", FRESH % ("scn10", other))
     return failed + ar_probe("scn02", "large movements: with reduced motion the result is simply there",
                              "index", "1000x780", "", BODY % ("false", "scn02"))

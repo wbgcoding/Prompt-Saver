@@ -1,8 +1,8 @@
 // Expert menu: the renderer, its rows and the live-state parts of the setting registry.
 import { $, armButton, COLORS, debounced, DEFAULT_COLORS, demoActive, DISARM_MS, disarmButton, errToast, EXPERT_ACTIONS, flag, gateOpen, ICON_UNDO, invoke, putIcon, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast } from "./core.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, FLAG_GATES, flagLabelKey, groupFlags } from "./expertConfig.js";
-import { glide } from "./motion.js";
-import { dealColumns, watchColumns } from "./expertColumns.js";
+import { glide, unrollAll } from "./motion.js";
+import { dealColumns, holdScroll, watchColumns } from "./expertColumns.js";
 import { confirmDialog } from "./dialog.js";
 import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
@@ -116,58 +116,11 @@ function keepSearchHeight(searching) {
   if (!searching) box.style.minHeight = "";
   else if (!box.style.minHeight && box.offsetHeight) box.style.minHeight = `min(${box.offsetHeight}px, var(--full-modal-h))`;
 }
-function drawExpert() {
-  keepSearchHeight(!!expertQuery.trim());
-  // The voice and microphone dropdowns list what the backend reports; asked once, on first need.
-  if (flag("voice") || flag("recAudioMic")) ensureVoiceInfo();
-  const box = $("expert-flags");
-  const tabBar = $("expert-tabs-bar");
-  const keepScroll = box.scrollTop; // survive live re-renders (e.g. a toggled gate)
-  const keepFocus = captureExpertFocus(box, tabBar);
-  const keepTabScroll = tabBar.querySelector(".expert-tabs")?.scrollLeft || 0;
-  box.innerHTML = "";
-  tabBar.innerHTML = "";
-  expertGlide.release?.();
-  if (expertTab >= EXPERT_TABS.length) assignExpertTab(0);
-  const q = expertQuery.trim().toLowerCase();
+// Builds the cards of these tabs into the stack and answers how many there are.
+function fillExpertCards(stack, tabs, q) {
   const searching = q.length > 0;
-  // Like searching, "only changed" scans every tab at once: a per-tab filter
-  // would defeat the point of a diff view across the whole expert menu.
   const globalView = searching || expertOnlyChanged;
-  // Tab bar lives in the fixed header (stays visible while the rows scroll); it is
-  // hidden while scanning every tab at once.
-  if (!globalView) {
-    const bar = document.createElement("div");
-    bar.className = "expert-tabs";
-    EXPERT_TABS.forEach((tab, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "expert-tab" + (i === expertTab ? " active" : "");
-      if (i === expertTab) b.setAttribute("aria-current", "true");
-      b.textContent = t(tab.title);
-      b.addEventListener("click", () => {
-        const dir = Math.sign(i - expertTab);
-        pushContent(box, dir, () => { assignExpertTab(i); box.scrollTop = 0; drawExpert(); }, { inside: true, box: settingsBox() });
-      });
-      bar.appendChild(b);
-    });
-    tabBar.appendChild(bar);
-    // The bar is rebuilt on every render: put it back where it was, then bring the
-    // chosen tab fully into view.
-    bar.scrollLeft = keepTabScroll;
-    showActiveTab(bar);
-    syncEdgeFade(bar);
-    glide(bar, expertGlide, () => { showActiveTab(bar); syncEdgeFade(bar); });
-    bar.addEventListener("scroll", () => syncEdgeFade(bar), { passive: true });
-  }
-  const tabs = globalView ? EXPERT_TABS : [EXPERT_TABS[expertTab]];
   const collapsed = expertCollapsedSet();
-  // The cards are dealt into columns inside this auto-height wrapper once they are all built;
-  // the box itself stays the one scroll container.
-  const stack = document.createElement("div");
-  stack.className = "expert-masonry";
-  stack.dataset.view = JSON.stringify([q, expertOnlyChanged, globalView ? -1 : expertTab]);
-  box.appendChild(stack);
   let shown = 0;
   for (const tab of tabs) {
     for (const group of tab.groups) {
@@ -278,6 +231,183 @@ function drawExpert() {
       stack.appendChild(sec);
     }
   }
+  return shown;
+}
+
+// ---- A switch shows and hides rows ----
+
+const leavingRows = new WeakSet(); // rolled up or on their way there, no longer part of the page
+
+// What a row is known by, the same before and after a redraw; "" for one that cannot be told.
+function rowKey(row) {
+  if (row.classList.contains("expert-cols")) {
+    const keys = [...row.children].map(rowKey);
+    return keys.every(Boolean) ? `cols ${keys.join()}` : "";
+  }
+  const { settingRow, notice, action } = row.dataset;
+  if (settingRow) return `setting ${settingRow}`;
+  if (notice) return `notice ${notice}`;
+  if (row.classList.contains("palette-field")) return "palette";
+  const id = action || row.querySelector("[data-action]")?.dataset.action;
+  return id ? `action ${id}` : "";
+}
+
+// The rows of a card by key without its title; null when one cannot be told from the others.
+function cardRows(card) {
+  const rows = [...card.children].filter((el) => !el.matches(".expert-group-title, .motion-edge"));
+  const byKey = new Map(rows.map((row) => [rowKey(row), row]));
+  return byKey.size === rows.length && !byKey.has("") ? byKey : null;
+}
+
+const depthOf = (row) => (row.classList.contains("expert-sub") ? row.style.getPropertyValue("--expert-depth") : "");
+const partsOfRow = (row) => (row.classList.contains("expert-cols") ? [...row.children] : [row]);
+
+// What a row shows: its text, attributes and the state of its controls. Left out is what differs
+// without a change of content: numbered ids, marks of an opened list, a fold on its way, and
+// whether the row itself is hidden, which folds.
+const ROW_NOISE = ["id", "for", "aria-expanded", "aria-haspopup", "aria-activedescendant", "data-select-picker"];
+function rowLook(row) {
+  const copy = row.cloneNode(true);
+  copy.querySelectorAll(".motion-edge").forEach((el) => el.remove());
+  for (const part of new Set([copy, ...partsOfRow(copy)])) {
+    part.classList.remove("hidden", "unrolling", "motion-host", "settings-search-hit");
+    part.removeAttribute("style");
+    part.removeAttribute("inert");
+  }
+  for (const el of [copy, ...copy.querySelectorAll("*")]) {
+    ROW_NOISE.forEach((name) => el.removeAttribute(name));
+    if (!el.getAttribute("style")) el.removeAttribute("style");
+  }
+  const states = [...row.querySelectorAll("input, select, textarea, button")].map((el) => [el.value, el.checked, el.disabled]);
+  return copy.outerHTML + JSON.stringify(states);
+}
+
+// What turns the card on screen into the one just built, or null when only a redraw can.
+function cardChange(card, built) {
+  const old = cardRows(card);
+  const next = cardRows(built);
+  if (!old || !next) return null;
+  const kept = [...next.keys()].filter((key) => old.has(key));
+  if ([...old.keys()].filter((key) => next.has(key)).join("\n") !== kept.join("\n")) return null;
+  if (kept.some((key) => depthOf(old.get(key)) !== depthOf(next.get(key)))) return null;
+  // A row that stays is not touched, so it has to show already what a new one would.
+  if (kept.some((key) => rowLook(old.get(key)) !== rowLook(next.get(key)))) return null;
+  // A row that changes between a line of its own and a pair would have to move there.
+  const gone = [...old].filter(([key]) => !next.has(key)).map(([, row]) => row);
+  const fresh = [...next].filter(([key]) => !old.has(key)).map(([, row]) => row);
+  const goneParts = new Set(gone.flatMap(partsOfRow).map(rowKey));
+  if (fresh.flatMap(partsOfRow).some((row) => goneParts.has(rowKey(row)))) return null;
+  return { card, old, next, gone };
+}
+
+// Brings the rows on screen to what the switches say now: rows that stay keep their element, and
+// with it focus and a half-typed value, the others roll in and out. Anything more is a redraw.
+export function foldExpertRows() {
+  const box = $("expert-flags");
+  const stack = box.querySelector(":scope > .expert-masonry");
+  if (!stack || !box.offsetWidth || expertQuery.trim() || expertOnlyChanged || box.querySelector(":scope > .page-leaving")
+    || settingsBox().classList.contains("resizing")) {
+    renderExpert();
+    return;
+  }
+  const built = document.createElement("div");
+  fillExpertCards(built, [EXPERT_TABS[expertTab]], "");
+  const cards = new Map([...stack.querySelectorAll(".expert-group")].map((card) => [card.dataset.group, card]));
+  const changes = [...built.children].map((card) => cards.has(card.dataset.group) && cardChange(cards.get(card.dataset.group), card));
+  if (changes.length !== cards.size || !changes.every(Boolean)) {
+    renderExpert();
+    return;
+  }
+  if (flag("voice") || flag("recAudioMic")) ensureVoiceInfo();
+  const folds = [];
+  for (const { card, old, next, gone } of changes) {
+    let last = card.querySelector(":scope > .expert-group-title");
+    for (const [key, row] of next) {
+      const here = old.get(key);
+      if (!here) {
+        if (!row.classList.contains("hidden")) folds.push({ el: row, open: true });
+        row.classList.add("hidden");
+        last.after(row);
+        last = row;
+        continue;
+      }
+      last = here;
+      const wanted = partsOfRow(row);
+      partsOfRow(here).forEach((part, i) => {
+        const open = !wanted[i].classList.contains("hidden");
+        if (part !== here && open === part.classList.contains("hidden")) folds.push({ el: part, open });
+      });
+      const open = !row.classList.contains("hidden");
+      leavingRows.delete(here);
+      if (open === here.classList.contains("hidden")) folds.push({ el: here, open });
+    }
+    for (const row of gone) {
+      if (leavingRows.has(row)) continue;
+      leavingRows.add(row);
+      folds.push({ el: row, open: false });
+    }
+  }
+  if (!folds.length) return;
+  holdScroll(stack);
+  unrollAll(folds).forEach((end, i) => {
+    const { el } = folds[i];
+    end.then(() => { if (leavingRows.has(el)) el.remove(); });
+  });
+  for (const b of box.querySelectorAll('button[data-action="ffmpeg-download"]')) adoptFfmpegButton(b);
+}
+
+function drawExpert() {
+  keepSearchHeight(!!expertQuery.trim());
+  // The voice and microphone dropdowns list what the backend reports; asked once, on first need.
+  if (flag("voice") || flag("recAudioMic")) ensureVoiceInfo();
+  const box = $("expert-flags");
+  const tabBar = $("expert-tabs-bar");
+  const keepScroll = box.scrollTop; // survive live re-renders (e.g. a toggled gate)
+  const keepFocus = captureExpertFocus(box, tabBar);
+  const keepTabScroll = tabBar.querySelector(".expert-tabs")?.scrollLeft || 0;
+  box.innerHTML = "";
+  tabBar.innerHTML = "";
+  expertGlide.release?.();
+  if (expertTab >= EXPERT_TABS.length) assignExpertTab(0);
+  const q = expertQuery.trim().toLowerCase();
+  const searching = q.length > 0;
+  // Like searching, "only changed" scans every tab at once: a per-tab filter
+  // would defeat the point of a diff view across the whole expert menu.
+  const globalView = searching || expertOnlyChanged;
+  // Tab bar lives in the fixed header (stays visible while the rows scroll); it is
+  // hidden while scanning every tab at once.
+  if (!globalView) {
+    const bar = document.createElement("div");
+    bar.className = "expert-tabs";
+    EXPERT_TABS.forEach((tab, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "expert-tab" + (i === expertTab ? " active" : "");
+      if (i === expertTab) b.setAttribute("aria-current", "true");
+      b.textContent = t(tab.title);
+      b.addEventListener("click", () => {
+        const dir = Math.sign(i - expertTab);
+        pushContent(box, dir, () => { assignExpertTab(i); box.scrollTop = 0; drawExpert(); }, { inside: true, box: settingsBox() });
+      });
+      bar.appendChild(b);
+    });
+    tabBar.appendChild(bar);
+    // The bar is rebuilt on every render: put it back where it was, then bring the
+    // chosen tab fully into view.
+    bar.scrollLeft = keepTabScroll;
+    showActiveTab(bar);
+    syncEdgeFade(bar);
+    glide(bar, expertGlide, () => { showActiveTab(bar); syncEdgeFade(bar); });
+    bar.addEventListener("scroll", () => syncEdgeFade(bar), { passive: true });
+  }
+  const tabs = globalView ? EXPERT_TABS : [EXPERT_TABS[expertTab]];
+  // The cards are dealt into columns inside this auto-height wrapper once they are all built;
+  // the box itself stays the one scroll container.
+  const stack = document.createElement("div");
+  stack.className = "expert-masonry";
+  stack.dataset.view = JSON.stringify([q, expertOnlyChanged, globalView ? -1 : expertTab]);
+  box.appendChild(stack);
+  const shown = fillExpertCards(stack, tabs, q);
   // Hits outside the expert menu: normal settings, the toolbar, the library
   // dialog and the backup manager. Search only: "only changed" has no
   // meaning for a directory entry, there is nothing here to diff.

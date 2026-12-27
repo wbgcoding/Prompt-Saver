@@ -6,7 +6,7 @@ import { copyTextChecked, fmtBytes } from "./floatShared.js";
 import { applyFlags } from "./expertMenuRegistry.js";
 import { dropdownRow, flagRow, valueRow } from "./expertMenuRows.js";
 import { assignOcrLangsCache, assignVoiceLangsCache, ensureVoiceInfo, refreshMics, voiceInfoReady, whisperCatalogCache } from "./expertMenuLive.js";
-import { placePopover } from "./popover.js";
+import { placePopover, refitPopover } from "./popover.js";
 import { recordToolUsage } from "./management.js";
 import { lowRamText, openWhisperModels, wireWhisperModels } from "./whisperModels.js";
 import { autoPasteNow } from "./tiles.js";
@@ -16,7 +16,7 @@ import { modalSession } from "./editorKernel.js";
 import { renderRotateAutoBtn, renderRotateEntries, rotationUiOn } from "./editorRotate.js";
 import { focusModalText } from "./editorMd.js";
 import { closeModal, confirmDiscardIfDirty } from "./editorSession.js";
-import { setFill } from "./motion.js";
+import { setFill, unroll, unrollAll } from "./motion.js";
 
 // ---- OCR + voice language pack management, one shared dialog ----
 // #ocr-langs-modal serves both OCR and voice dictation packs: same markup and flow
@@ -658,13 +658,25 @@ async function openVoiceSettings() {
 export function closeVoicePop() {
   voicePopAnchor = null;
   voicePop.classList.add("hidden");
+  // A fold still running ends now: inside a closed menu a row is simply set.
+  for (const { el, open } of voicePopParts()) unroll(el, open);
 }
-function syncVoicePopGate() {
-  voicePop.querySelector('[data-setting-row="voiceAutoStopSec"]')?.classList.toggle("hidden", !flag("voiceAutoStop"));
+// What a setting shows and hides in the quick menu, each part with what holds now.
+function voicePopParts() {
   const whisper = txt("voiceEngine") === "whisper";
-  voicePop.querySelector('[data-setting-row="voiceMic"]')?.classList.toggle("hidden", !whisper);
-  voicePop.querySelector(".voice-pop-models")?.classList.toggle("hidden", !whisper);
-  voicePop.querySelector('[data-setting-row="whisperGpu"]')?.classList.toggle("hidden", !whisper);
+  return [
+    ['[data-setting-row="voiceMic"]', whisper],
+    [".voice-pop-models", whisper],
+    ['[data-setting-row="whisperGpu"]', whisper],
+    ['[data-setting-row="voiceAutoStopSec"]', flag("voiceAutoStop")],
+  ].map(([part, open]) => ({ el: voicePop.querySelector(part), open })).filter(({ el }) => el);
+}
+// Folds the parts that no longer match their setting.
+function foldVoicePop() {
+  const stale = voicePopParts().filter(({ el, open }) => el.classList.contains("hidden") === open);
+  if (!stale.length) return;
+  unrollAll(stale);
+  refitPopover(voicePop);
 }
 // Fills the menu with its rows. The rows' reset buttons redraw the menu itself (not the expert
 // menu), so the control shows the default and the button hides at once.
@@ -705,7 +717,7 @@ function fillVoicePop() {
     flagRow("voiceAutoStop", rebuildVoicePop), valueRow("voiceAutoStopSec", rebuildVoicePop),
     flagRow("voicePunct", rebuildVoicePop),
   );
-  syncVoicePopGate();
+  for (const { el, open } of voicePopParts()) el.classList.toggle("hidden", !open);
 }
 // Redraws the rows in place after a reset: same anchor, same position, scroll kept, and the
 // focus goes back to the control of the row it was in.
@@ -714,7 +726,13 @@ function rebuildVoicePop() {
   const active = voicePop.contains(document.activeElement) ? document.activeElement : null;
   const key = active?.closest("[data-setting-row]")?.dataset.settingRow;
   const scroll = voicePop.scrollTop;
+  const shown = voicePopParts().map(({ el }) => getComputedStyle(el).display !== "none");
   fillVoicePop();
+  // A part that comes or goes with this redraw still folds: the new one starts as the old one stood.
+  const parts = voicePopParts();
+  parts.forEach(({ el }, i) => el.classList.toggle("hidden", !shown[i]));
+  unrollAll(parts);
+  refitPopover(voicePop);
   voicePop.scrollTop = scroll;
   if (key) {
     const row = [...voicePop.querySelectorAll("[data-setting-row]")].find((r) => r.dataset.settingRow === key);
@@ -1153,8 +1171,10 @@ export function bindDictation() {
   voicePop.setAttribute("aria-label", t("voicePopTitle"));
   document.body.appendChild(voicePop);
   voicePop.addEventListener("change", (e) => {
-    if (e.target.closest('[data-setting-row="voiceAutoStop"]')) syncVoicePopGate();
+    if (e.target.closest('[data-setting-row="voiceAutoStop"]')) foldVoicePop();
   });
+  // A refused write turns a switch back: the rows that hang on it follow.
+  document.addEventListener("flag-written", (e) => { if (e.detail.key === "voiceAutoStop") foldVoicePop(); });
   navigator.mediaDevices?.addEventListener?.("devicechange", () => {
     if (!voicePop.classList.contains("hidden")) refreshVoicePopMics();
   });
