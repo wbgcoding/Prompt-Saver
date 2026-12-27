@@ -275,10 +275,27 @@ SECTION = FIXTURE + """
   check(overlay.scrollTop === 0, "a scroll into view pushes the dialog up by " + overlay.scrollTop);
 """
 
-# A delete and a new backup the stub really carries out.
+REFUSED = """
+  await openPage();
+  const select = () => $("select", row("trash"));
+  const count = () => $("input[type=number]", row("copyHistory"));
+  const before = { kept: select().value, tip: row("trash").title, entries: count().value };
+  window.__REFUSE_SAVE__ = true;
+  select().value = "7";
+  select().dispatchEvent(new Event("change", { bubbles: true }));
+  count().value = "500";
+  count().dispatchEvent(new Event("change", { bubbles: true }));
+  await sleep(600);
+  check(select().value === before.kept, `a refused period stays in the select: ${select().value}, stored ${before.kept}`);
+  check(row("trash").title === before.tip, "tooltip kept the refused period: " + row("trash").title);
+  check(count().value === before.entries, `a refused limit stays in the field: ${count().value}, stored ${before.entries}`);
+"""
+
+# A delete and a new backup the stub really carries out, and a save it can refuse.
 DELETES = """<script>(() => {
   const real = window.__TAURI__.core.invoke;
   window.__TAURI__.core.invoke = async (cmd, args, opts) => {
+    if (cmd === "set_ui_value" && window.__REFUSE_SAVE__) throw "readonly";
     if (cmd === "delete_backup") window.__BACKUPS_TEST__ = window.__BACKUPS_TEST__.filter((b) => b.name !== args.name);
     if (cmd === "create_backup") window.__BACKUPS_TEST__.unshift({ name: "2026-11-21_10-00-00", size: 1000000, prompts: 3, items: [] });
     return real(cmd, args, opts);
@@ -289,6 +306,7 @@ CASES = [
     ("retention", RETENTION, 1000, 800),
     ("retention-760", RETENTION, 760, 640),
     ("retention-narrow", NARROW, 600, 700),
+    ("refused", REFUSED, 1000, 800),
     ("months", MONTHS, 1000, 800),
     ("months-no-date", NO_DATE, 1000, 800),
     ("section", SECTION, 1000, 800),

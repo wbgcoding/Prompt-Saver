@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- **Backup settings**: when a change cannot be saved, the field shows the stored value again instead of the new one.
 - **Uninstall**: your own ffmpeg.exe or ffprobe.exe in the install folder is left alone.
 - **Folder sync**: a file of your own whose name ends in ".deleted" is no longer removed from the sync folder after 30 days.
 - **Voice models folder**: opening the model list no longer deletes unfinished downloads of other programs when the folder is one you also use for other things.

@@ -44,23 +44,26 @@ export function parseStamp(name) {
   const dt = new Date(`${d}T${(tm || "00-00-00").split("-").slice(0, 3).join(":")}`);
   return isNaN(dt.getTime()) ? null : dt;
 }
-// Written optimistically; a refused write (read-only data folder) puts the stored value back,
-// so the dialog never shows a setting the backend does not use.
+// Written optimistically; a refused write (read-only data folder) puts the stored value back
+// and answers false, so the control can show it again.
 export async function saveBackupSetting(kind, key, value) {
   const flag = kind === "flag";
   const field = flag ? "ui_flags" : "ui_values";
   const had = Object.prototype.hasOwnProperty.call(settings[field] || {}, key);
   const previous = (settings[field] || {})[key];
   settings[field] = { ...(settings[field] || {}), [key]: value };
+  let saved = true;
   try {
     await (flag ? invoke("set_ui_flag", { key, enabled: value }) : invoke("set_ui_value", { key, value }));
   } catch (e) {
+    saved = false;
     const back = { ...settings[field] };
     if (had) back[key] = previous; else delete back[key];
     settings[field] = back;
     errToast(e);
   }
   if (flag) applyFlags(); else applyValues();
+  return saved;
 }
 // Backups are a page of the settings dialog (reached from the main page, left with the back
 // arrow): the page carries settings, diagnostics and a restore list and needs the room.
@@ -293,7 +296,10 @@ function retentionControl(row, hintId, onValue, rerender) {
   sel.addEventListener("change", async () => {
     const v = Number(sel.value);
     onValue(v);
-    await save(v);
+    if (!(await save(v)) && sel.value === String(v)) {
+      sel.value = String(val(row.settingKey));
+      onValue(val(row.settingKey));
+    }
     syncRowReset(row.settingKind, row.settingKey);
   });
   attachSelectPicker(sel);
