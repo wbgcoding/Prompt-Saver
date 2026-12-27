@@ -669,6 +669,10 @@ fn load_store_inner(app: &AppHandle) -> Store {
             store.settings.data_version = DATA_VERSION;
             data_upgraded = true;
         }
+        let forgotten = sync_forget_confidential(&mut store);
+        if may_write && !forgotten.is_empty() {
+            sync_remove_forgotten(&sync_dir_path(app, &store.settings), &forgotten);
+        }
         if needs_mig || trash_plain {
             // One-time: re-encrypt legacy plaintext rows.
             if trash_plain {
@@ -677,7 +681,7 @@ fn load_store_inner(app: &AppHandle) -> Store {
                 save_prompts(app, &store);
             }
             save_settings(app, &store.settings);
-        } else if pruned_removed_values || pin_retention || data_upgraded {
+        } else if pruned_removed_values || pin_retention || data_upgraded || !forgotten.is_empty() {
             save_settings(app, &store.settings);
         }
         // Rows sealed one by one before the row key existed are re-sealed under it in the

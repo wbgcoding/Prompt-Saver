@@ -274,8 +274,19 @@ pub(crate) async fn set_prompt_secret(app: AppHandle, state: State<'_, Db>, id: 
     let Some(key) = secret_session_key(timeout) else {
         return Err("locked".to_string());
     };
-    apply_prompt_secret(&mut store, &id, secret, &key, |st| save_prompts(&app, st))?;
+    let agreed = store.settings.sync_agreed.get(&id).copied().filter(|_| secret);
+    apply_prompt_secret(&mut store, &id, secret, &key, |st| {
+        let saved = save_prompts(&app, st);
+        // The dropped agreement is in the settings row. A failed write of it is caught at the next load.
+        if saved && agreed.is_some() {
+            save_settings(&app, &st.settings);
+        }
+        saved
+    })?;
     if secret {
+        if let Some(agreed) = agreed {
+            sync_remove_forgotten(&sync_dir_path(&app, &store.settings), &[(id.clone(), agreed)]);
+        }
         // The rewritten rows leave their plain text in SQLite's free pages and the log, under
         // the per-machine seal only. The repack is owed from here on, so a quit before it is
         // through leaves it to the next start.

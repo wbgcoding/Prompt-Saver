@@ -272,3 +272,70 @@ fn a_settings_restore_keeps_the_local_agreements() {
     assert_eq!(restored_agreements("settings", Some(local.clone())), local);
     assert!(restored_agreements("settings", None).is_empty(), "a foreign map meets a machine without one");
 }
+
+// ---- a prompt that turns confidential ----
+
+fn confidential_key() -> [u8; 32] {
+    *secret_derive_key("pw", b"0123456789abcdef", KDF_V1).expect("derive")
+}
+
+#[test]
+fn confidential_agreed_entry_is_dropped_and_never_written_again() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    let mut s = rig.a.lock();
+    let held = s.settings.sync_agreed[&id];
+    assert!(apply_prompt_secret(&mut s, &id, true, &confidential_key(), |_| false).is_err());
+    assert_eq!(s.settings.sync_agreed.get(&id), Some(&held), "a failed save lost the agreement");
+    apply_prompt_secret(&mut s, &id, true, &confidential_key(), |_| true).expect("encrypt");
+    assert!(!s.settings.sync_agreed.contains_key(&id), "the hash of the plain text stayed");
+    sync_note_agreed(&mut s, vec![(id.clone(), 1, 2)]);
+    assert!(!s.settings.sync_agreed.contains_key(&id), "written again");
+}
+
+#[test]
+fn confidential_agreed_leftovers_go_with_the_next_sync_and_import() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    let mut s = rig.a.lock();
+    s.prompts.iter_mut().for_each(|p| p.secret = true);
+    assert!(sync_note_agreed(&mut s, Vec::new()), "no save owed for the dropped entry");
+    assert!(!s.settings.sync_agreed.contains_key(&id));
+    let mut incoming = Settings::default();
+    incoming.sync_agreed.insert(id.clone(), (1, 2));
+    let prompts = s.prompts.clone();
+    apply_import(&mut s, Backup { prompts, settings: incoming }, true, true, &[]);
+    assert!(!s.settings.sync_agreed.contains_key(&id), "a backup brought it back");
+}
+
+#[test]
+fn confidential_agreed_file_does_not_return_after_the_prompt_is_plain_again() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Shared", "old");
+    rig.settle();
+    switch_sync(&rig.a, false);
+    {
+        let mut s = rig.a.lock();
+        let agreed = s.settings.sync_agreed[&id];
+        apply_prompt_secret(&mut s, &id, true, &confidential_key(), |_| true).expect("encrypt");
+        sync_remove_forgotten(&rig.dir, &[(id.clone(), agreed)]);
+        apply_prompt_secret(&mut s, &id, false, &confidential_key(), |_| true).expect("decrypt");
+    }
+    rig.a.edit(&id, |p| p.text = "newer".into());
+    rig.a.restart();
+    switch_sync(&rig.a, true);
+    rig.a.activate(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "newer", "the old plain text came back");
+    assert!(rig.conflict_copies().is_empty(), "{}", copy_texts(&rig));
+}
+
+// The commands and the load need an app handle, so their calls are read from the source.
+#[test]
+fn confidential_agreed_entries_are_cleaned_by_load_export_and_the_switch() {
+    assert!(include_str!("../store_load.rs").contains("sync_forget_confidential(&mut store)"));
+    assert!(include_str!("../vault_export.rs").contains("sync_forget_confidential(&mut store)"));
+    let unlock = include_str!("../vault_unlock.rs");
+    assert!(unlock.contains("sync_remove_forgotten(") && unlock.contains("save_settings(&app, &st.settings)"));
+}

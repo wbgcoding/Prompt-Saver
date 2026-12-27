@@ -282,10 +282,12 @@ pub(crate) fn apply_prompt_secret(
     };
     let converted = secret_convert_prompt(&store.prompts[idx], secret, key)?;
     let original = converted.map(|new| std::mem::replace(&mut store.prompts[idx], new));
+    let forgotten = sync_forget_confidential(store);
     if !save(store) {
         if let Some(orig) = original {
             store.prompts[idx] = orig;
         }
+        store.settings.sync_agreed.extend(forgotten);
         return Err("save-failed".to_string());
     }
     Ok(())
