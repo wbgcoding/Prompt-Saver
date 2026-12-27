@@ -1,5 +1,5 @@
 // Expert menu: the reset button and the row builders for switches, values and selects.
-import { errToast, EXPERT_ACTIONS, flagState, ICON_UNDO, invoke, LANG, putIcon, settings, shipsOn, t, toast, txt, val } from "./core.js";
+import { errToast, EXPERT_ACTIONS, flagState, ICON_UNDO, invoke, LANG, putIcon, settings, shipsOn, failToast, t, txt, val } from "./core.js";
 import { EXPERT_SELECTS, EXPERT_TIP_SET, EXPERT_VALUES, flagLabelKey, GRID_DOM_VALUES, SELECT_CUSTOM_MAX, SELECT_CUSTOM_MIN, TILE_DOM_FLAGS } from "./expertConfig.js";
 import { confirmDialog } from "./dialog.js";
 import { renderGrid, renderViews } from "./views.js";
@@ -75,9 +75,9 @@ export function syncRowReset(kind, key) {
 export async function afterFlagWrite(key, enabled, accepted, err) {
   if (!accepted) {
     const msg = String(err);
-    if (msg.startsWith("sync-backup-failed")) toast(t("syncBackupFailed"));
-    else if (msg.startsWith("sync-write-failed")) toast(t("syncWriteFailed"));
-    else if (msg === "save-failed") toast(t("persistFailed"));
+    if (msg.startsWith("sync-backup-failed")) failToast(t("syncBackupFailed"));
+    else if (msg.startsWith("sync-write-failed")) failToast(t("syncWriteFailed"));
+    else if (msg === "save-failed") failToast(t("persistFailed"));
     else errToast(err);
     return;
   }

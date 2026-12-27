@@ -245,9 +245,12 @@ body:has(#snip-edit:not(.hidden)) #confirm-modal.overlay { z-index: 95; }
 #confirm-modal .modal-narrow:has(#confirm-alt:not(.hidden)) { width: fit-content; min-width: min(27.1428571rem, 92vw); max-width: 92vw; }
 /* The message wraps inside whatever width the button row needs instead of widening the box. */
 #confirm-modal .modal-narrow:has(#confirm-alt:not(.hidden)) .confirm-msg { contain: inline-size; }
+/* A dialog that was up before the picture opened stays behind the editor (.under-editor), and the
+   first-run hints wait until it closes. */
+body:has(#snip-edit:not(.hidden)) .tour-layer { display: none; }
 /* The editor's "Recognize text" answers in the OCR dialogs (and their "new button"
    follow-up) over the still-open editor; a recording that ends meanwhile shows its result there too. */
-body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal, #rec-modal, #whisper-models-modal, #compare-modal).overlay { z-index: 94; }
+body:has(#snip-edit:not(.hidden)) :is(#ocr-modal, #ocr-langs-modal, #modal, #rec-modal, #whisper-models-modal, #compare-modal).overlay:not(.under-editor) { z-index: 94; }
 .modal {
   width: min(37.1428571rem, 92vw);
   max-height: var(--modal-max-vh, 88vh);

@@ -1,5 +1,5 @@
 // Expert menu: writing one setting, the dropdown, path and label registries, and applying flags and values live.
-import { $, autoGrow, demoActive, errToast, flag, HEADER_PAD_Y, inputEl, invoke, optFlag, prompts, settings, t, toast, txt, val } from "./core.js";
+import { $, autoGrow, demoActive, errToast, flag, HEADER_PAD_Y, inputEl, invoke, optFlag, prompts, settings, failToast, t, txt, val } from "./core.js";
 import { ALL_FLAG_KEYS, normScreenshotFormat, EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, FLAG_GATES, flagLabelKey, OPT_FLAG_KEYS, REC_QUALITY_BITRATE, STYLE_OPTS, TILE_STYLES } from "./expertConfig.js";
 import { confirmDialog } from "./dialog.js";
 import { fitAllTiles, fitBox, fitCache } from "./tiles.js";
@@ -405,7 +405,7 @@ export const EXPERT_PATHS = {
         });
         if (del) {
           const removed = await invoke("delete_data_dir", { path: oldPath }).catch(() => false);
-          if (!removed) toast(t("dataDirCleanFailed"));
+          if (!removed) failToast(t("dataDirCleanFailed"));
         }
       }
     },

@@ -464,4 +464,48 @@ def run(browser, tmp):
       }
     }
 """)
+    failed += ar_probe('front1', 'screenshot editor: a new capture lies in front of an open dialog, the picture viewer and the tour and gets the keys', 'index', '1000x780', '', BA_COMMON + r"""
+    await bootReady();
+    const el = (id) => document.getElementById(id);
+    const editor = el('snip-edit');
+    const onTop = () => { const n = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!n && editor.contains(n); };
+    el('modal').classList.remove('hidden');
+    (await import('./windowChrome.js')).openLightbox(captureFixture(), false);
+    el('tour-modal').classList.remove('hidden');
+    if (!(await baOpen(''))) { errs.push('front1: the editor did not open'); }
+    else {
+      if (!onTop()) errs.push('front1: something lies over the new screenshot: ' + document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('[id]')?.id);
+      if (visible(el('lightbox'))) errs.push('front1: the picture viewer stayed open');
+      if (el('tour-modal').getClientRects().length) errs.push('front1: the tour lies over the editor');
+      baKey('Escape'); await sleep(300);
+      if (visible(editor)) errs.push('front1: Escape did not reach the editor');
+      if (!visible(el('modal'))) errs.push('front1: the dialog behind the editor was closed');
+      if (!el('tour-modal').getClientRects().length) errs.push('front1: the tour did not come back');
+      el('tour-modal').classList.add('hidden');
+      // a dialog that is raised from the editor still lies over it
+      el('modal').classList.add('hidden');
+      await baOpen('');
+      el('modal').classList.remove('hidden', 'under-editor');
+      if (onTop()) errs.push('front1: a dialog opened over the editor lies behind it');
+    }
+""")
+    failed += ar_probe('front2', 'screenshot editor: the crop view for text recognition takes the close tooltip off its main button', 'index', '1000x780', '<script>window.__SEED_SETTINGS__ = { ui_flags: { ocrCropFirst: true } };</script>\n', BA_COMMON + r"""
+    const apply = document.getElementById('snip-edit-apply');
+    const hover = () => apply.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    if (!(await baOpen(''))) { errs.push('front2: the editor did not open'); }
+    else {
+      hover();
+      if (!apply.dataset.tip) errs.push('front2: the main button has no tooltip to begin with');
+      document.getElementById('snip-edit-close').click(); await sleep(300);
+      RESULTS.clipboard_has_image = () => true;
+      RESULTS.ocr_clipboard_image = () => captureFixture();
+      document.getElementById('ocr-btn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      const item = () => document.getElementById('ocr-menu-clip');
+      await until(() => item() && visible(item()), 40);
+      item().click();
+      await until(() => visible(document.getElementById('snip-edit')), 40); await sleep(200);
+      hover(); await sleep(700);
+      if (apply.dataset.tip || apply.title) errs.push('front2: the recognise button still says ' + JSON.stringify(apply.dataset.tip || apply.title));
+    }
+""")
     return failed

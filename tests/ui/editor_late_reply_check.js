@@ -9,7 +9,7 @@ function world(replies, lateAt) {
   const opened = [];
   const sb = {
     modalSession: 1, opened, fileCreateSeq: 0, PDF_EXT: /\.pdf$/i, mediaKind: () => "",
-    t: (k) => k, toast() {}, errToast() {}, withDialog: (fn) => fn(),
+    t: (k) => k, toast() {}, failToast() {}, errToast() {}, withDialog: (fn) => fn(),
     openModal: (o) => opened.push(o.mode), startFileCreate: async () => opened.push("file dialog"),
     ensureSecretVaultUnlocked: async () => true,
   };
@@ -107,7 +107,7 @@ later(async () => {
     const sb = {
       modal, saved, toasts, modalSession: 1, voiceState: "idle", voiceTargetEl: null,
       modalState: { mode: "edit", id: "1", image: "data:old", imageOpened: "data:old", showImage: true, copyImage: true, iconPath: "" },
-      t: (k) => k, toast: (m) => toasts.push(m), withDialog: (fn) => fn(), mediaKind: (p) => (p ? "image" : ""),
+      t: (k) => k, toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m), withDialog: (fn) => fn(), mediaKind: (p) => (p ? "image" : ""),
       loadFilePreview: () => new Promise((r) => { finish = r; }),
       invoke: async (cmd, args) => {
         if (cmd === "pick_file_path") return "C:/new.png";
