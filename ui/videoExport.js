@@ -188,7 +188,8 @@ let exportCancelRequested = false;
 export function requestExportCancel() {
   if (!VE.exporting) return;
   exportCancelRequested = true;
-  invoke("cancel_export").catch(() => {});
+  // Named after the run it was pressed for. Without one the export was not sent yet.
+  if (exportRun) invoke("cancel_export", { run: exportRun.run }).catch(() => {});
 }
 
 // toClipboard runs the same export into a throwaway temp file instead of the normal
@@ -218,7 +219,7 @@ export async function startExport(toClipboard) {
   // The backend drops a stored draft that holds just these edits, also when the editor is gone.
   const draft = toClipboard ? null : editStateText();
   const stillHere = () => VE.loadGen === gen;
-  // Sent with the request and handed back with every progress tick of this export.
+  // Sent with the request, handed back with every progress tick and named by a Stop.
   const run = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   exportRun = { gen, total, run };
   syncExportButton();
@@ -287,11 +288,6 @@ export async function startExport(toClipboard) {
           if (!proceed) { clearExportStatus(); return; }
         }
       }
-      // A Stop that found no export in the backend is kept there for the export that follows.
-      // One left over from an earlier run is dropped first, in its own call that is finished
-      // before the export is sent, so it can never wipe a Stop that is already on its way with
-      // this run. A Stop that came in during this call is caught by the check right after.
-      await invoke("clear_export_cancel").catch(() => {});
       if (stoppedBeforeStart()) return;
       try {
         // The backend lands the file on a free name when the requested one is
