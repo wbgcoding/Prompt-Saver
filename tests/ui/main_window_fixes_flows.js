@@ -339,7 +339,7 @@ section(() => {
         updateModal: { skip: { addEventListener: (_e, f) => { fn = f; } } },
         invoke: async () => { if (fail) throw "no"; }, errToast: () => { seen.toasts++; },
         setStatusText() {}, updateVersion: { classList: { remove() {} } }, appVersion: "1",
-        closeUpdateModal: () => { seen.closed++; }, toast() {}, t: (k) => k,
+        closeUpdateModal: () => { seen.closed++; }, toast() {}, failToast() {}, t: (k) => k,
         $: (id) => ({ classList: { add: () => { if (id === "update-result") seen.resultHidden = true; } } }),
       };
       const sb = run("let updateInfo = ctx.updateInfo; const updateModal = ctx.updateModal;\n" + handler + "\nglobalThis.info = () => updateInfo;", { ...ctx, ctx });
@@ -435,7 +435,7 @@ section(() => {
     const settings = { ui_flags: { a: true }, ui_values: { historyDays: 0, b: 1 }, ui_texts: { c: "x" } };
     const sb = run(fn, {
       settings, demoActive: () => false, flag: () => false, errToast() {}, loadPalette() {}, refreshColorUI() {}, applyFlags() {},
-      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast() {}, t: (k) => k, COLORS: [], remapPaletteColors: async () => false,
+      renderExpert() {}, syncSettingsControls() {}, renderViews() {}, renderGrid: async () => {}, toast() {}, failToast() {}, t: (k) => k, COLORS: [], remapPaletteColors: async () => false,
       invoke: async (cmd) => (cmd === "get_settings" ? { ui_values: { historyDays: 0 }, ui_texts: { salt: "s" } } : undefined),
     });
     await sb.onResetExpert();
@@ -458,7 +458,7 @@ section(() => {
     const log = [];
     const sb = run(fn + ";globalThis.clipInbox = clipInbox;", {
       invoke: async (cmd) => { log.push(cmd); if (cmd === "clip_inbox_list") throw new Error("boom"); },
-      errToast: (e) => log.push("err:" + e.message), toast: (m) => log.push("toast:" + m), undoToast() {}, restoreClipInbox() {}, t: (k) => k,
+      errToast: (e) => log.push("err:" + e.message), toast: (m) => log.push("toast:" + m), failToast: (m) => log.push("toast:" + m), undoToast() {}, restoreClipInbox() {}, t: (k) => k,
     });
     await sb.clipInbox();
     check(log.includes("err:boom") && !log.some((l) => l.startsWith("toast:")) && !log.includes("clip_inbox_clear"), "a failed inbox listing shows the error and clears nothing");
@@ -480,7 +480,7 @@ section(() => {
       settings: { ui_flags: {}, ui_values: {} }, TILE_DOM_FLAGS: new Set(), EXPERT_VALUES: {}, EXPERT_SELECTS: {}, EXPERT_DROPDOWNS: {}, EXPERT_PATHS: {},
       shipsOn: () => false,
       invoke: async (cmd, a) => { if (refuse && cmd === "set_ui_flag") throw refuse; },
-      errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), t: (k) => k,
+      errToast: (e) => log.push("err:" + e), toast: (m) => log.push("toast:" + m), failToast: (m) => log.push("toast:" + m), t: (k) => k,
       offerClipInboxCleanup: async () => { log.push("inbox"); },
       applyFlags() {}, applyValues() {}, renderViews: () => log.push("views"), renderGrid: async () => {}, fitAllTiles() {}, renderExpert() {}, savePalette: async () => {},
       confirmDialog: async () => true, changedKeysInGroup: () => ({}),
@@ -546,7 +546,7 @@ section(() => {
     + ";globalThis.api = { clearHotkeyField };";
   later(async () => {
     const toasts = [];
-    const sb = run(code, { prettyAccel: (a) => a, hotkeyMessage: (e) => "msg:" + e, toast: (m) => toasts.push(m) });
+    const sb = run(code, { prettyAccel: (a) => a, hotkeyMessage: (e) => "msg:" + e, toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m) });
     const input = { value: "F9" };
     await sb.api.clearHotkeyField(input, { onCommit: async () => { throw "hotkey-system"; } });
     check(input.value === "F9" && toasts.join() === "msg:hotkey-system", "a refused clear keeps the old hotkey text and shows the reason");
@@ -590,7 +590,7 @@ section(() => {
   const log = [];
   let shown;
   const sb = run(code, {
-    t: (k) => k, toast: (...a) => { shown = a; }, hideToast: () => log.push("hide"),
+    t: (k) => k, toast: (...a) => { shown = a; }, failToast: (...a) => { shown = a; }, hideToast: () => log.push("hide"),
     invoke: (c) => { log.push("invoke:" + c); return Promise.resolve(); },
   });
   const manage = () => log.push("manage");

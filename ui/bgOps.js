@@ -1,5 +1,5 @@
 // Background jobs popup.
-import { $, EMPTY_VALUE, errToast, invoke, listen, t, toast } from "./core.js";
+import { $, EMPTY_VALUE, errToast, invoke, listen, failToast, t, toast } from "./core.js";
 import { placePopover } from "./popover.js";
 import { confirmDialog } from "./dialog.js";
 
@@ -160,7 +160,7 @@ export async function refreshBgOps() {
     if (op.state === "error") {
       // A conversion shows its failure in the recording's result dialog while that is open.
       if (op.kind !== "convert" || $("rec-modal").classList.contains("hidden")) {
-        toast(t("bgJobFailed").replace("{name}", () => bgKindNoun(op.kind)));
+        failToast(t("bgJobFailed").replace("{name}", () => bgKindNoun(op.kind)));
       }
       continue;
     }

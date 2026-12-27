@@ -1,6 +1,6 @@
 // Recording folder tools in the expert menu: the old-recordings cleanup and the batch
 // re-export.
-import { $, errToast, invoke, LANG, t, toast } from "./core.js";
+import { $, errToast, invoke, LANG, failToast, t, toast } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { fmtBytes, NO_LOSSLESS_FORMATS, requestFfmpegDownload, syncQualityToFormat } from "./floatShared.js";
 import { refreshVideoFolderInfo } from "./expertMenuLive.js";
@@ -144,5 +144,5 @@ export async function runBatchExportRecordings(dir, names) {
   }));
   const outcome = await invoke("export_recordings_batch", { items, format, losslessQuality, videoKbps }).catch((e) => { errToast(e); return null; });
   if (!outcome) return;
-  toast(t("batchExportDone").replace("{ok}", () => outcome.ok).replace("{failed}", () => outcome.failed));
+  (outcome.failed ? failToast : toast)(t("batchExportDone").replace("{ok}", () => outcome.ok).replace("{failed}", () => outcome.failed));
 }

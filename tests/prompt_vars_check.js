@@ -47,7 +47,7 @@ async function main() {
       return Promise.resolve();
     },
     t: (k) => "T:" + k,
-    toast: (m) => toasts.push(m),
+    toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m),
     TOOLTIP_PREVIEW_CHARS: 20,
     TXT: { dateStyle: "iso", timeStyle: "iso" },
     txt: (k) => sb.TXT[k] || "",

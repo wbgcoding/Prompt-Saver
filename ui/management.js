@@ -1,5 +1,5 @@
 // Statistics, duplicate finder, compare view, trash, error log.
-import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, t, toast, undoToast, val } from "./core.js";
+import { $, adoptRestored, assignLibraryTab, assignPrompts, assignSettings, errToast, EXPERT_ACTIONS, flag, hideToast, invoke, LANG, libraryEl, optFlag, prompts, hideRestoringFocus, rememberOpener, settings, settingsEl, stateFlag, failToast, t, toast, undoToast, val } from "./core.js";
 import { drawChart, holdPlace, unroll } from "./motion.js";
 import { renderExpert, showSettingsPage } from "./expertMenu.js";
 import { applyFlags, applyValues } from "./expertMenuRegistry.js";
@@ -507,7 +507,7 @@ export async function openCompareView(ids, dupGroup = null) {
     }
     fetched.push(p);
   }
-  if (fetched.some((p) => !p)) { toast(t("compareMissing")); return; }
+  if (fetched.some((p) => !p)) { failToast(t("compareMissing")); return; }
   await refreshLastEdited(); // the library may not have loaded the dates yet
   compareState = { ids, prompts: fetched, dupGroup };
   renderCompareView();
@@ -686,14 +686,14 @@ async function takeCompareSideRun(target, source) {
       renderCompareView();
       // The redraw replaced the clicked button; Close is the one a stray Enter cannot harm.
       $("compare-actions").lastElementChild?.focus();
-      toast(t("editConflictTitle"));
+      failToast(t("editConflictTitle"));
     }
     return;
   }
   // update_prompt hands back the same shape get_state delivers (a confidential
   // entry decrypted, never its sealed text), so it can go straight into the cache.
   // null: the target is gone, so nothing was taken.
-  if (!updated) { toast(t("compareMissing")); return; }
+  if (!updated) { failToast(t("compareMissing")); return; }
   const idx = prompts.findIndex((x) => x.id === updated.id);
   if (idx >= 0) prompts[idx] = updated;
   invalidateLibrarySearch();
@@ -919,7 +919,7 @@ export function wireManagement() {
     try {
       [changed, total, skipped] = await invoke("preview_settings_import", { path });
     } catch (e) {
-      toast(t("settingsImportBadFile"));
+      failToast(t("settingsImportBadFile"));
       return;
     }
     if (changed === 0) {

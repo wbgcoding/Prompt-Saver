@@ -244,7 +244,7 @@ section(() => {
   let counter = 0;
   let answer = null;
   const sb = run(extractBlock(pv, "export async function resolveVarsList(").replace("export ", ""), {
-    CLIP_VAR_MAX: 10, toast: () => {}, t: (k) => k,
+    CLIP_VAR_MAX: 10, toast: () => {}, failToast: () => {}, t: (k) => k,
     extractVars: (text) => text.split(" "),
     parseVar: (tok) => ({ name: tok }),
     isDynVar: (name) => name === "@counter",
@@ -328,7 +328,7 @@ const themeEditor = () => {
     document: { documentElement: { setAttribute: () => {}, style: {} } },
     $: () => el,
     hideRestoringFocus: () => {}, closeColorPop: () => {}, fillThemeSelect: () => {},
-    assignSettings: () => {}, toast: () => {}, errToast: (e) => problems.push(`theme editor: ${e}`),
+    assignSettings: () => {}, toast: () => {}, failToast: () => {}, errToast: (e) => problems.push(`theme editor: ${e}`),
     t: (key) => key, themeBase: () => "dark", customThemeId: () => "t1",
     confirmDialog: async () => true,
   });
@@ -439,7 +439,7 @@ section(() => {
   const start = bg.indexOf("export const bgOpsToasted"), end = bg.indexOf("export function wireBgOps");
   let ops = [];
   const job = run(bg.slice(start, end).replace(/^export /gm, ""), {
-    $: () => ({ classList: { toggle() {} } }), invoke: async () => ops, t: (k) => k, toast: (m) => toasts.push(m),
+    $: () => ({ classList: { toggle() {} } }), invoke: async () => ops, t: (k) => k, toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m),
     errToast() {}, bgKindNoun: (k) => k, bgOpsPop: { classList: { contains: () => true } }, renderBgOpsPop() {},
   });
   later(async () => {

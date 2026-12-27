@@ -140,25 +140,26 @@ const CREDIT_STARTS: &[&str] = &[
     "字幕",
 ];
 
-// What a subtitle credit names: a broadcaster, the volunteer platform or its community.
-const CREDIT_SOURCES: &[&str] = &[
-    "amara.org", "zdf", "wdr", "swr", "ndr", "funk", "ard", "radio-canada", "qtss", "community", "communauté", "comunidad",
-    "comunità", "gemeenschap", "społeczność", "comunidade", "comunitatea", "社区",
+// What a subtitle credit names beyond doubt: a broadcaster or the volunteer platform.
+const CREDIT_SOURCES: &[&str] = &["amara.org", "zdf", "wdr", "swr", "ndr", "ard", "radio-canada", "qtss"];
+
+// Sources that are also everyday words ("Untertitel für unsere Community schreiben").
+const COMMON_SOURCES: &[&str] = &[
+    "funk", "community", "communauté", "comunidad", "comunità", "gemeenschap", "społeczność", "comunidade", "comunitatea",
+    "社区",
 ];
 
 // Words a credit line may hold besides its start and its source; anything else is dictated text.
 const CREDIT_LONGEST_WORDS: usize = 12;
 
-// Whether the whole of `text` is a subtitle credit ("Untertitelung des ZDF, 2020", "Sous-titres
-// réalisés par la communauté d'Amara.org"): it starts like one and names a source. Nobody
-// dictates such a line, so it is dropped on its text alone.
-pub(crate) fn is_credit_line(text: &str) -> bool {
+// Whether the whole of `text` starts like a subtitle credit and names one of `sources`.
+fn credit_naming(text: &str, sources: &[&str]) -> bool {
     let t = text.trim().to_lowercase();
     if t.split_whitespace().count() > CREDIT_LONGEST_WORDS {
         return false;
     }
     let starts = CREDIT_STARTS.iter().any(|s| t.starts_with(s));
-    let names = CREDIT_SOURCES.iter().any(|s| {
+    let names = sources.iter().any(|s| {
         t.match_indices(s).any(|(i, _)| {
             // A source is a whole word ("ard", never the "ard" inside "Standard"); a Chinese
             // character next to it is no Latin letter, so "由Amara.org社区" still counts.
@@ -168,6 +169,13 @@ pub(crate) fn is_credit_line(text: &str) -> bool {
         })
     });
     starts && names
+}
+
+// Whether the whole of `text` is a subtitle credit ("Untertitelung des ZDF, 2020", "Sous-titres
+// réalisés par la communauté d'Amara.org"). Nobody dictates such a line, so it is dropped on its
+// text alone.
+pub(crate) fn is_credit_line(text: &str) -> bool {
+    credit_naming(text, CREDIT_SOURCES)
 }
 
 // The voice filter heard no frame above this probability: the phrase holds no speech at all.
@@ -196,5 +204,5 @@ pub(crate) fn is_noise(text: &str, s: &PassSignals) -> bool {
     if s.no_speech > NO_SPEECH && s.avg_logprob < LOW_LOGPROB {
         return true;
     }
-    is_credit_line(text) || (is_stock_line(text) && weak(s))
+    is_credit_line(text) || (weak(s) && (is_stock_line(text) || credit_naming(text, COMMON_SOURCES)))
 }

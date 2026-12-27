@@ -1661,3 +1661,33 @@ fn without_a_stop_the_capture_stays_open_and_the_microphone_is_read_after_the_lo
     assert!((7_000..=9_000).contains(&next), "{next} samples");
 }
 
+#[test]
+fn a_load_that_finishes_after_the_give_up_does_not_stay_in_memory() {
+    let cache: ModelCache<u32> = ModelCache::new();
+    let keep = Duration::from_secs(60);
+    let abort = AtomicBool::new(false);
+    // The session gave up and released while there was nothing to release yet.
+    assert!(!cache.release(Instant::now()));
+    abort.store(true, Ordering::SeqCst);
+    let built = cache.acquire("m", None, || Ok(7));
+    let settled = settle_load(&abort, built, || {
+        cache.release(Instant::now());
+    });
+    assert_eq!(settled.err(), Some(crate::whisper::VOICE_ERR_LOAD.to_string()));
+    cache.sweep(Instant::now() + keep + Duration::from_secs(1), keep);
+    assert!(!cache.is_loaded(), "the late model stays in memory");
+}
+
+#[test]
+fn a_load_nobody_gave_up_on_is_handed_over_untouched() {
+    let abort = AtomicBool::new(false);
+    let mut released = false;
+    assert_eq!(settle_load(&abort, Ok(7), || released = true), Ok(7));
+    assert!(!released);
+    let src = include_str!("../whisper_engine.rs").replace("\r\n", "\n");
+    let session = src.split_once("fn session_body").expect("session body").1;
+    let joined = session.find("SLOT.join(").expect("no wait for the background load");
+    let looked = session.find("abort.load(Ordering::Relaxed) {").expect("no give-up check before the load");
+    assert!(joined < looked, "the give-up is not looked at after the wait");
+    assert!(session.contains("settle_load(&abort, "), "the session loader keeps what it built too late");
+}

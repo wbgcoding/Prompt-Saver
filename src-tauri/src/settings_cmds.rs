@@ -439,6 +439,12 @@ pub(crate) fn apply_flag_effects(app: &AppHandle, key: &str, enabled: bool) {
             crate::whisper_preload::reschedule(app, crate::whisper_prehash::SETTING_DELAY);
         }
     }
+    // Nor may a dictation keep the microphone open; "manual" still delivers the running sentence.
+    if key == "voice" && !enabled {
+        if let Some(vs) = app.try_state::<VoiceState>() {
+            crate::voice_cmds::end_voice(&vs, "manual");
+        }
+    }
     // Turning either gate off must not leave a session silently running.
     #[cfg(windows)]
     if !enabled && (key == "rotatingPrompts" || key == "rotateAuto") {

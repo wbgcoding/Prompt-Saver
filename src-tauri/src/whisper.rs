@@ -497,6 +497,7 @@ pub(crate) const VOICE_ERR_MODEL_DAMAGED: &str = "voice-whisper-damaged";
 
 // Whether a file still has the asset's pinned size and SHA-256. Reads the whole file, so the way
 // to a session goes through verified_against_pin, which does it once per file and process.
+#[cfg(test)]
 pub(crate) fn file_matches_pin(path: &Path, asset: &WhisperAsset) -> bool {
     file_matches_pin_reporting(path, asset, &mut |_| {})
 }
@@ -505,10 +506,15 @@ pub(crate) fn file_matches_pin(path: &Path, asset: &WhisperAsset) -> bool {
 const HASH_REPORT_STEP: u64 = 16 << 20;
 
 // Reads the file and compares its size and SHA-256 with the pin. `step` gets the bytes read so far
-// after every block and says whether to go on; None when it said stop.
-fn hash_matches_pin(path: &Path, asset: &WhisperAsset, step: &mut dyn FnMut(u64) -> bool) -> Option<bool> {
-    let Ok(mut file) = fs::File::open(path) else { return Some(false) };
-    let Some(want) = hex_decode(asset.sha256) else { return Some(false) };
+// after every block and says whether to go on; None when it said stop. A file that is there and
+// could not be read is an error, not a mismatch: only a proven difference may cost the file.
+fn hash_matches_pin(path: &Path, asset: &WhisperAsset, step: &mut dyn FnMut(u64) -> bool) -> std::io::Result<Option<bool>> {
+    let mut file = match fs::File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Some(false)),
+        Err(e) => return Err(e),
+    };
+    let Some(want) = hex_decode(asset.sha256) else { return Ok(Some(false)) };
     let mut hasher = ring::digest::Context::new(&ring::digest::SHA256);
     let mut buf = vec![0u8; 1 << 20];
     let mut total = 0u64;
@@ -519,17 +525,23 @@ fn hash_matches_pin(path: &Path, asset: &WhisperAsset, step: &mut dyn FnMut(u64)
                 total += n as u64;
                 hasher.update(&buf[..n]);
                 if !step(total) {
-                    return None;
+                    return Ok(None);
                 }
             }
-            Err(_) => return Some(false),
+            Err(e) => return Err(e),
         }
     }
-    Some(total == asset.bytes && ct_eq(hasher.finish().as_ref(), &want))
+    Ok(Some(total == asset.bytes && ct_eq(hasher.finish().as_ref(), &want)))
 }
 
 // As file_matches_pin; `progress` gets the bytes hashed so far about every HASH_REPORT_STEP.
+#[cfg(test)]
 pub(crate) fn file_matches_pin_reporting(path: &Path, asset: &WhisperAsset, progress: &mut dyn FnMut(u64)) -> bool {
+    read_against_pin(path, asset, progress).unwrap_or(false)
+}
+
+// Hashes the file now, whatever was verified before; Err when it could not be read.
+pub(crate) fn read_against_pin(path: &Path, asset: &WhisperAsset, progress: &mut dyn FnMut(u64)) -> std::io::Result<bool> {
     let mut reported = 0u64;
     hash_matches_pin(path, asset, &mut |total| {
         if total / HASH_REPORT_STEP != reported / HASH_REPORT_STEP {
@@ -538,7 +550,7 @@ pub(crate) fn file_matches_pin_reporting(path: &Path, asset: &WhisperAsset, prog
         reported = total;
         true
     })
-    .unwrap_or(false)
+    .map(|matches| matches.unwrap_or(false))
 }
 
 // Files already hashed in this run: path, size, modified time and the pinned hash they matched.
@@ -547,9 +559,9 @@ pub(crate) fn file_matches_pin_reporting(path: &Path, asset: &WhisperAsset, prog
 type PinnedFile = (PathBuf, u64, Option<std::time::SystemTime>, &'static str);
 static PIN_VERIFIED: Mutex<Vec<PinnedFile>> = Mutex::new(Vec::new());
 
-fn pinned_key(path: &Path, asset: &WhisperAsset) -> Option<PinnedFile> {
-    let meta = fs::metadata(path).ok()?;
-    Some((path.to_path_buf(), meta.len(), meta.modified().ok(), asset.sha256))
+fn pinned_key(path: &Path, asset: &WhisperAsset) -> std::io::Result<PinnedFile> {
+    let meta = fs::metadata(path)?;
+    Ok((path.to_path_buf(), meta.len(), meta.modified().ok(), asset.sha256))
 }
 
 fn is_pinned(key: &PinnedFile) -> bool {
@@ -566,7 +578,7 @@ fn remember_pinned(key: PinnedFile) {
 // A download that just matched its hash and got its final name: it counts as verified in this run,
 // so the first dictation start does not read the file again.
 pub(crate) fn remember_verified(path: &Path, asset: &WhisperAsset) {
-    if let Some(key) = pinned_key(path, asset) {
+    if let Ok(key) = pinned_key(path, asset) {
         remember_pinned(key);
     }
 }
@@ -582,30 +594,40 @@ pub(crate) fn verified_against_pin(path: &Path, asset: &WhisperAsset) -> bool {
 // As verified_against_pin; `progress` only gets calls when the file is really hashed now, or while
 // a background pass that is hashing this very file is waited for.
 pub(crate) fn verified_against_pin_reporting(path: &Path, asset: &WhisperAsset, progress: &mut dyn FnMut(u64)) -> bool {
-    let Some(key) = pinned_key(path, asset) else { return false };
+    check_pin(path, asset, progress).unwrap_or(false)
+}
+
+// As verified_against_pin_reporting, with the two ways to fail kept apart: Ok(false) is a proven
+// difference (a missing file included), Err a file that could not be looked at.
+fn check_pin(path: &Path, asset: &WhisperAsset, progress: &mut dyn FnMut(u64)) -> std::io::Result<bool> {
+    let key = match pinned_key(path, asset) {
+        Ok(key) => key,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e),
+    };
     if is_pinned(&key) {
-        return true;
+        return Ok(true);
     }
     // Held until the hash is remembered: a background pass that comes to this file meanwhile waits.
     let _claim = crate::whisper_prehash::claim(path, progress, &|| false);
     if is_pinned(&key) {
-        return true;
+        return Ok(true);
     }
-    if !file_matches_pin_reporting(path, asset, progress) {
-        return false;
+    let matches = read_against_pin(path, asset, progress)?;
+    if matches {
+        remember_pinned(key);
     }
-    remember_pinned(key);
-    true
+    Ok(matches)
 }
 
 // The background pass: as verified_against_pin, but `step` can stop the read (None then). A file
 // that does not match is only reported, never removed: the check on the way to a session does that.
 pub(crate) fn verify_in_background(path: &Path, asset: &WhisperAsset, step: &mut dyn FnMut(u64) -> bool) -> Option<bool> {
-    let key = pinned_key(path, asset)?;
+    let key = pinned_key(path, asset).ok()?;
     if is_pinned(&key) {
         return Some(true);
     }
-    let matches = hash_matches_pin(path, asset, step)?;
+    let matches = hash_matches_pin(path, asset, step).ok()??;
     if matches {
         remember_pinned(key);
     }
@@ -654,7 +676,7 @@ pub(crate) fn verified_stamp(dir: &Path, model: &WhisperModel) -> Option<FileSta
 // matches its pin is removed, so the models window offers the download again, and the load is
 // refused with the damaged-model code, the same one a failed load of a bad file ends in. A damaged
 // voice-activity file is only removed: the engine runs without its filter, and the next download
-// run brings the file back.
+// run brings the file back. A file that cannot be read stays, and the load fails as any other.
 #[cfg(test)]
 pub(crate) fn verify_engine_files(dir: &Path, model: &WhisperModel) -> Result<(), String> {
     verify_engine_files_trusting(dir, model, None)
@@ -676,21 +698,27 @@ pub(crate) fn verify_engine_files_reporting(
     let model_path = dir.join(model.asset.file);
     if model.is_custom() {
         crate::whisper_custom::check_before_load(&model_path)?;
-    } else if !can_skip_hash(trusted, FileStamp::of(&model_path))
-        && !verified_against_pin_reporting(&model_path, &model.asset, &mut |done| {
+    } else if !can_skip_hash(trusted, FileStamp::of(&model_path)) {
+        let matches = check_pin(&model_path, &model.asset, &mut |done| {
             if let Some(progress) = progress {
                 progress.hashed(done, model.asset.bytes);
             }
-        })
-    {
-        let _ = fs::remove_file(&model_path);
-        return Err(VOICE_ERR_MODEL_DAMAGED.to_string());
+        });
+        if !matches.map_err(unreadable)? {
+            let _ = fs::remove_file(&model_path);
+            return Err(VOICE_ERR_MODEL_DAMAGED.to_string());
+        }
     }
     let vad_path = dir.join(WHISPER_VAD.file);
-    if vad_downloaded(dir) && !verified_against_pin(&vad_path, &WHISPER_VAD) {
+    if vad_downloaded(dir) && !check_pin(&vad_path, &WHISPER_VAD, &mut |_| {}).map_err(unreadable)? {
         let _ = fs::remove_file(&vad_path);
     }
     Ok(())
+}
+
+fn unreadable(e: std::io::Error) -> String {
+    append_crash_log(&format!("voice: a model file could not be read: {e}"));
+    VOICE_ERR_LOAD.to_string()
 }
 
 // Removes a model's file (and a stale partial download of it) unless `active` names it.

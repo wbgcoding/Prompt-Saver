@@ -63,6 +63,8 @@ export function tourKeydown(e) {
   // A confirmation dialog on top owns every key while it is open --
   // otherwise Escape would close both it and the hints underneath on one press.
   if (!$("confirm-modal").classList.contains("hidden")) return;
+  // The screenshot editor covers the hints and owns the keys until it closes.
+  if (!$("snip-edit").classList.contains("hidden")) return;
   if (e.key === "Tab") { trapTabWithin($("tour-pop"), e); return; }
   if (e.key === "Escape") { e.preventDefault(); tourSkipWithNotice(); return; }
   if (e.key === "ArrowLeft") { e.preventDefault(); tourGoto(tourStep - 1); return; }

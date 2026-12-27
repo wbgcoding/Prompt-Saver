@@ -1,5 +1,5 @@
 // Hotkey recording and the hotkey list.
-import { $, errToast, EXPERT_ACTIONS, flag, flagState, invoke, modal, modalState, prompts, settings, t, toast } from "./core.js";
+import { $, errToast, EXPERT_ACTIONS, flag, flagState, invoke, modal, modalState, prompts, settings, failToast, t, toast } from "./core.js";
 import { hotkeyClearX, openAllShortcuts } from "./windowChrome.js";
 import { showSettingsPage } from "./expertMenu.js";
 
@@ -206,7 +206,7 @@ export function bindHotkeyField(input, { id = null, slot = null, errEl = null, s
   const resolveId = () => (typeof id === "function" ? id() : id);
   const showErr = (msg) => {
     if (errEl) { errEl.textContent = msg || ""; errEl.classList.toggle("hidden", !msg); }
-    else if (msg) toast(msg);
+    else if (msg) failToast(msg);
     if (showAllEl) showAllEl.classList.toggle("hidden", !msg);
   };
   // A commit is a round trip (check_hotkey, maybe update_prompt); a second keypress
@@ -310,7 +310,7 @@ export async function commitPromptHotkeyDirect(id, accel) {
     modalState.hotkeyPaste = saved.hotkey_paste || "";
     renderPromptHotkey();
   }
-  if (accel && !saved.hotkey) toast(t("promptHotkeyFail")); // OS refused between check and save
+  if (accel && !saved.hotkey) failToast(t("promptHotkeyFail")); // OS refused between check and save
   renderHotkeysList();
   return saved.hotkey;
 }
@@ -395,7 +395,7 @@ export function renderHotkeysList() {
     });
     hotkeyClearX(input, async () => {
       try { input.value = prettyAccel(await kindDef.onCommit("", r.id)); }
-      catch (err) { toast(hotkeyMessage(String(err))); }
+      catch (err) { failToast(hotkeyMessage(String(err))); }
     });
     if (focused && input.dataset.hkRow === focused) input.focus();
   }

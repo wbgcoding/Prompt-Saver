@@ -246,7 +246,7 @@ test("pending tag text is committed", async () => {
   let editorAbove = false, focused = 0;
   const tags = read("tags.js");
   const sb = load({
-    $: (id) => (id === "snip-edit" ? { classList: { contains: () => !editorAbove } } : input), modalState: { mode: "edit", tags: ["old"] }, t: (k) => k, toast: (m) => toasts.push(m),
+    $: (id) => (id === "snip-edit" ? { classList: { contains: () => !editorAbove } } : input), modalState: { mode: "edit", tags: ["old"] }, t: (k) => k, toast: (m) => toasts.push(m), failToast: (m) => toasts.push(m),
     closeTagSuggest() {}, TAG_MAX_LEN: 60, tagKey: (s) => s.toLowerCase(), allTags: () => [], renderTagChips() {},
     modalSaving: false, modalInitial: JSON.stringify(["old"]), voiceState: "idle",
     modalSnapshot: () => JSON.stringify(sb.modalState.tags), modal: { name: { value: "", focus() { focused++; } } },

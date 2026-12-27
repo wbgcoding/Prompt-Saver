@@ -421,3 +421,51 @@ fn the_worker_is_started_with_the_folder_and_reads_it() {
     assert!(src.contains("crate::whisper_move::decode_dir_arg(text)"), "the worker must read it");
     assert!(src.contains("crate::whisper_move::adopt_worker_choice(dir)"));
 }
+
+// SHA-256 of "abc".
+const ABC_SHA: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+fn abc_entry() -> Entry {
+    Entry { name: "m.bin".to_string(), bytes: 3, sha256: ABC_SHA }
+}
+
+#[test]
+fn a_move_that_was_cut_short_can_be_repeated() {
+    let root = scratch_dir("whisper-move", "resume");
+    let (old, new) = (root.join("old"), root.join("new"));
+    fs::create_dir_all(&old).unwrap();
+    fs::create_dir_all(&new).unwrap();
+    fs::write(old.join("m.bin"), b"abc").unwrap();
+    put(&old, "n.bin", 10);
+    // What a killed copy leaves: one finished file and the half of the next.
+    fs::write(new.join("m.bin"), b"abc").unwrap();
+    put(&new, "n.bin.moving", 4);
+    let entries = [abc_entry(), entry("n.bin", 10)];
+    let ops = Ops { rename: &across_drives, copy: &crate::whisper_move::real_copy };
+    stage(&old, &new, &entries, &ops, &mut quiet).unwrap().rollback();
+    assert_eq!(names_in(&old), ["m.bin", "n.bin"]);
+    assert_eq!(names_in(&new), ["m.bin"], "the copy that was there before stays");
+    let done = stage(&old, &new, &entries, &ops, &mut quiet).unwrap().commit();
+    assert_eq!(done, Finished { moved: 2, left: 0 });
+    assert_eq!(names_in(&new), ["m.bin", "n.bin"]);
+    assert!(!old.exists());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn another_file_under_a_pinned_name_still_stops_the_move() {
+    let root = scratch_dir("whisper-move", "resume-other");
+    let (old, new) = (root.join("old"), root.join("new"));
+    fs::create_dir_all(&old).unwrap();
+    fs::create_dir_all(&new).unwrap();
+    fs::write(old.join("m.bin"), b"abc").unwrap();
+    fs::write(new.join("m.bin"), b"abd").unwrap();
+    let ops = Ops { rename: &same_drive_rename, copy: &|_, _, _| unreachable!() };
+    assert_eq!(stage(&old, &new, &[abc_entry()], &ops, &mut quiet).unwrap_err(), MoveError::Conflict);
+    assert_eq!(fs::read(new.join("m.bin")).unwrap(), b"abd");
+    // The folder itself under another spelling holds "identical copies" that are the only ones.
+    let again = old.join("..").join("old");
+    assert_eq!(stage(&old, &again, &[abc_entry()], &ops, &mut quiet).unwrap_err(), MoveError::Conflict);
+    assert_eq!(names_in(&old), ["m.bin"]);
+    let _ = fs::remove_dir_all(&root);
+}
