@@ -386,3 +386,35 @@ fn a_take_move_and_a_data_folder_move_never_run_together() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_take_whose_copy_already_arrived_is_not_stored_twice() {
+    let dir = scratch_dir("keep", "arrived");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    fs::create_dir_all(&staging).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    let take = staging.join("rec-a.mp4");
+    let target = dest.join("rec-a.mp4");
+    let note = |to: &Path| fs::write(keep_marker_path(&take), to.to_string_lossy().as_bytes()).unwrap();
+    fs::write(&take, b"video").unwrap();
+    fs::write(&target, b"video").unwrap();
+    fs::write(take.with_extension("mic.wav"), b"mic").unwrap();
+    note(&target);
+    assert_eq!(rescue_marked_takes(&staging, &dest), 1);
+    assert!(!take.exists() && !keep_marker_path(&take).exists());
+    assert!(target.with_extension("mic.wav").is_file(), "the sidecar followed");
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), 2, "one video and its sidecar");
+    // The same length with other bytes is another file: the take is stored beside it.
+    fs::write(&take, b"other").unwrap();
+    note(&target);
+    assert_eq!(rescue_marked_takes(&staging, &dest), 1);
+    assert_eq!(fs::read(&target).unwrap(), b"video");
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), 3);
+    // A noted target that is the take itself never deletes it.
+    fs::write(&take, b"own").unwrap();
+    note(&take);
+    assert_eq!(rescue_marked_takes(&staging, &dest), 1);
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), 4);
+    let _ = fs::remove_dir_all(&dir);
+}

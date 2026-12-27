@@ -8,7 +8,7 @@ use super::*;
 pub(crate) static LAST_OLD_DATA_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 // Whether two files hold the same bytes, read side by side (recordings are large).
-fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+pub(crate) fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
     use std::io::BufRead;
     if fs::metadata(a)?.len() != fs::metadata(b)?.len() {
         return Ok(false);

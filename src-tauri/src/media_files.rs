@@ -1090,6 +1090,19 @@ pub(crate) fn rescue_marked_takes_following(staging: &Path, dest: &Path, follow:
             if claim && noted_len == Some(0) {
                 let _ = fs::remove_file(target);
             }
+            // The copy arrived and only the delete is missing: no second copy. The noted target
+            // can also be the take itself, after a save onto its own place.
+            let elsewhere = target.canonicalize().ok().zip(take.canonicalize().ok()).is_some_and(|(a, b)| a != b);
+            if elsewhere && noted_len.is_some_and(|len| len > 0) && crate::snip::same_content(&take, target).unwrap_or(false) {
+                match fs::remove_file(&take) {
+                    Ok(()) => {
+                        finish_rescue(&take, target, &mut *follow);
+                        moved += 1;
+                    }
+                    Err(e) => append_crash_log(&format!("start-up: a copied recording could not be removed: {e}")),
+                }
+                continue;
+            }
         }
         match rescue_take(&take, dest, &mut *follow) {
             Ok(()) => moved += 1,
