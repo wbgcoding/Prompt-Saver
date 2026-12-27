@@ -2,6 +2,10 @@
 
 ### Fixed
 
+- **Theme editor**: a press beside the dialog, Escape, the close button, another theme in the list or an import now asks before edited colours are dropped.
+- **Restoring a backup**: the Restore button shows that it is working while the content of a large copy is checked.
+- **Automatic backup**: with no backup yet, the next one shows the current time instead of an empty value.
+- **Video tiles**: the length shows before the video is played.
 - **Media manager, length filter**: files appear while their lengths are being measured, with a note until then, instead of the window saying nothing matches.
 - **Media manager, keyboard**: after Restore or Delete now in the discarded list the focus stays on the list.
 - **Media manager, Undo**: after deleting a file whose name was already discarded once, Undo brings back the file just deleted.

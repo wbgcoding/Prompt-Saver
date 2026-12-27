@@ -15,7 +15,7 @@ import { bindHelpView } from "./helpView.js";
 import { bindLibrary, dropFromLibSelection, hideLibrary, isArchived, libSelected, markLibrarySearchStale, renderLibrary } from "./library.js";
 import { closeTagManager, wireTags } from "./tags.js";
 import { bindJournal } from "./journal.js";
-import { applyTheme, applyTileStyle, bindTheme, closeThemeEditor, holdThemeForEditor, wireTheme } from "./theme.js";
+import { applyTheme, applyTileStyle, bindTheme, dismissThemeEditor, holdThemeForEditor, wireTheme } from "./theme.js";
 import { openBackups } from "./backups.js";
 import { applySettingsCore, applySettingsUi, bindSettingsPanel, closeImportMenu, hideSettings, offerTakeover, runExportAll } from "./settingsPanel.js";
 import { bindHotkeys } from "./hotkeys.js";
@@ -246,7 +246,7 @@ function bind() {
     else if (dismissConfirm()) { /* the dialog closed itself */ }
     else if (!colorPop.classList.contains("hidden")) closeColorPop();
     else if (!$("compare-modal").classList.contains("hidden")) closeCompareView();
-    else if (!$("theme-modal").classList.contains("hidden")) closeThemeEditor();
+    else if (!$("theme-modal").classList.contains("hidden")) dismissThemeEditor();
     else if (!$("tag-modal").classList.contains("hidden")) closeTagManager();
     else if (!ctxEl.classList.contains("hidden")) closeCtx();
     else if (closeStackedDialog()) { /* the dialog closed itself */ }

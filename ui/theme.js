@@ -305,6 +305,32 @@ export function closeThemeEditor(revert = true) {
   themeDraftStart = null;
 }
 
+// Edits of the draft that closing it or picking another one would drop.
+function themeDraftChanged() {
+  if (!themeDraft || !themeDraftStart) return false;
+  const shape = (d) => JSON.stringify([d.name, d.base, Object.entries(d.vars).sort()]);
+  return shape(themeDraft) !== shape(themeDraftStart);
+}
+
+// True when the draft may go: nothing was changed, or the question was answered with
+// Discard while the same draft is still open.
+async function mayDropThemeDraft() {
+  const asked = themeDraft;
+  const ok = await confirmDialog({
+    title: t("discardTitle"),
+    message: t("discardMsg"),
+    confirmLabel: t("discardConfirm"),
+    danger: true,
+  });
+  return ok && themeDraft === asked;
+}
+
+// Closing by a press beside the dialog, its close button or Escape: these are easy to hit
+// by accident, so edits are asked about first. The Cancel button closes directly.
+export async function dismissThemeEditor() {
+  if (!themeDraftChanged() || await mayDropThemeDraft()) closeThemeEditor();
+}
+
 // Undo every change made since the editor opened, without closing it.
 export function revertThemeDraft() {
   if (!themeDraftStart) return;
@@ -564,7 +590,7 @@ export function bindTheme() {
 }
 
 export function wireTheme() {
-  $("theme-modal-close")?.addEventListener("click", () => closeThemeEditor());
+  $("theme-modal-close")?.addEventListener("click", () => dismissThemeEditor());
   $("theme-edit-cancel")?.addEventListener("click", () => closeThemeEditor());
   $("theme-edit-revert")?.addEventListener("click", revertThemeDraft);
   // Export the currently selected SAVED theme (an unsaved draft has no id to
@@ -580,6 +606,7 @@ export function wireTheme() {
   // Import creates a saved theme on the backend right away (same validation as typing
   // values by hand), then opens it in the editor for tweaks or a plain Cancel/Save.
   $("theme-edit-import")?.addEventListener("click", async () => {
+    if (themeDraftChanged() && !await mayDropThemeDraft()) return;
     try {
       assignSettings(await invoke("import_custom_theme"));
     } catch (err) {
@@ -597,15 +624,21 @@ export function wireTheme() {
     previewThemeDraft();
   });
   $("theme-modal")?.addEventListener("pointerdown", (e) => {
-    if (e.target === $("theme-modal")) closeThemeEditor();
+    if (e.target === $("theme-modal")) dismissThemeEditor();
   });
   $("theme-edit-save")?.addEventListener("click", saveThemeDraft);
   $("theme-edit-delete")?.addEventListener("click", deleteThemeDraft);
   $("theme-edit-name")?.addEventListener("input", (e) => {
     if (themeDraft) themeDraft.name = e.target.value;
   });
-  $("theme-edit-target")?.addEventListener("change", (e) => {
-    const theme = customThemes().find((c) => c.id === e.target.value);
+  $("theme-edit-target")?.addEventListener("change", async (e) => {
+    const picked = e.target.value;
+    if (themeDraftChanged()) {
+      e.target.value = themeDraft.id; // the list names the open draft until the answer
+      if (!await mayDropThemeDraft()) return;
+      e.target.value = picked;
+    }
+    const theme = customThemes().find((c) => c.id === picked);
     themeDraft = theme ? draftFrom(theme) : newThemeDraft();
     // "Revert changes" goes back to the theme being edited now, not to the one the
     // editor was opened on.
