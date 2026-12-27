@@ -1067,21 +1067,22 @@ export function bindViews() {
     if (viewDeleting) return;
     viewDeleting = true;
     try {
+      const id = viewModalId; // another view's dialog may be open once the delete answers
       // Snapshot before the delete call: `settings` is replaced only once it resolves, so the
       // pre-delete view is still in the current list.
-      const deleted = settings.views.find((v) => v.id === viewModalId);
-      const wasActive = settings.active_view === viewModalId;
+      const deleted = settings.views.find((v) => v.id === id);
+      const wasActive = settings.active_view === id;
       const prevActive = settings.active_view;
       // The delete drops the view's grid folders with it, so the undo needs its own copy.
-      const folders = (settings.tile_folders || []).filter((f) => f.view_id === viewModalId);
+      const folders = (settings.tile_folders || []).filter((f) => f.view_id === id);
       const order = settings.views.map((v) => v.id);
       try {
-        assignSettings(await writeState(() => invoke("delete_view", { id: viewModalId })));
+        assignSettings(await writeState(() => invoke("delete_view", { id })));
       } catch (err) {
         errToast(err);
         return;
       }
-      closeViewModal();
+      if (viewModalId === id) closeViewModal();
       renderViews();
       await renderGrid(true);
       if (deleted) {

@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- **Deleting a view** no longer closes the dialog of another view that you opened while the delete was still running.
 - **Favorite star**: a change from folder sync or the command line arriving while you click the star no longer brings back the old star or the old text.
 - **Undo in the video editor**: after changing a value a second time, Undo takes back the edits in the order they were made and no longer locks the earlier ones.
 - **Copy and tile after closing the editor**: an export left running in the background still copies the file to the clipboard or adds the tile, and the main window says how it went.
