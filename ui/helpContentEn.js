@@ -690,7 +690,7 @@ export const HELP_EN = [
       "Set automatic backups under Schedule and how many to keep under Keep backups, or create one manually.",
       "The overview shows the newest and next backup, their count and size, plus Back up now, Open in Explorer, Export backup and Import backup.",
       "Under Windows account, \"Back up for another PC\" saves a password-protected file for a Windows reinstall or another PC.",
-      "Restore from the snapshot list, choosing data only, settings only, or both.",
+      "Restore from the list under \"Backups\", choosing data only, settings only, or both.",
     ],
     whatHappens:
       "Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically. The same window has a storage breakdown of what takes up disk space. One row per kind of kept data (trash, copy history, copies from other apps, recordings, temporary exports, edit states) shows its size and retention. It jumps to its setting and can clean it up on the spot. Each snapshot can open its contents: counts, the newest change, the version that made it, and every tile it holds, searchable and sortable, with a button to restore one tile on its own. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.",

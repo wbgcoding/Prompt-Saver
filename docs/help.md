@@ -767,7 +767,7 @@ The backup manager creates encrypted, compressed snapshots of the entire library
 2. Set automatic backups under Schedule and how many to keep under Keep backups, or create one manually.
 3. The overview shows the newest and next backup, their count and size, plus Back up now, Open in Explorer, Export backup and Import backup.
 4. Under Windows account, "Back up for another PC" saves a password-protected file for a Windows reinstall or another PC.
-5. Restore from the snapshot list, choosing data only, settings only, or both.
+5. Restore from the list under "Backups", choosing data only, settings only, or both.
 
 Retention tiers (daily, weekly, monthly, yearly) thin out older snapshots automatically. The same window has a storage breakdown of what takes up disk space. One row per kind of kept data (trash, copy history, copies from other apps, recordings, temporary exports, edit states) shows its size and retention. It jumps to its setting and can clean it up on the spot. Each snapshot can open its contents: counts, the newest change, the version that made it, and every tile it holds, searchable and sortable, with a button to restore one tile on its own. Your data is tied to your Windows account, so after reinstalling Windows or on another PC only an exported backup opens; without a backup password, one is asked for first.
 
@@ -1642,7 +1642,7 @@ Das Fenster „Sicherungen“ erstellt verschlüsselte, komprimierte Snapshots d
 1. „Sicherungen“ in den Einstellungen öffnen.
 2. Automatische Sicherungen unter „Zeitplan“ einstellen und unter „Sicherungen behalten“ die Anzahl festlegen, oder manuell eine erstellen.
 3. Der Überblick zeigt neueste und nächste Sicherung, Anzahl und Größe, dazu Erstellen, Ordner öffnen, in Datei speichern und aus Datei importieren.
-4. Aus der Snapshot-Liste wiederherstellen und dabei nur Daten, nur Einstellungen oder beides wählen.
+4. Aus der Liste im Bereich „Sicherungen“ wiederherstellen und dabei nur Daten, nur Einstellungen oder beides wählen.
 5. Unter „Windows-Konto“ speichert „Für anderen PC sichern“ eine passwortgeschützte Datei für eine Windows-Neuinstallation oder einen anderen PC.
 
 Aufbewahrungsstufen (täglich, wöchentlich, monatlich, jährlich) dünnen ältere Snapshots automatisch aus. Dasselbe Fenster enthält einen Speicherüberblick, was auf der Festplatte wie viel Platz belegt. Je eine Zeile pro Art aufbewahrter Daten (Papierkorb, Kopierverlauf, Kopien aus anderen Apps, Aufnahmen, temporäre Exporte, Bearbeitungsstände) zeigt Größe und Aufbewahrung, springt zur Einstellung und räumt sofort auf. Jeder Snapshot kann seinen Inhalt zeigen: Anzahlen, die jüngste Änderung, die erstellende Version und jede enthaltene Kachel, durchsuchbar und sortierbar, mit einem Button, der eine einzelne Kachel wiederherstellt. Deine Daten sind an dein Windows-Konto gebunden: Nach einer Windows-Neuinstallation oder auf einem anderen PC lässt sich nur eine exportierte Sicherung öffnen; ohne Sicherungspasswort wird zuerst eines abgefragt.

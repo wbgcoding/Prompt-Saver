@@ -249,7 +249,7 @@ ACTS = {
     # The same page with the per-period keeping switched on (the tier steppers and the longer summary).
     "backup_gfs": "const core = await import('./core.js'); core.settings.ui_flags = { ...core.settings.ui_flags, backupGfs: true };"
                   "$('gear').click(); await sleep(300); $('settings-backup-btn').click(); await sleep(600);",
-    # The page with the troubleshooting section and the snapshot list opened, over a long list
+    # The page at the snapshot list, over a long list
     # that spans several months and years (grouped under month headers).
     "backup_list": "const core = await import('./core.js');"
                    "const mk = (d, h, mi, size, prompts) => ({ name: d + '_' + String(h).padStart(2, '0') + '-' + String(mi).padStart(2, '0') + '-00', size, prompts, items: [] });"
@@ -258,13 +258,11 @@ ACTS = {
                    "mk(day(35), 6, 45, 640000, 9), mk(day(70), 17, 20, 410000, 7), mk(day(190), 11, 0, 99000, 3), mk(day(420), 14, 25, 1536000000, 2)];"
                    "window.__BACKUPS_TEST__[0].items = [{ name: 'Draft reply', chars: 214, kind: 'text' }];"
                    "$('gear').click(); await sleep(300); $('settings-backup-btn').click(); await sleep(700);"
-                   "for (const h of [...document.querySelectorAll('.backup-list-head')]) { if (!h.classList.contains('open')) { h.click(); await sleep(250); } }"
-                   "await sleep(400); const th = document.querySelector('#backup-list-host .backup-split'); if (th) th.scrollIntoView({ block: 'start' }); await sleep(300);",
+                   "document.querySelector('#backup-list-host').scrollIntoView({ block: 'start' }); await sleep(300);",
     # The backup page with no snapshot at all: the list's empty state.
     "backup_empty": "window.__BACKUPS_TEST__ = [];"
                     "$('gear').click(); await sleep(300); $('settings-backup-btn').click(); await sleep(700);"
-                    "for (const h of [...document.querySelectorAll('.backup-list-head')]) { if (!h.classList.contains('open')) { h.click(); await sleep(250); } }"
-                    "await sleep(400); const th = $('troubleshooting-body'); if (th) th.scrollIntoView({ block: 'start' }); await sleep(300);",
+                    "document.querySelector('#backup-list-host').scrollIntoView({ block: 'start' }); await sleep(300);",
     # The tag manager with the stub's tags plus a few more, one of them long.
     "tagmgr": "const core = await import('./core.js'); const names = ['Work', 'Draft', 'Ideas', 'Customer support', 'A rather long tag name for wrapping', 'Code'];"
               "core.prompts.forEach((p, i) => { p.tags = [names[i % names.length], ...(i % 4 === 0 ? ['Ideas'] : [])]; });"

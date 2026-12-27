@@ -7,7 +7,7 @@ import { rowResetBtn, syncRowReset, withTip } from "./expertMenuRows.js";
 import { countRange, dataHint, keepSection, nextHintId, retRow, retStepper } from "./backupRetention.js";
 import { EXPERT_SELECTS, EXPERT_VALUES } from "./expertConfig.js";
 import { openCaptureManager } from "./captureUi.js";
-import { fillBackupList } from "./backupList.js";
+import { fillBackupList, revealNewestMonth } from "./backupList.js";
 import { collapsibleHead, PROMPT_TYPE_LABELS, recordToolUsage } from "./management.js";
 import { fmtBytes, fmtUnit } from "./floatShared.js";
 import { restoreClipInbox } from "./journal.js";
@@ -73,11 +73,10 @@ export function openBackups() {
   settingsEl.classList.remove("hidden");
   const backups = renderBackupPanel($("backup-panel"));
   showSettingsPage("backup", backups);
-  // Storage, error log and the restore list sit under one section that starts closed.
-  const slot = $("troubleshooting-head-slot");
-  troubleshootHead = collapsibleHead(t("troubleshooting"), $("troubleshooting-body"), "troubleshootingOpen", false);
-  troubleshootHead.classList.add("backup-split");
-  slot.replaceChildren(troubleshootHead);
+  // Storage and error log sit under one section that starts closed.
+  const head = collapsibleHead(t("troubleshooting"), $("troubleshooting-body"), "troubleshootingOpen", false);
+  head.classList.add("backup-split");
+  $("troubleshooting-head-slot").replaceChildren(head);
   // The promise lets a caller (settings search) wait until every section is drawn.
   return Promise.all([
     renderStoragePanel($("storage-panel")),
@@ -85,16 +84,6 @@ export function openBackups() {
     backups,
   ]);
 }
-// Opens the troubleshooting section (and remembers it), e.g. to show a backup that was just made.
-let troubleshootHead = null;
-function revealTroubleshooting() {
-  const box = $("troubleshooting-body");
-  if (!box || !box.classList.contains("hidden")) return;
-  box.classList.remove("hidden");
-  troubleshootHead?.classList.add("open");
-  saveUiState("troubleshootingOpen", true);
-}
-
 // Remembered UI state (which panel sections are expanded, tour seen). Kept in settings.state, so
 // it survives a restart and never shows up as an expert toggle. The write failure is swallowed
 // on purpose (see saveState).
@@ -631,9 +620,9 @@ async function drawBackupPanel(body) {
       await withTaskbarBusy("backup", () => invoke("create_backup", { keep: Math.round(val("backupKeep")) }));
       recordToolUsage("backup_create");
       toast(t("backupDone"));
+      revealNewestMonth();
+      await saveUiState("backupListOpen", true); // show the fresh backup right away
     } catch (e) { errToast(e); } finally { nowBtn.disabled = false; }
-    await saveUiState("backupListOpen", true); // reveal the fresh backup right away
-    revealTroubleshooting();
     renderBackupPanel(body);
   });
   actions.appendChild(nowBtn);
@@ -822,6 +811,7 @@ async function drawBackupPanel(body) {
   const list = document.createElement("div"); list.className = "backups-list";
   const listHead = collapseHead(`${t("backupList")} (${backups.length})`, list, "backupListOpen");
   listHead.classList.add("backup-split");
+  listHead.dataset.settingRow = "backup-list";
   if (details.childElementCount) list.appendChild(details);
   if (!backups.length) {
     // Nothing to list yet: say what shows up here and offer the one action that fills it.
@@ -834,11 +824,7 @@ async function drawBackupPanel(body) {
     empty.append(emptyTitle, emptyHint, emptyBtn);
     list.appendChild(empty);
   } else {
-    fillBackupList(list, backups, async () => {
-      await saveUiState("backupListOpen", true); // stay in the list after delete
-      revealTroubleshooting();
-      await renderBackupPanel(body);
-    });
+    fillBackupList(list, backups, () => renderBackupPanel(body));
   }
   $("backup-list-host").replaceChildren(listHead, list);
   wireClearButtons(body); // clear-X on the number fields

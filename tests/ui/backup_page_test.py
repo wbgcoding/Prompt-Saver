@@ -5,7 +5,9 @@
     most 56 px high, the effect line as tooltip, focus kept after a change,
   * under 640 px a row takes two lines: name and button, then the control at full width,
   * snapshot list: months fold completely, the newest starts open with three rows and a
-    "show more" button, a delete keeps the month state and moves the focus on.
+    "show more" button, a delete keeps the month state and moves the focus on,
+  * the list is a section of its own above troubleshooting: open by default, counted in its
+    title, shown after a new backup and opened by the settings search.
 
 Run:  python tests/ui/backup_page_test.py
 Exit: 0 = clean, 1 = problems found. Skips cleanly when no Chromium is installed.
@@ -152,8 +154,6 @@ FIXTURE = """
 MONTHS = FIXTURE + """
   await openPage();
   const host = $("#backup-list-host");
-  // The list sits in the troubleshooting section, which starts closed.
-  for (const h of $$(".backup-list-head", $("#settings-backup"))) if (!h.classList.contains("open")) { h.click(); await sleep(600); }
   const heads = () => $$(".backup-group-head", host);
   const group = (i) => $$(".backup-group-rows", host)[i];
   const shown = (i) => $$(".backup-row", group(i)).filter((r) => r.offsetHeight > 0).length;
@@ -204,11 +204,56 @@ NO_DATE = FIXTURE + """
   check(heads.at(-1)?.textContent.includes("Ohne Datum"), "last group: " + heads.at(-1)?.textContent);
 """
 
-# A delete the stub really carries out.
+SECTION = FIXTURE + """
+  await openPage();
+  const host = $("#backup-list-host");
+  const trouble = $("#troubleshooting-body");
+  check(!host.closest("#troubleshooting-body"), "the list is still inside troubleshooting");
+  const order = [...$("#settings-backup").children].map((e) => e.id).join();
+  check(order === "backup-panel,retention-panel,backup-list-host,troubleshooting-panel", "section order: " + order);
+  check(trouble.classList.contains("hidden") && !!$("#storage-panel", trouble), "troubleshooting does not start closed around the storage panel");
+  const head = () => $(".backup-list-head", host);
+  const title = () => head()?.textContent;
+  const shown = () => $$(".backup-row", host).filter((r) => r.offsetHeight > 0);
+  check(head()?.classList.contains("open"), "the list does not start open");
+  check(title() === "Sicherungen (14)", "title: " + title());
+  check(shown().length === 3, "rows shown at the start: " + shown().length);
+
+  const del = $(".backup-row .danger-btn", host);
+  del.click(); del.click();
+  await until(() => title() === "Sicherungen (13)"); await sleep(600);
+  check(title() === "Sicherungen (13)", "title after a delete: " + title());
+  check(trouble.classList.contains("hidden"), "a delete opened troubleshooting");
+
+  $(".backup-group-head", host).click(); await sleep(600);
+  head().click(); await sleep(600);
+  check(shown().length === 0, "the section does not close");
+  $("#backup-panel .backup-now-btn").click();
+  await until(() => title() === "Sicherungen (14)"); await sleep(900);
+  check(title() === "Sicherungen (14)", "title after a new backup: " + title());
+  check(head().classList.contains("open"), "a new backup leaves the section closed");
+  check(!!shown()[0]?.querySelector(".backup-badge") && shown()[0].textContent.includes("21"), "the new backup is not visible");
+  check(trouble.classList.contains("hidden"), "a new backup opened troubleshooting");
+
+  head().click(); await sleep(600);
+  $("#settings-close").click(); await sleep(400);
+  const search = await import("./settingsSearch.js");
+  const entry = search.SETTINGS_DIRECTORY.find((e) => e.key === "backup-list");
+  if (!entry) { errs.push("the settings search has no entry for the list"); return; }
+  check(search.settingsDirectoryHit(entry, "sicherungen"), "the entry does not match its name");
+  await search.openSettingsDirectoryEntry(entry);
+  await sleep(300);
+  check(head().classList.contains("open") && shown().length === 3, "the search hit does not open the list: " + shown().length);
+  check(head().classList.contains("settings-search-hit"), "the search hit does not mark the section");
+  check(trouble.classList.contains("hidden"), "the search hit opened troubleshooting");
+"""
+
+# A delete and a new backup the stub really carries out.
 DELETES = """<script>(() => {
   const real = window.__TAURI__.core.invoke;
   window.__TAURI__.core.invoke = async (cmd, args, opts) => {
     if (cmd === "delete_backup") window.__BACKUPS_TEST__ = window.__BACKUPS_TEST__.filter((b) => b.name !== args.name);
+    if (cmd === "create_backup") window.__BACKUPS_TEST__.unshift({ name: "2026-11-21_10-00-00", size: 1000000, prompts: 3, items: [] });
     return real(cmd, args, opts);
   };
 })();</script>"""
@@ -219,6 +264,7 @@ CASES = [
     ("retention-narrow", NARROW, 600, 700),
     ("months", MONTHS, 1000, 800),
     ("months-no-date", NO_DATE, 1000, 800),
+    ("section", SECTION, 1000, 800),
 ]
 
 

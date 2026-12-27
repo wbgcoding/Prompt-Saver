@@ -14,6 +14,9 @@ const BACKUP_MONTH_FIRST = 3;
 // What was opened, closed or shown in full, per month, for as long as the settings stay open.
 const backupMonths = new Map();
 export function forgetBackupMonths() { backupMonths.clear(); }
+// After a new backup: the newest month opens with the next draw, even if it was folded before.
+let openNewest = false;
+export function revealNewestMonth() { openNewest = true; }
 
 const backupCount = (n) => Number(n).toLocaleString(LANG);
 const deleteButtons = (root) => [...root.querySelectorAll(".backup-row .danger-btn")];
@@ -206,6 +209,8 @@ export function fillBackupList(list, backups, reload) {
   };
 
   const entries = backups.map((b, idx) => ({ b, idx, when: parseStamp(b.name) }));
+  const reveal = openNewest;
+  openNewest = false;
   if (backups.length <= BACKUP_GROUP_FROM) {
     for (const { b, when, idx } of entries) list.append(...backupNodes(b, when, idx === 0, onDelete));
     return;
@@ -220,6 +225,7 @@ export function fillBackupList(list, backups, reload) {
   const groups = [...months].sort(([a], [b]) => (a === "nodate") - (b === "nodate"));
   groups.forEach(([key, month], i) => {
     const label = month[0].when ? fmtMonth(month[0].when, dynLocale()) : t("backupGroupNoDate");
+    if (i === 0 && reveal) backupMonths.set(key, { ...backupMonths.get(key), open: true });
     list.append(...backupMonth(key, label, month, i === 0, onDelete));
   });
 }
