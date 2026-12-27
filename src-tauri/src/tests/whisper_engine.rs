@@ -1691,3 +1691,24 @@ fn a_load_nobody_gave_up_on_is_handed_over_untouched() {
     assert!(joined < looked, "the give-up is not looked at after the wait");
     assert!(session.contains("settle_load(&abort, "), "the session loader keeps what it built too late");
 }
+
+#[test]
+fn a_few_words_left_after_a_cut_are_not_dropped_as_a_click() {
+    // Whole 30 ms frames of one level: speech with short gaps, one dead quiet frame near the cap
+    // where the cut falls, and five loud frames after it.
+    let frame = |level: f32| vec![level; 480];
+    let mut signal = Vec::new();
+    for _ in 0..40 {
+        signal.extend(frame(0.0));
+    }
+    for i in 0..818 {
+        signal.extend(frame(if i % 20 >= 16 { 0.001 } else { 0.3 }));
+    }
+    signal.extend(frame(0.0));
+    for _ in 0..5 {
+        signal.extend(frame(0.3));
+    }
+    let done = phrases_of(&signal, 1600);
+    assert_eq!(done.len(), 2, "the rest of the cut phrase was lost");
+    assert_eq!(done[1].len(), 5 * 480);
+}

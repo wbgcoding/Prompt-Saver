@@ -39,6 +39,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Folder sync, switching folders**: an old copy in another folder no longer brings a deleted prompt back from the trash.
 - **Folder sync, renamed files**: a file renamed only in upper or lower case no longer turns into a second prompt.
 - **Folder sync, note in the folder**: a newly written AGENTS.md also says to leave the delete markers and the folder id file in place.
+- **Dictation**: a last short word spoken right after a very long sentence is no longer lost.
 
 ### Changed
 
