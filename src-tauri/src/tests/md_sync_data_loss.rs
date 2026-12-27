@@ -448,3 +448,27 @@ fn a_file_that_grew_past_the_cap_before_the_replace_is_left_alone() {
     assert_eq!(std::fs::metadata(dir.join("p1.md")).unwrap().len(), large.len() as u64);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// What the app's own round host keeps of a text a file replaces.
+#[test]
+fn a_replaced_name_text_or_variant_stays_as_a_restore_point() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE prompt_versions(id INTEGER PRIMARY KEY AUTOINCREMENT, prompt_id TEXT NOT NULL, ts INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, variants TEXT NOT NULL DEFAULT '');")
+        .unwrap();
+    let kept = |id: &str, history_off: bool, change: &dyn Fn(&mut Prompt)| -> i64 {
+        let mut settings = Settings::default();
+        if history_off {
+            settings.ui_flags.insert("promptHistory".to_string(), false);
+        }
+        let mut old = sync_blank_prompt(id.to_string());
+        old.text = "typed in the app".into();
+        let mut updated = old.clone();
+        change(&mut updated);
+        sync_keep_replaced(|| Some(&conn), &settings, &old, &updated);
+        conn.query_row("SELECT COUNT(*) FROM prompt_versions WHERE prompt_id = ?1", [id], |r| r.get(0)).unwrap()
+    };
+    assert_eq!(kept("text", false, &|p| p.text = "from the file".into()), 1);
+    assert_eq!(kept("variant", false, &|p| p.variants = vec!["from the file".into()]), 1);
+    assert_eq!(kept("tag", false, &|p| p.tags = vec!["from the file".into()]), 0);
+    assert_eq!(kept("off", true, &|p| p.text = "from the file".into()), 0);
+}

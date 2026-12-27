@@ -442,33 +442,37 @@ pub(crate) fn sync_keep_agreed(host: &dyn SyncRoundHost, store: &mut Store, agre
     }
 }
 
+// The file wins this round, so whatever the prompt said before is about to be gone. If both
+// sides changed since the last sync this is the losing side of a conflict, so keep it as a
+// restore point instead of dropping it, the same way an edit in the app keeps one. `open` is
+// only asked for a database when there is something to keep.
+pub(crate) fn sync_keep_replaced<C: std::borrow::Borrow<Connection>>(open: impl FnOnce() -> Option<C>, settings: &Settings, old: &Prompt, updated: &Prompt) {
+    if !history_enabled(settings)
+        || (old.name == updated.name && old.text == updated.text && old.variants == updated.variants)
+    {
+        return;
+    }
+    let cap = history_cap(settings);
+    match open() {
+        Some(c) => {
+            if let Err(e) = db_add_version(std::borrow::Borrow::<Connection>::borrow(&c), &old.id, now_secs(), &old.name, &old.text, &old.variants, cap) {
+                append_crash_log(&format!("prompt-sync: no restore point kept for {}: {e}", old.id));
+            }
+        }
+        None => append_crash_log(&format!("prompt-sync: no restore point kept for {}: no DB connection", old.id)),
+    }
+}
+
 pub(super) struct AppRoundHost<'a>(pub(super) &'a AppHandle);
 
 impl SyncRoundHost for AppRoundHost<'_> {
     fn on_replace(&self, settings: &Settings, old: &Prompt, updated: &Prompt) {
-        // The file wins this round, so whatever the prompt said before is about to
-        // be gone. If both sides changed since the last sync this is the losing
-        // side of a conflict, so keep it as a restore point instead of dropping it,
-        // the same way an edit in the app keeps one.
-        if !history_enabled(settings)
-            || (old.name == updated.name && old.text == updated.text && old.variants == updated.variants)
-        {
-            return;
-        }
-        let cap = history_cap(settings);
         // A read-only instance keeps no restore point in the owner's database (host.save is
         // refused as well).
         if data_dir_write_blocked_quiet() {
             return;
         }
-        match db_conn_write(self.0) {
-            Some(c) => {
-                if let Err(e) = db_add_version(&c, &old.id, now_secs(), &old.name, &old.text, &old.variants, cap) {
-                    append_crash_log(&format!("prompt-sync: no restore point kept for {}: {e}", old.id));
-                }
-            }
-            None => append_crash_log(&format!("prompt-sync: no restore point kept for {}: no DB connection", old.id)),
-        }
+        sync_keep_replaced(|| db_conn_write(self.0), settings, old, updated);
     }
 
     fn write_due(&self, store: &Store) {
