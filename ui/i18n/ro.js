@@ -219,6 +219,8 @@ export default {
     voicePopAllSettings: "Toate setările",
     voiceBtnTip: "Introducere vocală\nClic dreapta: setări",
     voiceStopTitle: "Oprește introducerea vocală",
+    voiceSaveWaiting: "Se încheie dictarea…",
+    voiceEndMissing: "Salvat fără finalul dictării: nu a fost gata la timp.",
     voiceLoadingModel: "Se încarcă modelul … {n} %",
     voiceLangsManage: "Gestionează pachetele de vorbire Windows…",
     voiceOnlineTitle: "Permiți recunoașterea online?",

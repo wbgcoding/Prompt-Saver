@@ -197,6 +197,8 @@ export default {
     voicePopAllSettings: "Alle Einstellungen",
     voiceBtnTip: "Spracheingabe\nRechtsklick: Einstellungen",
     voiceStopTitle: "Spracheingabe beenden",
+    voiceSaveWaiting: "Spracheingabe wird beendet …",
+    voiceEndMissing: "Ohne das Ende der Spracheingabe gespeichert: Sie war nicht rechtzeitig fertig.",
     voiceLoadingModel: "Modell wird geladen … {n} %",
     voiceLangsManage: "Windows-Sprachpakete verwalten…",
     voiceOnlineTitle: "Online-Erkennung erlauben?",

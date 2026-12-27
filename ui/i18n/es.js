@@ -219,6 +219,8 @@ export default {
     voicePopAllSettings: "Todos los ajustes",
     voiceBtnTip: "Entrada de voz\nClic derecho: ajustes",
     voiceStopTitle: "Detener entrada de voz",
+    voiceSaveWaiting: "Terminando el dictado…",
+    voiceEndMissing: "Guardado sin el final del dictado: no estuvo listo a tiempo.",
     voiceLoadingModel: "Cargando el modelo … {n} %",
     voiceLangsManage: "Administrar paquetes de voz de Windows…",
     voiceOnlineTitle: "¿Permitir reconocimiento en línea?",

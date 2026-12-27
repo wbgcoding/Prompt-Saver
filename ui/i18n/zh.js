@@ -219,6 +219,8 @@ export default {
     voicePopAllSettings: "全部设置",
     voiceBtnTip: "语音输入\n右键：设置",
     voiceStopTitle: "停止语音输入",
+    voiceSaveWaiting: "正在完成听写…",
+    voiceEndMissing: "听写的结尾未能及时完成，已在不含该部分的情况下保存。",
     voiceLoadingModel: "正在加载模型 … {n} %",
     voiceLangsManage: "管理 Windows 语音包…",
     voiceOnlineTitle: "允许在线识别？",

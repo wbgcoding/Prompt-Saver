@@ -10,6 +10,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Voice input and saving**: saving or closing the editor waits for the last spoken phrase instead of dropping it.
+- **Spoken punctuation**: a comma, bracket, hyphen or line break said on its own no longer leaves a stray blank, and Chinese and Japanese phrases join without blanks.
 - **Floating buttons**: a button now takes over changes from folder sync, the command line or an import at once.
 - **Tray search**: typing with an input method passes on the whole word, and Escape also cancels the quick search that is still opening.
 - **Input methods**: Escape while composing text no longer closes a window or dialog.

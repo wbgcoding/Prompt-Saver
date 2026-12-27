@@ -219,6 +219,8 @@ export default {
     voicePopAllSettings: "Wszystkie ustawienia",
     voiceBtnTip: "Wprowadzanie głosowe\nKliknięcie prawym przyciskiem: ustawienia",
     voiceStopTitle: "Zatrzymaj wprowadzanie głosowe",
+    voiceSaveWaiting: "Kończenie dyktowania…",
+    voiceEndMissing: "Zapisano bez końca dyktowania: nie był gotowy na czas.",
     voiceLoadingModel: "Ładowanie modelu … {n} %",
     voiceLangsManage: "Zarządzaj pakietami mowy systemu Windows…",
     voiceOnlineTitle: "Zezwolić na rozpoznawanie online?",

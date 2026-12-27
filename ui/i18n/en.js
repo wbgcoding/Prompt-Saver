@@ -197,6 +197,8 @@ export default {
     voicePopAllSettings: "All settings",
     voiceBtnTip: "Voice input\nRight-click: settings",
     voiceStopTitle: "Stop voice input",
+    voiceSaveWaiting: "Finishing voice input…",
+    voiceEndMissing: "Saved without the end of the voice input: it was not ready in time.",
     voiceLoadingModel: "Loading model … {n} %",
     voiceLangsManage: "Manage Windows speech packs…",
     voiceOnlineTitle: "Allow online recognition?",

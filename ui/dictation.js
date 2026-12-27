@@ -475,7 +475,7 @@ export function endVoiceUi() {
       caret: (held ? held.caret : voiceTargetEl.selectionEnd) ?? null,
       // The live partial still sitting in the field: the final text of this session replaces it
       // instead of landing next to it.
-      interim: partAt >= 0 ? { start: partAt, len: voiceInterim.len, text: voiceInterim.text } : null,
+      interim: partAt >= 0 ? { start: partAt, len: voiceInterim.len, text: voiceInterim.text, joiner: voiceInterim.joiner } : null,
       lang: voiceResolvedLang,
       hotkey: voiceTargetEl === voiceHotkeyBuffer,
       endedAt: Date.now(),
@@ -551,6 +551,23 @@ export async function stopVoice() {
   // The UI resets from the voice-stopped event the backend always sends back, not here, so the
   // button never claims "off" before the session (and its mic) has finished.
 }
+// Resolves once the running session has ended and its last phrase is in place: true, or false
+// after limitMs. The local engine hands that phrase over before voice-stopped; the Windows
+// recognizer may send it just after, so it gets a short moment more.
+export async function voiceFinished(limitMs) {
+  const until = Date.now() + limitMs;
+  const token = voiceToken;
+  const tick = () => new Promise((r) => setTimeout(r, 50));
+  while (voiceState !== "idle" && voiceToken === token) {
+    if (Date.now() >= until) return false;
+    await tick();
+  }
+  if (txt("voiceEngine") !== "whisper") {
+    const late = Date.now() + 500;
+    while (voicePrev?.token === token && Date.now() < late) await tick();
+  }
+  return true;
+}
 // True if a token-tagged backend event belongs to the session currently starting or running.
 // voiceToken is chosen by the frontend and sent to voice_start, so it is known before any
 // event can arrive (unlike the backend-assigned id). The two WinRT handlers (ResultGenerated,
@@ -584,7 +601,10 @@ export function deliverLateVoiceText(payload) {
     if (held && part && held.text.substr(part.start, part.len) === part.text) {
       clearTimeout(held.timer);
       voiceHotkeyHold = null;
-      deliverVoiceHotkeyText(held.text.slice(0, part.start) + processed + held.text.slice(part.start + part.len));
+      const lead = part.joiner && held.text.slice(part.start - 1, part.start) === part.joiner ? 1 : 0;
+      const head = held.text.slice(0, part.start - lead);
+      const add = (lead ? voiceJoiner(head, processed) : "") + processed;
+      deliverVoiceHotkeyText(head + add + held.text.slice(part.start + part.len));
       return;
     }
     // The clipboard holds one text: the late sentence goes out behind what the session already
@@ -594,7 +614,7 @@ export function deliverLateVoiceText(payload) {
       clearTimeout(held.timer);
       voiceHotkeyHold = null;
     } else flushVoiceHotkeyHold();
-    deliverVoiceHotkeyText(before + voiceJoiner(before) + processed);
+    deliverVoiceHotkeyText(before + voiceJoiner(before, processed) + processed);
     return;
   }
   const el = prev.el;
@@ -606,8 +626,11 @@ export function deliverLateVoiceText(payload) {
   const part = prev.interim;
   if (part && el.value.substr(part.start, part.len) === part.text) {
     // Still exactly the partial the session left behind: swap it for the final text.
-    el.value = el.value.slice(0, part.start) + processed + el.value.slice(part.start + part.len);
-    el.selectionStart = el.selectionEnd = part.start + processed.length;
+    const lead = part.joiner && el.value.slice(part.start - 1, part.start) === part.joiner ? 1 : 0;
+    const head = el.value.slice(0, part.start - lead);
+    const add = (lead ? voiceJoiner(head, processed) : "") + processed;
+    el.value = head + add + el.value.slice(part.start + part.len);
+    el.selectionStart = el.selectionEnd = head.length + add.length;
     el.dispatchEvent(new Event("input", { bubbles: true }));
   } else {
     const atEnd = txt("voiceInsert") === "end";
@@ -624,7 +647,7 @@ function voiceFieldTakes(el) {
 function carryVoiceIntoRotation(el, before, text) {
   if (el !== modal.text || !rotationUiOn()) return;
   const entries = modalState.rotateEntries;
-  entries[0] = entries[0] === before ? el.value : entries[0] + voiceJoiner(entries[0]) + text; // edited meanwhile: append
+  entries[0] = entries[0] === before ? el.value : entries[0] + voiceJoiner(entries[0], text) + text; // edited meanwhile: append
   renderRotateEntries();
   renderRotateAutoBtn();
 }
@@ -826,10 +849,19 @@ export function routeVoiceError(err) {
 }
 // Joins a new recognized chunk onto the target: one space, except right after a newline or an
 // opening bracket, and never a second space next to one already there.
-export function voiceJoiner(before) {
-  if (!before) return "";
-  if (/[\n(]$/.test(before)) return "";
-  if (/\s$/.test(before)) return "";
+export function voiceJoiner(before, text = "") {
+  if (!before || /\s$/.test(before)) return "";
+  // The new text joins by itself: a line break, a closing mark, a hyphen or a slash in front.
+  if (/^[\n\t]/.test(text) || /^[.,;:!?)%\]\u007D…](?![\p{L}\p{N}])/u.test(text) || /^[。、！？：；，．）」』】》”»]/.test(text)) return "";
+  if (/^\/|^-$|^-(?![\s\p{N}])/u.test(text)) return "";
+  // A plain quotation mark closes when an open one stands before it.
+  const quoteOpen = (before.split('"').length - 1) % 2 === 1;
+  if (quoteOpen && (text.startsWith('"') || before.endsWith('"'))) return "";
+  // An opening mark, or a hyphen or slash stuck to its word, takes what follows.
+  if (/[(\[\u007B¿¡„«（「『【《]$/.test(before) || /(^|\S)[-\/]$/.test(before)) return "";
+  // Chinese and Japanese are written without blanks.
+  const cjk = "[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー々。、！？：；，．（）「」『』]";
+  if (new RegExp(cjk + "\"?[.,;:!?]?$", "u").test(before) && new RegExp("^(?:[(\"]|" + cjk + ")", "u").test(text)) return "";
   return " ";
 }
 // Where the live partial sits in `value` now: at its own start when the user changed nothing in
@@ -846,13 +878,15 @@ export function voiceInterimAt(value, part) {
 export function holdCoveredVoice(held, part, text) {
   const partAt = part ? voiceInterimAt(held.text, part) : -1;
   if (!text && partAt < 0) return;
-  const start = partAt >= 0 ? partAt : txt("voiceInsert") === "end" ? held.text.length : (held.caret ?? held.text.length);
-  const add = (partAt >= 0 ? "" : voiceJoiner(held.text.slice(0, start))) + text;
+  // The blank put in front of the partial is chosen again for the text that replaces it.
+  const lead = partAt >= 0 && part.joiner && held.text.slice(partAt - 1, partAt) === part.joiner ? 1 : 0;
+  const start = partAt >= 0 ? partAt - lead : txt("voiceInsert") === "end" ? held.text.length : (held.caret ?? held.text.length);
+  const add = (partAt >= 0 && !lead ? "" : text && voiceJoiner(held.text.slice(0, start), text)) + text;
   const before = held.text;
-  held.text = before.slice(0, start) + add + before.slice(start + (partAt >= 0 ? part.len : 0));
+  held.text = before.slice(0, start) + add + before.slice(start + (partAt >= 0 ? part.len + lead : 0));
   held.caret = start + add.length;
   // A rotating prompt: entry 1 is what the field shows.
-  if (held.entries?.length) held.entries[0] = held.entries[0] === before ? held.text : held.entries[0] + voiceJoiner(held.entries[0]) + text;
+  if (held.entries?.length) held.entries[0] = held.entries[0] === before ? held.text : held.entries[0] + voiceJoiner(held.entries[0], text) + text;
 }
 // interim: true for a live voice-partial update (replaced by the next update or the final
 // result), false for the committed voice-text. The marker (voiceInterim) makes a partial
@@ -876,14 +910,16 @@ export function insertVoiceText(text, interim) {
   const userActed = !!part && part.userActed;
   let start, replaceLen;
   if (partAt >= 0) {
-    start = partAt;
-    replaceLen = part.len;
+    // The blank put in front of the partial is chosen again for the text that replaces it.
+    const lead = part.joiner && value.slice(partAt - 1, partAt) === part.joiner ? 1 : 0;
+    start = partAt - lead;
+    replaceLen = part.len + lead;
   } else {
     const atEnd = txt("voiceInsert") === "end";
     start = atEnd ? value.length : (el.selectionStart ?? value.length);
     replaceLen = 0;
   }
-  const joiner = partAt >= 0 ? "" : voiceJoiner(value.slice(0, start));
+  const joiner = (partAt >= 0 && start === partAt) || !text ? "" : voiceJoiner(value.slice(0, start), text);
   const newValue = value.slice(0, start) + joiner + text + value.slice(start + replaceLen);
   const newStart = start + joiner.length;
   // The user's cursor moves with the text around it: behind the replaced span it shifts by the
@@ -904,7 +940,7 @@ export function insertVoiceText(text, interim) {
   voiceSuppressInput = false;
   // An empty partial ends its phrase with nothing to show: no span is left to replace.
   voiceInterim = interim && text
-    ? { start: newStart, len: text.length, text, after: newValue.length - newStart - text.length, userActed: keepCaret }
+    ? { start: newStart, len: text.length, text, joiner, after: newValue.length - newStart - text.length, userActed: keepCaret }
     : null;
   carryVoiceIntoRotation(el, value, text);
 }
@@ -912,7 +948,7 @@ export function insertVoiceText(text, interim) {
 // voiceInterim/voiceSuppressInput, since no live session is left to track.
 export function insertLateVoiceText(el, text, at) {
   const value = el.value;
-  const joiner = voiceJoiner(value.slice(0, at));
+  const joiner = voiceJoiner(value.slice(0, at), text);
   el.value = value.slice(0, at) + joiner + text + value.slice(at);
   el.selectionStart = el.selectionEnd = at + joiner.length + text.length;
   el.dispatchEvent(new Event("input", { bubbles: true }));
