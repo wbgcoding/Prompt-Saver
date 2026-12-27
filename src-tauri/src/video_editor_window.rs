@@ -311,7 +311,7 @@ pub(crate) async fn open_video_editor(
         return Err("source-not-allowed".to_string());
     }
     let attached = attached_media_paths(&lock(&state).prompts);
-    let dirs = recording_source_dirs(&app, &state);
+    let dirs = take_source_dirs(&app, &state);
     let own_temp_dir = std::env::temp_dir().join(brand::TEMP_DIR);
     let (vet_src, vet_overlay) = (src_path.clone(), overlay_path.clone());
     // An overlay path that no longer exists is dropped rather than shown as a broken overlay op.

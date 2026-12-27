@@ -900,6 +900,7 @@ export default {
     tipRecBarSize: "录制文件大小超过阈值后，在控制栏中显示其当前大小。接近设定的大小上限时，会突出显示并提供预计剩余时间。",
     recBarSizeEta: "距离达到大小上限还剩约 {time}。",
     recDiscardedToast: "录制已丢弃。可在 {hours} 小时内从录制文件夹恢复。",
+    recDiscardFailed: "无法丢弃录制内容。文件仍在此处：{path}",
     videoDiscardedLabel: "最近丢弃",
     videoDiscardedRestore: "恢复",
     videoDiscardedDeleteNow: "永久删除",

@@ -23,7 +23,8 @@ later(async () => {
     const sb = run(
       "let recSaveBusy = false, recSaveAsBusy = false, recCopyBusy = false; let recCloseAsking = -1;\n"
         + (capture.match(/^ *let recEditBusy.*$/m)?.[0] || "") + "\n"
-        + extractBlock(capture, "async function closeRecModal()") + "\n" + extractBlock(capture, "async function editRecTake()")
+        + extractBlock(capture, "function recActionBusy()") + "\n" + extractBlock(capture, "async function discardRecFile(")
+        + "\n" + extractBlock(capture, "async function closeRecModal()") + "\n" + extractBlock(capture, "async function editRecTake()")
         + "\nconst recActions = new Set();\n" + extractBlock(capture, "function trackRecAction(")
         + "\nthis.edit = () => trackRecAction(editRecTake()); this.close = closeRecModal;",
       {

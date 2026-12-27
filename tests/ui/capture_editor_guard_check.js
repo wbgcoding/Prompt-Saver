@@ -22,9 +22,9 @@ function press(marker, wrap, sandbox, answer) {
   return { calls: calls.join(), sb };
 }
 
-const rec = (answer) => press('$("rec-modal-yes").addEventListener("click", () => {', (b) => b + ");",
+const rec = (answer) => press('$("rec-modal-yes").addEventListener("click", () => {', (b) => extractBlock(src, "function recActionBusy() {") + b + ");",
   (calls) => ({
-    pendingRecPath: "a.mp4", recTakeKey: "1", recSavedOrAttached: false, recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false,
+    pendingRecPath: "a.mp4", recTakeKey: "1", recSavedOrAttached: false, recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false, recEditBusy: false,
     keepRecParts: () => calls.push("parts"), closeRecModal: () => calls.push("close"), invoke: async () => {},
   }), answer);
 const ocr = (answer) => press('$("ocr-modal-create").addEventListener("click", () => {', (b) => b + ");",

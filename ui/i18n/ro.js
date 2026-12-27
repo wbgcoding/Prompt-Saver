@@ -900,6 +900,7 @@ export default {
     tipRecBarSize: "Afișează dimensiunea curentă a fișierului de înregistrare în bara de înregistrare după depășirea unui prag și o evidențiază împreună cu timpul rămas estimat când se apropie de limita de dimensiune configurată.",
     recBarSizeEta: "Mai sunt aproximativ {time} până la atingerea limitei de dimensiune.",
     recDiscardedToast: "Înregistrare eliminată. Poate fi restaurată din folderul de înregistrări în următoarele {hours} ore.",
+    recDiscardFailed: "Înregistrarea nu a putut fi eliminată. Se află în continuare aici: {path}",
     videoDiscardedLabel: "Eliminate recent",
     videoDiscardedRestore: "Restaurează",
     videoDiscardedDeleteNow: "Șterge definitiv",

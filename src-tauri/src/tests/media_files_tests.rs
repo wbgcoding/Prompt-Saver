@@ -856,3 +856,41 @@ fn a_quit_owes_the_crops_of_the_take_and_its_pending_parts() {
     take.needs_crop = true;
     assert_eq!(quit_crop_jobs(&take, &None, &parts).0, None, "no rect left, nothing to crop");
 }
+
+#[test]
+fn a_take_placed_in_the_former_recording_folder_stays_a_source() {
+    let dir = std::env::temp_dir().join(format!("ps-take-former-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let (staging, former, current) = (dir.join("staging"), dir.join("former"), dir.join("current"));
+    for d in [&staging, &former, &current] {
+        fs::create_dir_all(d).unwrap();
+    }
+    let take = former.join("rec-x.mp4");
+    fs::write(&take, b"video").unwrap();
+    let without = take_dirs_with([staging.clone(), current.clone()], None);
+    assert!(!is_own_recording_source(&without, &take));
+    let with = take_dirs_with([staging, current], Some(former));
+    assert!(is_own_recording_source(&with, &take), "Save, Copy and Discard still reach it");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_file_save_as_wrote_is_accepted_by_its_exact_path() {
+    let written = Path::new("D:/elsewhere/holiday.mp4");
+    remember_saved_as_take(written);
+    assert!(is_saved_as_take(written), "Copy takes it where it lies");
+    assert!(!is_saved_as_take(Path::new("D:/elsewhere/other.mp4")));
+}
+
+#[test]
+fn a_failed_discard_is_told_apart_from_a_file_already_gone() {
+    let dir = std::env::temp_dir().join(format!("ps-discard-miss-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("rec-x.mp4");
+    let text = file.to_string_lossy().to_string();
+    assert!(discard_miss(std::slice::from_ref(&dir), &text).is_ok(), "gone: nothing to tell");
+    fs::write(&file, b"video").unwrap();
+    assert!(discard_miss(std::slice::from_ref(&dir), &text).is_err(), "still there");
+    let _ = fs::remove_dir_all(&dir);
+}

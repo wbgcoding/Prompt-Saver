@@ -139,7 +139,7 @@ cases.push(async () => {
     for (const [newTake, states] of [[false, [true, false]], [true, [true]]]) {
       const busy = [];
       const sb = {
-        pendingRecPath: "C:/rec/a.mp4", recGen: 1, recTakeKey: "a", recSaveAsBusy: false, recCopyBusy: false,
+        pendingRecPath: "C:/rec/a.mp4", recGen: 1, recTakeKey: "a", recSaveBusy: false, recSaveAsBusy: false, recCopyBusy: false, recEditBusy: false,
         recSavedOrAttached: false, recCopiedNotSaved: false,
         setRecActionsBusy: (b) => busy.push(b), adoptRecPath() {}, keepRecParts: async () => {},
         toast() {}, errToast() {}, t: (k) => k,
@@ -150,7 +150,7 @@ cases.push(async () => {
         },
       };
       vm.createContext(sb);
-      vm.runInContext("async " + extractBlock(text, marker), sb);
+      vm.runInContext(extractBlock(text, "function recActionBusy() {") + ";async " + extractBlock(text, marker), sb);
       await vm.runInContext(`${marker.split(" ")[1].slice(0, -2)}()`, sb);
       check(`${marker} button state, newer take ${newTake}`, busy, states);
     }

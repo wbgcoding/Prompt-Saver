@@ -900,6 +900,7 @@ export default {
     tipRecBarSize: "Mostra o tamanho atual do arquivo de gravação na barra de controle quando ele passa de um determinado valor e o destaca com uma estimativa do tempo restante ao se aproximar do limite de tamanho definido.",
     recBarSizeEta: "Faltam cerca de {time} para atingir o limite de tamanho.",
     recDiscardedToast: "Gravação descartada. Pode ser restaurada a partir da pasta de gravações nas próximas {hours} horas.",
+    recDiscardFailed: "Não foi possível descartar a gravação. Ela continua aqui: {path}",
     videoDiscardedLabel: "Descartadas recentemente",
     videoDiscardedRestore: "Restaurar",
     videoDiscardedDeleteNow: "Excluir permanentemente",

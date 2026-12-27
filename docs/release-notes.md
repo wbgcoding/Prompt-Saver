@@ -2,6 +2,10 @@
 
 ### Fixed
 
+- **Recording result**: closing the window while a save fails now keeps the recording and the window open.
+- **Recording result**: Save, Save as and Copy no longer run on top of each other, and Save is off once the recording is saved.
+- **Recording result**: Copy works after Save as, and Save, Copy and Discard work after the save folder was changed.
+- **Recording result**: a recording that could not be discarded is reported.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.
 - **Animated picture overlay**: exporting a small animation drawn large needs far less memory.

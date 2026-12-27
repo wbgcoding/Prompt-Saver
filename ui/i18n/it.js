@@ -900,6 +900,7 @@ export default {
     tipRecBarSize: "Mostra le dimensioni attuali del file di registrazione nella barra di controllo una volta superata una soglia e le evidenzia con una stima del tempo rimanente quando si avvicinano al limite impostato.",
     recBarSizeEta: "Mancano circa {time} al raggiungimento del limite di dimensioni.",
     recDiscardedToast: "Registrazione scartata. Può essere ripristinata dalla cartella delle registrazioni entro {hours} ore.",
+    recDiscardFailed: "Impossibile scartare la registrazione. Si trova ancora qui: {path}",
     videoDiscardedLabel: "Scartate di recente",
     videoDiscardedRestore: "Ripristina",
     videoDiscardedDeleteNow: "Elimina definitivamente",

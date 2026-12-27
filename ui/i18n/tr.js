@@ -900,6 +900,7 @@ export default {
     tipRecBarSize: "Kayıt dosyasının boyutu belirli bir eşiği aştığında kontrol çubuğunda güncel boyutu gösterir. Ayarlanan boyut sınırına yaklaşıldığında bu değeri vurgular ve tahmini kalan süreyi gösterir.",
     recBarSizeEta: "Boyut sınırına ulaşılmasına yaklaşık {time} kaldı.",
     recDiscardedToast: "Kayıt atıldı. {hours} saat içinde kayıt klasöründen geri yüklenebilir.",
+    recDiscardFailed: "Kayıt atılamadı. Hâlâ burada: {path}",
     videoDiscardedLabel: "Son atılanlar",
     videoDiscardedRestore: "Geri yükle",
     videoDiscardedDeleteNow: "Kalıcı olarak sil",

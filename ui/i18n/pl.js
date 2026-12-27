@@ -900,6 +900,7 @@ export default {
     tipRecBarSize: "Pokazuje bieżący rozmiar pliku nagrania na pasku sterowania po przekroczeniu progu, a gdy zbliża się on do ustawionego limitu, wyróżnia go i wyświetla szacowany pozostały czas.",
     recBarSizeEta: "Do osiągnięcia limitu rozmiaru pozostało około {time}.",
     recDiscardedToast: "Nagranie odrzucone. Można je przywrócić z folderu nagrań przez {hours} godz.",
+    recDiscardFailed: "Nie udało się odrzucić nagrania. Nadal znajduje się tutaj: {path}",
     videoDiscardedLabel: "Ostatnio odrzucone",
     videoDiscardedRestore: "Przywróć",
     videoDiscardedDeleteNow: "Usuń trwale",

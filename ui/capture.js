@@ -403,12 +403,24 @@ export function bindCapture() {
   // click and an implicit close (X, backdrop, Escape) before any Save/Attach/Edit both mean
   // "throw this away", so they share one path.
   let recCloseAsking = -1; // the dialog (recGen) whose discard question is open
+  // A number means the file moved to "verworfen" (see discard_recording_file) and null that it was
+  // already gone; an error means it could not be moved and is still there.
+  async function discardRecFile(file) {
+    try {
+      return await invoke("discard_recording_file", { path: file });
+    } catch {
+      failToast(t("recDiscardFailed").replace("{path}", () => file.replace(/\//g, "\\")));
+      return null;
+    }
+  }
   async function closeRecModal() {
     // A Save, Save as, Copy or Edit still running owns the file: discarding now would pull it
     // away from under the copy or the editor.
     const openGen = recGen;
-    while (recSaveBusy || recSaveAsBusy || recCopyBusy || recEditBusy) await Promise.all([...recActions]);
-    if (openGen !== recGen || recCloseAsking === openGen) return;
+    let failed = false;
+    while (recActionBusy()) failed = (await Promise.all([...recActions])).includes(false) || failed;
+    // A Save, Save as, Copy or Edit the close waited for failed: the dialog stays, with the take.
+    if (failed || openGen !== recGen || recCloseAsking === openGen) return;
     const path = pendingRecPath;
     const askedTake = recTakeKey;
     const shouldDelete = !recSavedOrAttached;
@@ -451,15 +463,13 @@ export function bindCapture() {
     recCopiedNotSaved = false;
     if (shouldDelete) await work.catch(() => {});
     if (shouldDelete && path) {
-      // A number back means it moved to "verworfen" (see discard_recording_file); null or failure
-      // stays silent.
-      const keepH = await invoke("discard_recording_file", { path }).catch(() => null);
+      const keepH = await discardRecFile(path);
       if (keepH != null) toast(t("recDiscardedToast").replace("{hours}", String(Math.round(keepH))));
     }
     // A conversion that finished before the cancel took hold left its output behind.
     const late = recLateOutput;
     recLateOutput = "";
-    if (shouldDelete && late && late !== path) invoke("discard_recording_file", { path: late }).catch(() => {});
+    if (shouldDelete && late && late !== path) discardRecFile(late);
     if (shouldDelete) invoke("discard_recording_parts", { take }).catch(() => {});
   }
   // needsCrop: the window recording's canvas was bigger than the window ever was (a
@@ -497,7 +507,12 @@ export function bindCapture() {
   // just before the conversion answers and overwrites it.
   const REC_ACTION_IDS = ["rec-modal-save", "rec-modal-saveas", "rec-modal-copy", "rec-modal-yes", "rec-modal-edit"];
   function setRecActionsBusy(busy) {
-    for (const id of REC_ACTION_IDS) $(id).disabled = busy;
+    // A saved take has nothing left to save.
+    for (const id of REC_ACTION_IDS) $(id).disabled = busy || (id === "rec-modal-save" && recSavedOrAttached);
+  }
+  // One action at a time owns the file: each of them moves it or hands it over.
+  function recActionBusy() {
+    return recSaveBusy || recSaveAsBusy || recCopyBusy || recEditBusy;
   }
   async function withRecordingFfmpeg(run, gen, offerTools) {
     try {
@@ -564,8 +579,9 @@ export function bindCapture() {
   // Save, Save as, Copy and Edit of the open dialog while they run: a new result waits for them
   // instead of seeing a half-moved take.
   const recActions = new Set();
+  // An action that failed resolves to false, which keeps a waiting close from discarding the take.
   function trackRecAction(work) {
-    const p = work.catch(() => {});
+    const p = work.catch(() => false);
     recActions.add(p);
     p.then(() => recActions.delete(p));
     return p;
@@ -597,6 +613,7 @@ export function bindCapture() {
         toast(besideStopNote(t("recPrevSaved")));
       } catch (err) {
         errToast(err);
+        return false;
       } finally {
         recSaveBusy = false;
       }
@@ -749,7 +766,7 @@ export function bindCapture() {
   // The open editor may ask about its unsaved work first: until it answers, nothing here moves the file.
   let recEditBusy = false;
   async function editRecTake() {
-    if (!pendingRecPath || recSaveBusy || recSaveAsBusy || recCopyBusy || recEditBusy) return;
+    if (!pendingRecPath || recActionBusy()) return;
     const gen = recGen, take = recTakeKey;
     recEditBusy = true;
     setRecActionsBusy(true);
@@ -766,6 +783,7 @@ export function bindCapture() {
       closeRecModal();
     } catch (err) {
       errToast(err);
+      return false;
     } finally {
       recEditBusy = false;
       if (gen === recGen) setRecActionsBusy(false);
@@ -795,9 +813,10 @@ export function bindCapture() {
   // Save, Save as and Copy read the dialog's take before awaiting; a new take opening meanwhile
   // owns the dialog afterwards, so the late result finishes only the take it started with.
   async function saveRecNow() {
-    if (!pendingRecPath || recSaveBusy) return;
+    if (!pendingRecPath || recActionBusy()) return;
     recSaveBusy = true;
     const gen = recGen, take = recTakeKey;
+    setRecActionsBusy(true);
     try {
       const newPath = await invoke("save_recording_now", { srcPath: pendingRecPath });
       if (gen !== recGen) {
@@ -811,20 +830,23 @@ export function bindCapture() {
       await keepRecParts(false);
     } catch (err) {
       errToast(err);
+      return false;
     } finally {
       recSaveBusy = false;
+      if (gen === recGen) setRecActionsBusy(false);
     }
   }
   $("rec-modal-save").addEventListener("click", () => trackRecAction(saveRecNow()));
   let recSaveAsBusy = false;
   async function saveRecAs() {
-    if (!pendingRecPath || recSaveAsBusy) return;
+    if (!pendingRecPath || recActionBusy()) return;
     recSaveAsBusy = true;
     const gen = recGen, take = recTakeKey;
     // Save as and Copy move the file: no other action may start on the path it is leaving.
     setRecActionsBusy(true);
     try {
-      const newPath = await invoke("save_recording_as", { srcPath: pendingRecPath }).catch((err) => { errToast(err); return null; });
+      let ok = true;
+      const newPath = await invoke("save_recording_as", { srcPath: pendingRecPath }).catch((err) => { errToast(err); ok = false; return null; });
       if (newPath && gen !== recGen) {
         await keepRecParts(true, take);
       } else if (newPath) {
@@ -832,6 +854,7 @@ export function bindCapture() {
         recSavedOrAttached = true;
         await keepRecParts(true);
       }
+      return ok;
     } finally {
       recSaveAsBusy = false;
       if (gen === recGen) setRecActionsBusy(false);
@@ -840,7 +863,7 @@ export function bindCapture() {
   $("rec-modal-saveas").addEventListener("click", () => trackRecAction(saveRecAs()));
   let recCopyBusy = false;
   async function copyRecToClipboard() {
-    if (!pendingRecPath || recCopyBusy) return;
+    if (!pendingRecPath || recActionBusy()) return;
     recCopyBusy = true;
     const gen = recGen;
     setRecActionsBusy(true);
@@ -857,9 +880,11 @@ export function bindCapture() {
         toast(t("copied"));
       } else {
         errToast("clipboard write failed");
+        return false;
       }
     } catch (err) {
       errToast(err);
+      return false;
     } finally {
       recCopyBusy = false;
       if (gen === recGen) setRecActionsBusy(false);
@@ -867,7 +892,7 @@ export function bindCapture() {
   }
   $("rec-modal-copy").addEventListener("click", () => trackRecAction(copyRecToClipboard()));
   $("rec-modal-yes").addEventListener("click", () => {
-    if (recSaveBusy || recSaveAsBusy || recCopyBusy || recEditBusy) return; // the file is still moving
+    if (recActionBusy()) return; // the file is still moving
     const path = pendingRecPath;
     const take = recTakeKey;
     confirmDiscardOrProceed(() => {

@@ -878,6 +878,7 @@ export default {
     tipRecBarSize: "Shows the current recording file size in the control bar once it passes a threshold, and highlights it with a time estimate as it nears the configured size limit.",
     recBarSizeEta: "About {time} left before hitting the size limit.",
     recDiscardedToast: "Recording discarded. Restorable from the recording folder for {hours} hours.",
+    recDiscardFailed: "The recording could not be discarded. It is still here: {path}",
     videoDiscardedLabel: "Recently discarded",
     videoDiscardedRestore: "Restore",
     videoDiscardedDeleteNow: "Delete permanently",

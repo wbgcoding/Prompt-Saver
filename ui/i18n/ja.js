@@ -900,6 +900,7 @@ export default {
     tipRecBarSize: "録画ファイルが一定のサイズを超えると、コントロールバーに現在のサイズを表示します。設定したサイズ上限に近づくと、残り時間の目安とともに強調表示します。",
     recBarSizeEta: "サイズ上限に達するまで、あと約 {time} です。",
     recDiscardedToast: "録画を破棄しました。{hours}時間以内であれば録画フォルダーから復元できます。",
+    recDiscardFailed: "録画を破棄できませんでした。ファイルはまだここにあります：{path}",
     videoDiscardedLabel: "最近破棄した項目",
     videoDiscardedRestore: "復元",
     videoDiscardedDeleteNow: "完全に削除",

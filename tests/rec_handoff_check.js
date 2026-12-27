@@ -63,6 +63,7 @@ function dialogSandbox() {
     },
   });
   vm.runInContext("var recSaveBusy = false, recSaveAsBusy = false, recCopyBusy = false, recEditBusy = false;"
+    + extractBlock("function recActionBusy() {") + extractBlock("async function discardRecFile(file) {")
     + extractBlock("async function closeRecModal() {")
     + extractBlock("async function saveRecNow() {") + extractBlock("async function saveRecAs() {")
     + extractBlock("async function copyRecToClipboard() {")
@@ -150,6 +151,48 @@ async function closeWhileSaving() {
   }
 }
 
+// A failed action keeps the dialog and the take for the close that waited for it, one action at a
+// time runs, and a discard that did not happen is told.
+async function failuresAndGuards() {
+  for (const [action, command] of [["saveRecNow", "save_recording_now"], ["saveRecAs", "save_recording_as"], ["copyRecToClipboard", "copy_recording_to_clipboard"]]) {
+    const { sb } = dialogSandbox();
+    let fail;
+    sb.invoke = (cmd) => { sb.calls.push([cmd]); return cmd === command ? new Promise((_, no) => { fail = no; }) : Promise.resolve(null); };
+    sb.trackRecAction(sb[action]());
+    const closing = sb.closeRecModal();
+    await new Promise((r) => setTimeout(r, 5));
+    fail("disk full");
+    await closing;
+    check(`a failed ${action} keeps the take`, [discards(sb), sb.hidden, sb.calls.filter(([c]) => c === "release_recording_take").length], [[], false, 0]);
+    check(`a failed ${action} leaves its error on screen`, [sb.errs, sb.toasts], [["disk full"], []]);
+  }
+  {
+    const { sb, release } = dialogSandbox();
+    sb.trackRecAction(sb.saveRecNow());
+    sb.trackRecAction(sb.saveRecAs());
+    sb.trackRecAction(sb.copyRecToClipboard());
+    check("a running save holds off Save as and Copy", sb.calls.map(([c]) => c), ["save_recording_now"]);
+    release();
+  }
+  {
+    const { sb } = dialogSandbox();
+    sb.invoke = async (cmd) => { if (cmd === "discard_recording_file") throw "recording-not-discarded"; return null; };
+    await sb.closeRecModal();
+    check("a failed discard says so", sb.toasts, ["recDiscardFailed"]);
+    const gone = dialogSandbox().sb;
+    await gone.closeRecModal();
+    check("a file already gone says nothing", gone.toasts, []);
+  }
+  {
+    const buttons = {};
+    const sb = { REC_ACTION_IDS: ["rec-modal-save", "rec-modal-copy"], recSavedOrAttached: true, $: (id) => (buttons[id] ??= {}) };
+    vm.createContext(sb);
+    vm.runInContext(extractBlock("function setRecActionsBusy(busy) {"), sb);
+    sb.setRecActionsBusy(false);
+    check("a saved take disables Save", [buttons["rec-modal-save"].disabled, buttons["rec-modal-copy"].disabled], [true, false]);
+  }
+}
+
 // The toasts of a finished recording, as the event handler raises them (one toast element: the last
 // one is what stays on screen).
 async function capturedToasts(payload) {
@@ -168,6 +211,7 @@ async function capturedToasts(payload) {
 const finished = require("./finish_guard.js")();
 (async () => {
   await closeWhileSaving();
+  await failuresAndGuards();
   for (const [reason, message] of [["low-disk-space", "recDiskStoppedMsg"], ["max-limit-reached", "recStoppedByLimit"],
     ["capture-source-lost", "recSourceLost"], ["disk full", "recEncodeError"]]) {
     for (const note of ["window", "monitor"]) {
@@ -249,7 +293,7 @@ const finished = require("./finish_guard.js")();
       toast: (m) => sb.toasts.push(m), failToast: (m) => sb.toasts.push(m), t: (k) => k,
     };
     vm.createContext(sb);
-    vm.runInContext(extractBlock("async function closeRecModal() {"), sb);
+    vm.runInContext(extractBlock("function recActionBusy() {") + extractBlock("async function discardRecFile(file) {") + extractBlock("async function closeRecModal() {"), sb);
     const done = sb.closeRecModal();
     await Promise.resolve();
     sb.pendingRecPath = "C:/rec/second.mp4";
@@ -286,7 +330,7 @@ const finished = require("./finish_guard.js")();
         toast: (m) => sb.toasts.push(m), failToast: (m) => sb.toasts.push(m), errToast: (e) => sb.errs.push(String(e)), t: (k) => k,
       }, over || {});
       vm.createContext(sb);
-      vm.runInContext(extractBlock("async function keepRecParts(besideSaveAs, take = recTakeKey) {") + extractBlock("async function saveRecNow() {") + extractBlock("async function saveRecAs() {") + extractBlock("async function editRecTake() {") + extractBlock("async function copyRecToClipboard() {"), sb);
+      vm.runInContext(extractBlock("function recActionBusy() {") + extractBlock("async function keepRecParts(besideSaveAs, take = recTakeKey) {") + extractBlock("async function saveRecNow() {") + extractBlock("async function saveRecAs() {") + extractBlock("async function editRecTake() {") + extractBlock("async function copyRecToClipboard() {"), sb);
       return sb;
     };
     const swap = (sb) => { sb.recGen = 4; sb.recTakeKey = "B-last"; sb.pendingRecPath = "C:/rec/b.mp4"; };

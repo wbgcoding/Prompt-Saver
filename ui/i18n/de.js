@@ -878,6 +878,7 @@ export default {
     tipRecBarSize: "Zeigt die aktuelle Dateigröße der Aufnahme in der Steuerleiste an, sobald ein Schwellenwert überschritten wird. Nähert sie sich dem eingestellten Größenlimit, wird sie hervorgehoben und die geschätzte Restzeit angezeigt.",
     recBarSizeEta: "Noch etwa {time} bis zum Größenlimit.",
     recDiscardedToast: "Aufnahme verworfen. Sie kann innerhalb von {hours} Stunden aus dem Aufnahmeordner wiederhergestellt werden.",
+    recDiscardFailed: "Die Aufnahme konnte nicht verworfen werden. Sie liegt noch hier: {path}",
     videoDiscardedLabel: "Kürzlich verworfen",
     videoDiscardedRestore: "Wiederherstellen",
     videoDiscardedDeleteNow: "Endgültig löschen",

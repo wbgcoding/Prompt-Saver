@@ -757,7 +757,8 @@ pub(crate) fn is_kept_by_marker(path: &Path) -> bool {
 #[tauri::command]
 pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win: tauri::Window, src_path: String) -> Result<Option<String>, String> {
     // A network spelling is refused on its text, before is_file() would contact the host.
-    if is_foreign_network_path(&src_path, &own_storage_dirs(&app, &state)) {
+    let again = is_saved_as_take(Path::new(&src_path));
+    if !again && is_foreign_network_path(&src_path, &own_storage_dirs(&app, &state)) {
         return Err("source-not-allowed".to_string());
     }
     let src = PathBuf::from(&src_path);
@@ -769,7 +770,7 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
     // export_video wrote. An export can land outside any recording folder once
     // export_dest_dir_is_authorized cleared it, so the folder rule alone would refuse "Save as"
     // right after a legitimate export.
-    if !is_own_recording_source(&recording_source_dirs(&app, &state), &src) && !is_known_export_output(&src) {
+    if !again && !is_own_recording_source(&take_source_dirs(&app, &state), &src) && !is_known_export_output(&src) {
         return Err("source-not-allowed".to_string());
     }
     let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("mp4").to_string();
@@ -800,6 +801,7 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
             .map_err(|e| e.to_string())??;
             crate::asset_scope::allow_file(&app, &p.to_string_lossy());
             *LAST_SAVE_AS_DIR.lock().unwrap_or_else(|e| e.into_inner()) = p.parent().map(Path::to_path_buf);
+            remember_saved_as_take(&p);
             Ok(Some(p.to_string_lossy().to_string()))
         }
         None => Ok(None),
@@ -809,6 +811,42 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
 // Folder of the latest "Save as" the user picked, so the earlier parts of the same take can
 // follow the last file there without the renderer naming a destination.
 pub(crate) static LAST_SAVE_AS_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+// The file that "Save as" wrote. It may lie outside every recording folder under any name, and
+// the result dialog still offers Copy and another Save as for it.
+static LAST_SAVE_AS_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+pub(crate) fn remember_saved_as_take(file: &Path) {
+    *LAST_SAVE_AS_FILE.lock().unwrap_or_else(|e| e.into_inner()) = Some(file.to_path_buf());
+}
+
+// Judged on the text alone, so it can run ahead of the network-path gate.
+pub(crate) fn is_saved_as_take(file: &Path) -> bool {
+    LAST_SAVE_AS_FILE.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(file)
+}
+
+// Where Save or Copy last put a take. The user may change the recording folder while the result
+// dialog still shows that take, so its folder stays one the dialog's commands accept.
+static TAKE_PLACED: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+fn remember_placed_take(file: &Path) {
+    *TAKE_PLACED.lock().unwrap_or_else(|e| e.into_inner()) = Some(file.to_path_buf());
+}
+
+fn placed_take_dir() -> Option<PathBuf> {
+    TAKE_PLACED.lock().unwrap_or_else(|e| e.into_inner()).as_deref().and_then(Path::parent).map(Path::to_path_buf)
+}
+
+// The recording folders plus the one `placed` lies in.
+pub(crate) fn take_dirs_with(dirs: [PathBuf; 2], placed: Option<PathBuf>) -> Vec<PathBuf> {
+    let mut out = dirs.to_vec();
+    out.extend(placed);
+    out
+}
+
+pub(crate) fn take_source_dirs(app: &AppHandle, state: &State<'_, Db>) -> Vec<PathBuf> {
+    take_dirs_with(recording_source_dirs(app, state), placed_take_dir())
+}
 
 // Moves each part into `dest_dir` (name kept, so the part suffix stays) with its
 // sidecars. A part that was saved leaves the list; one that could not be moved
@@ -1289,7 +1327,7 @@ pub(crate) async fn save_recording_now(app: AppHandle, state: State<'_, Db>, src
     }
     // place_in_dir moves the file, so refuse anything not proven to be this app's own recording
     // where its capture or an earlier Save/Copy left it.
-    if !is_own_recording_source(&recording_source_dirs(&app, &state), &src) {
+    if !is_own_recording_source(&take_source_dirs(&app, &state), &src) {
         return Err("source-not-allowed".to_string());
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
@@ -1301,6 +1339,7 @@ pub(crate) async fn save_recording_now(app: AppHandle, state: State<'_, Db>, src
     })
         .await
         .map_err(|e| e.to_string())??;
+    remember_placed_take(&dest);
     Ok(dest.to_string_lossy().to_string())
 }
 
@@ -1317,6 +1356,16 @@ pub(crate) async fn save_recording_now(app: AppHandle, state: State<'_, Db>, src
 // action would fail with "file not found" although the recording still exists at `dest`.
 #[tauri::command]
 pub(crate) async fn copy_recording_to_clipboard(app: AppHandle, state: State<'_, Db>, src_path: String) -> Result<(String, bool), String> {
+    // What "Save as" wrote stays where the user put it: only its path goes on the clipboard.
+    if is_saved_as_take(Path::new(&src_path)) {
+        let src = Path::new(&src_path);
+        if !src.is_file() {
+            return Err("recording file not found".to_string());
+        }
+        let picked: Vec<PathBuf> = src.parent().map(Path::to_path_buf).into_iter().collect();
+        let clip_ok = set_clipboard_file(&src_path, &picked);
+        return Ok((src_path, clip_ok));
+    }
     // A network spelling is refused on its text, before is_file() would contact the host.
     if is_foreign_network_path(&src_path, &own_storage_dirs(&app, &state)) {
         return Err("source-not-allowed".to_string());
@@ -1327,7 +1376,7 @@ pub(crate) async fn copy_recording_to_clipboard(app: AppHandle, state: State<'_,
     }
     // Same as save_recording_now: the source must be proven this app's own recording before
     // place_in_dir relocates it.
-    if !is_own_recording_source(&recording_source_dirs(&app, &state), &src) {
+    if !is_own_recording_source(&take_source_dirs(&app, &state), &src) {
         return Err("source-not-allowed".to_string());
     }
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
@@ -1339,6 +1388,7 @@ pub(crate) async fn copy_recording_to_clipboard(app: AppHandle, state: State<'_,
     })
         .await
         .map_err(|e| e.to_string())??;
+    remember_placed_take(&dest);
     let dest_str = dest.to_string_lossy().to_string();
     let clip_ok = set_clipboard_file(&dest_str, &own_storage_dirs(&app, &state));
     Ok((dest_str, clip_ok))
@@ -1391,7 +1441,9 @@ pub(crate) fn recording_source_dirs(app: &AppHandle, state: &State<'_, Db>) -> [
 // path, even when that folder is a share (see is_foreign_network_path).
 pub(crate) fn own_storage_dirs(app: &AppHandle, state: &State<'_, Db>) -> Vec<PathBuf> {
     let custom = lock(state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
-    vec![data_dir(app), recording_dir(&custom)]
+    let mut dirs = vec![data_dir(app), recording_dir(&custom)];
+    dirs.extend(placed_take_dir());
+    dirs
 }
 
 // Whether `path` is a recording this app produced, in one of `allowed`'s folders, rather than
@@ -1523,13 +1575,24 @@ pub(crate) fn discard_or_remove_take(path: &std::path::Path, recording_root: &Pa
 // can be undone (see restore_discarded_recording_impl; the sweep in sweep_recordings_now_result
 // eventually clears the subfolder).
 #[tauri::command(async)]
-pub(crate) fn discard_recording_file(app: AppHandle, state: State<'_, Db>, path: String) -> Option<f64> {
+pub(crate) fn discard_recording_file(app: AppHandle, state: State<'_, Db>, path: String) -> Result<Option<f64>, String> {
     let custom = lock(&state).settings.ui_texts.get("recordingDir").cloned().unwrap_or_default();
-    let allowed = [data_dir(&app).join("recordings"), recording_dir(&custom)];
+    let allowed = take_source_dirs(&app, &state);
     // The discard folder can lie on another drive, which makes this a copy out of the data folder.
-    let _held = TakeMove::begin().ok()?;
-    discard_recording_file_in(&allowed, &allowed[1], std::path::Path::new(&path))?;
-    Some(discard_keep_hours(&state))
+    let _held = TakeMove::begin()?;
+    if discard_recording_file_in(&allowed, &recording_dir(&custom), Path::new(&path)).is_some() {
+        return Ok(Some(discard_keep_hours(&state)));
+    }
+    discard_miss(&allowed, &path).map(|()| None)
+}
+
+// Why nothing moved: a file that is already gone is nothing to tell, one still there is.
+pub(crate) fn discard_miss(allowed: &[PathBuf], path: &str) -> Result<(), String> {
+    // A network spelling is refused on its text, before is_file() would contact the host.
+    if is_foreign_network_path(path, allowed) || Path::new(path).is_file() {
+        return Err("recording-not-discarded".to_string());
+    }
+    Ok(())
 }
 
 // Bare filename only, never a path. Callers reach into a folder's "verworfen" subfolder with a

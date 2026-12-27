@@ -900,6 +900,7 @@ export default {
     tipRecBarSize: "Toont de huidige bestandsgrootte van de opname in de bedieningsbalk zodra een drempelwaarde is overschreden. Als de ingestelde groottelimiet nadert, wordt de grootte gemarkeerd en de geschatte resterende tijd getoond.",
     recBarSizeEta: "Nog ongeveer {time} tot de groottelimiet is bereikt.",
     recDiscardedToast: "Opname weggegooid. Deze kan nog {hours} uur vanuit de opnamemap worden hersteld.",
+    recDiscardFailed: "De opname kon niet worden weggegooid. Ze staat nog hier: {path}",
     videoDiscardedLabel: "Onlangs weggegooid",
     videoDiscardedRestore: "Herstellen",
     videoDiscardedDeleteNow: "Definitief verwijderen",
