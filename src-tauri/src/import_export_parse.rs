@@ -31,8 +31,9 @@ pub(crate) fn parse_csv(content: &str) -> Vec<Vec<String>> {
             match c {
                 '"' => in_quotes = true,
                 ';' => row.push(strip_formula_guard(std::mem::take(&mut field))),
-                '\r' => {}
-                '\n' => {
+                // Half of a Windows break; alone it ends the row, as old Mac programs write it.
+                '\r' if chars.peek() == Some(&'\n') => {}
+                '\n' | '\r' => {
                     row.push(strip_formula_guard(std::mem::take(&mut field)));
                     rows.push(std::mem::take(&mut row));
                 }
@@ -178,7 +179,10 @@ pub(crate) fn split_txt_meta(body: &str) -> (String, HashMap<&'static str, Strin
 
 pub(crate) fn parse_txt(content: &str) -> ImportData {
     let mut data = ImportData::default();
-    for block in content.replace("\r\n", "\n").split("\n\n---\n\n") {
+    // Without any line feed the file has old Mac breaks. Beside line feeds a lone CR belongs to
+    // the text of its line.
+    let content = if content.contains('\n') { content.replace("\r\n", "\n") } else { content.replace('\r', "\n") };
+    for block in content.split("\n\n---\n\n") {
         let block = block.trim();
         if let Some(s) = block.strip_prefix("@settings") {
             parse_settings_lines(s, &mut data);

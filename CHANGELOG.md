@@ -133,7 +133,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Folder sync** keeps a copy before it replaces a damaged prompt file, or a text in the app that the folder never had, also with history switched off.
 - **Folder sync** no longer overwrites newer files with older text after only the prompts or only the settings were restored or imported from a backup.
 - **Videos and the data folder**: converting or cropping a recording keeps every audio track and the files that belong to it, the data folder waits until a video is finished before it moves, and the taskbar icon no longer stays red after a failed job.
-- **Export and import**: a prompt with Windows line breaks is no longer cut off or split when it is read back from a TXT, CSV or Markdown file, and a prompt without a name is kept in a CSV import.
+- **Export and import**: a prompt with Windows line breaks is no longer cut off or split when it is read back from a TXT, CSV or Markdown file, and a prompt without a name is kept in a CSV import, also when it holds only a file or a picture. Text and CSV files with old Mac line breaks are read completely.
 - **Statistics export**: the copies per day are the same numbers the statistics window shows.
 
 <!-- release-notes:end -->

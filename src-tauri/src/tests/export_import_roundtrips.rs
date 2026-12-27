@@ -111,3 +111,48 @@ fn the_statistics_export_counts_the_days_the_dashboard_counts() {
     assert_eq!((days[13].count, days[12].count, days[0].count), (3, 0, 1));
     assert!(fn_text(include_str!("../stats.rs"), "export_stats").contains("export_daily("));
 }
+
+fn read_back(file: &str, name: &str) -> Vec<Prompt> {
+    let data = parse_import_bytes(file.as_bytes(), std::path::Path::new(name)).expect("readable file");
+    let mut store = blank_store();
+    append_imported_prompts(&mut store, data.prompts, &[]);
+    store.prompts
+}
+
+#[test]
+fn a_file_with_many_prompts_reads_back_whole_after_an_editor_saved_it() {
+    let mut rows = Vec::new();
+    for (i, text) in cases().into_iter().step_by(7).enumerate() {
+        let mut p = test_prompt(&format!("p{i}"));
+        // Every third name repeats and every fifth is missing.
+        p.name = if i % 5 == 0 { String::new() } else if i % 3 == 0 { "Same".into() } else { format!("n{i}") };
+        p.text = format!("{i} {text}");
+        rows.push(p);
+    }
+    for (name, file) in [("x.txt", to_txt(&rows)), ("x.csv", to_csv(&rows)), ("x.json", to_json(&rows))] {
+        let lf_only = file.replace("\r\n", "\n");
+        for saved in [file.clone(), format!("\u{feff}{file}"), lf_only.replace('\n', "\r\n"), lf_only] {
+            let got = read_back(&saved, name);
+            assert_eq!(got.len(), rows.len(), "{name}");
+            for (g, p) in got.iter().zip(&rows) {
+                assert_eq!(g.name, p.name, "{name}");
+                assert_eq!(g.text.trim_end(), lf(&p.text).trim_end(), "{name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn files_with_old_mac_line_breaks_keep_every_prompt() {
+    let rows: Vec<Prompt> = ["one", "two", "three"].iter().map(|n| {
+        let mut p = test_prompt(n);
+        p.name = n.to_string();
+        p.text = format!("{n} first\n{n} second");
+        p
+    }).collect();
+    for (name, file) in [("x.txt", to_txt(&rows)), ("x.csv", to_csv(&rows))] {
+        let got = read_back(&file.replace("\r\n", "\n").replace('\n', "\r"), name);
+        let texts: Vec<&str> = got.iter().map(|p| p.text.as_str()).collect();
+        assert_eq!(texts, ["one first\none second", "two first\ntwo second", "three first\nthree second"], "{name}");
+    }
+}
