@@ -85,6 +85,11 @@ fn copy_file_atomic(from: &Path, to: &Path) -> std::io::Result<()> {
 // the app's own there would be read over the arriving library at the next start, so it stops the
 // copy unless it is the very file being brought.
 fn store_files_to_copy(src: &Path, dst: &Path) -> Result<Vec<&'static str>, String> {
+    // SQLite would replay the journal of a database that is gone into the one that arrives.
+    let journal = dst.join("data.db-wal");
+    if !dst.join("data.db").exists() && fs::metadata(&journal).is_ok_and(|m| m.len() > 0) {
+        return Err("data.db-wal in the target folder belongs to another library".to_string());
+    }
     let mut todo = Vec::new();
     for f in STORE_FILES {
         let (from, to) = (src.join(f), dst.join(f));

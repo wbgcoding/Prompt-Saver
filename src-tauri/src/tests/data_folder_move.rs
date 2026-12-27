@@ -429,3 +429,16 @@ fn a_move_stops_at_leftover_files_of_another_library() {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+
+#[test]
+fn a_move_stops_at_the_journal_of_another_database() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let (root, moved) = move_case("other-wal", &[("old/data.db", "db"), ("new/data.db-wal", "frames")]);
+    assert!(moved.expect_err("the journal would be replayed").contains("data.db-wal"));
+    assert_eq!(content(&root, "new/data.db-wal").as_deref(), Some("frames"));
+    assert!(!root.join("new/data.db").exists() && !root.join("pointer/datapath").exists());
+    let _ = std::fs::remove_dir_all(&root);
+    let (root, moved) = move_case("empty-wal", &[("old/data.db", "db"), ("new/data.db-wal", "")]);
+    assert_eq!(moved, Ok(false), "an empty journal holds nothing");
+    let _ = std::fs::remove_dir_all(&root);
+}
