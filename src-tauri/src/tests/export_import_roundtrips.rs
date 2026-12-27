@@ -156,3 +156,15 @@ fn files_with_old_mac_line_breaks_keep_every_prompt() {
         assert_eq!(texts, ["one first\none second", "two first\ntwo second", "three first\nthree second"], "{name}");
     }
 }
+
+#[test]
+fn a_csv_row_with_only_an_attachment_is_imported() {
+    let mut p = test_prompt("p");
+    p.name = String::new();
+    p.text = String::new();
+    p.file_path = "C:/files/plan.pdf".to_string();
+    assert_eq!(imported(to_csv(std::slice::from_ref(&p)), "x.csv").file_path, p.file_path);
+    p.file_path = String::new();
+    p.image = "data:image/png;base64,AAAA".to_string();
+    assert_eq!(imported(to_csv(std::slice::from_ref(&p)), "x.csv").image, p.image);
+}

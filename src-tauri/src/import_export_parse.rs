@@ -267,8 +267,8 @@ pub(crate) fn parse_txt(content: &str) -> ImportData {
 pub(crate) fn parse_csv_data(content: &str) -> ImportData {
     let mut data = ImportData::default();
     for row in parse_csv(content).into_iter().skip(1) {
-            // Only a row with neither a name nor a text is no prompt.
-            if row.iter().take(2).all(|c| c.trim().is_empty()) {
+            // Only a row with neither a name, a text nor an attached file or picture is no prompt.
+            if [0, 1, 6, 10].iter().filter_map(|&i| row.get(i)).all(|c| c.trim().is_empty()) {
                 continue;
             }
             // A legacy block row has two cells, or empty ones behind them after a spreadsheet saved
