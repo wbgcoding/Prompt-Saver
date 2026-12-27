@@ -344,9 +344,9 @@ export const EXPERT_VALUES = {
   historyPerPrompt: { label: "valHistoryPerPrompt", min: 5, max: 100, step: 5, def: 20, unit: "", gate: "promptHistory" },
   // Usage statistics: how many rows the top-N lists show.
   statsTopN: { label: "valStatsTopN", min: 5, max: 100, step: 1, def: 10, unit: "", gate: "usageStats" },
-  // Duplicate finder similarity threshold, shared with the save-time similar-prompt hint (one
-  // notion of "similar"). Gated on similarHint, which fires on every save; a row has one gate.
-  similarThreshold: { label: "valSimilarThreshold", min: 70, max: 99, step: 1, def: 85, unit: "%", gate: "similarHint" },
+  // Similarity threshold of the duplicate finder, the check after an import and the save-time hint
+  // (one notion of "similar"). Not gated: a row has one gate, and any of the three may be on alone.
+  similarThreshold: { label: "valSimilarThreshold", min: 70, max: 99, step: 1, def: 85, unit: "%" },
   // Import from a folder: how many subfolder levels to scan (1 = the picked
   // folder only) and how many files to stop at.
   importFolderDepth: { label: "valImportFolderDepth", min: 1, max: 5, step: 1, def: 3, unit: "" },
