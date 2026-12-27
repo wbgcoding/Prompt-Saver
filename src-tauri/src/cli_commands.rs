@@ -793,7 +793,7 @@ pub(super) fn cmd_settings_get(store: &Store, key: &str, json: bool) -> Outcome 
 // leave a row nothing reads.
 fn is_typed_settings_key(key: &str) -> bool {
     // Left out of the default object while empty.
-    const UNLISTED: [&str; 8] = ["sync_agreed", "sync_file_cells", "sync_float_members", "sync_off_deletes", "sync_trash_marks", "sync_tomb_seen", "sync_restore_owed", "untrusted_paths"];
+    const UNLISTED: [&str; 11] = ["sync_agreed", "sync_folder", "sync_unmarks", "sync_secret_files", "sync_file_cells", "sync_float_members", "sync_off_deletes", "sync_trash_marks", "sync_tomb_seen", "sync_restore_owed", "untrusted_paths"];
     let camel = |name: &str| {
         let mut parts = name.split('_');
         let mut out = parts.next().unwrap_or_default().to_string();

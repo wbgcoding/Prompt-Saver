@@ -20,6 +20,10 @@ pub(crate) use state::*;
 mod tombs;
 pub(crate) use tombs::*;
 
+#[path = "md_sync_folder.rs"]
+mod folder;
+pub(crate) use folder::*;
+
 #[path = "md_sync_write.rs"]
 mod write;
 pub(crate) use write::*;
@@ -119,6 +123,7 @@ pub(crate) fn sync_agents_md() -> String {
     let head = sync_agents_md_head();
     let app = brand::DISPLAY_NAME;
     let item = brand::ITEM;
+    let marker = SYNC_FOLDER_ID_FILE;
     format!(
         "{head}
 
@@ -144,6 +149,10 @@ to it - leave it alone, it clears itself within seconds. If one lingers (e.g. af
 a crash), it is safe to delete by hand. A `<id>.conflict-<number>.md` is a copy
 {app} kept because the file and the {item} had both changed; nothing is lost, and
 the file is yours to keep or delete.
+
+Leave the `<id>.deleted` files and `{marker}` where they are: the first tell
+your other computers that a {item} was deleted (removing one can bring it back, and
+{app} clears them itself after a while), the second tells {app} which folder this is.
 "
     )
 }
@@ -179,7 +188,9 @@ pub(crate) fn sync_dir_scan(dir: &Path) -> SyncDirScan {
             scan.foreign.push(format!("{name}\\"));
             continue;
         }
-        let ours = if name == "AGENTS.md" {
+        let ours = if name == SYNC_FOLDER_ID_FILE {
+            sync_folder_id_read(&path).is_some()
+        } else if name == "AGENTS.md" {
             // Only the note this feature writes itself, recognised by its first line
             // rather than by the whole text, so a note written by an older version is
             // still ours. Once the user has rewritten it, it is their text and stays.
@@ -357,9 +368,13 @@ pub(crate) fn set_sync_dir_core(
         let owed = store.settings.sync_restore_owed;
         // Nothing is agreed with the files of another folder either.
         let mut agreed = Default::default();
+        let mut marks = None;
         if dir_of(&store.settings).to_string_lossy().to_lowercase() != old.to_string_lossy().to_lowercase() {
             store.settings.sync_restore_owed = false;
             agreed = std::mem::take(&mut store.settings.sync_agreed);
+            let s = &mut store.settings;
+            marks = Some((s.sync_folder.clone(), s.sync_trash_marks.clone(), s.sync_unmarks.clone(), s.sync_tomb_seen.clone()));
+            sync_leave_folder(s);
         }
         if !save(&store.settings) {
             match previous {
@@ -368,6 +383,10 @@ pub(crate) fn set_sync_dir_core(
             };
             store.settings.sync_restore_owed = owed;
             store.settings.sync_agreed.extend(agreed);
+            if let Some((folder, trash_marks, unmarks, tomb_seen)) = marks {
+                let s = &mut store.settings;
+                (s.sync_folder, s.sync_trash_marks, s.sync_unmarks, s.sync_tomb_seen) = (folder, trash_marks, unmarks, tomb_seen);
+            }
             return Err("save-failed".to_string());
         }
         if !store.settings.sync_restore_owed {

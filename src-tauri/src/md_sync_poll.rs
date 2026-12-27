@@ -189,6 +189,107 @@ pub(crate) fn sync_requeue_candidates(dir: &Path, candidates: &[(String, String,
     }
 }
 
+// Whether a delete marker that still counts lies in the folder for this stem.
+fn sync_tomb_live(dir: &Path, stem: &str) -> bool {
+    let path = sync_tomb_path(dir, stem);
+    sync_tomb_read(&path).is_some_and(|t| !sync_tomb_expired(&path, &t))
+}
+
+// A file skipped beside a live marker is read again once that marker is gone: a cloud client
+// can deliver a restored file before it delivers the marker's removal.
+fn sync_requeue_unmarked(dir: &Path) {
+    let mut beside = sync_state().beside_marker.lock().unwrap_or_else(|e| e.into_inner());
+    let gone: Vec<(String, String, bool)> =
+        beside.iter().filter(|stem| !sync_tomb_live(dir, stem)).map(|stem| (stem.clone(), String::new(), false)).collect();
+    for (stem, ..) in &gone {
+        beside.remove(stem);
+    }
+    sync_requeue_candidates(dir, &gone);
+}
+
+// Queues the folder write again for a write the folder never took (it was away longer than the
+// retries last) and for a file that is gone while its prompt is not. Only once every file present
+// has been read, so a newer file is never written over; a folder that keeps refusing is asked
+// ever less often.
+fn sync_queue_owed_write(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, all: &[(String, String)]) {
+    let present: HashMap<String, &str> = all.iter().map(|(stem, key)| (stem.to_ascii_lowercase(), key.as_str())).collect();
+    let mut files: Vec<(String, String)> = Vec::new(); // (seen key, id)
+    let mut missing = std::collections::HashSet::new();
+    {
+        let store = db.lock().unwrap_or_else(|e| e.into_inner());
+        if store.prompts_locked || !sync_enabled(&store.settings) || store.settings.sync_restore_owed {
+            return;
+        }
+        for p in store.prompts.iter().filter(|p| sync_eligible(p)) {
+            match present.get(&p.id.to_ascii_lowercase()) {
+                Some(key) => files.push((key.to_string(), p.id.clone())),
+                None => {
+                    missing.insert(p.id.clone());
+                }
+            }
+        }
+    }
+    let mut owed = sync_state().owed.lock().unwrap_or_else(|e| e.into_inner());
+    // Missing two rounds in a row: a client replacing a file may remove it for a moment.
+    let gone = missing.iter().any(|id| owed.missing.contains(id));
+    owed.missing = missing;
+    if !gone && !sync_state().write_failed.load(Ordering::SeqCst) {
+        (owed.wait, owed.tries) = (0, 0);
+        return;
+    }
+    if owed.wait > 0 {
+        owed.wait -= 1;
+        return;
+    }
+    let unread = {
+        let seen = sync_seen_lock();
+        files.iter().any(|(key, id)| !seen.get(key).is_some_and(|s| s.handled && sync_stamp_of(&path_of(dir, id)) == Some(s.stamp)))
+    };
+    if unread {
+        return;
+    }
+    owed.wait = 10 << owed.tries.min(6);
+    owed.tries = owed.tries.saturating_add(1);
+    drop(owed);
+    host.write_due(&db.lock().unwrap_or_else(|e| e.into_inner()));
+}
+
+// Removes the markers that restores still owe the folder, before any marker is acted on, and
+// returns the marker files the round may act on. A marker written after the restore is a newer
+// delete and stays.
+fn sync_settle_unmarks(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, mut tomb_files: Vec<PathBuf>) -> Vec<PathBuf> {
+    let owed = {
+        let store = db.lock().unwrap_or_else(|e| e.into_inner());
+        if store.prompts_locked || !sync_enabled(&store.settings) {
+            return tomb_files;
+        }
+        store.settings.sync_unmarks.clone()
+    };
+    let mut done = Vec::new();
+    for (id, (seen, restored_at)) in owed {
+        let path = sync_tomb_path(dir, &id);
+        let settled = match sync_tomb_read(&path) {
+            Some(content) if content == seen || content.parse::<u64>().is_ok_and(|at| at <= restored_at) => {
+                tomb_files.retain(|f| f != &path);
+                fs::remove_file(&path).map_or_else(|e| e.kind() == std::io::ErrorKind::NotFound, |()| true)
+            }
+            Some(_) => true,
+            None => !path.exists(),
+        };
+        if settled {
+            done.push(id);
+        }
+    }
+    if !done.is_empty() {
+        let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
+        for id in &done {
+            store.settings.sync_unmarks.remove(id);
+        }
+        host.save(&store, false, true, false);
+    }
+    tomb_files
+}
+
 // A file the stat scan wants read this round.
 pub(crate) struct SyncToRead {
     pub(crate) path: PathBuf,
@@ -433,11 +534,26 @@ fn path_of(dir: &Path, stem: &str) -> PathBuf {
     dir.join(format!("{stem}.md"))
 }
 
+// Gives a file's stem the spelling of the prompt it belongs to. The file system ignores case, so
+// a file renamed only in case is still that prompt's file, not a second one.
+fn sync_respell<'a>(stems: impl Iterator<Item = &'a mut String>, store: &Store) {
+    // The library last: it wins over the trash.
+    let ids: HashMap<String, &str> =
+        store.trash.iter().chain(store.prompts.iter()).map(|p| (p.id.to_ascii_lowercase(), p.id.as_str())).collect();
+    for stem in stems {
+        if let Some(&id) = ids.get(&stem.to_ascii_lowercase()) {
+            if id != stem.as_str() {
+                *stem = id.to_string();
+            }
+        }
+    }
+}
+
 // Acts on the folder's delete markers: a prompt the library still holds is moved to its trash
 // (never dropped, so a local edit made meanwhile stays recoverable). Called with the folder
 // lock held.
 fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, tomb_files: &[PathBuf]) {
-    let tombs = sync_tombs_from(tomb_files);
+    let mut tombs = sync_tombs_from(tomb_files);
     let mut trashed: Vec<String> = Vec::new();
     let mut marks_changed = false;
     {
@@ -449,6 +565,7 @@ fn sync_poll_tombstones(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost,
         // Which marker stems name a prompt or a trashed prompt, from one pass over each list
         // instead of a search of both per marker. A stem is looked at once and only its own
         // deletion changes its row, so the answers hold for the whole loop.
+        sync_respell(tombs.iter_mut().map(|(stem, _, _)| stem), &store);
         let stems: std::collections::HashSet<&str> = tombs.iter().map(|(stem, _, _)| stem.as_str()).collect();
         let in_trash_plain: std::collections::HashSet<String> =
             store.trash.iter().filter(|p| !p.secret && stems.contains(p.id.as_str())).map(|p| p.id.clone()).collect();
@@ -639,15 +756,19 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     let store_lock = || db.lock().unwrap_or_else(|e| e.into_inner());
     let dir = dir.to_path_buf();
     sync_learn_returned_folder(db, &dir, host);
+    sync_note_folder(db, &dir, host);
     // Ahead of the run lock: the write takes it itself.
     sync_settle_restore(db, &dir, host);
     let run = sync_run_lock();
-    let ((to_read, files, all), tomb_files) = match sync_scan_round(&dir) {
+    sync_requeue_unmarked(&dir);
+    let ((mut to_read, files, mut all), tomb_files) = match sync_scan_round(&dir) {
         Ok(r) => r,
         Err(e) => {
             // An unreachable folder (a network share that is not mounted, a removed
             // drive) must not turn into a failure every few seconds for the rest of
             // the session. After enough failed rounds the poll pauses and says so.
+            // A write that is owed is queued in the first round that finds the folder again.
+            *sync_state().owed.lock().unwrap_or_else(|e| e.into_inner()) = SyncOwed::default();
             let max = SYNC_FAIL_MAX;
             let just_paused = {
                 let mut h = sync_health_lock();
@@ -674,6 +795,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         if store.prompts_locked || !sync_enabled(&store.settings) || store.settings.sync_restore_owed {
             return;
         }
+        sync_respell(all.iter_mut().map(|(stem, _)| stem).chain(to_read.iter_mut().map(|r| &mut r.stem)), &store);
         let ids: std::collections::HashSet<&str> = store.prompts.iter().map(|p| p.id.as_str()).collect();
         let mut known = sync_known_lock();
         for (stem, key) in &all {
@@ -682,8 +804,10 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
             }
         }
     }
+    let tomb_files = sync_settle_unmarks(db, &dir, host, tomb_files);
     sync_poll_tombstones(db, &dir, host, &tomb_files);
     if to_read.is_empty() {
+        sync_queue_owed_write(db, &dir, host, &all);
         return; // nothing changed: no prompt or settings copy is made
     }
     // Only now, with at least one file to read, is the library copied for the
@@ -697,7 +821,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
     };
     let mut candidates: Vec<(String, String, bool)> = Vec::new(); // (stem, content, is_new)
     let mut agreed: Vec<(String, u64, u64)> = Vec::new();
-    let mut read_hashes: Vec<(String, u64)> = Vec::new(); // of the candidates
+    let mut read_hashes: Vec<(String, u64, SyncStamp)> = Vec::new(); // of the candidates
     let mut write_due = false;
     // What the library's prompts rendered to when their files were judged.
     let mut read_renders: HashMap<String, u64> = HashMap::new();
@@ -782,18 +906,23 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
                 }
             }
             read_renders.insert(stem.clone(), render);
-            read_hashes.push((stem.clone(), hash));
+            read_hashes.push((stem.clone(), hash, stamp));
             candidates.push((stem, content, false));
-        } else if sync_tomb_read(&sync_tomb_path(&dir, &stem)).is_some_and(|t| !sync_tomb_expired(&sync_tomb_path(&dir, &stem), &t)) {
+        } else if sync_tomb_live(&dir, &stem) {
             // A file beside a live delete marker is the delete's own leftover, not a newer
             // state: a machine that never had the prompt must not import it either.
+            sync_state().beside_marker.lock().unwrap_or_else(|e| e.into_inner()).insert(stem);
+            continue;
+        } else if sync_judge_arrived(db, &dir, &stem, &snapshot, host) {
             continue;
         } else {
-            read_hashes.push((stem.clone(), hash));
+            read_hashes.push((stem.clone(), hash, stamp));
             candidates.push((stem, content, true));
         }
     }
-    // The file reads are done; applying touches only the in-memory library.
+    // The file reads are done; applying touches only the in-memory library. Until it has, these
+    // files count as unread: a folder write that gets in between keeps a copy of their text.
+    sync_requeue_candidates(&dir, &candidates);
     drop(run);
     if candidates.is_empty() && agreed.is_empty() && !write_due {
         return;
@@ -833,8 +962,20 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         if let Some(p) = store.prompts.iter().find(|p| &p.id == stem && sync_eligible(p)) {
             let render = sync_render_hash(p, &store.settings);
             sync_synced_note(&path_of(&dir, stem), render);
-            if let Some((_, hash)) = read_hashes.iter().find(|(id, _)| id == stem) {
+            if let Some((_, hash, _)) = read_hashes.iter().find(|(id, ..)| id == stem) {
                 agreed.push((stem.clone(), *hash, render));
+            }
+        }
+    }
+    {
+        let mut seen = sync_seen_lock();
+        for (stem, hash, stamp) in read_hashes.iter().filter(|(id, ..)| stems.contains(id)) {
+            let Some(entry) = seen.get_mut(&sync_seen_key(&path_of(&dir, stem))) else { continue };
+            if !entry.handled && entry.stamp == *stamp {
+                *entry = SyncSeen { stamp: *stamp, handled: true, hash: *hash };
+            } else if entry.hash != *hash {
+                // Written in between: the file gets what the library holds now.
+                write_due = true;
             }
         }
     }

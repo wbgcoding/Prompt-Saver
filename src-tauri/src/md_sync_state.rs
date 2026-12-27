@@ -2,6 +2,16 @@ use super::*;
 
 // What one instance remembers about the folder: seen stamps, hashes, conflict copies.
 
+#[derive(Default)]
+pub(crate) struct SyncOwed {
+    /// Ids of eligible prompts that had no file in the last round.
+    pub(crate) missing: std::collections::HashSet<String>,
+    /// Rounds still to wait before the owed write is queued again.
+    pub(crate) wait: u32,
+    /// How often it has been queued since nothing was last owed.
+    pub(crate) tries: u32,
+}
+
 // Everything one running instance remembers about the folder it syncs. A process has exactly
 // one (`sync_state`); the test rig hosts two in one process by pointing a thread at its own,
 // so two instances can share a folder without sharing their memory of it.
@@ -13,6 +23,12 @@ pub(crate) struct SyncState {
     pub(crate) synced: Mutex<SyncSyncedMap>,
     /// Tombstones this instance has acted on, per file: path -> the text the file held.
     pub(crate) tombs: Mutex<HashMap<String, String>>,
+    /// True while the last folder write could not write every file.
+    pub(crate) write_failed: std::sync::atomic::AtomicBool,
+    /// What the folder is still owed and when the poll queues that write again.
+    pub(crate) owed: Mutex<SyncOwed>,
+    /// Stems of files left unread because a live delete marker lay beside them.
+    pub(crate) beside_marker: Mutex<std::collections::HashSet<String>>,
     /// When this instance first saw each tombstone text, by its own clock: path -> (text, time).
     /// A tombstone expires only when this agrees with the time written in it.
     pub(crate) tomb_seen: Mutex<HashMap<String, (String, u64)>>,
@@ -217,7 +233,11 @@ pub(crate) fn sync_seen_lock() -> std::sync::MutexGuard<'static, SyncSeenMap> {
 // in the old and the new folder after a folder change, and a stamp from one of them
 // must never be read as the other one's.
 pub(crate) fn sync_seen_key(path: &Path) -> String {
-    path.to_string_lossy().into_owned()
+    // The file system ignores case, so a file renamed only in case is still the same file.
+    match path.file_name() {
+        Some(name) => path.with_file_name(name.to_string_lossy().to_ascii_lowercase()).to_string_lossy().into_owned(),
+        None => path.to_string_lossy().into_owned(),
+    }
 }
 
 // Called right after the app writes a file itself: the content is ours and known,

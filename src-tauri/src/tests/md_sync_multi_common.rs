@@ -20,6 +20,8 @@ pub(super) struct SyncInst {
     pub(super) db: Mutex<Store>,
     pub(super) dirty: AtomicBool,
     pub(super) replaced: Mutex<Vec<String>>,
+    /// Retries of the queued write and seconds spent waiting for the first read.
+    retry: Mutex<(u32, u64)>,
     refreshes: Mutex<Vec<(bool, Vec<String>)>>,
 }
 
@@ -66,15 +68,16 @@ impl SyncInst {
             db: Mutex::new(store),
             dirty: AtomicBool::new(false),
             replaced: Mutex::new(Vec::new()),
+            retry: Mutex::new((0, 0)),
             refreshes: Mutex::new(Vec::new()),
         }
     }
 
     // Runs `f` as this instance: every sync call inside sees this instance's memory and clock.
     pub(super) fn run<R>(&self, f: impl FnOnce() -> R) -> R {
-        SYNC_STATE_TEST.with(|c| c.set(Some(self.state)));
+        let outer = SYNC_STATE_TEST.with(|c| c.replace(Some(self.state)));
         let out = f();
-        SYNC_STATE_TEST.with(|c| c.set(None));
+        SYNC_STATE_TEST.with(|c| c.set(outer));
         out
     }
 
@@ -144,9 +147,12 @@ impl SyncInst {
         self.poll(dir);
         if self.dirty.swap(false, Ordering::SeqCst) {
             let failed = self.flush(dir);
-            if failed > 0 {
-                // A failed write is tried again with the next round.
+            // Tried again with the next round, as often as the app tries.
+            let (retries, waited) = &mut *self.retry.lock().unwrap();
+            if sync_write_again(failed, false, retries, waited) {
                 self.dirty.store(true, Ordering::SeqCst);
+            } else {
+                *retries = 0;
             }
         }
     }

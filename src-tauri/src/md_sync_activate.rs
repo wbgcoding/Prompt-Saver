@@ -155,6 +155,51 @@ fn sync_owe_off_deletes(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost)
     host.save(store, false, true, false);
 }
 
+// The plain file of a confidential prompt that is in the trash, or was purged from it, goes too:
+// the library's own are handled with the rest of its files (sync_seed_seen).
+fn sync_remove_secret_files(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
+    let ids: Vec<String> = {
+        let s = db.lock().unwrap_or_else(|e| e.into_inner());
+        if s.prompts_locked || !sync_enabled(&s.settings) {
+            return;
+        }
+        // An id that is a plain prompt again (a restore or an import brought it) is left alone.
+        let plain: std::collections::HashSet<&str> =
+            s.prompts.iter().chain(&s.trash).filter(|p| !p.secret).map(|p| p.id.as_str()).collect();
+        s.trash
+            .iter()
+            .filter(|p| p.secret)
+            .map(|p| &p.id)
+            .chain(&s.settings.sync_secret_files)
+            .filter(|id| sync_safe_id(id) && !plain.contains(id.as_str()))
+            .cloned()
+            .collect()
+    };
+    if !dir.is_dir() {
+        return;
+    }
+    let kept: std::collections::HashSet<&String> = ids
+        .iter()
+        .filter(|id| {
+            let path = dir.join(format!("{id}.md"));
+            if !path.is_file() {
+                return false;
+            }
+            // A file that cannot be read or removed now is tried again.
+            let Ok(bytes) = read_file_capped(&path, MAX_SYNC_MD_BYTES) else { return true };
+            let ours = sync_decode_text(bytes).and_then(|c| parse_frontmatter(&c)).is_some_and(|(fields, _)| md_is_ours(&fields));
+            ours && fs::remove_file(&path).is_err()
+        })
+        .collect();
+    let mut guard = db.lock().unwrap_or_else(|e| e.into_inner());
+    let store = &mut *guard;
+    let before = store.settings.sync_secret_files.len();
+    store.settings.sync_secret_files.retain(|id| kept.contains(id));
+    if store.settings.sync_secret_files.len() != before {
+        host.save(store, false, true, false);
+    }
+}
+
 // Gives this run the first sightings of delete markers an earlier run kept, so the 30 days of a
 // marker are counted across restarts. A time in the future (a clock that was set back) counts as
 // now: a marker never lives shorter than it would have without the memory.
@@ -172,7 +217,9 @@ fn sync_seed_tomb_seen(dir: &Path, settings: &Settings) {
 // away is learned by the poll that finds it again. True when a write is due.
 fn sync_learn_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) -> bool {
     sync_state().learn_due.store(!dir.is_dir(), Ordering::SeqCst);
+    sync_note_folder(db, dir, host);
     sync_owe_off_deletes(db, dir, host);
+    sync_remove_secret_files(db, dir, host);
     let (prompts, trash, settings) = {
         let s = db.lock().unwrap_or_else(|e| e.into_inner());
         (sync_slim_prompts(&s.prompts), sync_slim_prompts(&s.trash), s.settings.clone())

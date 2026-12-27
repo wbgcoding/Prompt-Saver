@@ -184,6 +184,59 @@ fn an_edit_saved_while_the_files_were_read_is_not_replaced_unseen() {
     assert!(copy_texts(&rig).contains("typed meanwhile"));
 }
 
+// The folder write queued by that save runs before the read files are applied.
+struct WriteMidRound<'a> {
+    edit: EditMidRound<'a>,
+    dir: &'a Path,
+}
+
+impl SyncRoundHost for WriteMidRound<'_> {
+    fn before_apply(&self) {
+        self.edit.before_apply();
+        self.edit.inst.flush(self.dir);
+    }
+    fn on_replace(&self, _settings: &Settings, _old: &Prompt, _updated: &Prompt) {}
+    fn save(&self, _store: &Store, _prompts_changed: bool, _settings_changed: bool, _trash_changed: bool) {}
+    fn rows_owed(&self) -> bool {
+        false
+    }
+    fn on_trashed(&self, _ids: &[String]) {}
+    fn write_due(&self, _store: &Store) {}
+    fn notify(&self, _refresh: StoreSyncRefresh<'_>) {}
+}
+
+#[test]
+fn a_write_between_the_read_and_the_apply_keeps_the_other_text() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    let host = WriteMidRound { edit: EditMidRound { inst: &rig.a, id: &id }, dir: &rig.dir };
+    rig.a.run(|| sync_poll_core(&rig.a.db, &rig.dir, &host));
+    assert_eq!(rig.a.get(&id).unwrap().text, "typed meanwhile");
+    assert!(copy_texts(&rig).contains("from B"), "the other machine's text was written over unseen");
+}
+
+#[test]
+fn an_applied_file_is_not_read_again() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    for _ in 0..2 {
+        rig.tick(30);
+        rig.a.poll(&rig.dir);
+    }
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    let key = sync_seen_key(&leftover_of(&rig, &id));
+    assert!(rig.a.run(|| sync_seen_lock().get(&key).is_some_and(|s| s.handled && s.hash != 0)));
+}
+
 #[test]
 fn a_newly_imported_file_counts_as_agreed() {
     let rig = Rig::new();
