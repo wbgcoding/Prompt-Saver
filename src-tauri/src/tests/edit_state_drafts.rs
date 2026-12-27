@@ -437,7 +437,7 @@ fn a_save_still_running_when_the_draft_is_discarded_leaves_no_row() {
     edit_state_write_unless_discarded(&conn, "video", path, 1, 2, "{\"v\":1}", &[], now, since).unwrap();
     assert_eq!(rows(), 2);
     // The command reads its count before it waits for the file checks.
-    let src = source!("../drafts.rs");
+    let src = include_str!("../drafts.rs").replace("\r\n", "\n");
     let body = src.split("pub(crate) async fn save_edit_state(").nth(1).unwrap();
     let body = &body[..body.find("edit_state_write_unless_discarded(").expect("the command writes through the check")];
     assert!(body.find("edit_state_discard_count(").unwrap() < body.find("spawn_blocking").unwrap());
