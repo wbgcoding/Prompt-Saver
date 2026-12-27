@@ -137,6 +137,10 @@ pub(crate) fn export_video_blocking(
             output_args.push("-map".to_string());
             output_args.push(if graphs.audio.is_some() { "[aout]".to_string() } else { "0:a?".to_string() });
         }
+        // A 10-bit or 4:4:4 source would otherwise keep its format, which common players cannot show.
+        if !is_silent {
+            output_args.extend(["-pix_fmt", "yuv420p"].map(String::from));
+        }
         match req.format.as_str() {
             // "Lossless" has no bitrate of its own; the bitrate branch below would produce an ordinary
             // 8000kbps re-encode that still calls itself lossless. A lossless re-encode uses -crf 0, as
@@ -202,7 +206,7 @@ fn export_gif_to_staged(
     staged
 }
 
-pub(super) const EVEN_SIZE_FILTER: &str = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+pub(crate) const EVEN_SIZE_FILTER: &str = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
 
 // Appends an even-size step after the graph's final [vout] label; a size that is already even
 // passes through untouched. A graph that does not end in [vout] is returned as it is.

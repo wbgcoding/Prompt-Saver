@@ -1354,7 +1354,8 @@ pub(crate) fn convert_recording_blocking(
     }
     match format {
         "mp4" => {
-            args.extend(["-c:v", "libx264"].map(String::from));
+            // 8-bit 4:2:0 plays everywhere; libx264 takes it for even sizes only.
+            args.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-vf", EVEN_SIZE_FILTER].map(String::from));
             if lossless {
                 args.extend(["-crf", "0", "-preset", "veryfast"].map(String::from));
             } else {
@@ -1363,7 +1364,7 @@ pub(crate) fn convert_recording_blocking(
             args.extend(["-c:a", "aac", "-b:a", "192k"].map(String::from));
         }
         "webm" => {
-            args.extend(["-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0", "-c:a", "libopus"].map(String::from));
+            args.extend(["-c:v", "libvpx-vp9", "-pix_fmt", "yuv420p", "-crf", "30", "-b:v", "0", "-c:a", "libopus"].map(String::from));
         }
         // Its two passes bring their own arguments.
         "gif" => {}

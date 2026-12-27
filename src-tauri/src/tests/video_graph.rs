@@ -2,6 +2,12 @@ use crate::export_graph::{av_token, parse_filter_args, parse_graph, validate_exp
 use crate::video_graph::{build_graphs, path_arg, EditOp, ExportGraphs, GraphSource};
 use serde::Deserialize;
 use serde_json::json;
+use std::os::windows::process::CommandExt;
+use std::sync::atomic::Ordering;
+use super::rec_conversion::test_ffmpeg;
+use super::video_common::{run_editor_export, test_graph_source};
+use super::EXPORT_GEN_TEST_LOCK;
+use crate::{CopyAudio, ExportRequest, VIDEO_EXPORT_GEN};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -227,4 +233,114 @@ fn a_gif_graph_never_makes_and_applies_the_palette_at_once() {
     let built = build_graphs(&source, &[], "gif", "C:/fonts").unwrap();
     let video = built.video.unwrap();
     assert!(video.contains("paletteuse") && !video.contains("palettegen"), "{video}");
+}
+
+fn run_ffmpeg(ffmpeg: &std::path::Path, args: &[&str], out: &std::path::Path) -> String {
+    let done = crate::ffmpeg::output_in_job(
+        std::process::Command::new(ffmpeg).args(["-y", "-hide_banner", "-nostdin"]).args(args).arg(out)
+            .creation_flags(crate::CREATE_NO_WINDOW),
+        std::time::Duration::from_secs(120),
+    )
+    .expect("could not run ffmpeg");
+    let log = String::from_utf8_lossy(&done.stderr).into_owned();
+    assert!(done.status.success(), "{log}");
+    log
+}
+
+// Where the sound stops being silent and where the picture stops being black, in seconds.
+fn sound_and_picture_start(ffmpeg: &std::path::Path, file: &std::path::Path) -> (f64, f64) {
+    let log = run_ffmpeg(
+        ffmpeg,
+        &["-i", file.to_str().unwrap(), "-af", "silencedetect=n=-40dB:d=0.3", "-vf", "blackdetect=d=0.3:pix_th=0.15", "-f", "null"],
+        std::path::Path::new("-"),
+    );
+    let first = |key: &str| -> f64 {
+        let tail = log.split(key).nth(1).unwrap_or_else(|| panic!("no {key} in {log}"));
+        tail.split_whitespace().next().unwrap().parse().unwrap()
+    };
+    (first("silence_end: "), first("black_end:"))
+}
+
+#[test]
+fn sound_and_picture_stay_together_when_a_track_starts_late_or_ends_early() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-synctest-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let make = |name: &str, args: &[&str]| {
+        let out = dir.join(name);
+        let mut all = args.to_vec();
+        all.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"]);
+        run_ffmpeg(&ffmpeg, &all, &out);
+        out
+    };
+    let export = |name: &str, src: &std::path::Path, ops: serde_json::Value, duration_ms: u64| {
+        let dest = dir.join(name);
+        let req = ExportRequest {
+            src_path: src.to_string_lossy().to_string(),
+            dest_path: dest.to_string_lossy().to_string(),
+            ops: serde_json::from_value(ops).unwrap(),
+            source: test_graph_source(duration_ms, 64, 64, true),
+            lossless_copy: false,
+            copy_audio: CopyAudio::All,
+            lossless_quality: false,
+            format: "mp4".to_string(),
+            video_kbps: Some(1000),
+            trim_start_ms: None,
+            trim_end_ms: None,
+            total_ms: 60_000,
+        };
+        let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+        run_editor_export(&ffmpeg, src, &dest, &req, my_gen, |_| {}).expect("the export succeeds");
+        sound_and_picture_start(&ffmpeg, &dest)
+    };
+    let together = |what: &str, (sound, picture): (f64, f64), at: f64| {
+        assert!((sound - picture).abs() <= 0.08 && (picture - at).abs() <= 0.1, "{what}: sound at {sound}, picture at {picture}, both belong at {at}");
+    };
+    let clip = |path: &std::path::Path, position: &str, duration_ms: u64| {
+        json!({"type": "clip", "path": path, "position": position, "durationMs": duration_ms, "hasAudio": true})
+    };
+
+    // The sound track starts at 2 s; tone and white picture both belong at 3 s.
+    let late = make("late.mp4", &[
+        "-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=6,drawbox=c=white:t=fill:enable='gte(t,3)'",
+        "-itsoffset", "2", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3,adelay=1000:all=1",
+    ]);
+    together("late sound", export("late-out.mp4", &late, json!([{"type": "fade", "inMs": 0, "outMs": 500}]), 6000), 3.0);
+
+    // The same file as a section in front of a silent black recording.
+    let dark = make("dark.mp4", &["-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=1", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=1", "-t", "1"]);
+    together("late section sound", export("late-section-out.mp4", &dark, json!([clip(&late, "start", 6000)]), 1000), 3.0);
+
+    // The recording's sound ends at 4 of 8 s; a section appended at the end belongs at 8 s.
+    let short = make("short.mp4", &["-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=8", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=4"]);
+    let white = make("white.mp4", &["-f", "lavfi", "-i", "color=c=white:s=64x64:r=15:d=2", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2"]);
+    together("short sound", export("short-out.mp4", &short, json!([clip(&white, "end", 2000)]), 8000), 8.0);
+    // With 1 to 6 s cut out, the last piece lies wholly behind the end of the sound.
+    let cut = json!([{"type": "cut", "startMs": 1000, "endMs": 6000}, clip(&white, "end", 2000)]);
+    together("piece without sound", export("cut-out.mp4", &short, cut, 8000), 3.0);
+
+    // A section of 2 s picture and 4 s sound in front: the recording belongs at 4 s.
+    let section = make("section.mp4", &["-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=2", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=4"]);
+    let main = make("main.mp4", &["-f", "lavfi", "-i", "color=c=white:s=64x64:r=15:d=3", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3"]);
+    together("short section picture", export("section-out.mp4", &main, json!([clip(&section, "start", 4000)]), 3000), 4.0);
+
+    // The recording's picture ends at 2 s, its sound at 4 s: the appended section belongs at 4 s.
+    let frozen = make("frozen.mp4", &["-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=2", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=4"]);
+    together("short recording picture", export("frozen-out.mp4", &frozen, json!([clip(&white, "end", 2000)]), 4000), 4.0);
+
+    // The picture track starts at 2 s; white picture and tone both belong at 3 s.
+    let offset = make("offset.mp4", &[
+        "-itsoffset", "2", "-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=4,drawbox=c=white:t=fill:enable='gte(t,1)'",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3,adelay=3000:all=1",
+    ]);
+    together("late picture", export("offset-out.mp4", &offset, json!([{"type": "fade", "inMs": 0, "outMs": 500}]), 6000), 3.0);
+
+    // The sound of a section starts 2 s into it; the recording behind it still belongs at 4 s.
+    let quiet = make("quiet.mp4", &[
+        "-f", "lavfi", "-i", "color=c=black:s=64x64:r=15:d=4",
+        "-itsoffset", "2", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=2",
+    ]);
+    together("late section track", export("quiet-out.mp4", &main, json!([clip(&quiet, "start", 4000)]), 3000), 4.0);
+    let _ = std::fs::remove_dir_all(&dir);
 }

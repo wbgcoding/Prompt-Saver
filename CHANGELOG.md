@@ -26,6 +26,8 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Sound and picture stay together** in exported videos, also when one track is shorter or starts later than the other.
+- **10-bit and full-color videos**, for example from a phone, now export and convert to a format that common players can show.
 - **Pictures on a video**: an animated GIF or APNG keeps playing for as long as it shows, and a phone photo stands upright in the exported video.
 - **View tabs and view dialog by keyboard**: Escape in a grid size list closes only that list, the focus stays on the tab or folder you came from, Enter switches tabs again after dragging one, and closing the view dialog while it saves keeps its color and grid size.
 - **Setup over an installed version**: the old version now stays until you click Install, so cancelling leaves it working, and an update into the same folder keeps your taskbar pin and desktop shortcut.

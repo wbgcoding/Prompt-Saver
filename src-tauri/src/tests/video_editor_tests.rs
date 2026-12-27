@@ -904,3 +904,80 @@ fn an_overlay_reaches_an_editor_that_already_shows_the_recording() {
     assert!(same_file_again(&req("a.mp4", "cam.mp4"), &req("a.mp4", "")));
     assert!(!same_file_again(&req("a.mp4", ""), &req("b.mp4", "")));
 }
+
+// Players and hardware decoders handle 8-bit 4:2:0 only, whatever the source holds.
+#[test]
+fn a_ten_bit_or_full_colour_source_comes_out_as_eight_bit_four_two_zero() {
+    let Some(ffmpeg) = test_ffmpeg() else { return };
+    let dir = std::env::temp_dir().join(format!("ps-pixfmt-real-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    use std::os::windows::process::CommandExt;
+    // ffv1 holds both formats and an odd size.
+    let make = |name: &str, pix_fmt: &str, size: &str| {
+        let out = dir.join(name);
+        let status = std::process::Command::new(&ffmpeg)
+            .args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+            .arg(format!("testsrc=duration=1:size={size}:rate=15"))
+            .args(["-c:v", "ffv1", "-pix_fmt", pix_fmt])
+            .arg(&out)
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        out
+    };
+    let pix_fmt = |file: &Path| {
+        let out = std::process::Command::new(&ffmpeg)
+            .args(["-hide_banner", "-nostdin", "-i"]).arg(file)
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .unwrap();
+        let log = String::from_utf8_lossy(&out.stderr).into_owned();
+        let video = log.lines().find(|line| line.contains("Video: ")).expect("a video stream").to_owned();
+        video.split_once("Video: ").unwrap().1.split(", ").nth(1).unwrap().split('(').next().unwrap().to_owned()
+    };
+    let mut wrong = Vec::new();
+    for (src, size) in [(make("ten.mkv", "yuv420p10le", "64x48"), (64, 48)), (make("full.mkv", "yuv444p", "65x47"), (65, 47))] {
+        for (format, lossless_quality) in [("mp4", false), ("mp4", true), ("webm", false), ("webm", true), ("avi", false)] {
+            let dest = dir.join(format!("out-{}-{lossless_quality}.{format}", size.0));
+            let req = ExportRequest {
+                src_path: src.to_string_lossy().to_string(),
+                dest_path: dest.to_string_lossy().to_string(),
+                ops: vec![crate::video_graph::EditOp::Speed { rate: 1.0, pitch: None }],
+                source: super::video_common::test_graph_source(1000, size.0, size.1, false),
+                lossless_copy: false,
+                copy_audio: CopyAudio::All,
+                lossless_quality,
+                format: format.to_string(),
+                video_kbps: Some(1000),
+                trim_start_ms: None,
+                trim_end_ms: None,
+                total_ms: 1000,
+            };
+            let _gen = EXPORT_GEN_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let my_gen = VIDEO_EXPORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+            let out = super::video_common::run_editor_export(&ffmpeg, &src, &dest, &req, my_gen, |_| {}).expect("the export succeeds");
+            let got = pix_fmt(Path::new(&out));
+            if got != "yuv420p" {
+                wrong.push(format!("export {format} lossless={lossless_quality} {}: {got}", size.0));
+            }
+        }
+        for (format, lossless) in [("mp4", false), ("mp4", true), ("webm", false)] {
+            // A conversion replaces its source, so each one gets a copy.
+            let copy = dir.join(format!("conv-{}-{lossless}.mkv", size.0));
+            fs::copy(&src, &copy).unwrap();
+            match convert_recording_blocking(&ffmpeg, &copy, format, lossless, &dir, || false, |_| {}) {
+                Ok(out) => {
+                    let got = pix_fmt(Path::new(&out));
+                    if got != "yuv420p" {
+                        wrong.push(format!("conversion {format} lossless={lossless} {}: {got}", size.0));
+                    }
+                    fs::remove_file(out).unwrap();
+                }
+                Err(e) => wrong.push(format!("conversion {format} lossless={lossless} {}: {e}", size.0)),
+            }
+        }
+    }
+    let _ = fs::remove_dir_all(&dir);
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

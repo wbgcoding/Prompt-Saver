@@ -658,6 +658,9 @@ pub(crate) fn build_graphs(
     Ok(ExportGraphs { video, audio, palette })
 }
 
+// Endless on its own, so a trim has to follow.
+const HOLD_LAST_FRAME: &str = "tpad=stop_mode=clone:stop=-1";
+
 fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], source: &GraphSource) -> String {
     // Normalize variable frame rate before trimming so the pieces track their audio.
     let fps = if source.fps > 0.0 { rounded_number(source.fps, 3) } else { "30".to_owned() };
@@ -674,13 +677,16 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
     // pad rounds down to even in subsampled formats, which fails for an odd-sized recording.
     let odd = source.width % 2 == 1 || source.height % 2 == 1 || shown % 2 == 1;
     let (unsampled, resampled) = if odd { ("format=yuv444p,", ",format=yuv420p") } else { ("", "") };
+    // Picture and sound are joined separately, so every piece must have its planned length: a
+    // picture that starts late or ends early holds its first or last frame.
+    let steady = format!("fps={fps}:start_time=0,{HOLD_LAST_FRAME}");
     let splits = if mains.len() > 1 {
-        graph.split("0:v", &format!("fps={fps},split"), mains.len())
+        graph.split("0:v", &format!("{steady},split"), mains.len())
     } else {
         Vec::new()
     };
     let main_labels: Vec<_> = mains.iter().enumerate().map(|(i, seg)| {
-        let fps_filter = if splits.is_empty() { format!("fps={fps},") } else { String::new() };
+        let fps_filter = if splits.is_empty() { format!("{steady},") } else { String::new() };
         let input = splits.get(i).map_or("0:v", String::as_str);
         graph.chain(input, &format!("{fps_filter}trim=start={}:end={},setpts=PTS-STARTPTS{relabel}", secs(seg.start_ms), secs(seg.end_ms)))
     }).collect();
@@ -697,7 +703,8 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
             // A clip with non-square pixels is stretched to its shown width first, whatever the
             // recording has; a square one passes unchanged.
             let squeeze = aspect.map_or(String::new(), |_| format!(",scale={w}:{h}"));
-            graph.push(format!("[{turned}]fps={fps},scale=iw*sar:ih,scale={shown}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={shown}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{squeeze}{resampled},setsar={sar},setpts=PTS-STARTPTS[{out}]"));
+            let length = secs(clip.duration_ms);
+            graph.push(format!("[{turned}]fps={fps},{HOLD_LAST_FRAME},trim=duration={length},scale=iw*sar:ih,scale={shown}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={shown}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{squeeze}{resampled},setsar={sar},setpts=PTS-STARTPTS[{out}]"));
             out
         }
     }).collect();
@@ -966,19 +973,27 @@ fn audio_graph(
 fn audio_timeline(
     graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], input: Option<&str>, clip_host: bool,
 ) -> Option<String> {
-    let splits = input.filter(|_| mains.len() > 1).map(|input| graph.split(input, "asplit", mains.len()));
+    // A track that starts late is filled with silence from zero, or its sound would move up.
+    const FROM_ZERO: &str = "aresample=async=1:first_pts=0";
+    let splits = input.filter(|_| mains.len() > 1).map(|input| graph.split(input, &format!("{FROM_ZERO},asplit"), mains.len()));
     let mut main_index = 0;
     let labels: Vec<_> = timeline.entries.iter().map(|entry| {
         let out = graph.label();
         let filter = match entry {
             Entry::Main(range) if input.is_some() => {
-                let input = splits.as_ref().map_or_else(|| input.unwrap_or_default(), |splits| splits[main_index].as_str());
+                let (input, from_zero) = splits.as_ref().map_or_else(
+                    || (input.unwrap_or_default(), format!("{FROM_ZERO},")),
+                    |splits| (splits[main_index].as_str(), String::new()),
+                );
                 main_index += 1;
-                format!("[{input}]atrim=start={}:end={},asetpts=PTS-STARTPTS", secs(range.start_ms), secs(range.end_ms))
+                format!(
+                    "[{input}]{from_zero}atrim=start={}:end={},asetpts=PTS-STARTPTS,apad,atrim=0:{}",
+                    secs(range.start_ms), secs(range.end_ms), secs(range.end_ms - range.start_ms),
+                )
             }
             Entry::Main(range) => silence(range.end_ms - range.start_ms),
             Entry::Clip(clip) if clip_host && clip.has_audio => format!(
-                "amovie='{}',aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{},asetpts=PTS-STARTPTS",
+                "amovie='{}',aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=0:{}",
                 path_arg(&clip.path), secs(clip.duration_ms),
             ),
             Entry::Clip(clip) => silence(clip.duration_ms),

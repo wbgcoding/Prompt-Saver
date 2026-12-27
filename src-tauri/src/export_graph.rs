@@ -3,8 +3,8 @@ use super::*;
 // Parse the generated graph as FFmpeg will. A bad option escape must never turn
 // operation data into a new filter or an unexpected file read.
 
-const EXPORT_GRAPH_FILTERS: [&str; 41] = [
-    "fps", "split", "trim", "setpts", "concat", "movie", "amovie", "scale", "format", "colorchannelmixer", "overlay", "drawbox",
+const EXPORT_GRAPH_FILTERS: [&str; 42] = [
+    "fps", "split", "tpad", "trim", "setpts", "concat", "movie", "amovie", "scale", "format", "colorchannelmixer", "overlay", "drawbox",
     "drawtext", "crop", "fade", "palettegen", "paletteuse", "null", "anullsrc", "atrim", "asetpts", "aresample", "aformat", "apad",
     "asplit", "volume", "asetrate", "atempo", "afade", "adelay", "amix", "anull", "pad", "color", "geq", "loop", "alphamerge",
     "transpose", "hflip", "vflip", "setsar",
