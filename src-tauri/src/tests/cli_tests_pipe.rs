@@ -265,3 +265,9 @@ fn a_changing_command_never_runs_beside_a_pipe_owner_it_does_not_trust() {
         }
     });
 }
+
+#[test]
+fn the_automation_guide_says_which_library_a_command_reaches() {
+    let guide = include_str!("../../../docs/automation.md").replace("\r\n", "\n");
+    assert!(guide.contains("The pipe belongs to your account, not to one copy of the app"));
+}

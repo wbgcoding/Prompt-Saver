@@ -34,6 +34,8 @@ caller cannot tell the difference from the outside: same exit codes, same
 stdout, same stderr, whether or not a window happens to be open.
 Commands that change something and find no running app take turns: a second one waits for the
 first, and after 30 seconds it gives up with exit 3.
+The pipe belongs to your account, not to one copy of the app: while the installed copy runs, a
+command started with a portable exe is answered by the installed copy and works on its library.
 
 The first word decides what a launch is: nothing, `--minimized`, `--demo`,
 `--demo-off` or a file path opens the window, anything else is a command. A mistyped command (or a
