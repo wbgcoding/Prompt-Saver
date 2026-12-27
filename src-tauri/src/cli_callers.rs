@@ -432,8 +432,7 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             if key == "autostart" {
                 crate::set_autostart(worker.clone(), state, on).map(|_| ())
             } else {
-                crate::set_always_on_top(worker.clone(), state, on);
-                Ok(())
+                crate::set_always_on_top(worker.clone(), state, on)
             }
         })
         .await
@@ -458,6 +457,11 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
         let app = &worker;
         let state: tauri::State<Db> = app.state();
         let dir = data_dir(app);
+        // Read before the store is locked: the file may lie on a share that does not answer.
+        let incoming = match &cmd {
+            Cmd::Import { path, confirmed: true, .. } => Some(super::commands::read_import(&cwd, path)),
+            _ => None,
+        };
         let mut store = lock(&state);
         if let Cmd::BackupCreate { keep, json } = &cmd {
             if crate::DATA_DIR_READONLY.load(Ordering::Relaxed) {
@@ -500,7 +504,27 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             };
             return (outcome, None);
         }
-        let outcome = exec_persisted(&mut store, &dir, &cmd, &cwd, |st, o| {
+        // The same for the folder a listing opens and the file an export writes.
+        if let Cmd::BackupList { json } = &cmd {
+            let root = crate::backups_dir_for(&dir, &store.settings);
+            drop(store);
+            return (super::commands::cmd_backup_list_at(&root, *json), None);
+        }
+        if let Cmd::Export { path, format, ids, confirmed } = &cmd {
+            let picked = super::commands::export_selection(&store, ids.as_deref());
+            drop(store);
+            let outcome = match picked {
+                Ok(resolved) => super::commands::cmd_export_file(&resolved, &cwd, path, format, *confirmed),
+                Err(refusal) => *refusal,
+            };
+            return (outcome, None);
+        }
+        let run = |st: &mut Store| match incoming {
+            Some(Ok(prompts)) => super::commands::apply_import(st, &dir, prompts),
+            Some(Err(refusal)) => *refusal,
+            None => exec(st, &dir, &cmd, &cwd),
+        };
+        let outcome = exec_persisted_with(&mut store, &cmd, run, |st, o| {
             let persisted = if o.mutated_trash {
                 crate::save_prompts_and_trash(app, st)
             } else if o.mutated_prompts {
@@ -616,10 +640,15 @@ async fn housekeeping_in_process(app: &AppHandle, cmd: &Cmd) -> (i32, String, St
 // refused write puts prompts, trash and settings back as they were, so the caller's
 // "refused" answer is true of the running app too.
 pub(crate) fn exec_persisted(store: &mut Store, dir: &Path, cmd: &Cmd, cwd: &Path, persist: impl FnOnce(&Store, &Outcome) -> bool) -> Outcome {
+    exec_persisted_with(store, cmd, |st| exec(st, dir, cmd, cwd), persist)
+}
+
+// exec_persisted for a command whose input was already read: `run` changes the store.
+fn exec_persisted_with(store: &mut Store, cmd: &Cmd, run: impl FnOnce(&mut Store) -> Outcome, persist: impl FnOnce(&Store, &Outcome) -> bool) -> Outcome {
     // Only a command that can change something needs the copy; a read over a
     // large library stays free of it.
     let before = is_mutating(cmd).then(|| (store.prompts.clone(), store.trash.clone(), store.settings.clone()));
-    let outcome = exec(store, dir, cmd, cwd);
+    let outcome = run(store);
     if !(outcome.mutated_prompts || outcome.mutated_trash || outcome.mutated_settings) {
         return outcome;
     }

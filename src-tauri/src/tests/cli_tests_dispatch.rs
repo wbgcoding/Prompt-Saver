@@ -283,3 +283,28 @@ fn a_standalone_refusal_ends_in_exactly_one_line_break() {
         assert!(!line.contains("locked_write_message(") && !line.contains("LEFTOVER_FILES_MESSAGE"), "{line}");
     }
 }
+
+// A file on a share that does not answer must not be waited for with the store locked.
+#[test]
+fn a_forwarded_command_touches_its_file_without_the_store_lock() {
+    let src = include_str!("../cli_callers.rs");
+    let live = &src[src.find("async fn run_in_process_inner").unwrap()..];
+    let tail = &live[live.find("// The store lock, the command and its save").unwrap()..];
+    let lock_at = tail.find("lock(&state)").unwrap();
+    assert!(tail[..lock_at].contains("read_import("), "the import file is read before the lock");
+    for file_work in ["cmd_backup_list_at(", "cmd_export_file("] {
+        let call = tail.find(file_work).expect(file_work);
+        let branch = &tail[tail[..call].rfind("if let Cmd::").unwrap()..call];
+        assert!(branch.contains("drop(store);"), "{file_work} runs after the lock is released");
+    }
+}
+
+#[test]
+fn a_refused_always_on_top_write_is_an_error_and_keeps_the_old_value() {
+    let mut settings = crate::Settings::default();
+    let before = settings.always_on_top;
+    assert!(crate::keep_on_top_setting(&mut settings, !before, |_| false).is_err());
+    assert_eq!(settings.always_on_top, before);
+    assert!(crate::keep_on_top_setting(&mut settings, !before, |_| true).is_ok());
+    assert_eq!(settings.always_on_top, !before);
+}
