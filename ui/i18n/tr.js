@@ -471,7 +471,6 @@ export default {
     flagEditorMonospace: "Eş aralıklı düzenleyici",
     flagHideWindowOnCopy: "Kopyaladıktan sonra pencereyi gizle",
     flagDedupCopyLog: "Yinelenen kopyaları atla",
-    expGroupToolbar: "Araç çubuğu",
     edit: "Düzenle",
     delete: "Sil",
     duplicate: "Çoğalt",

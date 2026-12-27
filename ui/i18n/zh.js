@@ -471,7 +471,6 @@ export default {
     flagEditorMonospace: "等宽字体编辑器",
     flagHideWindowOnCopy: "复制后隐藏窗口",
     flagDedupCopyLog: "跳过重复复制",
-    expGroupToolbar: "工具栏",
     edit: "编辑",
     delete: "删除",
     duplicate: "创建副本",

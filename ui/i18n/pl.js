@@ -471,7 +471,6 @@ export default {
     flagEditorMonospace: "Edytor z czcionką o stałej szerokości",
     flagHideWindowOnCopy: "Ukryj okno po skopiowaniu",
     flagDedupCopyLog: "Pomijaj zduplikowane kopie",
-    expGroupToolbar: "Pasek narzędzi",
     edit: "Edytuj",
     delete: "Usuń",
     duplicate: "Duplikuj",

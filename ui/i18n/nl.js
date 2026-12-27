@@ -471,7 +471,6 @@ export default {
     flagEditorMonospace: "Monospace-editor",
     flagHideWindowOnCopy: "Venster verbergen na kopiëren",
     flagDedupCopyLog: "Dubbele kopieën overslaan",
-    expGroupToolbar: "Werkbalk",
     edit: "Bewerken",
     delete: "Verwijderen",
     duplicate: "Dupliceren",

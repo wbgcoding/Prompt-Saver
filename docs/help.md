@@ -298,7 +298,7 @@ A tile normally sits in exactly one view (adding it elsewhere moves it there) un
 
 **Settings**
 
-- Multiple views, tile in several views, maximum views: Expert menu → Features → Views and quick grid
+- Multiple views, tile in several views, drag onto a view tab, maximum views: Expert menu → Features → Views and quick grid
 
 <a id="voiceDictation"></a>
 
@@ -482,7 +482,7 @@ These are interaction and looks only; none of them change what a tile copies.
 
 **Settings**
 
-- Tile menu, drag-to-reorder: Expert menu → Tiles → Tiles
+- Tile menu: Expert menu → Tiles → Tiles
 - Dim until hovered, lift on hover: Expert menu → Tiles → Tiles
 - Type badges, shadows, rounded corners, tile style (bold, uppercase, monospace, italic, shadowed names, compact, gradient): Expert menu → Tiles → Tile appearance
 
@@ -513,7 +513,7 @@ Starred prompts can be filtered in the library with the star chip.
 
 **Settings**
 
-- Star badge on tiles: Expert menu → Tiles → Favorites
+- Star badge on tiles: Expert menu → Tiles → Tiles
 
 ### Tooltips
 
@@ -674,7 +674,7 @@ Hiding a button only hides it; the feature behind it, if any, keeps working thro
 
 **Settings**
 
-- Library button and double-click on the bar buttons: Expert menu → System & data → Toolbar; logo, title and bar buttons: right-click the top bar.
+- Library button and double-click on the bar buttons: Expert menu → System & data → System; logo, title and bar buttons: right-click the top bar.
 - Quick grid-size control and showing it on hover only, multiple views: Expert menu → Features → Views and quick grid
 
 ### Privacy
@@ -1172,7 +1172,7 @@ Eine Kachel sitzt normalerweise in genau einer Ansicht (wird sie woanders abgele
 
 **Einstellungen**
 
-- Mehrere Ansichten, Kachel in mehreren Ansichten, höchste Zahl an Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster
+- Mehrere Ansichten, Kachel in mehreren Ansichten, Ziehen auf einen Ansichts-Tab, höchste Zahl an Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster
 
 <a id="de-voiceDictation"></a>
 
@@ -1358,7 +1358,7 @@ Das sind nur Interaktion und Optik; nichts davon ändert, was eine Kachel kopier
 
 **Einstellungen**
 
-- Kachel-Menü, Drag-to-Reorder: Expertenmenü → Kacheln → Kacheln
+- Kachel-Menü: Expertenmenü → Kacheln → Kacheln
 - Abblenden bis zum Überfahren, Anheben beim Überfahren: Expertenmenü → Kacheln → Kacheln
 - Typ-Badges, Schatten, abgerundete Ecken, Kachelstil (fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt, Farbverlauf): Expertenmenü → Kacheln → Kachel-Aussehen
 
@@ -1389,7 +1389,7 @@ Markierte Prompts lassen sich in der Bibliothek mit dem Stern-Filter herausfilte
 
 **Einstellungen**
 
-- Stern-Markierung auf Kacheln: Expertenmenü → Kacheln → Favoriten
+- Stern-Markierung auf Kacheln: Expertenmenü → Kacheln → Kacheln
 
 #### Kurzinfos
 
@@ -1550,7 +1550,7 @@ Das Ausblenden eines Buttons blendet ihn nur aus; die Funktion dahinter läuft w
 
 **Einstellungen**
 
-- Bibliotheks-Button und Doppelklick auf die Leisten-Buttons: Expertenmenü → System & Daten → Werkzeugleiste; Logo, Titel und Leisten-Buttons: Rechtsklick auf die obere Leiste.
+- Bibliotheks-Button und Doppelklick auf die Leisten-Buttons: Expertenmenü → System & Daten → System; Logo, Titel und Leisten-Buttons: Rechtsklick auf die obere Leiste.
 - Schnelle Rastergrößen-Steuerung und sie erst beim Überfahren zeigen, mehrere Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster
 
 #### Datenschutz

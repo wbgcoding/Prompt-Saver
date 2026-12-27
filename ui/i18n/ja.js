@@ -471,7 +471,6 @@ export default {
     flagEditorMonospace: "等幅フォントエディター",
     flagHideWindowOnCopy: "コピー後にウィンドウを非表示にする",
     flagDedupCopyLog: "重複したコピーをスキップ",
-    expGroupToolbar: "ツールバー",
     edit: "編集",
     delete: "削除",
     duplicate: "複製",

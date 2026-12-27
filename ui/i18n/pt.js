@@ -471,7 +471,6 @@ export default {
     flagEditorMonospace: "Editor monoespaçado",
     flagHideWindowOnCopy: "Ocultar janela após copiar",
     flagDedupCopyLog: "Ignorar cópias duplicadas",
-    expGroupToolbar: "Barra de ferramentas",
     edit: "Editar",
     delete: "Excluir",
     duplicate: "Duplicar",

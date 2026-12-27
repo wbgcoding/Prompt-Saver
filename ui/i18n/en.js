@@ -449,7 +449,6 @@ export default {
     flagEditorMonospace: "Monospace editor",
     flagHideWindowOnCopy: "Hide window after copy",
     flagDedupCopyLog: "Skip duplicate copies",
-    expGroupToolbar: "Toolbar",
     edit: "Edit",
     delete: "Delete",
     duplicate: "Duplicate",

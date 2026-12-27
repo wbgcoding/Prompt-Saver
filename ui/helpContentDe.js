@@ -278,7 +278,7 @@ export const HELP_DE = [
       "Einen Tab mit „weiter nach links“ oder „weiter nach rechts“ aus seinem Menü verschieben, oder ihn auf einen anderen Tab ziehen.",
     ],
     whatHappens: "Eine Kachel sitzt normalerweise in genau einer Ansicht (wird sie woanders abgelegt, wandert sie dorthin), außer „Prompt in mehreren Ansichten“ ist aktiv. Das Löschen einer Ansicht löscht nicht die dort platzierten Kacheln; eine auch anderswo gezeigte Kachel funktioniert dort weiter.",
-    settings: ["Mehrere Ansichten, Kachel in mehreren Ansichten, höchste Zahl an Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster"],
+    settings: ["Mehrere Ansichten, Kachel in mehreren Ansichten, Ziehen auf einen Ansichts-Tab, höchste Zahl an Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster"],
   },
   {
     section: "features",
@@ -447,7 +447,7 @@ export const HELP_DE = [
     ],
     whatHappens: "Das sind nur Interaktion und Optik; nichts davon ändert, was eine Kachel kopiert.",
     settings: [
-      "Kachel-Menü, Drag-to-Reorder: Expertenmenü → Kacheln → Kacheln",
+      "Kachel-Menü: Expertenmenü → Kacheln → Kacheln",
       "Abblenden bis zum Überfahren, Anheben beim Überfahren: Expertenmenü → Kacheln → Kacheln",
       "Typ-Badges, Schatten, abgerundete Ecken, Kachelstil (fett, Großbuchstaben, Monospace, kursiv, Namen mit Schatten, kompakt, Farbverlauf): Expertenmenü → Kacheln → Kachel-Aussehen",
     ],
@@ -469,7 +469,7 @@ export const HELP_DE = [
     whatItIs: "Ein Stern markiert eine Kachel als Favorit für schnellen späteren Zugriff.",
     howTo: ["„Zu Favoriten hinzufügen“ im Rechtsklickmenü einer Kachel oder den Stern in der Bibliothek nutzen.", "Eine Favoriten-Kachel zeigt oben rechts einen kleinen Stern.", "In der Bibliothek mit dem Stern-Filter nur Favoriten anzeigen."],
     whatHappens: "Markierte Prompts lassen sich in der Bibliothek mit dem Stern-Filter herausfiltern.",
-    settings: ["Stern-Markierung auf Kacheln: Expertenmenü → Kacheln → Favoriten"],
+    settings: ["Stern-Markierung auf Kacheln: Expertenmenü → Kacheln → Kacheln"],
   },
   {
     section: "tiles",
@@ -605,7 +605,7 @@ export const HELP_DE = [
     ],
     whatHappens: "Das Ausblenden eines Buttons blendet ihn nur aus; die Funktion dahinter läuft weiter über ihr eigenes Tastenkürzel oder ihren Menüeintrag.",
     settings: [
-      "Bibliotheks-Button und Doppelklick auf die Leisten-Buttons: Expertenmenü → System & Daten → Werkzeugleiste; Logo, Titel und Leisten-Buttons: Rechtsklick auf die obere Leiste.",
+      "Bibliotheks-Button und Doppelklick auf die Leisten-Buttons: Expertenmenü → System & Daten → System; Logo, Titel und Leisten-Buttons: Rechtsklick auf die obere Leiste.",
       "Schnelle Rastergrößen-Steuerung und sie erst beim Überfahren zeigen, mehrere Ansichten: Expertenmenü → Funktionen → Ansichten und Schnellraster",
     ],
   },

@@ -448,7 +448,6 @@ export default {
     flagEditorMonospace: "Éditeur à chasse fixe",
     flagHideWindowOnCopy: "Masquer la fenêtre après la copie",
     flagDedupCopyLog: "Ignorer les copies en double",
-    expGroupToolbar: "Barre d'outils",
     edit: "Modifier",
     delete: "Supprimer",
     duplicate: "Dupliquer",
