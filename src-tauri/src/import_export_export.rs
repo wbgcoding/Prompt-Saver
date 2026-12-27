@@ -284,18 +284,31 @@ pub(crate) async fn pick_export_file(app: AppHandle) -> Result<String, String> {
     })
     .await
     .map_err(|e| e.to_string())?;
-    let mut path = file.ok_or_else(|| "canceled".to_string())?;
-    let format = match export_format_for_path(&path) {
-        Some(f) => f,
-        None => {
-            let mut name = path.into_os_string();
-            name.push(".json");
-            path = PathBuf::from(name);
-            "json"
-        }
-    };
+    let path = file.ok_or_else(|| "canceled".to_string())?;
+    let (path, format) = named_export_target(path);
     *PICKED_EXPORT.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
     Ok(format.to_string())
+}
+
+// The file an export writes for the picked name, and its format.
+pub(crate) fn named_export_target(path: PathBuf) -> (PathBuf, &'static str) {
+    if let Some(format) = export_format_for_path(&path) {
+        return (path, format);
+    }
+    let typed = path.into_os_string();
+    let with_tail = |tail: String| {
+        let mut name = typed.clone();
+        name.push(tail);
+        PathBuf::from(name)
+    };
+    // The dialog asked only about the typed name: a file already under the longer one is kept.
+    let mut target = with_tail(".json".to_string());
+    let mut n = 2;
+    while target.exists() {
+        target = with_tail(format!(" ({n}).json"));
+        n += 1;
+    }
+    (target, "json")
 }
 
 // The three one-shot export formats a file name or the dialog can ask for.

@@ -623,3 +623,17 @@ fn the_import_signature_stays_small_for_a_large_picture() {
     let picture = "A".repeat(5 * 1024 * 1024);
     assert!(import_sig("n", "t", "", &picture, false, &[]).len() < 100);
 }
+
+#[test]
+fn an_added_extension_never_replaces_a_file_the_dialog_did_not_ask_about() {
+    let dir = std::env::temp_dir().join(format!("ps-export-name-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let typed = dir.join("x.md");
+    assert_eq!(named_export_target(typed.clone()).0, dir.join("x.md.json"));
+    std::fs::write(dir.join("x.md.json"), "kept").unwrap();
+    assert_eq!(named_export_target(typed.clone()).0, dir.join("x.md (2).json"));
+    std::fs::write(dir.join("x.md (2).json"), "kept").unwrap();
+    assert_eq!(named_export_target(typed).0, dir.join("x.md (3).json"));
+    assert_eq!(named_export_target(dir.join("y.json")).0, dir.join("y.json"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

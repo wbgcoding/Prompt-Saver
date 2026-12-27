@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Export**: a typed name such as `prompts.md` no longer replaces an existing `prompts.md.json`. The new file gets a number.
 - **Import**: comparing against a library with many pictures needs far less memory.
 - **Version history**: when it cannot be read, the editor says so instead of showing no versions.
 - **Attached files**: when the copy of an attached file cannot be made, the app now says so instead of saving in silence.
