@@ -307,9 +307,9 @@ async function cutAfterCopy() {
   }
 }
 
-// The timeout runs out with the library open: what was drawn while the vault was open is redrawn.
+// The timeout runs out: what was drawn while the vault was open is redrawn, in a closed library too.
 async function relockRedraw() {
-  for (const drawn of [2, 0]) {
+  for (const [drawn, closed] of [[2, false], [0, false], [2, true], [0, true]]) {
     const log = [];
     let fire = null;
     const sb = run(
@@ -319,13 +319,13 @@ async function relockRedraw() {
         prompts: [{ id: "s", secret: true }], confidentialOnShow: () => false, writesSettled: () => null, setTimeout: (f) => { fire = f; return 1; }, clearTimeout() {},
         invoke: async () => (fire ? { unlocked: false } : { unlocked: true, remaining_secs: 1 }),
         closeGlobalSearch() {}, lockOpenViews: () => log.push("lock"), renderGrid: async () => log.push("grid"),
-        libraryEl: { classList: { contains: () => false } }, renderLibrary: () => log.push("library"),
+        libraryEl: { classList: { contains: () => closed } }, renderLibrary: () => log.push("library"),
         $: () => ({ childElementCount: drawn }), renderJournal: () => log.push("journal"), hideTileTip: () => log.push("tip"),
       });
     await sb.armVaultRelock();
     await fire();
-    const want = drawn ? "lock,grid,library,journal,tip" : "lock,grid,library,tip";
-    check(log.join() === want, `relock with ${drawn} history rows: ${log.join()}, expected ${want}`);
+    const want = drawn ? "lock,grid,library,journal,tip" : closed ? "lock,grid,tip" : "lock,grid,library,tip";
+    check(log.join() === want, `relock with ${drawn} drawn rows, library ${closed ? "closed" : "open"}: ${log.join()}, expected ${want}`);
   }
 }
 

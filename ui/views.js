@@ -263,7 +263,8 @@ async function relockViews(ranOut) {
       seen = writesStarted;
       await renderGrid().catch(() => {});
     } while (stateWrites || seen !== writesStarted);
-    if (!libraryEl.classList.contains("hidden")) renderLibrary();
+    // A closed library keeps its last rows in the page, text included.
+    if (!libraryEl.classList.contains("hidden") || $("library-list").childElementCount) renderLibrary();
     // A drawn copy history is rebuilt too, on screen or behind the other tab.
     if ($("journal-body").childElementCount) renderJournal();
     hideTileTip(); // one raised from an old row meanwhile
