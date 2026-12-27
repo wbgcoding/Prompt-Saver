@@ -55,3 +55,76 @@ fn every_command_that_replaces_the_store_rearms_what_reads_it() {
     let adopted = moved.split("if adopted {\n        // The folder already held").nth(1).unwrap().split("\n    }\n").next().unwrap();
     assert!(adopted.contains("apply_capture_tools_state(app)") && adopted.contains("refresh_after_store_swap(app)"));
 }
+
+#[test]
+fn a_copy_is_flushed_to_disk_before_it_gets_its_name() {
+    let moved = source!("../snip_data_move.rs");
+    let body = body_of(&moved, "fn copy_file_atomic");
+    let flush = body.find("flush_to_disk(").expect("no flush");
+    assert!(flush < body.find("fs::rename(").unwrap());
+    assert!(body_of(&moved, "fn flush_to_disk").contains("sync_all()"));
+    let (src, dst) = installed_and_portable("readonly");
+    let file = src.join("files").join("a.png");
+    let mut perms = fs::metadata(&file).unwrap().permissions();
+    perms.set_readonly(true);
+    fs::set_permissions(&file, perms).unwrap();
+    copy_media_subdirs(&src, &dst).unwrap();
+    assert!(fs::metadata(dst.join("files").join("a.png")).unwrap().permissions().readonly());
+}
+
+fn body_of<'a>(source: &'a str, head: &str) -> &'a str {
+    source.split(head).nth(1).unwrap_or_else(|| panic!("{head} is gone")).split("\n}\n").next().unwrap()
+}
+
+#[test]
+fn a_failed_attachment_copy_takes_back_only_what_it_placed() {
+    let (src, dst) = installed_and_portable("undo");
+    touch(&dst.join("files").join("kept.png"));
+    fs::create_dir_all(dst.join("recordings")).unwrap();
+    fs::write(dst.join("recordings").join("rec-1.mp4"), b"other content").unwrap();
+    assert!(copy_media_subdirs(&src, &dst).is_err());
+    assert!(!dst.join("files").join("a.png").exists(), "what the attempt placed is taken back");
+    assert!(dst.join("files").join("kept.png").is_file());
+    assert_eq!(fs::read(dst.join("recordings").join("rec-1.mp4")).unwrap(), b"other content");
+}
+
+#[test]
+fn a_retry_after_a_later_failure_takes_the_finished_recording() {
+    let (src, dst) = installed_and_portable("retry");
+    touch(&dst.join("files").join("a.png"));
+    let placed = copy_media_subdirs(&src, &dst).unwrap();
+    remove_placed_media(&placed);
+    assert!(dst.join("files").join("a.png").is_file(), "a file that was there before stays");
+    assert!(!dst.join("recordings").exists());
+    fs::write(src.join("recordings").join("rec-1.mp4"), b"the finished, longer take").unwrap();
+    copy_media_subdirs(&src, &dst).unwrap();
+}
+
+#[test]
+fn a_move_that_cannot_write_its_pointer_takes_the_attachments_back() {
+    let (current, new) = installed_and_portable("pointer");
+    let pointer = current.parent().unwrap().join("pointer");
+    fs::create_dir_all(pointer.join("datapath")).unwrap();
+    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    assert!(moved.is_err());
+    assert!(!new.join("files").join("a.png").exists());
+}
+
+#[test]
+fn an_adoption_copies_the_attachments_without_holding_the_store() {
+    let takeover = source!("../data_cmds.rs");
+    let body = body_of(&takeover, "pub(crate) fn takeover_apply");
+    let copy = body.find("copy_media_subdirs(").unwrap();
+    assert!(copy < body.find("let mut store = lock(&state);").unwrap());
+    assert!(body.find("DATA_MOVE_IN_PROGRESS.store(true").expect("saves are refused during the copy") < copy);
+    assert!(body.contains("remove_placed_media(&media)"), "a later failure takes the attachments back");
+}
+
+#[test]
+fn an_adoption_with_paths_left_behind_says_so_and_stays_undecided() {
+    let takeover = source!("../data_cmds.rs");
+    let body = body_of(&takeover, "pub(crate) fn takeover_apply");
+    assert!(body.contains("kept = Some("), "the old folder is not carried out");
+    assert!(body.contains("remember && kept.is_none()"), "the answer is recorded although the old folder is needed");
+    assert!(body.trim_end().ends_with("Ok(kept)"));
+}

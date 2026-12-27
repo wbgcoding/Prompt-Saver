@@ -68,7 +68,7 @@ fn backup_list(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     out
 }
 
-fn restore(dir: &Path, scope: &str) -> Result<(), String> {
+fn restore(dir: &Path, scope: &str) -> Result<usize, String> {
     restore_backup_standalone(dir, NAME, 5, scope, &unavailable_store())
 }
 
@@ -126,10 +126,10 @@ fn the_rows_of_the_chosen_scope_decide() {
     let (dir, backup) = fixture("rows-foreign", 0);
     add_foreign_row(&backup, "prompts", "foreign");
     assert_refused(&dir, "data");
+    assert_refused(&dir, "all");
     restore(&dir, "settings").unwrap();
-    restore(&dir, "all").unwrap();
     let store = load_store_headless(&dir);
-    assert!(!store.prompts_locked && store.prompts.is_empty());
+    assert!(!store.prompts_locked && store.prompts.len() == 1);
     assert_eq!(mark_of(&store), Some("Backup"));
 
     // The prompts open, the settings do not: this machine's settings stay.
@@ -169,4 +169,24 @@ fn the_window_restore_checks_the_backup_before_it_writes() {
     let at = |needle: &str| core.find(needle).unwrap_or_else(|| panic!("{needle} is gone"));
     let check = at("stage_restorable_backup(");
     assert!(check < at("flush_settings(") && check < at("do_backup_protecting("));
+}
+
+#[test]
+fn a_restore_says_how_many_entries_it_left_out() {
+    for (scope, dropped) in [("all", 2), ("data", 2), ("settings", 0)] {
+        let (dir, backup) = fixture(&format!("dropped-{scope}"), 2);
+        add_foreign_row(&backup, "prompts", "foreign");
+        add_foreign_row(&backup, "trash", "foreign-trash");
+        assert_eq!(restore(&dir, scope), Ok(dropped), "{scope}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
+fn a_backup_without_one_readable_prompt_does_not_replace_the_library() {
+    let (dir, backup) = fixture("none-readable", 0);
+    add_foreign_row(&backup, "prompts", "foreign");
+    assert_refused(&dir, "all");
+    assert_refused(&dir, "data");
+    let _ = fs::remove_dir_all(&dir);
 }

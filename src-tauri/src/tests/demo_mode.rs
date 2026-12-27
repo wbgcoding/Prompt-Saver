@@ -783,3 +783,30 @@ fn every_way_to_another_data_folder_asks_about_the_demo() {
     assert!(body(data, "fn takeover_offer(").contains("demo_active(&default_data_dir(&app))"), "no offer in the demo");
     assert!(include_str!("../../../ui/errors.js").contains("\"data-move-demo\": \"errDataMoveDemo\""), "the refusal has its text");
 }
+
+#[test]
+fn a_data_folder_move_drops_a_leftover_demo_record() {
+    let root = scratch_dir("demo", "leftover-record");
+    let (current, new, canonical) = (root.join("current"), root.join("new"), root.join("canonical"));
+    for dir in [&current, &new, &canonical] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    fs::write(canonical.join(DEMO_POINTER_BACKUP), "an old folder").unwrap();
+    move_store_dir(&current, &new, &canonical, &mut || Ok(()), &mut || {}, &mut || Ok(())).unwrap();
+    assert!(!canonical.join(DEMO_POINTER_BACKUP).exists());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn leaving_the_demo_reports_a_record_it_cannot_remove() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let canonical = scratch_dir("demo", "stuck-record");
+    let record = canonical.join(DEMO_POINTER_BACKUP);
+    fs::write(&record, "").unwrap();
+    // Shared for reading only, so it can be read but not deleted.
+    let held = fs::OpenOptions::new().read(true).share_mode(1).open(&record).unwrap();
+    assert!(exit_demo_mode(&canonical).is_err());
+    drop(held);
+    exit_demo_mode(&canonical).unwrap();
+    let _ = fs::remove_dir_all(&canonical);
+}

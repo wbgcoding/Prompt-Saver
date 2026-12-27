@@ -409,14 +409,20 @@ export async function offerTakeover() {
   // leave the checkbox state behind). The box starts unticked: only an explicit tick
   // settles the folder, otherwise it is offered again next launch.
   const remember = $("confirm-cb-remember")?.checked === true;
+  let kept;
   try {
-    await invoke("takeover_apply", { adopt, remember });
+    kept = await invoke("takeover_apply", { adopt, remember });
   } catch (e) {
     errToast(e);
     return true;
   }
   if (adopt) {
     await reloadEverything();
+    // A dialog, not a toast: deleting the old folder would lose these files.
+    if (kept) {
+      await infoDialog(t("takeoverTitle"), t("takeoverFilesKept").replace("{path}", () => kept));
+      return true;
+    }
     const newDir = await invoke("current_data_dir").catch(() => null);
     if (newDir) {
       toast(t("takeoverDoneBody").replace("{path}", () => newDir), { label: t("backupOpenFolder"), onClick: () => invoke("open_storage_folder", { path: newDir }).catch((e) => errToast(e)) }, "", null, 8000);

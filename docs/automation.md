@@ -111,7 +111,7 @@ tests/automation_doc_check.py` fails the build if someone forgets.
 | `import` | `prompt-saver import <path> --yes` | yes (needs `--yes`) | Append prompts read from a file this app exported. |
 | `backup create` | `prompt-saver backup create [--keep N] [--json]` | no | Snapshot the store now. Prints the new backup's name. |
 | `backup list` | `prompt-saver backup list [--json]` | no | List existing backups, newest first. |
-| `backup restore` | `prompt-saver backup restore <name> [--scope all\|data\|settings] [--keep N] --yes` | yes (needs `--yes`) | Replace the store with a backup. Always takes a safety snapshot first. |
+| `backup restore` | `prompt-saver backup restore <name> [--scope all\|data\|settings] [--keep N] --yes [--json]` | yes (needs `--yes`) | Replace the store with a backup. Always takes a safety snapshot first. Entries of the backup this Windows account cannot open are left out, and their number is printed; `all` is refused when the backup holds entries and none of them opens. |
 | `sweep-recordings` | `prompt-saver sweep-recordings --yes [--json]` | yes (needs `--yes`) | Delete the recordings in the recording folder that no prompt keeps and nobody decided on, the broken ones, the ones past the retention age and the discarded ones past their keep time. Prints how many files and bytes went. A recording in progress is never touched. |
 | `backfill-media-meta` | `prompt-saver backfill-media-meta --yes [--json]` | yes (needs `--yes`) | Measure the attached videos and images that have no duration, size or dimensions stored yet. Prints how many prompts got a measurement; files that cannot be read are skipped. |
 | `settings get` | `prompt-saver settings get <key> [--json]` | no | Read one setting. Exit 2 if the key is unknown or was never changed from its default. |
@@ -156,6 +156,9 @@ success shape; an error never mixes JSON and plain text, see "Errors"):
 
 // edit / restore --json
 { "ok": true }
+
+// backup restore --json: entries of the backup that could not be opened and were left out
+{ "ok": true, "dropped": 0 }
 
 // settings get --json: the raw value (string, number, bool or null)
 ```
