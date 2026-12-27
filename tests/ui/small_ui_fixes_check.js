@@ -61,6 +61,31 @@ function fakeEl(tag = "div") {
   return el;
 }
 
+// colorDot.js: a scroll closes the palette only when it moves the dot.
+later(async () => {
+  const src = read("colorDot.js").replace(/^import .*$/gm, "").replace(/export /g, "");
+  const onWindow = fakeEl("window");
+  class Node {}
+  const holder = (...held) => Object.assign(new Node(), { contains: (t) => held.includes(t) });
+  const sandbox = run(src + "\n;globalThis.api = { attachColorDot };", {
+    Node, window: onWindow, placePopover: () => {}, trapTabWithin: () => {},
+    document: { ...fakeEl("document"), body: fakeEl("body"), querySelector: () => null },
+  });
+  const dot = fakeEl("button");
+  const pop = fakeEl("div");
+  pop.querySelector = () => null;
+  pop.contains = () => false;
+  sandbox.api.attachColorDot(dot, pop);
+  dot.dispatch("click", {});
+  onWindow.dispatch("scroll", { target: holder() });
+  check(dot.attrs["aria-expanded"] === "true", "a scroll elsewhere, like the timeline following the playhead, leaves the palette open");
+  onWindow.dispatch("scroll", { target: holder(dot) });
+  check(dot.attrs["aria-expanded"] === "false", "a scroll of what holds the dot closes the palette");
+  dot.dispatch("click", {});
+  onWindow.dispatch("scroll", { target: sandbox.document });
+  check(dot.attrs["aria-expanded"] === "false", "a scroll of the page closes the palette");
+});
+
 // selectpop.js: only the primary button picks an entry or opens the list.
 later(async () => {
   let src = read("selectpop.js").replace(/^import .*$/m, "").replace(/export /g, "");

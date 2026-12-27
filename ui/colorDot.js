@@ -9,7 +9,7 @@
 //                                  are rebuilt with their panel (the video overlay fields).
 //
 // Only one palette is open at a time. It closes on a pick of a preset, on a click outside, on
-// Escape (focus goes back to its dot), when something behind it scrolls and when its dialog
+// Escape (focus goes back to its dot), when a scroll moves its dot and when its dialog
 // closes (closeColorDotPop). The shared custom-colour popup stays above it and does not count
 // as "outside".
 import { trapTabWithin } from "./floatShared.js";
@@ -65,10 +65,11 @@ function wireOnce() {
     }
   }, true);
   window.addEventListener("resize", () => closeColorDotPop());
-  // The palette hangs on the body, so a scroll behind it would leave it beside nothing.
+  // The palette hangs on the body, so a scroll that moves its dot would leave it beside nothing.
+  // Anything else may scroll, like the timeline following the playhead.
   window.addEventListener("scroll", (e) => {
     if (!open || colorPopVisible()) return;
-    if (e.target instanceof Node && open.pop.contains(e.target)) return;
+    if (e.target !== document && !e.target.contains?.(open.dot)) return;
     closeColorDotPop();
   }, true);
 }
