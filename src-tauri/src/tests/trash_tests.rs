@@ -361,3 +361,37 @@ fn a_data_wipe_with_folder_sync_on_does_not_bring_the_prompts_back() {
         assert!(!leftover_of(&rig, id).exists(), "the file of a wiped prompt stayed in the folder");
     }
 }
+
+#[test]
+fn a_jump_of_the_clock_skips_the_age_purges_once() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)").unwrap();
+    let (day, start) = (86_400, 1_700_000_000);
+    assert!(purge_clock_check(&conn, start, true), "a first start has nothing to compare with");
+    assert!(purge_clock_check(&conn, start + 30 * day, true), "30 days is still a normal gap");
+    let jumped = start + 395 * day;
+    assert!(!purge_clock_check(&conn, jumped, true), "a year ahead purges nothing");
+    assert!(purge_clock_check(&conn, jumped + day, true), "the next plausible start purges again");
+    // An earlier date is recorded too, so the way forward from it counts as a gap again.
+    assert!(purge_clock_check(&conn, start, true));
+    assert!(!purge_clock_check(&conn, jumped, true));
+    // Without the right to write nothing is recorded.
+    assert!(!purge_clock_check(&conn, jumped + 100 * day, false));
+    assert!(purge_clock_check(&conn, jumped + day, false));
+}
+
+#[test]
+fn every_automatic_age_purge_stands_still_after_a_clock_jump() {
+    let body = |src: &str, head: &str| -> String {
+        let src = src.replace("\r\n", "\n");
+        let rest = &src[src.find(head).expect("function")..];
+        rest[..rest.find("\n}\n").unwrap()].to_string()
+    };
+    assert!(body(include_str!("../trash.rs"), "fn sweep_trash(app").contains("age_purges_paused()"));
+    assert!(body(include_str!("../store_stats.rs"), "fn db_usage_daily_record(").contains("!age_purges_paused()"));
+    assert!(include_str!("../copy.rs").contains("cutoff.filter(|_| !age_purges_paused())"));
+    let load = include_str!("../store_load.rs");
+    let checked = load.find("pause_age_purges_after_clock_jump(&conn").expect("the load compares the clock");
+    let trimmed = load.find("cutoff.filter(|_| !age_purges_paused())").expect("the start-up trim asks");
+    assert!(checked < trimmed && checked < load.find("sweep_trash(app, &mut store)").unwrap());
+}

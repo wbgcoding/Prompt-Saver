@@ -537,7 +537,7 @@ pub(crate) fn stale_trash_ids(trash: &[Prompt], max_age: u64, now: u64) -> Vec<S
 // on a timer, so a long-idle app does not surprise-purge something the user only just
 // noticed in the trash.
 pub(crate) fn sweep_trash(app: &AppHandle, store: &mut Store) {
-    if !startup_sweeps_allowed() {
+    if !startup_sweeps_allowed() || age_purges_paused() {
         return;
     }
     let Some(max_age) = trash_retention_secs(&store.settings) else {
