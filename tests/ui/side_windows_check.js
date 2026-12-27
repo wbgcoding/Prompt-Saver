@@ -26,7 +26,7 @@ async function main() {
   let loads = 0;
   if (line) vm.runInNewContext(line, { listen: (_n, fn) => fn({}), loadName: async () => { loads += 1; } });
   check(loads === 1, "pill: a replaced library does not reload the entry");
-  for (const [file, head] of [["store_data_dir_lock.rs", "fn refresh_after_store_swap("], ["vault_export.rs", "fn refresh_after_import("], ["md_sync_poll.rs", "fn notify(&self"]]) {
+  for (const [file, head] of [["store_data_dir_lock.rs", "fn refresh_after_store_swap("], ["vault_export.rs", "fn refresh_after_import("], ["md_sync_poll.rs", "fn notify(&self, refresh: StoreSyncRefresh<'_>) {\n"]]) {
     const src = read("src-tauri", "src", file);
     const at = src.indexOf(head);
     const end = src.slice(at).search(/\n {0,4}\}\n/);
