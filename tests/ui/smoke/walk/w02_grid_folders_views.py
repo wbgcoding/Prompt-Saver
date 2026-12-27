@@ -984,7 +984,7 @@ SECTION = """\
         if (view810) await drop();
         view810 = (await inv810('add_view', { name: 'V810', color: '' })).active_view;
         await inv810('set_view_grid', { id: view810, cols: 2, rows: 2 });
-        await inv810('set_layout', { layout });
+        await inv810('set_layout', { viewId: view810, cols: 2, rows: 2, layout });
         if (folderCell) await inv810('save_tile_folder', { id: '', name: 'F810', color: '', viewId: view810, cell: folderCell, members: [c, d] });
         await views810.renderGrid();
       };
@@ -1029,7 +1029,7 @@ SECTION = """\
       await inv810('batch_prompts', { ids: [z], action: 'tag-add', tag: tag810 });
 
       await fresh({ [a]: [0, 0], [b]: [1, 0] });
-      await inv810('set_layout', { layout: { [a]: [0, 0] } });
+      await inv810('set_layout', { viewId: view810, cols: 2, rows: 2, layout: { [a]: [0, 0] } });
       await views810.renderGrid();
       document.getElementById('grid-overflow-grow').click();
       await sleep(250);
@@ -1038,7 +1038,7 @@ SECTION = """\
 
       // A kept cell counts as used for the size: the button still grows the grid.
       await fresh({ [a]: [0, 0], [b]: [1, 0], [c]: [0, 1], [d]: [1, 1] });
-      await inv810('set_layout', { layout: { [a]: [0, 0], [b]: [1, 0], [c]: [0, 1], [z]: [1, 1] } });
+      await inv810('set_layout', { viewId: view810, cols: 2, rows: 2, layout: { [a]: [0, 0], [b]: [1, 0], [c]: [0, 1], [z]: [1, 1] } });
       await views810.renderGrid();
       document.getElementById('grid-overflow-grow').click();
       await sleep(250);
@@ -1050,6 +1050,79 @@ SECTION = """\
       await fresh({ [a]: [0, 0], [b]: [1, 0], [z]: [0, 1], [e]: [1, 1] }, [5, 5]);
       await sleep(150);
       if (folderCell810() !== '0,1' || at(z)) out.errors.push('810: on a full grid the folder did not take over the kept cell (folder ' + folderCell810() + ', z=' + at(z) + ')');
+
+      // 811: a state answer on its way never goes back in time, and a redraw from local state
+      // writes nothing back.
+      {
+        const folders811 = await import('./gridFolders.js');
+        const real = window.__TAURI__.core.invoke;
+        const sent = [];
+        let held = null;
+        let refuse = false;
+        let fetches = 0;
+        let release = () => {};
+        window.__TAURI__.core.invoke = async (cmd, args, opts) => {
+          sent.push(cmd);
+          if (cmd === 'get_state') fetches++;
+          if (refuse && cmd === 'save_tile_folder') throw 'save-failed';
+          const answer = await real(cmd, args, opts);
+          if (cmd === 'get_state' && held === 'next') {
+            held = new Promise((r) => { release = r; });
+            await held;
+          }
+          return answer;
+        };
+        const stored = () => (core810.settings.tile_folders.find((f) => f.view_id === view810) || null);
+
+        await fresh({ [a]: [0, 0] });
+        held = 'next';
+        const fetching = views810.renderGrid();
+        await sleep(50);
+        const placing = tiles810.placeTile(a, 1, 0);
+        await sleep(50);
+        release();
+        await Promise.all([fetching, placing]);
+        await sleep(150);
+        if (at(a) !== '1,0') out.errors.push('811: a state answer from before the drop moved the tile back (a=' + at(a) + ')');
+
+        await fresh({ [a]: [0, 0] });
+        views810.layoutOf(views810.activeView())['ghost811'] = [1, 1];
+        sent.length = 0;
+        await views810.renderGrid(true);
+        await sleep(100);
+        if (sent.includes('set_layout')) out.errors.push('811: a redraw from local state wrote the layout back');
+
+        await fresh({ [a]: [0, 0] }, [1, 0]);
+        const before = stored();
+        const renaming = folders811.renameTileFolder(before);
+        await sleep(150);
+        await inv810('save_tile_folder', { id: before.id, name: before.name, color: before.color, viewId: view810, cell: before.cell, members: [c, d, e] });
+        core810.assignSettings(await inv810('get_settings'));
+        document.getElementById('confirm-input').value = 'R811';
+        document.getElementById('confirm-ok').click();
+        await renaming;
+        await sleep(100);
+        const after = stored();
+        if (!after || after.name !== 'R811' || !after.members.includes(e)) out.errors.push('811: the rename undid what arrived while the dialog was open (' + JSON.stringify(after && [after.name, after.members.length]) + ')');
+
+        folders811.closeTileFolderPop();
+        const loose = folders811.buildFolderTile(stored());
+        folders811.openTileFolderPop(stored(), loose);
+        await sleep(100);
+        const member = folders811.tileFolderPop.querySelector('.folder-member-tile');
+        if (!member || member.offsetWidth <= 70) out.errors.push('811: a folder pressed during a redraw opens with tiny members (' + (member && member.offsetWidth) + ')');
+        folders811.closeTileFolderPop();
+
+        // A refused folder repair says so once, it does not fetch and repair for ever.
+        await inv810('save_tile_folder', { id: stored().id, name: 'F810', color: '', viewId: view810, cell: [5, 5], members: [c, d] });
+        refuse = true;
+        fetches = 0;
+        await views810.renderGrid();
+        await sleep(400);
+        if (fetches > 3) out.errors.push('811: a refused folder repair keeps fetching (' + fetches + ')');
+        refuse = false;
+        window.__TAURI__.core.invoke = real;
+      }
 
       await drop();
       await inv810('batch_prompts', { ids: [z], action: 'tag-remove', tag: tag810 });

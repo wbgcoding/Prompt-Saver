@@ -3,10 +3,10 @@ import { openCaptureVideoEditor, openCaptureFileInEditor } from "./captureUi.js"
 import { $, assignSettings, ctxEl, errToast, flag, invoke, libraryEl, optFlag, prompts, settings, t, TB_CHECK, toast } from "./core.js";
 import { chainMode, isTextPrompt, startChainWith } from "./chain.js";
 import { batchErrorToast, ensureArchiveTagName, invalidateLibrarySearch, isArchived, toggleFavoritePrompt, trashPromptWithUndo } from "./library.js";
-import { cacheFloatingState, closeTileFolderPop, folderCandidates, foldersOfView, folderTitle, newTileFolder, saveFolder, tileFoldersOn } from "./gridFolders.js";
+import { cacheFloatingState, closeTileFolderPop, folderById, folderCandidates, foldersOfView, folderTitle, newTileFolder, saveFolder, tileFoldersOn } from "./gridFolders.js";
 import { mediaKind } from "./media.js";
 import { placePopover, placePopoverAt } from "./popover.js";
-import { activeView, layoutOf, renderGrid, renderViews, viewRowBase } from "./views.js";
+import { activeView, layoutOf, renderGrid, renderViews, viewRowBase, writeState } from "./views.js";
 import { tagKey } from "./tags.js";
 import { FLAG_LABELS, OPT_FLAG_KEYS, OPT_FLAG_LABELS } from "./expertConfig.js";
 import { applyFlags } from "./expertMenuRegistry.js";
@@ -106,7 +106,7 @@ export async function hideInActiveView(id) {
   // Membership and cell leave together: dropping only the cell would keep the
   // prompt a member, so it would show as overflow and come back on a resize.
   try {
-    assignSettings(await invoke("batch_prompts", { ids: [id], action: "removeView", color: null, favorite: null, viewId: view.id }));
+    assignSettings(await writeState(() => invoke("batch_prompts", { ids: [id], action: "removeView", color: null, favorite: null, viewId: view.id })));
   } catch (e) { errToast(e); return; }
   await renderGrid(true);
   refreshOpenLibrary();
@@ -170,7 +170,7 @@ function renderViewsSection(id) {
       move.setAttribute("role", "menuitem");
       move.addEventListener("click", async () => {
         try {
-          assignSettings(await invoke("batch_prompts", { ids: [id], action: "moveView", color: null, favorite: null, viewId: v.id, fromViewId: settings.active_view }));
+          assignSettings(await writeState(() => invoke("batch_prompts", { ids: [id], action: "moveView", color: null, favorite: null, viewId: v.id, fromViewId: settings.active_view })));
         } catch (e) { batchErrorToast(e); return; }
         closeMovePop();
         await renderGrid(true);
@@ -186,7 +186,7 @@ function renderViewsSection(id) {
     row.setAttribute("aria-checked", String(on));
     row.addEventListener("click", async () => {
       try {
-        assignSettings(await invoke("batch_prompts", { ids: [id], action: on ? "removeView" : "addView", color: null, favorite: null, viewId: v.id }));
+        assignSettings(await writeState(() => invoke("batch_prompts", { ids: [id], action: on ? "removeView" : "addView", color: null, favorite: null, viewId: v.id })));
       } catch (e) { batchErrorToast(e); return; }
       refreshOpenLibrary();
       const at = [...movePop.querySelectorAll('[role="menuitemcheckbox"]')].indexOf(row);
@@ -281,7 +281,10 @@ function renderFoldersSection(id) {
     row.addEventListener("click", async () => {
       if (row.disabled) return;
       closeMovePop();
-      if (await saveFolder(f, { members: [...f.members, id] })) {
+      // The list may be older than the folder: sync or the CLI can change it while it is open.
+      const now = folderById(f.id);
+      if (!now) { await renderGrid(true); return; }
+      if (await saveFolder(now, { members: [...now.members.filter((m) => m !== id), id] })) {
         await renderGrid(true);
         toast(t("movedToFolderToast").replace("{folder}", () => folderTitle(f)));
       }

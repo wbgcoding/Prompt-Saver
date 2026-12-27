@@ -35,6 +35,24 @@ fn a_palette_change_recolours_views_and_grid_folders() {
 }
 
 #[test]
+fn a_layout_lands_in_the_view_and_size_it_was_made_for() {
+    let mut settings = Settings::default();
+    let mut first = test_view("a");
+    first.layouts.insert(grid_key(2, 2), HashMap::from([("p".to_string(), [0, 0])]));
+    let mut second = test_view("b");
+    second.layouts.insert(grid_key(2, 2), HashMap::from([("q".to_string(), [1, 1])]));
+    settings.views = vec![first, second];
+    settings.active_view = "b".to_string();
+    let known = std::collections::HashSet::from(["p".to_string(), "q".to_string()]);
+    let moved = HashMap::from([("p".to_string(), [1, 0])]);
+    assert!(apply_layout(&mut settings, "a", 2, 2, moved.clone(), &known));
+    assert_eq!(settings.views[0].layouts[&grid_key(2, 2)]["p"], [1, 0]);
+    assert_eq!(settings.views[1].layouts[&grid_key(2, 2)], HashMap::from([("q".to_string(), [1, 1])]));
+    assert!(settings.views[1].members.is_empty(), "the active view gets no member of another");
+    assert!(!apply_layout(&mut settings, "gone", 2, 2, moved, &known));
+}
+
+#[test]
 fn taking_a_prompt_out_never_drops_it_on_a_cell_a_folder_keeps() {
     let mut view = test_view("v");
     view.cols = 3;

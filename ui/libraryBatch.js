@@ -6,7 +6,7 @@ import { confirmDialog } from "./dialog.js";
 import { pruneChain } from "./chain.js";
 import { fitAllTiles } from "./tiles.js";
 import { isValuePopOpen } from "./selectpop.js";
-import { patchPromptTile, renderGrid, renderViews } from "./views.js";
+import { patchPromptTile, renderGrid, renderViews, writeState } from "./views.js";
 import { assignGridDirty, assignLibDisplayOrder, assignLibItems, assignLibLastId, assignLibSelectMode, assignLibShown, libDisplayOrder, libItems, libLastId, libSelected, libShown } from "./libraryKernel.js";
 import { ensureArchiveTagName, invalidateLibrarySearch, libMatches, libraryHitsPartial } from "./librarySearch.js";
 import { renderLibrary, updateLibraryCount, glideLibrary } from "./libraryList.js";
@@ -194,13 +194,13 @@ async function mirrorBatch(action, ids, extra = {}) {
   try {
     // The backend returns only settings (no prompt echo), so a batch over image-heavy prompts
     // does not re-serialise every base64 blob over IPC.
-    assignSettings(await invoke("batch_prompts", {
+    assignSettings(await writeState(() => invoke("batch_prompts", {
       ids, action,
       color: extra.color ?? null,
       favorite: extra.favorite ?? null,
       viewId: extra.viewId ?? null,
       tag: extra.tag ?? null,
-    }));
+    })));
   } catch (e) { batchErrorToast(e); return false; }
   if (action === "delete") assignPrompts(prompts.filter((p) => !idset.has(p.id)));
   else if (action === "color") { for (const p of prompts) if (idset.has(p.id)) p.color = extra.color ?? ""; }
@@ -236,7 +236,7 @@ export async function doGridMove(targetViewId) {
   try {
     // One moveView call changes both layouts in the same backend settings write, so a crash
     // mid-call cannot leave a tile placed in both views.
-    assignSettings(await invoke("batch_prompts", { ids, action: "moveView", color: null, favorite: null, viewId: targetViewId, fromViewId: settings.active_view }));
+    assignSettings(await writeState(() => invoke("batch_prompts", { ids, action: "moveView", color: null, favorite: null, viewId: targetViewId, fromViewId: settings.active_view })));
   } catch (e) { batchErrorToast(e); return; }
   clearGridSelection();
   await renderGrid(true);
@@ -289,7 +289,7 @@ export async function doBatch(action, extra = {}, onIds = null) {
 export async function restoreBatchTag(inverseAction, ids, tag) {
   if (!ids.length) return;
   try {
-    assignSettings(await invoke("batch_prompts", { ids, action: inverseAction, color: null, favorite: null, viewId: null, tag }));
+    assignSettings(await writeState(() => invoke("batch_prompts", { ids, action: inverseAction, color: null, favorite: null, viewId: null, tag })));
   } catch (err) { errToast(err); return; }
   const key = tagKey(tag);
   const idset = new Set(ids);

@@ -26,6 +26,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Grid changes hold**: a tile moved while a sync runs or just before you switch views stays where you put it, renaming a grid folder keeps what was added to it meanwhile, and a folder pressed during a redraw opens at its tile.
 - **Color changes show everywhere at once**: floating buttons, folder windows, grid folders and the color row for several selected prompts follow a new color or color theme right away, and the color picker closes when you scroll.
 - **One view per prompt stays one**: with "Prompt in multiple views" off, a Ctrl drop on a view tab and "Add to view" in the library now move the prompt, and dissolving a folder on a full grid keeps every prompt in its view.
 - **Reset settings** deletes nothing on the side: longer keep times and larger history and backup limits, counters, the archive day, your own color themes and speech models, statistics, the sync folder and examples you added to all stay.

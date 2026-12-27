@@ -12,19 +12,35 @@ pub(crate) fn save_placement(app: &AppHandle, store: &Store) -> bool {
     saved
 }
 
-// Replace the placement map of the active view's current grid size.
+// Replace the placement map of one view's grid size. The caller names both, so a layout that
+// arrives after a view switch or a size change still lands where it was made.
 // Async: fires on every drag/hide; keep the settings write off the UI thread.
 #[tauri::command]
-pub(crate) async fn set_layout(app: AppHandle, state: State<'_, Db>, layout: HashMap<String, [u32; 2]>) -> Result<(), String> {
+pub(crate) async fn set_layout(app: AppHandle, state: State<'_, Db>, view_id: String, cols: u32, rows: u32, layout: HashMap<String, [u32; 2]>) -> Result<(), String> {
     let mut store = lock(&state);
     let known: std::collections::HashSet<String> = store.prompts.iter().map(|p| p.id.clone()).collect();
-    let layout = layout_of_known(layout, &known);
-    let view = store.settings.active_view_mut();
-    let key = grid_key(view.cols, view.rows);
-    seat_layout_ids_as_members(view, &layout, &known);
-    view.layouts.insert(key, layout);
-    save_placement(&app, &store);
+    if apply_layout(&mut store.settings, &view_id, cols, rows, layout, &known) {
+        save_placement(&app, &store);
+    }
     Ok(())
+}
+
+// The settings half of set_layout. False when the view is gone.
+pub(crate) fn apply_layout(
+    settings: &mut Settings,
+    view_id: &str,
+    cols: u32,
+    rows: u32,
+    layout: HashMap<String, [u32; 2]>,
+    known: &std::collections::HashSet<String>,
+) -> bool {
+    let Some(view) = settings.views.iter_mut().find(|v| v.id == view_id) else {
+        return false;
+    };
+    let layout = layout_of_known(layout, known);
+    seat_layout_ids_as_members(view, &layout, known);
+    view.layouts.insert(grid_key(cols, rows), layout);
+    true
 }
 
 // A layout sent after a delete still names the deleted prompt: stored as it came,
