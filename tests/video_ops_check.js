@@ -2038,6 +2038,11 @@ async function earlyCameraCheck() {
   await loading;
   const added = sb.VE.ops.filter((o) => o.kind === "video" && o.path === "C:/cam.webm");
   expect("a camera take sent during the load is added after it", added.length === 1, JSON.stringify(sb.VE.ops));
+  // Sent again once the load is over, the same take is not added twice.
+  await send({ payload: { path: "C:/a.mp4", overlay_path: "C:/cam.webm" } });
+  await new Promise((r) => setImmediate(r));
+  const again = sb.VE.ops.filter((o) => o.kind === "video" && o.path === "C:/cam.webm");
+  expect("the same take sent after the load stays single", again.length === 1, JSON.stringify(sb.VE.ops));
 }
 
 const finished = require("./finish_guard.js")();

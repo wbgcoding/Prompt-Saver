@@ -181,7 +181,7 @@ cases.push(async () => {
     let asked = 0;
     const el = () => ({ classList: { add() {}, remove() {}, toggle() {} } });
     const sb = {
-      permissionReady: true, settingsReady: true, recorder: null, finishing: false, closeAfterFinish: false,
+      permissionReady: true, settingsReady: true, recorder: null, starting: false, finishing: false, closeAfterFinish: false,
       previewGen: 0, stream: null, stopStream() {}, resSelect: { value: "720" }, frameRate: 30, videoDeviceId: "",
       ANY_MIC: "any", audioSelect: { value: "any" }, preview: {}, noDeviceEl: el(), micNoteEl: el(), startBtn: {},
       t: (k) => k, shareCameraDevices() {}, usedMicId: () => used, showNoCamera() { check("camera stays on", false, true); },
