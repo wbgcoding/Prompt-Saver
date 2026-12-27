@@ -222,9 +222,13 @@ fn a_non_unicode_argument_does_not_panic_the_tray_check() {
 #[test]
 fn the_second_launch_ping_checks_the_pipe_owner_before_trusting_an_answer() {
     let src = include_str!("../cli_handshake.rs").replace("\r\n", "\n");
-    let body = &src[src.find("async fn resolve_second_launch_async").unwrap()..];
-    let body = &body[..body.find("\n}\n").unwrap()];
-    let trust = body.find("forward_target_trusted(server_pid)").expect("the owner is checked");
-    assert!(trust < body.find("write_frame(&mut client").unwrap(), "before the ping is sent");
-    assert!(trust < body.find("show_ping_proves_life").unwrap(), "before the answer counts");
+    let body_of = |name: &str| {
+        let body = &src[src.find(name).unwrap()..];
+        &body[..body.find("\n}\n").unwrap()]
+    };
+    let ping = body_of("async fn ping_once");
+    let trust = ping.find("forward_target_trusted(server_pid)").expect("the owner is checked");
+    assert!(trust < ping.find("write_frame(&mut client").unwrap(), "before the ping is sent");
+    let judge = body_of("async fn resolve_second_launch_async");
+    assert!(judge.find("ping_past_start(").unwrap() < judge.find("show_ping_proves_life").unwrap(), "only a checked answer counts");
 }

@@ -216,3 +216,33 @@ fn a_client_that_hangs_up_before_it_is_accepted_does_not_end_the_server() {
         drop(client);
     });
 }
+
+#[test]
+fn a_second_launch_asks_a_starting_instance_again_instead_of_ending_it() {
+    use tokio::net::windows::named_pipe::ServerOptions;
+    let rt = time_rt();
+    rt.block_on(async {
+        let name = probe_pipe_name("starting");
+        let first = ServerOptions::new().first_pipe_instance(true).create(&name).unwrap();
+        let instance = tokio::spawn({
+            let name = name.clone();
+            async move {
+                let mut server = first;
+                // Answered instances stay open until the launch has read its answer.
+                let mut answered = Vec::new();
+                for resp in [show_ping_response(false, false, true), show_ping_response(true, false, false)] {
+                    server.connect().await.unwrap();
+                    read_frame(&mut server, MAX_FRAME_BYTES).await.unwrap();
+                    let next = ServerOptions::new().create(&name).unwrap();
+                    write_frame(&mut server, &serde_json::to_vec(&resp).unwrap()).await.unwrap();
+                    answered.push(std::mem::replace(&mut server, next));
+                }
+                answered
+            }
+        });
+        let wait = std::time::Duration::from_secs(10);
+        let (_, frame) = ping_past_start(&name, wait, std::time::Duration::from_millis(10)).await.unwrap();
+        assert!(frame.as_deref().is_some_and(show_ping_proves_life), "the answer after the start decides");
+        drop(instance.await.unwrap());
+    });
+}

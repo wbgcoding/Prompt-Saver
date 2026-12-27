@@ -10,6 +10,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 ### Fixed
 
+- **Second start**: opening the app again while it is still starting slowly no longer ends the first one. The second start waits and then shows the window.
 - **Always on top**: when the setting cannot be saved, the switch goes back and the app says so; the command line exits with 3 instead of 0.
 - **Command line**: `export`, `import` and `backup list` on a slow or unreachable network drive no longer freeze the running app.
 - **Command line**: a refused command without a running app no longer adds an empty line to its error message.

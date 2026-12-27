@@ -130,8 +130,8 @@ fn a_non_unicode_argument_never_panics_the_launch() {
 
 #[test]
 fn a_show_ping_answer_counts_only_when_the_main_thread_was_reached() {
-    let ok = serde_json::to_vec(&show_ping_response(true, false)).unwrap();
-    let not_reached = serde_json::to_vec(&show_ping_response(false, false)).unwrap();
+    let ok = serde_json::to_vec(&show_ping_response(true, false, false)).unwrap();
+    let not_reached = serde_json::to_vec(&show_ping_response(false, false, false)).unwrap();
     assert!(show_ping_proves_life(&ok));
     assert!(!show_ping_proves_life(&not_reached), "a failed liveness proof must not end the new launch");
     assert!(!show_ping_proves_life(b"not json"));
@@ -140,11 +140,11 @@ fn a_show_ping_answer_counts_only_when_the_main_thread_was_reached() {
 
 #[test]
 fn an_exiting_instance_answers_with_its_own_code_and_is_no_proof_of_life() {
-    assert_eq!(show_ping_response(false, true).code, 2);
-    assert_eq!(show_ping_response(true, true).code, 2, "an exit under way wins over a reached main thread");
-    let exiting = serde_json::to_vec(&show_ping_response(false, true)).unwrap();
-    let hung = serde_json::to_vec(&show_ping_response(false, false)).unwrap();
-    let ok = serde_json::to_vec(&show_ping_response(true, false)).unwrap();
+    assert_eq!(show_ping_response(false, true, false).code, 2);
+    assert_eq!(show_ping_response(true, true, false).code, 2, "an exit under way wins over a reached main thread");
+    let exiting = serde_json::to_vec(&show_ping_response(false, true, false)).unwrap();
+    let hung = serde_json::to_vec(&show_ping_response(false, false, false)).unwrap();
+    let ok = serde_json::to_vec(&show_ping_response(true, false, false)).unwrap();
     assert!(!show_ping_proves_life(&exiting), "an exiting instance shows no window");
     assert!(show_ping_says_exiting(&exiting));
     assert!(!show_ping_says_exiting(&hung) && !show_ping_says_exiting(&ok));

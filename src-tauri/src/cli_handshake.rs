@@ -53,24 +53,45 @@ pub(crate) fn demo_request_flag(request: Option<crate::demo::DemoLaunch>) -> Opt
     })
 }
 
-pub(super) async fn resolve_second_launch_async() -> LaunchDecision {
+// How long a second launch asks a starting instance again before it judges the answer like any
+// other, and the pause between two asks.
+const STARTING_INSTANCE_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+const STARTING_PING_PAUSE: std::time::Duration = std::time::Duration::from_millis(250);
+
+// Pings the running instance, again for as long as it answers that it is still starting. Gives the
+// server's pid and its last answer (None = silent); Err is a decision reached without one.
+pub(crate) async fn ping_past_start(
+    name: &str,
+    starting_wait: std::time::Duration,
+    pause: std::time::Duration,
+) -> Result<(Option<u32>, Option<Vec<u8>>), LaunchDecision> {
+    let deadline = std::time::Instant::now() + starting_wait;
+    loop {
+        let (server_pid, frame) = ping_once(name).await?;
+        if !frame.as_deref().is_some_and(show_ping_says_starting) || std::time::Instant::now() >= deadline {
+            return Ok((server_pid, frame));
+        }
+        tokio::time::sleep(pause).await;
+    }
+}
+
+async fn ping_once(name: &str) -> Result<(Option<u32>, Option<Vec<u8>>), LaunchDecision> {
     use tokio::net::windows::named_pipe::ClientOptions;
-    let name = pipe_name();
     // Only two outcomes end this launch: a clear answer (hand off) or a proven hang that was
     // ended (take over). Anything else (a busy pipe, a broken connection, an unidentifiable
     // process) falls through to Primary and leaves the decision to the single-instance plugin,
     // since exiting on a doubt would leave the user with no window.
     let connect_deadline = std::time::Instant::now() + SECOND_LAUNCH_TIMEOUT;
     let mut client = loop {
-        match ClientOptions::new().open(&name) {
+        match ClientOptions::new().open(name) {
             Ok(c) => break c,
             Err(e) if e.raw_os_error() == Some(ERROR_PIPE_BUSY) => {
                 if std::time::Instant::now() >= connect_deadline {
-                    return LaunchDecision::Primary; // busy the whole window -- do not guess
+                    return Err(LaunchDecision::Primary); // busy the whole window -- do not guess
                 }
                 tokio::time::sleep(std::time::Duration::from_millis(20)).await;
             }
-            Err(_) => return LaunchDecision::Primary, // nobody is listening
+            Err(_) => return Err(LaunchDecision::Primary), // nobody is listening
         }
     };
     // The pid is read off the still-connected handle, before anything can end the server and let
@@ -79,10 +100,10 @@ pub(super) async fn resolve_second_launch_async() -> LaunchDecision {
     // A pipe server that is not a live process of this user (another account can create the pipe
     // first) must not be able to answer for the app: its "alive" would end every launch windowless.
     if !forward_target_trusted(server_pid) {
-        return LaunchDecision::Primary;
+        return Err(LaunchDecision::Primary);
     }
     let req = PipeRequest { argv: vec![SHOW_PING.to_string()], cwd: String::new() };
-    let Ok(bytes) = serde_json::to_vec(&req) else { return LaunchDecision::Primary };
+    let Ok(bytes) = serde_json::to_vec(&req) else { return Err(LaunchDecision::Primary) };
     // Its own full budget: time spent waiting for a busy pipe must not shrink the window the
     // running instance gets to prove it is alive.
     let roundtrip = async {
@@ -90,6 +111,14 @@ pub(super) async fn resolve_second_launch_async() -> LaunchDecision {
         read_frame(&mut client, MAX_FRAME_BYTES).await.ok()
     };
     let frame = tokio::time::timeout(SECOND_LAUNCH_TIMEOUT, roundtrip).await.ok().flatten();
+    Ok((server_pid, frame))
+}
+
+pub(super) async fn resolve_second_launch_async() -> LaunchDecision {
+    let (server_pid, frame) = match ping_past_start(&pipe_name(), STARTING_INSTANCE_WAIT, STARTING_PING_PAUSE).await {
+        Ok(answer) => answer,
+        Err(decision) => return decision,
+    };
     if frame.as_deref().is_some_and(show_ping_proves_life) {
         return LaunchDecision::HandedOff;
     }
