@@ -1,5 +1,5 @@
 // Voice dictation and the OCR and speech language packs.
-import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, hideToast, inputEl, invoke, LANG, listen, modal, modalState, OCR_LANG_NOTICE_MS, settings, failToast, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
+import { $, autoGrow, EMPTY_VALUE, errText, errToast, EXPERT_ACTIONS, flag, hideRestoringFocus, hideToast, inputEl, invoke, LANG, listen, modal, modalState, OCR_LANG_NOTICE_MS, rememberOpener, settings, failToast, t, toast, txt, val, VOICE_LANG_NOTICE_MS } from "./core.js";
 import { confirmDialog } from "./dialog.js";
 import { fmtCopyTime } from "./journal.js";
 import { copyTextChecked, fmtBytes } from "./floatShared.js";
@@ -60,6 +60,7 @@ export function openLangsModal(kind) {
   hint.classList.toggle("hidden", kind === "speech");
   // Filled with the list: while loading or after an error the other kind's time must not stay.
   $("ocr-langs-checked").textContent = "";
+  rememberOpener($("ocr-langs-modal"));
   $("ocr-langs-modal").classList.remove("hidden", "under-editor");
   const st = LANG_DIALOG[kind];
   // A scan started on a previous open (or from the elevation retry button) may still be running
@@ -76,7 +77,7 @@ export function openLangsModal(kind) {
   }
 }
 export function closeLangsModal() {
-  $("ocr-langs-modal").classList.add("hidden");
+  hideRestoringFocus($("ocr-langs-modal"));
   const st = LANG_DIALOG[langDialogKind];
   // Installs and an elevated scan are OS processes and keep running; only the polling loop (and
   // the DOM it repaints) stops while nobody is looking. elevRunning stays set so reopening

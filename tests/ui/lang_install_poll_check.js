@@ -46,7 +46,7 @@ async function scenario(reopenBeforeAnswer) {
     assignOcrLangsCache: (v) => { calls.push("setter:ocr"); },
     assignVoiceLangsCache: (v) => { calls.push("setter:speech"); },
     $: () => ({ classList: { add() {}, remove() {}, toggle() {} } }),
-    t: (k) => k,
+    t: (k) => k, hideRestoringFocus() {}, rememberOpener() {},
     renderLangsBody: () => {},
     loadLangCaps: async (kind, force) => { calls.push(`caps:${kind}:${force}`); },
     invoke: (cmd) => {
@@ -96,7 +96,7 @@ async function timeoutScenario() {
     assignOcrLangsCache: () => { calls.push("setter:ocr"); },
     assignVoiceLangsCache: () => {},
     $: () => el,
-    t: (k) => k,
+    t: (k) => k, hideRestoringFocus() {}, rememberOpener() {},
     renderLangsBody: () => {},
     renderLangsLoading: () => {},
     pollElevatedCaps: () => {},

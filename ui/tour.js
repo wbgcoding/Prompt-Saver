@@ -26,6 +26,7 @@ export let tourStep = 0;
 // The hints whose control is on screen right now, resolved at open.
 let tourSteps = [];
 let tourTarget = null;
+let tourWatch = null; // follows a grid drawn again while the hints are open
 
 function clearTourTarget() {
   if (tourTarget) tourTarget.classList.remove("tour-target");
@@ -33,15 +34,27 @@ function clearTourTarget() {
 }
 
 function placeTourHint() {
-  if (!tourTarget || !tourTarget.isConnected) return;
+  if (!tourTarget) return;
+  if (!tourTarget.isConnected) {
+    const again = document.querySelector(tourSteps[tourStep].target);
+    if (!again) return;
+    tourTarget = again;
+    tourTarget.classList.add("tour-target");
+  }
   const r = tourTarget.getBoundingClientRect();
   placePopover($("tour-pop"), { left: r.left, right: r.right, top: r.top, bottom: r.bottom }, 10);
 }
 
 export function renderTourStep() {
+  clearTourTarget();
+  // A control that went away since the hints were opened takes its hint along.
+  while (tourSteps.length && !document.querySelector(tourSteps[tourStep].target)) {
+    tourSteps.splice(tourStep, 1);
+    tourStep = Math.max(0, Math.min(tourStep, tourSteps.length - 1));
+  }
+  if (!tourSteps.length) { closeTour(); return; }
   const step = tourSteps[tourStep];
   const isLast = tourStep === tourSteps.length - 1;
-  clearTourTarget();
   tourTarget = document.querySelector(step.target);
   tourTarget.classList.add("tour-target");
   tourTarget.scrollIntoView?.({ block: "nearest" });
@@ -83,12 +96,16 @@ export async function openTour() {
   if (!tourSteps.length) return;
   tourStep = 0;
   $("tour-modal").classList.remove("hidden");
-  renderTourStep();
   document.addEventListener("keydown", tourKeydown);
+  tourWatch = new MutationObserver(placeTourHint);
+  tourWatch.observe($("grid"), { childList: true });
+  renderTourStep();
 }
 
 export function closeTour() {
   clearTourTarget();
+  tourWatch?.disconnect();
+  tourWatch = null;
   $("tour-modal").classList.add("hidden");
   document.removeEventListener("keydown", tourKeydown);
 }

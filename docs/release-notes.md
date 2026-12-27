@@ -7,6 +7,9 @@
 - **Floating buttons**: a button now takes over changes from folder sync, the command line or an import at once.
 - **Tray search**: typing with an input method passes on the whole word, and Escape also cancels the quick search that is still opening.
 - **Input methods**: Escape while composing text no longer closes a window or dialog.
+- **Introduction**: its hints follow a grid that is drawn again meanwhile.
+- **Help search**: a new search starts at the best hits instead of further down the list.
+- **Keyboard**: closing the help, language, speech model or update dialog with its X or a click beside it puts the focus back where it was.
 - **Screen readers**: floating buttons no longer say "Copied!" when settings change.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Video overlay**: a file whose picture begins after its sound no longer shows the picture too early in an exported video.

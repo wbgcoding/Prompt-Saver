@@ -19,7 +19,50 @@ function block(src, head) {
   return src.slice(at, end + 2);
 }
 
+// The introduction survives a grid drawn again; dialogs hand the focus back on every way out.
+function tourAndDialogs() {
+  const node = (name) => ({ name, isConnected: true, marks: new Set(), getBoundingClientRect: () => ({ left: 0, right: 0, top: 0, bottom: 0 }) });
+  const withClass = (n) => { n.classList = { add: (c) => n.marks.add(c), remove: (c) => n.marks.delete(c), contains: (c) => n.marks.has(c) }; return n; };
+  const page = { input: withClass(node("input")), tile: withClass(node("tile")) };
+  const parts = {};
+  const placed = [];
+  const src = read("ui", "tour.js").split("\n").filter((l) => !l.startsWith("import ")).join("\n").replace(/export /g, "").replace(/^let /gm, "var ");
+  const sb = {
+    TOUR_STEPS: [], t: (k) => k, toast() {}, trapTabWithin() {}, hideSettings() {}, saveUiState: async () => {}, EXPERT_ACTIONS: {},
+    placePopover: () => placed.push(sb.tourTarget?.name), MutationObserver: class { observe() {} disconnect() {} }, window: {},
+    document: { querySelector: (s) => page[s] || null, addEventListener() {}, removeEventListener() {} },
+    $: (id) => (parts[id] ||= withClass({ marks: new Set(["hidden"]), focus() {} })),
+  };
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  sb.tourSteps = [{ target: "input", hintKey: "a" }, { target: "tile", hintKey: "b" }];
+  try {
+    sb.tourGoto(1);
+    page.tile.isConnected = false;
+    page.tile = withClass(node("new tile"));
+    sb.placeTourHint();
+    check(page.tile.marks.has("tour-target") && placed.at(-1) === "new tile", "tour: the hint does not follow the redrawn tile");
+    sb.tourGoto(0);
+    page.tile = null;
+    sb.tourGoto(1);
+    check(sb.tourSteps.length === 1 && sb.tourTarget === page.input, "tour: a gone tile keeps its hint");
+  } catch (e) { problems.push(`tour: ${e.message}`); }
+
+  const help = read("ui", "helpView.js");
+  check(!/helpEl\.classList\.add\("hidden"\)/.test(help), "help: a close path drops the focus");
+  check(/debounced\(\(\) => \{ renderHelp\(\); \$\("help-body"\)\.scrollTop = 0; \}\)/.test(help), "help: a new query keeps the old scroll position");
+  for (const [file, open, close] of [["dictation.js", "export function openLangsModal(", "export function closeLangsModal("], ["whisperModels.js", "export async function openWhisperModels(", "export function closeWhisperModels("]]) {
+    const text = read("ui", file);
+    const o = block(text, open);
+    check(o.includes("rememberOpener(") && o.indexOf("rememberOpener(") < o.indexOf('classList.remove("hidden"'), `${file}: the opener is not remembered before the dialog shows`);
+    check(block(text, close).includes("hideRestoringFocus("), `${file}: closing drops the focus`);
+  }
+  const about = read("ui", "about.js");
+  check((about.match(/rememberOpener\(updateModal\.root\)/g) || []).length === 2 && about.includes("hideRestoringFocus(updateModal.root)"), "about.js: the update dialog drops the focus");
+}
+
 async function main() {
+  tourAndDialogs();
   const floating = read("ui", "floating.js");
   // The pill: the event the backend sends after a swap makes it read the entry again.
   const line = floating.split("\n").find((l) => l.startsWith('listen("prompts-reloaded"'));
