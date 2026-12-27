@@ -47,7 +47,7 @@ if "%FORCE%"=="1" set "BSFORCE=1"
 for %%A in (%*) do if /i "%%~A"=="--force" set "BSFORCE=1"
 if defined BSFORCE goto :bs_start
 if not exist "%BS%" goto :bs_start
-for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Check -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%"`) do set "BSFRESH=%%A"
+for /f "usebackq delims=" %%A in (`powershell -NoProfile -ExecutionPolicy RemoteSigned -File "%BS%" -Check -Project "%~dp0." -Key "%BSKEY%" -Extra "%BSEXTRA%"`) do if not defined BSFRESH set "BSFRESH=%%A"
 if defined BSFRESH goto :bs_uptodate
 :bs_start
 

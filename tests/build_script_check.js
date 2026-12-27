@@ -34,7 +34,10 @@ function write(file, text) {
 const cmdLines = (lines) => lines.join("\r\n") + "\r\n";
 
 function runBat(dir, lines, env) {
-  write(path.join(dir, "harness.cmd"), cmdLines(lines).replace(/\r?\n/g, "\r\n"));
+  // Written only when it differs: a new write time alone would count as a changed source.
+  const harness = path.join(dir, "harness.cmd");
+  const text = cmdLines(lines).replace(/\r?\n/g, "\r\n");
+  if (!fs.existsSync(harness) || fs.readFileSync(harness, "utf8") !== text) write(harness, text);
   const clean = { ...process.env, ...env };
   // A parent process may hand the name down in any spelling.
   for (const k of Object.keys(clean)) {
@@ -51,7 +54,9 @@ function runBat(dir, lines, env) {
 const HEAD = ["@echo off", "setlocal enabledelayedexpansion", 'cd /d "%~dp0"', 'set "PATH=%~dp0;%SystemRoot%\\System32;%PATH%"'];
 const FAIL = [":fail", "exit /b 1"];
 
-// The build, the copies into dist, the sidecars, the stamp and the closing lines.
+// The build, the copies into dist, the sidecars, the stamp and the closing lines. `again()` runs
+// the same folder once more from the freshness check: the harness file itself is part of the
+// fingerprint, so it has to stay as it was.
 function runTail(dir, { breakCopy = "", editDuringBuild = false } = {}) {
   const app = "Test App";
   write(path.join(dir, "package.json"), '{"version":"1.0.0"}');
@@ -80,15 +85,25 @@ function runTail(dir, { breakCopy = "", editDuringBuild = false } = {}) {
   }
   // Outside the project: PowerShell writes its own caches there.
   const local = path.join(dir, "..", "local");
-  const r = runBat(dir, [
+  const lines = [
     ...HEAD,
     `set "APP_NAME=${app}"`, 'set "APP_SLUG=app"', 'set "INTERACTIVE="',
     'set "BS=%~dp0tools\\build-stamp.ps1"', 'set "BSKEY=exe"', 'set "BSEXTRA="',
+    "if defined CHECK goto :check",
     cut("Building release exe", "\n:fail"),
     ...FAIL,
-  ], { LOCALAPPDATA: local, BREAK: breakCopy });
+    ":check",
+    cut('set "BSFRESH="', "\n:bs_start"),
+    "echo NOT FRESH", "exit /b 0",
+    ":bs_uptodate",
+    cut('for %%F in ("%BSFRESH%")', 'if defined INTERACTIVE "%SystemRoot%'),
+    "exit /b 0",
+  ];
+  const env = { LOCALAPPDATA: local, BREAK: breakCopy, CHECK: "", FORCE: "" };
+  const r = runBat(dir, lines, env);
+  const again = () => runBat(dir, lines, { ...env, CHECK: "1" });
   const stamps = path.join(local, "BuildStamps");
-  return { ...r, setup, stamped: fs.existsSync(stamps) && fs.readdirSync(stamps).length > 0 };
+  return { ...r, setup, again, stamped: fs.existsSync(stamps) && fs.readdirSync(stamps).length > 0 };
 }
 
 const problems = [];
@@ -107,6 +122,14 @@ function foreignFindCase(dir) {
     ...FAIL,
   ], {});
   expect(r.code === 1 && r.out.includes("still contains a space"), "a foreign find on PATH hides a space in the profile path", r);
+}
+
+// A second run finds the build current and names the portable exe, not one of its sidecars.
+function upToDateCase(dir) {
+  const built = runTail(dir);
+  const r = built.again();
+  expect(built.stamped && r.out.trim().endsWith("\\dist\\Test App.exe"),
+    "the up to date line does not name the exe", r);
 }
 
 // A process running from the repo's own release folder is reported.
@@ -152,6 +175,7 @@ try {
     devInstanceCase(folder(name));
   }
   foreignFindCase(folder("plain"));
+  upToDateCase(folder("plain"));
 
   for (const breakCopy of ["installer", "portable"]) {
     const r = runTail(folder("plain"), { breakCopy });
