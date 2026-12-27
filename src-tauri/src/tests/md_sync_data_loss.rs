@@ -472,3 +472,49 @@ fn a_replaced_name_text_or_variant_stays_as_a_restore_point() {
     assert_eq!(kept("tag", false, &|p| p.tags = vec!["from the file".into()]), 0);
     assert_eq!(kept("off", true, &|p| p.text = "from the file".into()), 0);
 }
+
+// The library turns out to be only partly readable after the files were read.
+struct LockedMidRound<'a> {
+    inst: &'a SyncInst,
+}
+
+impl SyncRoundHost for LockedMidRound<'_> {
+    fn before_apply(&self) {
+        self.inst.lock().prompts_locked = true;
+    }
+    fn on_replace(&self, _settings: &Settings, _old: &Prompt, _updated: &Prompt) {}
+    fn save(&self, _store: &Store, _prompts_changed: bool, _settings_changed: bool, _trash_changed: bool) {}
+    fn rows_owed(&self) -> bool {
+        false
+    }
+    fn on_trashed(&self, _ids: &[String]) {}
+    fn write_due(&self, _store: &Store) {}
+    fn notify(&self, _refresh: StoreSyncRefresh<'_>) {}
+}
+
+#[test]
+fn a_library_that_could_not_be_read_takes_no_file_and_reads_it_again_later() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    let file = rig.dir.join(format!("{id}.md"));
+    let written = fs::read_to_string(&file).unwrap();
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    let host = LockedMidRound { inst: &rig.a };
+    rig.a.run(|| sync_poll_core(&rig.a.db, &rig.dir, &host));
+    assert!(rig.a.lock().prompts_locked, "the round reached the apply step");
+    assert_eq!(rig.a.get(&id).unwrap().text, "start");
+    // A round that starts with the library locked changes nothing either.
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "start");
+    assert_eq!(fs::read_to_string(&file).unwrap(), written);
+    rig.a.lock().prompts_locked = false;
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+}
