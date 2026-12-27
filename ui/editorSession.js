@@ -99,7 +99,7 @@ export function openModal({ mode, id, name = "", text = "", color = "", image = 
   // lay out in a visible context (a hidden element never renders a first frame).
   const tile = mode === "edit" ? tileOnShow(id) : null;
   modal.root.classList.toggle("from-tile", !!tile && motionOn());
-  modal.root.classList.remove("hidden");
+  modal.root.classList.remove("hidden", "under-editor");
   syncModalImageUi(mode, true);
   assignModalInitial(modalSnapshot());
   if (mode === "edit") captureSaveBase(text, variants);

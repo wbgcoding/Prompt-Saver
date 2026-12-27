@@ -62,6 +62,32 @@ check(ocr(false).calls === "ask", `a declined question leaves the text result op
   const declined = await keep(false);
   check(declined === "ask", `a declined question leaves the screenshot editor open (got ${declined})`);
 
+  // A file that is still loading does not take the editor over from a screenshot made meanwhile.
+  for (const answer of [false, true]) {
+    const log = [];
+    let loaded;
+    let active = false;
+    const sb = {
+      flag: () => true, t: (k) => k, toast() {}, errToast() {}, snipCaptureGen: 0,
+      pendingSnipPath: "", pendingSnipName: "", pendingSnipStem: "", pendingSnipOriginDir: "", snipEditActions: {},
+      invoke: () => new Promise((r) => { loaded = r; }),
+      snipEditState: () => ({ active }),
+      snipEditRequestClose: async (o) => { log.push(o?.replacing ? "ask" : "close"); return answer; },
+      snipEditOpen: () => log.push("open"),
+    };
+    run(`${extractBlock(src, "async function openExternalFileInEditor(existingPath) {")}
+      async ${extractBlock(src, "function openImageFileInEditor(res) {")}`, sb);
+    const opening = sb.openExternalFileInEditor("C:/big.png");
+    await new Promise((r) => setTimeout(r, 0));
+    active = true; // the screenshot's editor opened while the file was read
+    loaded({ kind: "image", data_url: "data:image/png;base64,x", name: "big.png" });
+    await opening;
+    await new Promise((r) => setTimeout(r, 0));
+    const want = answer ? "ask,open" : "ask";
+    check(log.join() === want, `a late file over a newer screenshot, answer ${answer}: ${log.join()} (want ${want})`);
+    check(sb.snipCaptureGen === (answer ? 1 : 0), "a declined file leaves the screenshot's capture number alone");
+  }
+
   for (const p of problems) console.log("FAIL " + p);
   console.log(problems.length ? `${problems.length} problem(s)` : "capture_editor_guard_check: clean");
   process.exit(problems.length ? 1 : 0);

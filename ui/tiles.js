@@ -1,4 +1,5 @@
 // Grid tiles: building, auto-fit, images, video thumbs, drag-out and auto-paste.
+import { clearTip } from "./windowChrome.js";
 import { assignDrag, assignMemberDrag, assignSettings, cellKey, convertFileSrc, drag, DRAG_THRESHOLD, errToast, flag, folderArm, gateOpen, gridEl, gridSelected, ICON_FILE, ICON_IMAGE, ICON_KEYBOARD, ICON_PDF, ICON_VIDEO, IMG_WAIT, inkShadow, invoke, journalThumbCache, LANG, libraryEl, libThumbCache, LOCK_SVG, mediaBarLabels, memberDrag, optFlag, PDF_EXT, prompts, readableInk, ROTATE_SHORT_MAX, settings, t, toast, txt, val, videoCache } from "./core.js";
 import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
@@ -223,7 +224,7 @@ export function applyAutoBadge(tile, id) {
   const active = autoActiveIds.has(id);
   badge.classList.toggle("is-auto", active);
   if (active) badge.title = t("rotateAutoActive");
-  else badge.removeAttribute("title");
+  else clearTip(badge);
 }
 
 // The content each cached state was read from: an edit, a sync or the CLI can change it without a

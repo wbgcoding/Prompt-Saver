@@ -217,7 +217,7 @@ function overEditor(id) {
   });
   check(sb.editorOwnsKeys() === false, `Escape and Tab reach #${id} over the screenshot editor`);
   check(new RegExp(`SNIP_EDIT_OVER_DIALOGS = \\[[^\\]]*"${id}"`).test(read("snipEditorPointer.js")), `the editor's own shortcuts rest under #${id}`);
-  check(new RegExp(`body:has\\(#snip-edit:not\\(\\.hidden\\)\\) :is\\([^)]*#${id}\\b[^)]*\\)\\.overlay \\{ z-index: 94; \\}`).test(read("styles/main-composer.css")),
+  check(new RegExp(`body:has\\(#snip-edit:not\\(\\.hidden\\)\\) :is\\([^)]*#${id}\\b[^)]*\\)\\.overlay:not\\(\\.under-editor\\) \\{ z-index: 94; \\}`).test(read("styles/main-composer.css")),
     `#${id} lies above the open screenshot editor`);
   // Same layer as the edit dialog there, so the later element is the one on top.
   const html = read("index.html");
@@ -260,7 +260,7 @@ async function checkStatsFocus() {
 
 function checkRecordingOverEditor() {
   const css = read("styles/main-composer.css");
-  check(/body:has\(#snip-edit:not\(\.hidden\)\) :is\([^)]*#rec-modal[^)]*\)\.overlay \{ z-index: 94; \}/.test(css), "the recording result lies above the open screenshot editor");
+  check(/body:has\(#snip-edit:not\(\.hidden\)\) :is\([^)]*#rec-modal[^)]*\)\.overlay:not\(\.under-editor\) \{ z-index: 94; \}/.test(css), "the recording result lies above the open screenshot editor");
   const open = { "snip-edit": true, "rec-modal": true };
   const main = read("main.js");
   const at = main.indexOf("const editorOwnsKeys = ");

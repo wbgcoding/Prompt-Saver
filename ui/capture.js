@@ -512,7 +512,7 @@ export function bindCapture() {
     setRecActionsBusy(false);
     renderRecFolder();
     $("rec-modal-edit").classList.toggle("hidden", !flag("videoEditor"));
-    recModal.classList.remove("hidden");
+    recModal.classList.remove("hidden", "under-editor");
     // recAutoCrop off means the user chose to keep the border: skip the cropping step and its
     // status line.
     const outputChoice = () => {
@@ -1034,7 +1034,9 @@ export function bindCapture() {
   // An existing image opened from the composer buttons' right-click menu or the library. Uses
   // the same editor as a capture, but the source file is a copy: no auto-save, "Save as..." starts
   // in the origin file's folder under its name, and there is no "New screenshot".
-  function openImageFileInEditor(res) {
+  async function openImageFileInEditor(res) {
+    // A screenshot may have opened the editor while the file was read.
+    if (snipEditState().active && !(await snipEditRequestClose({ replacing: true }))) return;
     snipCaptureGen++;
     pendingSnipPath = "";
     pendingSnipName = res.name || "";
@@ -1095,7 +1097,7 @@ export function bindCapture() {
         .then(() => { if ($("ocr-result-text").value === text) $("ocr-autocopy-note").classList.remove("hidden"); })
         .catch((err) => errToast(err));
     }
-    ocrModal.classList.remove("hidden");
+    ocrModal.classList.remove("hidden", "under-editor");
   }
   // (b) standalone composer button: a click recognizes text in a screenshot taken right now, a
   // right-click in an image file picked from disk.

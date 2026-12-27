@@ -444,6 +444,11 @@ export function lbToLocal(clientX, clientY) {
   const rect = lbMedia().getBoundingClientRect();
   return { x: (clientX - rect.left) / lbScale, y: (clientY - rect.top) / lbScale };
 }
+// Takes an element's hover text away, also after the first hover has moved it into data-tip.
+export function clearTip(el) {
+  el.removeAttribute("title");
+  el.removeAttribute("data-tip");
+}
 export function openLightbox(src, isVideo) {
   if (!src) return;
   lbScale = 1; lbX = 0; lbY = 0;

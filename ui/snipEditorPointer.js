@@ -146,7 +146,7 @@ export function initSnipPointer(ctx) {
   // text box.
   function snipEditHandKeysBack() {
     const a = document.activeElement;
-    if (a && a !== snipEditTextInput && snipEditFieldOwnsKeys(a)) a.blur();
+    if (a && a !== snipEditTextInput && (snipEditFieldOwnsKeys(a) || !snipEdit.contains(a))) a.blur?.();
   }
 
   // ---- pointer wiring ----
@@ -386,13 +386,18 @@ export function initSnipPointer(ctx) {
   }
   // ---- keyboard: tool shortcuts, undo/redo, Enter/Esc, nudge, pan, before/after ----
   const SNIP_EDIT_OVER_DIALOGS = ["ocr-modal", "ocr-langs-modal", "modal", "rec-modal", "whisper-models-modal", "compare-modal"];
+  // A dialog already up when a picture opens stays behind the editor; only one raised from the
+  // editor afterwards lies over it.
+  function snipEditNoteDialogsBehind() {
+    for (const id of SNIP_EDIT_OVER_DIALOGS) $(id).classList.toggle("under-editor", !$(id).classList.contains("hidden"));
+  }
   function snipEditKeydown(e) {
     if (snipEdit.classList.contains("hidden") || document.body.classList.contains("noflag-captureTools")) return;
     // A question raised over the editor (replace) owns every key.
     if (!$("confirm-modal").classList.contains("hidden")) return;
     // The text recognition dialogs (and the new-button dialog they lead to) open over the editor
     // and own the keys while they are up.
-    if (SNIP_EDIT_OVER_DIALOGS.some((id) => !$(id).classList.contains("hidden"))) return;
+    if (SNIP_EDIT_OVER_DIALOGS.some((id) => !$(id).classList.contains("hidden") && !$(id).classList.contains("under-editor"))) return;
     // The shortcuts overview is a sibling overlay outside snipEdit's DOM subtree, so it needs
     // its own check before the editor's Tab trap and tool shortcuts.
     if (!$("shortcuts-modal").classList.contains("hidden")) {
@@ -490,6 +495,6 @@ export function initSnipPointer(ctx) {
   document.addEventListener("keyup", snipEditKeyup);
 
   Object.assign(ctx, {
-    snipEditFit, snipEditHandKeysBack, snipEditHideMeasure, snipEditOnPointerDown, snipEditOnPointerMove, snipEditSetZoom, snipEditZoomBy,
+    snipEditFit, snipEditHandKeysBack, snipEditNoteDialogsBehind, snipEditHideMeasure, snipEditOnPointerDown, snipEditOnPointerMove, snipEditSetZoom, snipEditZoomBy,
   });
 }
