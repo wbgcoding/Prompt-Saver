@@ -109,8 +109,8 @@
   },
   {
     "name": "backup restore",
-    "usage": "prompt-saver backup restore <name> [--scope all|data|settings] [--keep N] --yes",
-    "description": "Replace the store with a backup. Always takes a safety snapshot first.",
+    "usage": "prompt-saver backup restore <name> [--scope all|data|settings] [--keep N] --yes [--json]",
+    "description": "Replace the store with a backup. Always takes a safety snapshot first. Entries of the backup this Windows account cannot open are left out, and their number is printed; `all` is refused when the backup holds entries and none of them opens.",
     "mutating": true
   },
   {
