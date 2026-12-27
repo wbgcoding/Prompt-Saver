@@ -179,6 +179,11 @@ pub(crate) struct Settings {
     // restore made on another machine.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub(crate) sync_trash_marks: HashMap<String, u64>,
+    // Delete markers a restore still owes the folder a removal of, per prompt id: the text the
+    // marker held when last seen and the time of the restore. A restart must not act on the
+    // marker of a prompt that was restored meanwhile.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub(crate) sync_unmarks: HashMap<String, (String, u64)>,
     // Ids of prompts deleted while the folder sync was off, oldest first: their files may still
     // lie in the folder and must not be taken for new prompts when the sync is switched on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -299,6 +304,7 @@ impl Default for Settings {
             sync_file_cells: HashMap::new(),
             sync_float_members: Default::default(),
             sync_trash_marks: HashMap::new(),
+            sync_unmarks: HashMap::new(),
             sync_off_deletes: Vec::new(),
             sync_tomb_seen: HashMap::new(),
             sync_agreed: HashMap::new(),

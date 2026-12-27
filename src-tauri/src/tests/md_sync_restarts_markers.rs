@@ -962,3 +962,28 @@ fn multi_a_file_deleted_by_hand_is_written_again() {
     assert!(leftover_of(&rig, &id).exists());
     assert!(rig.a.get(&id).is_some());
 }
+
+#[test]
+fn multi_a_restore_made_while_the_folder_was_away_survives_a_restart() {
+    for batch in [false, true] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Back", "restored while away");
+        rig.settle();
+        rig.a.delete(&id);
+        rig.settle();
+        let away = take_folder_away(&rig.dir);
+        if batch {
+            let placed = vec![PromptPlacement { id: id.clone(), ..Default::default() }];
+            crate::trash::restore_placed_core(&mut rig.a.lock(), &placed, |_| true).unwrap();
+        } else {
+            crate::trash::restore_trashed_core(&mut rig.a.lock(), &id, |_| true).unwrap();
+        }
+        rig.a.restart();
+        rig.a.start(&rig.dir);
+        bring_folder_back(&rig.dir, &away);
+        rig.settle();
+        assert!(rig.a.get(&id).is_some(), "the restore was undone (batch: {batch})");
+        assert!(rig.b.get(&id).is_some(), "the other machine never got the restore (batch: {batch})");
+        assert!(rig.a.lock().settings.sync_unmarks.is_empty(), "the marker removal stayed owed");
+    }
+}

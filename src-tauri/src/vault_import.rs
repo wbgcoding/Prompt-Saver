@@ -67,6 +67,7 @@ pub(crate) fn apply_import(store: &mut Store, backup: Backup, want_data: bool, w
             store.settings.sync_agreed.clone_from(&local.sync_agreed);
             store.settings.sync_off_deletes.clone_from(&local.sync_off_deletes);
             store.settings.sync_trash_marks.clone_from(&local.sync_trash_marks);
+            store.settings.sync_unmarks.clone_from(&local.sync_unmarks);
         }
         // The backup's own vault keys belong to its own prompts: they travel
         // with them, unless it is the same vault as this machine's (an older state of its

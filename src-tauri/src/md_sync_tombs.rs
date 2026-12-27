@@ -134,6 +134,8 @@ const SYNC_OFF_DELETES_MAX: usize = 2000;
 // While the feature is off only the id is kept; switching it on turns it into that debt when the
 // folder still holds the file.
 pub(crate) fn sync_owe_marker(settings: &mut Settings, p: &Prompt) {
+    // Deleted again: the marker of this delete is wanted.
+    settings.sync_unmarks.remove(&p.id);
     if p.secret || !sync_safe_id(&p.id) {
         return;
     }
@@ -144,6 +146,16 @@ pub(crate) fn sync_owe_marker(settings: &mut Settings, p: &Prompt) {
         if settings.sync_off_deletes.len() > SYNC_OFF_DELETES_MAX {
             settings.sync_off_deletes.remove(0);
         }
+    }
+}
+
+// A restore drops what is owed for the delete. The marker that may already lie in the folder has
+// to go as well, even when the folder is away now or the app restarts first.
+pub(crate) fn sync_owe_unmark(settings: &mut Settings, id: &str) {
+    let marked = settings.sync_trash_marks.remove(id).is_some();
+    let seen = settings.sync_tomb_seen.get(id).map(|(content, _)| content.clone());
+    if marked || seen.is_some() {
+        settings.sync_unmarks.insert(id.to_string(), (seen.unwrap_or_default(), sync_now_secs()));
     }
 }
 

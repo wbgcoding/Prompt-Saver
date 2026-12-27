@@ -254,6 +254,42 @@ fn sync_queue_owed_write(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost
     host.write_due(&db.lock().unwrap_or_else(|e| e.into_inner()));
 }
 
+// Removes the markers that restores still owe the folder, before any marker is acted on, and
+// returns the marker files the round may act on. A marker written after the restore is a newer
+// delete and stays.
+fn sync_settle_unmarks(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost, mut tomb_files: Vec<PathBuf>) -> Vec<PathBuf> {
+    let owed = {
+        let store = db.lock().unwrap_or_else(|e| e.into_inner());
+        if store.prompts_locked || !sync_enabled(&store.settings) {
+            return tomb_files;
+        }
+        store.settings.sync_unmarks.clone()
+    };
+    let mut done = Vec::new();
+    for (id, (seen, restored_at)) in owed {
+        let path = sync_tomb_path(dir, &id);
+        let settled = match sync_tomb_read(&path) {
+            Some(content) if content == seen || content.parse::<u64>().is_ok_and(|at| at <= restored_at) => {
+                tomb_files.retain(|f| f != &path);
+                fs::remove_file(&path).map_or_else(|e| e.kind() == std::io::ErrorKind::NotFound, |()| true)
+            }
+            Some(_) => true,
+            None => !path.exists(),
+        };
+        if settled {
+            done.push(id);
+        }
+    }
+    if !done.is_empty() {
+        let mut store = db.lock().unwrap_or_else(|e| e.into_inner());
+        for id in &done {
+            store.settings.sync_unmarks.remove(id);
+        }
+        host.save(&store, false, true, false);
+    }
+    tomb_files
+}
+
 // A file the stat scan wants read this round.
 pub(crate) struct SyncToRead {
     pub(crate) path: PathBuf,
@@ -750,6 +786,7 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
             }
         }
     }
+    let tomb_files = sync_settle_unmarks(db, &dir, host, tomb_files);
     sync_poll_tombstones(db, &dir, host, &tomb_files);
     if to_read.is_empty() {
         sync_queue_owed_write(db, &dir, host, &all);
