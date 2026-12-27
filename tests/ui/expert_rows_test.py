@@ -48,17 +48,26 @@ EXPECTED = [
     ("value", "cameraFramerate", "expTabCapture", "expGroupCamera", 1),
     ("dropdown", "chainSeparator", "expTabFeatures", "expGroupChain", 1),
     ("value", "searchListMax", "expTabLibrary", "expGroupLibSearch", 0),
+    ("flag", "numFieldWheel", "expTabCapture", "expGroupEditors", 0),
+    ("flag", "editStateKeep", "expTabCapture", "expGroupEditors", 0),
+    ("value", "editStateKeepDays", "expTabCapture", "expGroupEditors", 1),
+    ("flag", "dragToView", "expTabFeatures", "expGroupViews", 1),
+    ("flag", "traySearch", "expTabFeatures", "expGroupTray", 1),
+    ("flag", "tileFavBadge", "expTabTiles", "expGroupTiles", 0),
+    ("flag", "barToggleBoth", "expTabSystem", "expGroupSystem", 0),
+    ("flag", "showLibrary", "expTabSystem", "expGroupSystem", 0),
 ]
 
 # Rows that stay on screen with every gate off (they have no parent switch that
 # is in the GATES list below).
 STAYS = ["flag:chainPrompts", "value:gridMax", "value:searchListMax",
-         "action:error-log-open"]
+         "action:error-log-open", "flag:numFieldWheel", "flag:tileFavBadge",
+         "flag:barToggleBoth", "flag:showLibrary"]
 
 # The parent switches the rows above hang off.
 GATES = ["chainQuickStart", "multiView", "screenRecord", "videoEditor",
          "ocrIndex", "floating", "promptVars", "dynVars", "screenshot",
-         "recOutline", "cameraRecord"]
+         "recOutline", "cameraRecord", "captureTools", "trayCustomMenu"]
 
 FIND = """
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -377,6 +386,34 @@ LAYOUT_PROBE = """
         errs.push('narrow window: groups have ' + lefts.size + ' different left edges');
       }
     }
+  } catch (e) { errs.push('probe threw: ' + (e && e.stack || e)); }
+  finish(errs);
+})();
+</script>
+"""
+
+
+# The search finds a row by its German name, wherever the row lives.
+SEARCH_PROBE = """
+<script>
+(async () => {""" + FIND + """
+  const errs = [];
+  try {
+    await until(() => document.getElementById('gear') && document.getElementById('library-btn'));
+    await sleep(400);
+    await openSettings();
+    await sleep(200);
+    const langSel = document.getElementById('lang-select');
+    langSel.value = 'de';
+    langSel.dispatchEvent(new Event('change'));
+    await sleep(300);
+    document.getElementById('expert-open').click();
+    await sleep(400);
+    const inp = document.getElementById('expert-search');
+    inp.value = 'Bibliothek';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const row = () => document.querySelector('#expert-flags .switch-field[data-setting-row="showLibrary"]');
+    if (!await until(row)) errs.push('a search for Bibliothek does not find the library button switch');
   } catch (e) { errs.push('probe threw: ' + (e && e.stack || e)); }
   finish(errs);
 })();
@@ -788,8 +825,9 @@ def main():
         shutil.copy(HERE / "tauri_stub.js", tmp / "ui" / "tauri_stub.js")
         titles = english_titles()
         expected = json.dumps([[k, key, titles[tab], titles[grp], d] for k, key, tab, grp, d in EXPECTED])
-        on = {"ui_flags": {g: True for g in GATES + ["chainPrompts"]}}
-        off = {"ui_flags": {g: False for g in GATES + ["chainPrompts"]}}
+        on = {"ui_flags": {g: True for g in GATES + ["chainPrompts", "editStateKeep"]}}
+        # editStateKeep stays on: only the capture tools switch may hide its two rows.
+        off = {"ui_flags": {**{g: False for g in GATES + ["chainPrompts"]}, "editStateKeep": True}}
         for label, probe, seed in (("switches on", PROBE_ON, on), ("switches off", PROBE_OFF, off)):
             probe = probe.replace("__EXPECTED__", expected).replace("__STAYS__", json.dumps(STAYS))
             errs = run(browser, tmp, "index.html", probe, seed)
@@ -802,6 +840,8 @@ def main():
         names = {"ui_flags": {**on["ui_flags"], "autoBackup": True}, "ui_values": {"backupIntervalH": 12}}
         errs = run(browser, tmp, "index.html", NAME_CLICK_PROBE, names)
         problems += [f"[name click] {e}" for e in errs]
+        errs = run(browser, tmp, "index.html", SEARCH_PROBE, {})
+        problems += [f"[search] {e}" for e in errs]
         errs = run(browser, tmp, "index.html", VALUE_TEXT_PROBE, texts)
         problems += [f"[value texts] {e}" for e in errs]
         problems += consumer_problems(browser, tmp)

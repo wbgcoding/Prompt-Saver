@@ -199,22 +199,36 @@ export function colorRow(key) {
   hexOut.className = "value-out";
   hexOut.textContent = cur;
   let reset = null;
-  // `store` is "" for a reset: the default then applies and follows a later palette change.
-  const setColor = async (hex, store = hex) => {
+  const show = (hex) => {
     swatch.style.background = hex;
     swatch.title = hex;
     hexOut.textContent = hex;
-    const saved = await persistUiText(key, store);
-    if (!saved) {
-      // The store refused it: show what is stored again.
-      const stored = HEX_RE.test(settings.ui_texts?.[key] || "") ? settings.ui_texts[key] : defColor;
-      swatch.style.background = stored;
-      swatch.title = stored;
-      hexOut.textContent = stored;
-      hex = stored;
-    }
     if (reset) reset.classList.toggle("hidden", hex === defColor);
-    syncRowReset("colors", key);
+  };
+  // The popup picks on every pointer move: one save runs at a time and only the newest pick waits.
+  let queued;
+  let saving = null;
+  const drain = async () => {
+    try {
+      while (queued !== undefined) {
+        const next = queued;
+        queued = undefined;
+        // The store refused it: show what is stored again.
+        if (!(await persistUiText(key, next)) && queued === undefined) {
+          show(HEX_RE.test(settings.ui_texts?.[key] || "") ? settings.ui_texts[key] : defColor);
+        }
+        syncRowReset("colors", key);
+      }
+    } finally {
+      saving = null;
+    }
+  };
+  // `store` is "" for a reset: the default then applies and follows a later palette change.
+  const setColor = (hex, store = hex) => {
+    show(hex);
+    queued = store;
+    if (!saving) saving = drain();
+    return saving;
   };
   // The live value, not the render-time one: a colour picked earlier must be where the popup restarts.
   swatch.addEventListener("click", () => openColorPop(swatch, hexOut.textContent, setColor));

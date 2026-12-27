@@ -277,7 +277,7 @@ export const HELP_EN = [
       "Move a tab with \"move further left\" or \"move further right\" in its menu, or drag it onto another tab.",
     ],
     whatHappens: "A tile normally sits in exactly one view (adding it elsewhere moves it there) unless \"Prompt in multiple views\" is on. Deleting a view does not delete the tiles placed on it; a tile also shown in another view keeps working there.",
-    settings: ["Multiple views, tile in several views, maximum views: Expert menu → Features → Views and quick grid"],
+    settings: ["Multiple views, tile in several views, drag onto a view tab, maximum views: Expert menu → Features → Views and quick grid"],
   },
   {
     section: "features",
@@ -441,7 +441,7 @@ export const HELP_EN = [
     ],
     whatHappens: "These are interaction and looks only; none of them change what a tile copies.",
     settings: [
-      "Tile menu, drag-to-reorder: Expert menu → Tiles → Tiles",
+      "Tile menu: Expert menu → Tiles → Tiles",
       "Dim until hovered, lift on hover: Expert menu → Tiles → Tiles",
       "Type badges, shadows, rounded corners, tile style (bold, uppercase, monospace, italic, shadowed names, compact, gradient): Expert menu → Tiles → Tile appearance",
     ],
@@ -463,7 +463,7 @@ export const HELP_EN = [
     whatItIs: "A star marks a tile as a favorite for quick access later.",
     howTo: ["Use \"Add to favorites\" from a tile's right-click menu, or the star in the library.", "A favorite tile shows a small star in its top-right corner.", "Filter the library by the star chip to see only favorites."],
     whatHappens: "Starred prompts can be filtered in the library with the star chip.",
-    settings: ["Star badge on tiles: Expert menu → Tiles → Favorites"],
+    settings: ["Star badge on tiles: Expert menu → Tiles → Tiles"],
   },
   {
     section: "tiles",
@@ -596,7 +596,7 @@ export const HELP_EN = [
       "Hide the top bar or the input bar: right-click the gear or the top bar.",
     ],
     whatHappens: "Hiding a button only hides it; the feature behind it, if any, keeps working through its own hotkey or menu entry.",
-    settings: ["Library button and double-click on the bar buttons: Expert menu → System & data → Toolbar; logo, title and bar buttons: right-click the top bar.", "Quick grid-size control and showing it on hover only, multiple views: Expert menu → Features → Views and quick grid"],
+    settings: ["Library button and double-click on the bar buttons: Expert menu → System & data → System; logo, title and bar buttons: right-click the top bar.", "Quick grid-size control and showing it on hover only, multiple views: Expert menu → Features → Views and quick grid"],
   },
   {
     section: "system",

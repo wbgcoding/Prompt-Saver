@@ -471,7 +471,6 @@ export default {
     flagEditorMonospace: "Editor monospațiat",
     flagHideWindowOnCopy: "Ascunde fereastra după copiere",
     flagDedupCopyLog: "Omite copiile duplicate",
-    expGroupToolbar: "Bara de instrumente",
     edit: "Editează",
     delete: "Șterge",
     duplicate: "Duplică",

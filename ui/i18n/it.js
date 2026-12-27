@@ -471,7 +471,6 @@ export default {
     flagEditorMonospace: "Editor a spaziatura fissa",
     flagHideWindowOnCopy: "Nascondi la finestra dopo la copia",
     flagDedupCopyLog: "Salta copie duplicate",
-    expGroupToolbar: "Barra degli strumenti",
     edit: "Modifica",
     delete: "Elimina",
     duplicate: "Duplica",
