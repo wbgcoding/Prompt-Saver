@@ -418,9 +418,11 @@ window.addEventListener("mousemove", async (e) => {
 window.addEventListener("mouseup", () => { dragStart = null; });
 
 import("./floattheme.js").then(({ applyFloatTheme }) => {
-  listen("theme-changed", (e) => applyFloatTheme(e.payload?.theme, e.payload?.vars));
+  // A theme pushed while the read is under way is newer than its answer.
+  let themePushed = false;
+  listen("theme-changed", (e) => { themePushed = true; applyFloatTheme(e.payload?.theme, e.payload?.vars); });
   Promise.all([invoke("current_theme"), invoke("theme_vars")])
-    .then(([theme, vars]) => applyFloatTheme(theme, vars))
+    .then(([theme, vars]) => { if (!themePushed) applyFloatTheme(theme, vars); })
     .catch(() => {});
 });
 // The bar window is only hidden between recordings, so a language switch in the

@@ -93,6 +93,7 @@ export const VE = {
   src: "",
   originDir: "", // set only for a copy of a file opened for editing from outside the app
   overlayPath: "", // the camera take recorded beside this source, kept so a reload can add it again
+  themePushed: false,   // a pushed theme is newer than the answer the boot read waits for
   probe: null,          // RecordingProbe, or a locally guessed one without ffmpeg
   ffmpeg: true,         // false once a call reported "ffmpeg-missing"
   dur: 0,               // source duration in ms

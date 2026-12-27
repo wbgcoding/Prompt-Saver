@@ -270,6 +270,7 @@ function bind() {
   });
 
   listen("theme-changed", (e) => {
+    themePushed = true;
     // The theme editor's own preview comes back here, painted already.
     if (e.payload?.preview || holdThemeForEditor(e.payload?.theme, e.payload?.vars)) return;
     applyTheme(e.payload?.theme, e.payload?.vars);
@@ -631,11 +632,16 @@ async function runGuarded(step) {
   try { return await step(); } catch (err) { errToast(err); return undefined; }
 }
 
+// Set by the first pushed theme, so the boot's second read never paints over it.
+let themePushed = false;
+
 async function init() {
   initDialogs({ t, toast });
   try {
     await applySettingsCore();
     bind();
+    // The theme may have changed between the read above and the listener bind() just added.
+    invoke("current_theme").then((theme) => { if (!themePushed) applyTheme(theme); }).catch(() => {});
     wireTooltips();
     wireWindowControls();
     wireClearButtons();

@@ -754,9 +754,11 @@ async function onMediaDevicesChanged() {
 navigator.mediaDevices?.addEventListener?.("devicechange", onMediaDevicesChanged);
 
 import("./floattheme.js").then(({ applyFloatTheme }) => {
-  listen("theme-changed", (e) => applyFloatTheme(e.payload?.theme, e.payload?.vars));
+  // A theme pushed while the read is under way is newer than its answer.
+  let themePushed = false;
+  listen("theme-changed", (e) => { themePushed = true; applyFloatTheme(e.payload?.theme, e.payload?.vars); });
   Promise.all([invoke("current_theme"), invoke("theme_vars")])
-    .then(([theme, vars]) => applyFloatTheme(theme, vars))
+    .then(([theme, vars]) => { if (!themePushed) applyFloatTheme(theme, vars); })
     .catch(() => {});
 });
 Promise.all([invoke("get_settings"), import("./floatShared.js"), invoke("default_recording_dir").catch(() => "")])

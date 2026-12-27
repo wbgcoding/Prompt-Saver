@@ -94,7 +94,7 @@ window.addEventListener("resize", () => {
 });
 
 // ---------------------------------------------------------------- backend events
-listen("theme-changed", (e) => { applyTheme(e.payload?.theme, e.payload?.vars); waveColors[0] = waveColors[1] = null; drawWave(0); if (VE.hasMic) drawWave(1); });
+listen("theme-changed", (e) => { VE.themePushed = true; applyTheme(e.payload?.theme, e.payload?.vars); waveColors[0] = waveColors[1] = null; drawWave(0); if (VE.hasMic) drawWave(1); });
 listen("language-changed", () => { invoke("get_settings").then((s) => loadTexts(s)).catch(() => {}); });
 // Only the keep-edit-state switch is followed live; the export defaults are read when the window opens.
 listen("settings-changed", () => { invoke("get_settings").then((s) => { assignSettings(s); applyEditStateKeep(s); }).catch(() => {}); });

@@ -817,7 +817,9 @@ document.getElementById("mm-out").addEventListener("click", async () => {
 listen("folder-changed", () => loadState());
 // A pill is being dragged over this folder: show that letting go drops it in.
 listen("merge-hint", (e) => iconEl.classList.toggle("merge-hint", e.payload === true));
-listen("theme-changed", (e) => applyFloatTheme(e.payload?.theme, e.payload?.vars));
+// Set by the first pushed theme: it is newer than the answer the boot read waits for.
+let themePushed = false;
+listen("theme-changed", (e) => { themePushed = true; applyFloatTheme(e.payload?.theme, e.payload?.vars); });
 listen("language-changed", () => applySettings().catch(() => {}));
 // An expert change has to reach an already open folder. applySettings() alone never updates
 // state.cols, which only arrives through loadState(); applySettings must land BEFORE
@@ -858,7 +860,8 @@ appWin.onScaleChanged(() => {
 
 (async () => {
   try {
-    applyFloatTheme(await invoke("current_theme"), await invoke("theme_vars"));
+    const theme = await invoke("current_theme"), vars = await invoke("theme_vars");
+    if (!themePushed) applyFloatTheme(theme, vars);
   } catch (_) {}
   // The folder paints itself first; the settings land a moment later and only
   // relabel.
