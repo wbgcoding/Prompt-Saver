@@ -90,13 +90,13 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
 
 // Whether a Moved event is a position worth keeping. Windows reports a minimized window at -32000
 // and moves the windows of a screen that went away onto another one: neither is where the user put
-// it. A parked window already sits away from its missing screen, so moving it is a drag.
-pub(crate) fn keeps_moved_spot(at: (i32, i32), stored_screen: Option<&str>, parked: bool, screens: &[ScreenRect]) -> bool {
+// it. One moved by hand counts although its stored screen is gone.
+pub(crate) fn keeps_moved_spot(at: (i32, i32), stored_screen: Option<&str>, by_hand: bool, screens: &[ScreenRect]) -> bool {
     if at.0 <= -30000 || at.1 <= -30000 {
         return false;
     }
     // An empty probe must never look like "every screen is gone".
-    parked
+    by_hand
         || screens.is_empty()
         || stored_screen.is_none_or(|id| id.is_empty() || screens.iter().any(|s| s.0 == id))
 }
