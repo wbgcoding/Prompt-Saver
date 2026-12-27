@@ -149,10 +149,33 @@ pub(crate) fn edit_state_read_with(conn: &Connection, kind: &str, target: &str, 
 }
 
 pub(crate) fn edit_state_discard(conn: &Connection, kind: &str, target: &str) -> Result<(), String> {
+    let mut discards = edit_state_discards();
+    *discards.entry(edit_state_id(kind, target)).or_insert(0) += 1;
     for id in [edit_state_id(kind, target), edit_state_legacy_id(kind, target)] {
         conn.execute("DELETE FROM edit_state WHERE id = ?1", params![id]).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+// How often each target was thrown away in this run. A save still checking its files when that
+// happens must not bring the row back, so the count is compared and the row written in one lock.
+static EDIT_STATE_DISCARDS: std::sync::LazyLock<Mutex<HashMap<String, u64>>> = std::sync::LazyLock::new(Default::default);
+
+fn edit_state_discards() -> std::sync::MutexGuard<'static, HashMap<String, u64>> {
+    EDIT_STATE_DISCARDS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub(crate) fn edit_state_discard_count(kind: &str, target: &str) -> u64 {
+    edit_state_discards().get(&edit_state_id(kind, target)).copied().unwrap_or(0)
+}
+
+// Writes the row unless the target was thrown away since `since` was read.
+pub(crate) fn edit_state_write_unless_discarded(conn: &Connection, kind: &str, target: &str, size: i64, mtime: i64, ops: &str, vetted: &[String], updated_at: i64, since: u64) -> Result<(), String> {
+    let discards = edit_state_discards();
+    if discards.get(&edit_state_id(kind, target)).copied().unwrap_or(0) != since {
+        return Ok(());
+    }
+    edit_state_write_vetted(conn, kind, target, size, mtime, ops, vetted, updated_at)
 }
 
 // The files a save of this state may keep as vetted without a fresh trust check: the stored list,
@@ -175,6 +198,8 @@ pub(crate) async fn save_edit_state(app: AppHandle, state: State<'_, Db>, kind: 
     // keep storing sessions the user chose not to keep.
     let keep = app.try_state::<Db>().map(|s| s.lock().unwrap_or_else(|e| e.into_inner()).settings.ui_flags.get("editStateKeep") != Some(&false)).unwrap_or(true);
     if !keep { return Ok(()); }
+    // Read before anything slow: a discard from here on wins over this save.
+    let since = edit_state_discard_count(&kind, &target);
     let conn = db_conn_write(&app).ok_or_else(|| "db unavailable".to_string())?;
     let updated_at = (now_ms() / 1000) as i64;
     // Which of the files the ops name are trusted right now (a pick, a stored attachment, an app
@@ -191,7 +216,7 @@ pub(crate) async fn save_edit_state(app: AppHandle, state: State<'_, Db>, kind: 
     })
     .await
     .map_err(|e| e.to_string())?;
-    edit_state_write_vetted(&conn, &kind, &target, size, mtime, &ops, &vetted, updated_at)
+    edit_state_write_unless_discarded(&conn, &kind, &target, size, mtime, &ops, &vetted, updated_at, since)
 }
 #[tauri::command]
 pub(crate) async fn load_edit_state(app: AppHandle, kind: String, target: String, size: i64, mtime: i64) -> Result<Option<String>, String> {

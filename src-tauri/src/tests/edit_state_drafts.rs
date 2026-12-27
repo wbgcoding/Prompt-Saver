@@ -417,3 +417,28 @@ fn a_backup_snapshot_that_cannot_be_queried_is_not_counted_as_clean() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(counts, (0, 1));
 }
+
+#[test]
+fn a_save_still_running_when_the_draft_is_discarded_leaves_no_row() {
+    let conn = edit_state_test_conn();
+    let (path, other) = ("c:/clips/discarded-late.mp4", "c:/clips/untouched-late.mp4");
+    let now = (now_ms() / 1000) as i64;
+    let rows = || conn.query_row("SELECT COUNT(*) FROM edit_state", [], |r| r.get::<_, i64>(0)).unwrap();
+    // Both saves took their count, then one target was thrown away while they checked their files.
+    let since = edit_state_discard_count("video", path);
+    let other_since = edit_state_discard_count("video", other);
+    edit_state_discard(&conn, "video", path).unwrap();
+    edit_state_write_unless_discarded(&conn, "video", path, 1, 2, "{\"v\":1}", &[], now, since).unwrap();
+    assert_eq!(rows(), 0, "the late write stays away");
+    edit_state_write_unless_discarded(&conn, "video", other, 1, 2, "{\"v\":1}", &[], now, other_since).unwrap();
+    assert_eq!(rows(), 1, "another target is not affected");
+    // A save that starts after the discard stores again.
+    let since = edit_state_discard_count("video", path);
+    edit_state_write_unless_discarded(&conn, "video", path, 1, 2, "{\"v\":1}", &[], now, since).unwrap();
+    assert_eq!(rows(), 2);
+    // The command reads its count before it waits for the file checks.
+    let src = source!("../drafts.rs");
+    let body = src.split("pub(crate) async fn save_edit_state(").nth(1).unwrap();
+    let body = &body[..body.find("edit_state_write_unless_discarded(").expect("the command writes through the check")];
+    assert!(body.find("edit_state_discard_count(").unwrap() < body.find("spawn_blocking").unwrap());
+}

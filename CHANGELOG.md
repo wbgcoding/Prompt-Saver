@@ -38,6 +38,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 
 - **Undo in the video editor**: after changing a value a second time, Undo takes back the edits in the order they were made and no longer locks the earlier ones.
 - **Copy and tile after closing the editor**: an export left running in the background still copies the file to the clipboard or adds the tile, and the main window says how it went.
+- **Discarded video edits stay discarded**: edits thrown away or already exported no longer come back when the video is opened again.
 - **Video editor progress**: an export left running in the background no longer moves the progress bar of the next one.
 - **The export matches the preview**: "Save frame" stores the picture you see, a WebP screenshot is always a still image, and text sits where the preview shows it.
 - **Exports no longer hang** on some recordings with a single sound channel; converting them and adding the microphone track also comes to an end.
