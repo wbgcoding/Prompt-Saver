@@ -39,7 +39,8 @@ pub(super) fn enclosing_fn(lines: &[&str], at: usize) -> Option<(String, Vec<Str
 
 // A test that writes the real clipboard replaces what the user has copied (and lands in the
 // clipboard history and any running clipboard watcher), so it only runs on the VM
-// (`cargo test --lib -- --ignored`). The tests that take the clipboard lock are exactly those.
+// (`cargo test --lib real_clipboard -- --ignored`, so it carries that name part and the filter
+// runs nothing else). The tests that take the clipboard lock are exactly those.
 #[test]
 fn every_real_clipboard_test_is_ignored() {
     let needle = ["CLIPBOARD_TEST_LOCK", ".lock("].concat();
@@ -56,12 +57,12 @@ fn every_real_clipboard_test_is_ignored() {
             }
             checked += 1;
             match enclosing_fn(&lines, i) {
-                Some((_, attrs)) if attrs.iter().any(|a| a.starts_with("#[ignore")) => {}
+                Some((name, attrs)) if name.contains("real_clipboard") && attrs.iter().any(|a| a.starts_with("#[ignore")) => {}
                 Some((name, _)) => offenders.push(format!("{file}::{name}")),
                 None => offenders.push(format!("{file}:{}", i + 1)),
             }
         }
     }
     assert!(checked >= 5, "the scan found only {checked} clipboard tests, the pattern is broken");
-    assert!(offenders.is_empty(), "these write the real clipboard and need #[ignore = \"...\"]: {offenders:?}");
+    assert!(offenders.is_empty(), "these write the real clipboard and need #[ignore = \"...\"] and real_clipboard in the name: {offenders:?}");
 }

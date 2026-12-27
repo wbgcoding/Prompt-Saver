@@ -41,11 +41,22 @@ fn a_conversion_target_never_replaces_another_file_with_that_name() {
 // ---- Recording conversion: real ffmpeg, no capture hardware needed ----
 //
 // These exercise the actual subprocess, against the local build's own
-// ffmpeg.exe fixture (gitignored). These tests skip in a clean checkout.
+// ffmpeg.exe fixture (gitignored). These tests skip in a clean checkout, unless
+// PS_REQUIRE_FFMPEG is set (CI does): then a missing fixture fails them.
 
 pub(super) fn test_ffmpeg() -> Option<PathBuf> {
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("ffmpeg.exe");
-    p.metadata().is_ok_and(|m| m.is_file() && m.len() > 0).then_some(p)
+    if p.metadata().is_ok_and(|m| m.is_file() && m.len() > 0) {
+        return Some(p);
+    }
+    assert!(std::env::var_os("PS_REQUIRE_FFMPEG").is_none(), "PS_REQUIRE_FFMPEG is set but {} is missing", p.display());
+    // Written past the harness capture, which would hide the line of a passing test.
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| {
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "skipped: the tests that run ffmpeg need {}", p.display());
+    });
+    None
 }
 
 // A tiny synthetic clip, generated entirely by ffmpeg's own test-pattern

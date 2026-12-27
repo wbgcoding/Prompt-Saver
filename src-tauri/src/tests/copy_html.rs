@@ -79,7 +79,7 @@ fn html_on_clipboard() -> bool {
 #[cfg(windows)]
 #[test]
 #[ignore = "writes the real clipboard; run on the VM with --ignored"]
-fn a_markdown_copy_puts_text_and_html_on_the_clipboard() {
+fn real_clipboard_a_markdown_copy_puts_text_and_html_on_the_clipboard() {
     let _guard = CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let text = "## Plan\n\n- **first** step";
     assert!(write_text(text, single_write(text, false)));
@@ -91,7 +91,7 @@ fn a_markdown_copy_puts_text_and_html_on_the_clipboard() {
 #[cfg(windows)]
 #[test]
 #[ignore = "writes the real clipboard; run on the VM with --ignored"]
-fn a_plain_copy_puts_text_only_on_the_clipboard() {
+fn real_clipboard_a_plain_copy_puts_text_only_on_the_clipboard() {
     let _guard = CLIPBOARD_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let text = "nothing to render here";
     assert!(write_text(text, single_write(text, false)));
