@@ -202,6 +202,12 @@ fn leftovers_pending() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
     LEFTOVERS_PENDING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// Whether this file's content is already in the database and only its removal is still owed. True
+// for every pending file once the prompts and settings have been saved.
+pub(crate) fn leftover_is_owed_removal(path: &Path) -> bool {
+    leftovers_pending().iter().any(|f| f == path)
+}
+
 // Removes a leftover file; true once it is gone. A file another process still holds open stays,
 // and the caller keeps it pending so the next successful save tries again.
 fn remove_leftover(path: &Path) -> bool {

@@ -99,7 +99,10 @@ fn store_files_to_copy(src: &Path, dst: &Path) -> Result<Vec<&'static str>, Stri
             }
             continue;
         }
-        let brings = from.exists() && crate::fallback_file(&from) != crate::FallbackFile::Foreign;
+        // One already saved into the database is old by now and would undo later changes.
+        let brings = from.exists()
+            && crate::fallback_file(&from) != crate::FallbackFile::Foreign
+            && !crate::leftover_is_owed_removal(&from);
         if !to.exists() {
             if brings {
                 todo.push(f);

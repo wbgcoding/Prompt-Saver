@@ -479,3 +479,29 @@ fn a_move_that_cannot_write_the_pointer_leaves_no_library_to_adopt() {
     assert_eq!(old_folder_offered(), None);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_move_leaves_a_leftover_behind_that_the_database_already_holds() {
+    let _serial = DDLOCK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = scratch_dir("move", "imported-leftover");
+    let (old, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
+    for d in [&old, &new, &pointer] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    let (mut conn, written) = db_with_rows(&old, 3);
+    let leftover = old.join("prompts.json");
+    std::fs::write(&leftover, format!("{ENC_PREFIX}pending")).unwrap();
+    // Another program holds it: readable, but it cannot be removed.
+    let held = hold_open(&leftover, 1);
+    let plan = StartupWrites { prompts_fallback: Some(super::diff_writes_common::numbered_prompts(2)), ..Default::default() };
+    assert!(apply_startup_writes(&old, &mut conn, &written, plan, true).is_empty());
+    drop(conn);
+    let moved = move_store_dir(&old, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    drop(held);
+    assert_eq!(moved, Ok(false));
+    assert!(leftover.exists(), "the removal was refused");
+    assert!(!new.join("prompts.json").exists(), "it would be read over newer changes there");
+    old_folder_offered();
+    drop_saved_leftovers(&old, &["prompts"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
