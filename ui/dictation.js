@@ -467,11 +467,12 @@ export function resolveVoiceArming() {
 }
 export function endVoiceUi() {
   if (voiceTargetEl) {
-    const partAt = voiceInterim ? voiceInterimAt(voiceTargetEl.value, voiceInterim) : -1;
+    const held = voiceTargetEl === modal.text && modalState?.covered;
+    const partAt = voiceInterim ? voiceInterimAt(held ? held.text : voiceTargetEl.value, voiceInterim) : -1;
     voicePrev = {
       token: voiceToken,
       el: voiceTargetEl,
-      caret: voiceTargetEl.selectionEnd ?? null,
+      caret: (held ? held.caret : voiceTargetEl.selectionEnd) ?? null,
       // The live partial still sitting in the field: the final text of this session replaces it
       // instead of landing next to it.
       interim: partAt >= 0 ? { start: partAt, len: voiceInterim.len, text: voiceInterim.text } : null,
@@ -597,7 +598,10 @@ export function deliverLateVoiceText(payload) {
     return;
   }
   const el = prev.el;
-  if (!el || !voiceFieldTakes(el) || voiceFieldStale(el, prev.modalSession)) return;
+  if (!el || voiceFieldStale(el, prev.modalSession)) return;
+  const held = el === modal.text && modalState?.covered;
+  if (held) { holdCoveredVoice(held, prev.interim, processed); return; }
+  if (!voiceFieldTakes(el)) return;
   const before = el.value;
   const part = prev.interim;
   if (part && el.value.substr(part.start, part.len) === part.text) {
@@ -819,6 +823,19 @@ export function voiceInterimAt(value, part) {
   if (shifted >= 0 && value.substr(shifted, part.len) === part.text) return shifted;
   return -1;
 }
+// A phrase that arrives while a lock covers the editor (ui/editorLock.js) goes into the text held
+// there, in place of its live partial, and shows up after unlocking.
+export function holdCoveredVoice(held, part, text) {
+  const partAt = part ? voiceInterimAt(held.text, part) : -1;
+  if (!text && partAt < 0) return;
+  const start = partAt >= 0 ? partAt : txt("voiceInsert") === "end" ? held.text.length : (held.caret ?? held.text.length);
+  const add = (partAt >= 0 ? "" : voiceJoiner(held.text.slice(0, start))) + text;
+  const before = held.text;
+  held.text = before.slice(0, start) + add + before.slice(start + (partAt >= 0 ? part.len : 0));
+  held.caret = start + add.length;
+  // A rotating prompt: entry 1 is what the field shows.
+  if (held.entries?.length) held.entries[0] = held.entries[0] === before ? held.text : held.entries[0] + voiceJoiner(held.entries[0]) + text;
+}
 // interim: true for a live voice-partial update (replaced by the next update or the final
 // result), false for the committed voice-text. The marker (voiceInterim) makes a partial
 // replaceable in place instead of piling up duplicate text; it is tracked per target element.
@@ -827,7 +844,14 @@ export function voiceInterimAt(value, part) {
 // the user put it. A partial the user edited stays as plain text.
 export function insertVoiceText(text, interim) {
   const el = voiceTargetEl;
-  if (!el || !voiceFieldTakes(el) || voiceFieldStale(el, voiceModalSession)) return; // its field disappeared mid-session
+  if (!el || voiceFieldStale(el, voiceModalSession)) return; // its field disappeared mid-session
+  const held = el === modal.text && modalState?.covered;
+  if (held) {
+    // Only a finished phrase is kept: a live partial would have nowhere to show.
+    if (!interim) { holdCoveredVoice(held, voiceInterim, text); voiceInterim = null; }
+    return;
+  }
+  if (!voiceFieldTakes(el)) return;
   const value = el.value;
   const part = voiceInterim;
   const partAt = part ? voiceInterimAt(value, part) : -1;

@@ -43,6 +43,25 @@ SECTION = """\
     }
     // P31: version history shows a word diff against whatever this snapshot
     // turned into next, not just the raw old text.
+    // A tag typed without Enter counts as an unsaved edit for the confidential toggle too.
+    if (await openEditor('p6')) {
+      const before = (window.__SMOKE_CALLS__ || []).length;
+      document.getElementById('modal-tag-input').value = 'typedtag';
+      document.getElementById('modal-secret').click();
+      await sleep(300);
+      const made = (window.__SMOKE_CALLS__ || []).slice(before);
+      if (!document.getElementById('toast').textContent.includes('Save your changes first.')) out.errors.push('typed tag plus lock: no save-first notice');
+      if (made.includes('secret_vault_status') || made.includes('set_prompt_secret')) out.errors.push('typed tag plus lock: the toggle ran and would drop the tag: ' + made);
+      // A password question the toggle wrongly asked is dismissed, so the walk goes on.
+      if (made.includes('secret_vault_status')) {
+        document.getElementById('confirm-cancel').click();
+        await sleep(300);
+      }
+      document.getElementById('modal-close-x').click();
+      await sleep(200);
+      document.getElementById('confirm-alt').click();
+      await sleep(200);
+    }
     if (!await openEditor('p6')) {
       out.errors.push('the version-history prompt did not open in the editor');
     } else {

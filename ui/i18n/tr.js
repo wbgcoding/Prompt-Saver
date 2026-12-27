@@ -1159,6 +1159,7 @@ export default {
     secretPasswordPh: "Şifre",
     secretWrongPassword: "Yanlış şifre.",
     secretNeedsSaveFirst: "Önce değişikliklerinizi kaydedin.",
+    editorLockedMsg: "Kilitli. Düzenlemeye devam etmek için kilidi açın.",
     editGoneTitle: "İstem artık yok",
     editGoneMsg: "Bu istem siz düzenlerken silindi. Metniniz yeni bir istem olarak kaydedilsin mi?",
     editGoneSaveNew: "Yeni olarak kaydet",
