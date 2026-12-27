@@ -1681,6 +1681,7 @@ export default {
     errDataMoveRecording: "Beende zuerst die Aufnahme, dann kannst du den Datenordner verschieben.",
     errDataMoveBusy: "Der Datenordner wird gerade schon verschoben.",
     errDataMoveJobs: "Hintergrundaufgaben laufen noch. Verschiebe den Datenordner, wenn sie fertig sind.",
+    errDataMoveDemo: "Beende zuerst die Demo, dann kannst du den Datenordner wechseln.",
     errToolStart: "Das Videowerkzeug konnte nicht gestartet werden",
     errFfmpegTimeout: "ffmpeg hat nicht rechtzeitig geantwortet. Liegt die Datei auf einem langsamen oder getrennten Laufwerk?",
     errMicMux: "Die Mikrofonspur konnte nicht hinzugefügt werden",

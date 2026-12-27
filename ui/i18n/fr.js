@@ -1678,6 +1678,7 @@ export default {
     errDataMoveRecording: "Arrêtez l'enregistrement avant de déplacer le dossier de données.",
     errDataMoveBusy: "Le dossier de données est déjà en cours de déplacement.",
     errDataMoveJobs: "Des tâches d'arrière-plan sont encore en cours. Déplacez le dossier de données quand elles seront terminées.",
+    errDataMoveDemo: "Quittez la démo avant de changer de dossier de données.",
     errToolStart: "L'outil vidéo n'a pas pu être démarré",
     errFfmpegTimeout: "ffmpeg n'a pas répondu à temps. Le fichier se trouve-t-il sur un lecteur lent ou déconnecté ?",
     errMicMux: "La piste du microphone n'a pas pu être ajoutée",

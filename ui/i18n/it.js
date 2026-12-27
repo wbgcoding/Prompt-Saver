@@ -1674,6 +1674,7 @@ export default {
     errDataMoveRecording: "Interrompi la registrazione prima di spostare la cartella dei dati.",
     errDataMoveBusy: "La cartella dei dati è già in fase di spostamento.",
     errDataMoveJobs: "Ci sono ancora attività in background. Sposta la cartella dei dati quando sono finite.",
+    errDataMoveDemo: "Esci dalla demo prima di cambiare la cartella dei dati.",
     errToolStart: "Non è stato possibile avviare lo strumento video",
     errFfmpegTimeout: "ffmpeg non ha risposto in tempo. Il file si trova su un'unità lenta o scollegata?",
     errMicMux: "Non è stato possibile aggiungere la traccia del microfono",

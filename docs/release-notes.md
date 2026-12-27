@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- **Demo mode**: the data folder can no longer be changed while the demo runs, which could leave your own library hidden. Leaving the demo also brings it back if that has already happened.
 - **"Delete all data"** now also removes old copies of the library that a restore or an earlier problem had left in the data folder, and the usage counters.
 - **A wrong date** on the PC no longer empties the trash: when a start lies more than 30 days after the one before, nothing is removed by age that time, neither from the trash nor from the copy history or the daily counts.
 - **Taking over the installed library** now brings its attachments and recordings along, and its shortcuts, tray menu and floating buttons work right away.

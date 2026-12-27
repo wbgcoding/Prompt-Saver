@@ -400,6 +400,15 @@ pub(crate) fn demo_active(canonical: &Path) -> bool {
         .unwrap_or(false)
 }
 
+// The data folder stays where it is while the demo runs: a move would write the redirect past
+// the sample folder, and the real library would no longer be found.
+pub(crate) fn refuse_during_demo(canonical: &Path) -> Result<(), String> {
+    if demo_active(canonical) {
+        return Err("data-move-demo".to_string());
+    }
+    Ok(())
+}
+
 // Whether two spellings name one folder. Path equality only ignores the drive letter's case, but
 // a portable copy's folder is spelled the way the exe was launched (a shortcut, another case), so
 // the redirect text and the folder it is compared with can differ in nothing but case, slash
@@ -419,7 +428,8 @@ pub(crate) fn apply_demo_launch(canonical: &Path, request: DemoLaunch, ffmpeg: O
     let active = demo_active(canonical);
     match request {
         DemoLaunch::On if active => return Ok(()),
-        DemoLaunch::Off if !active => return Ok(()),
+        // A recorded redirect with no demo running: the real folder still waits to be put back.
+        DemoLaunch::Off if !active && !canonical.join(DEMO_POINTER_BACKUP).exists() => return Ok(()),
         _ => {}
     }
     if other_instance_running(canonical) {

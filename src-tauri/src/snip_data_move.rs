@@ -452,6 +452,7 @@ pub(crate) async fn set_data_dir(app: AppHandle, dir: String) -> Result<String, 
     if trimmed.is_empty() {
         return Err("empty path".to_string());
     }
+    refuse_during_demo(&default_data_dir(&app))?;
     // One move at a time: a second pick while the first still copies would race it on the same files.
     // Claimed before the capture check: a take that starts now announces itself first and looks for
     // this claim second, so one of the two sides always sees the other.

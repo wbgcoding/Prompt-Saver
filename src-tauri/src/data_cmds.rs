@@ -365,7 +365,7 @@ pub(crate) fn takeover_store_empty(store: &Store) -> bool {
 pub(crate) fn takeover_offer(app: AppHandle, state: State<Db>) -> Option<TakeoverOffer> {
     // Adopting copies a database over the folder another machine has open: not offered at all.
     // Quiet, since an offer is not a refused action.
-    if !is_portable() || data_dir_write_blocked_quiet() {
+    if !is_portable() || data_dir_write_blocked_quiet() || demo_active(&default_data_dir(&app)) {
         return None;
     }
     {
@@ -390,6 +390,9 @@ pub(crate) fn takeover_offer(app: AppHandle, state: State<Db>) -> Option<Takeove
 pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, remember: bool) -> Result<(), String> {
     if data_dir_write_blocked(&app) {
         return Err("readonly".to_string());
+    }
+    if adopt {
+        refuse_during_demo(&default_data_dir(&app))?;
     }
     let dir = data_dir(&app);
     let src = appdata_store_dir(&app, &dir);

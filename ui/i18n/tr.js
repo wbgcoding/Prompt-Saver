@@ -1674,6 +1674,7 @@ export default {
     errDataMoveRecording: "Veri klasörünü taşımadan önce kaydı durdurun.",
     errDataMoveBusy: "Veri klasörü zaten taşınıyor.",
     errDataMoveJobs: "Arka plan işleri hâlâ çalışıyor. Bitince veri klasörünü taşıyın.",
+    errDataMoveDemo: "Veri klasörünü değiştirmeden önce demodan çıkın.",
     errToolStart: "Video aracı başlatılamadı",
     errFfmpegTimeout: "ffmpeg zamanında yanıt vermedi. Dosya yavaş veya bağlantısı kesilmiş bir sürücüde mi?",
     errMicMux: "Mikrofon izi eklenemedi",

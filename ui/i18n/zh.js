@@ -1674,6 +1674,7 @@ export default {
     errDataMoveRecording: "请先停止录制，再移动数据文件夹。",
     errDataMoveBusy: "数据文件夹正在移动中。",
     errDataMoveJobs: "后台任务仍在运行。请等它们完成后再移动数据文件夹。",
+    errDataMoveDemo: "请先退出演示，再更改数据文件夹。",
     errToolStart: "无法启动视频工具",
     errFfmpegTimeout: "ffmpeg 未能及时响应。该文件是否位于速度较慢或已断开连接的驱动器上？",
     errMicMux: "无法添加麦克风音轨",
