@@ -65,6 +65,7 @@ export default {
     takeoverCountUnknown: "eine unbekannte Anzahl Prompts",
     takeoverRemember: "Nicht mehr fragen",
     takeoverDoneBody: "Deine Prompts liegen jetzt hier:\n{path}",
+    takeoverFilesKept: "Deine Prompts wurden kopiert, aber ihre Anhänge und Aufnahmen liegen noch im alten Ordner:\n{path}\n\nBehalte diesen Ordner. Ohne ihn sind diese Dateien weg.",
     backupPwTitle: "Passwort erforderlich",
     backupPwBody: "Diese Sicherung ist mit einem Passwort geschützt. Gib das Passwort ein, um sie wiederherzustellen.",
     backupPwWrong: "Falsches Passwort. Versuche es erneut.",

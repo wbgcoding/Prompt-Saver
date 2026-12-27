@@ -87,6 +87,7 @@ export default {
     takeoverCountUnknown: "un număr necunoscut de prompturi",
     takeoverRemember: "Nu mai întreba",
     takeoverDoneBody: "Prompturile tale se află acum aici:\n{path}",
+    takeoverFilesKept: "Prompturile au fost copiate, dar atașamentele și înregistrările lor se află încă în folderul vechi:\n{path}\n\nPăstrează acest folder. Fără el, aceste fișiere se pierd.",
     backupPwTitle: "Parolă necesară",
     backupPwBody: "Această copie de rezervă este protejată prin parolă. Introdu parola pentru a o restabili.",
     backupPwWrong: "Parolă greșită. Încearcă din nou.",

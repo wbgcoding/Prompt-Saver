@@ -87,6 +87,7 @@ export default {
     takeoverCountUnknown: "een onbekend aantal prompts",
     takeoverRemember: "Niet meer vragen",
     takeoverDoneBody: "Je prompts staan nu hier:\n{path}",
+    takeoverFilesKept: "Je prompts zijn gekopieerd, maar hun bijlagen en opnamen staan nog in de oude map:\n{path}\n\nBewaar deze map. Zonder deze map zijn die bestanden weg.",
     backupPwTitle: "Wachtwoord vereist",
     backupPwBody: "Deze back-up is met een wachtwoord beveiligd. Voer het wachtwoord in om te herstellen.",
     backupPwWrong: "Onjuist wachtwoord. Probeer het opnieuw.",

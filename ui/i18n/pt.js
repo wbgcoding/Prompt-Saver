@@ -87,6 +87,7 @@ export default {
     takeoverCountUnknown: "um número desconhecido de prompts",
     takeoverRemember: "Não perguntar novamente",
     takeoverDoneBody: "Seus prompts agora estão aqui:\n{path}",
+    takeoverFilesKept: "Seus prompts foram copiados, mas os anexos e as gravações ainda estão na pasta antiga:\n{path}\n\nMantenha esta pasta. Sem ela, esses arquivos serão perdidos.",
     backupPwTitle: "Senha necessária",
     backupPwBody: "Este backup está protegido por senha. Digite a senha para restaurá-lo.",
     backupPwWrong: "Senha incorreta. Tente novamente.",

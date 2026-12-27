@@ -87,6 +87,7 @@ export default {
     takeoverCountUnknown: "bilinmeyen sayıda istem",
     takeoverRemember: "Bir daha sorma",
     takeoverDoneBody: "İstemleriniz artık burada:\n{path}",
+    takeoverFilesKept: "Komutların kopyalandı, ancak ekleri ve kayıtları hâlâ eski klasörde:\n{path}\n\nBu klasörü sakla. O olmadan bu dosyalar kaybolur.",
     backupPwTitle: "Şifre gerekli",
     backupPwBody: "Bu yedekleme şifreyle korunuyor. Geri yüklemek için şifreyi girin.",
     backupPwWrong: "Yanlış şifre. Lütfen tekrar deneyin.",

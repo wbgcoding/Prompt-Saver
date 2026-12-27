@@ -87,6 +87,7 @@ export default {
     takeoverCountUnknown: "nieznana liczba promptów",
     takeoverRemember: "Nie pytaj ponownie",
     takeoverDoneBody: "Twoje prompty znajdują się teraz tutaj:\n{path}",
+    takeoverFilesKept: "Prompty zostały skopiowane, ale ich załączniki i nagrania nadal znajdują się w starym folderze:\n{path}\n\nZachowaj ten folder. Bez niego te pliki przepadną.",
     backupPwTitle: "Wymagane hasło",
     backupPwBody: "Ta kopia zapasowa jest chroniona hasłem. Wpisz hasło, aby ją przywrócić.",
     backupPwWrong: "Nieprawidłowe hasło. Spróbuj ponownie.",

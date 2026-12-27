@@ -87,6 +87,7 @@ export default {
     takeoverCountUnknown: "数量不明的提示词",
     takeoverRemember: "不再询问",
     takeoverDoneBody: "你的提示词现在保存在这里：\n{path}",
+    takeoverFilesKept: "提示词已复制，但其附件和录制内容仍在旧文件夹中：\n{path}\n\n请保留此文件夹。没有它，这些文件将丢失。",
     backupPwTitle: "需要密码",
     backupPwBody: "此备份受密码保护。请输入密码以还原它。",
     backupPwWrong: "密码错误，请重试。",

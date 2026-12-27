@@ -386,8 +386,9 @@ pub(crate) fn takeover_offer(app: AppHandle, state: State<Db>) -> Option<Takeove
 // original stays untouched) and reloads it; either way, `remember` decides whether
 // this exact old location is settled for future launches or asked about again --
 // closing the dialog without ticking "do not ask again" must leave nothing decided.
+// Answers with the old folder when the adopted rows still name the files in it.
 #[tauri::command(async)]
-pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, remember: bool) -> Result<(), String> {
+pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, remember: bool) -> Result<Option<String>, String> {
     if data_dir_write_blocked(&app) {
         return Err("readonly".to_string());
     }
@@ -396,6 +397,7 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
     }
     let dir = data_dir(&app);
     let src = appdata_store_dir(&app, &dir);
+    let mut kept = None;
     if adopt {
         let src = src.clone().ok_or("no-source")?;
         if !takeover_store_empty(&lock(&state)) {
@@ -438,6 +440,7 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
             // The rows still name the installed app's folders, which its uninstall empties.
             if let Err(e) = rebase_live_store_media(&app, &mut store, &src, &dir) {
                 append_crash_log(&format!("takeover: attachment paths not updated ({e})"));
+                kept = Some(src.to_string_lossy().to_string());
             }
             mirror_minimize_to_tray(&store.settings);
         }
@@ -446,7 +449,8 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
         // Also after a partial copy: the adopted prompts are live then, with their hotkeys, tray
         // entries, floating buttons and saved editor work.
         if swapped {
-            if let Some(c) = db_conn(&app) {
+            // Saved editor work follows the rows: it stays while they name the old folder.
+            if let Some(c) = db_conn(&app).filter(|_| kept.is_none()) {
                 if let Err(e) = rebase_edit_state(&c, &src, &dir) {
                     append_crash_log(&format!("takeover: saved editor state not updated ({e})"));
                 }
@@ -454,7 +458,12 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
             crate::apply_capture_tools_state(&app);
             crate::store::refresh_after_store_swap(&app);
         }
-        copied?;
+        if let Err(e) = copied {
+            if kept.is_none() {
+                return Err(e);
+            }
+            append_crash_log(&format!("takeover: not everything was copied ({e})"));
+        }
         // An adopted store must bring its backup history along too (as set_data_dir does), or the
         // Backup panel shows 0 snapshots.
         let src_backups = src.join("backups");
@@ -464,12 +473,12 @@ pub(crate) fn takeover_apply(app: AppHandle, state: State<'_, Db>, adopt: bool, 
             }
         }
     }
-    if remember {
+    if remember && kept.is_none() {
         if let Some(src) = src {
             let mut store = lock(&state);
             takeover_record_decision(&mut store.settings.ui_texts, &src, adopt, remember);
             save_settings(&app, &store.settings);
         }
     }
-    Ok(())
+    Ok(kept)
 }

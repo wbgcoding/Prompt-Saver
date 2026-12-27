@@ -65,6 +65,7 @@ export default {
     takeoverCountUnknown: "an unknown number of prompts",
     takeoverRemember: "Do not ask again",
     takeoverDoneBody: "Your prompts now live here:\n{path}",
+    takeoverFilesKept: "Your prompts were copied, but their attachments and recordings still lie in the old folder:\n{path}\n\nKeep this folder. Without it these files are gone.",
     backupPwTitle: "Password required",
     backupPwBody: "This backup is password protected. Enter its password to restore it.",
     backupPwWrong: "Wrong password. Try again.",

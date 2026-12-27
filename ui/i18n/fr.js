@@ -65,6 +65,7 @@ export default {
     takeoverCountUnknown: "un nombre inconnu de prompts",
     takeoverRemember: "Ne plus demander",
     takeoverDoneBody: "Vos prompts se trouvent désormais ici :\n{path}",
+    takeoverFilesKept: "Vos prompts ont été copiés, mais leurs pièces jointes et enregistrements se trouvent toujours dans l’ancien dossier :\n{path}\n\nConservez ce dossier. Sans lui, ces fichiers sont perdus.",
     backupPwTitle: "Mot de passe requis",
     backupPwBody: "Cette sauvegarde est protégée par un mot de passe. Saisissez-le pour la restaurer.",
     backupPwWrong: "Mot de passe incorrect. Réessayez.",

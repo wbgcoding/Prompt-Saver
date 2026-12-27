@@ -6,6 +6,7 @@
 
 ### Improved
 
+- **Taking over your library**: if the attachment paths cannot be updated, a message now says that the files still lie in the old folder and that you must keep it.
 - **Taking over your library**: the window, tray and hotkeys keep responding while large attachments are copied.
 - **Data folder**: taking over or moving your library can be tried again after a failure; the attachments the failed try had copied are removed, so they no longer block the next one.
 - **Long passwords**: a password over the limit of 128 bytes is now refused with a message that names the limit, instead of "enter a password" or being cut off unnoticed in the backup password fields. A full backup made in demo mode no longer carries the folder path of the sample files.

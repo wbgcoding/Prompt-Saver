@@ -87,6 +87,7 @@ export default {
     takeoverCountUnknown: "件数不明のプロンプト",
     takeoverRemember: "今後は確認しない",
     takeoverDoneBody: "プロンプトは現在ここに保存されています：\n{path}",
+    takeoverFilesKept: "プロンプトはコピーされましたが、添付ファイルと録画はまだ古いフォルダーにあります:\n{path}\n\nこのフォルダーは残してください。削除するとこれらのファイルは失われます。",
     backupPwTitle: "パスワードが必要です",
     backupPwBody: "このバックアップはパスワードで保護されています。復元するにはパスワードを入力してください。",
     backupPwWrong: "パスワードが違います。もう一度お試しください。",

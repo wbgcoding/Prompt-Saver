@@ -119,3 +119,12 @@ fn an_adoption_copies_the_attachments_without_holding_the_store() {
     assert!(body.find("DATA_MOVE_IN_PROGRESS.store(true").expect("saves are refused during the copy") < copy);
     assert!(body.contains("remove_placed_media(&media)"), "a later failure takes the attachments back");
 }
+
+#[test]
+fn an_adoption_with_paths_left_behind_says_so_and_stays_undecided() {
+    let takeover = source!("../data_cmds.rs");
+    let body = body_of(&takeover, "pub(crate) fn takeover_apply");
+    assert!(body.contains("kept = Some("), "the old folder is not carried out");
+    assert!(body.contains("remember && kept.is_none()"), "the answer is recorded although the old folder is needed");
+    assert!(body.trim_end().ends_with("Ok(kept)"));
+}
