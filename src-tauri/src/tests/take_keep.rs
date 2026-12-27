@@ -269,10 +269,10 @@ fn marked_takes_wait_while_a_prompt_cannot_be_read() {
     fs::write(&take, b"x").unwrap();
     fs::write(keep_marker_path(&take), b"").unwrap();
     let none = std::collections::HashSet::new();
-    assert_eq!(settle_marked_takes(&staging, &dest, &none, true), 0);
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, true, &mut |_, _| Ok(())), 0);
     assert!(take.is_file() && keep_marker_path(&take).is_file(), "waits for a start that reads every prompt");
-    assert_eq!(settle_marked_takes(&staging, &dest, &none, false), 1);
-    assert!(source!("../startup.rs").contains("settle_marked_takes(&staging, &rescue_to, &attached, unreadable)"));
+    assert_eq!(settle_marked_takes(&staging, &dest, &none, false, &mut |_, _| Ok(())), 1);
+    assert!(source!("../startup.rs").contains("settle_marked_takes(&staging, &rescue_to, &attached, unreadable, &mut follow)"));
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -301,5 +301,44 @@ fn a_copy_is_on_the_drive_before_the_original_goes() {
     let media = source!("../media_files.rs");
     assert!(media.contains("fs::copy(src, &temp).and_then(|_| flush_to_disk(&temp)).and_then(|_| fs::rename(&temp, dst))"));
     assert!(media.contains("f.sync_all()"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn saved_editor_work_follows_a_take_the_next_start_moves() {
+    let dir = scratch_dir("keep", "follow");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    fs::create_dir_all(&staging).unwrap();
+    let take = staging.join("rec-a.mp4");
+    fs::write(&take, b"video").unwrap();
+    fs::write(keep_marker_path(&take), b"").unwrap();
+    let meta = fs::metadata(&take).unwrap();
+    let time = meta.modified().unwrap().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let conn = edit_state_test_conn();
+    conn.execute("ALTER TABLE edit_state ADD COLUMN vetted TEXT", []).unwrap();
+    let old = take.to_string_lossy().to_string();
+    let ops = serde_json::json!({"v": 1, "ops": [{"tool": "clip", "path": old}]}).to_string();
+    // A time one second off stands for a drive that rounds it.
+    edit_state_write(&conn, "video", &old, 5, time - 1, "{\"v\":1}", 77).unwrap();
+    crate::drafts::edit_state_write_vetted(&conn, "video", "E:/other.mp4", 1, 2, &ops, std::slice::from_ref(&old), 78).unwrap();
+
+    // The first start ends between the move and the rows: nothing is swept, the marker stays.
+    assert_eq!(rescue_marked_takes_following(&staging, &dest, &mut |_, _| Err("cut off".into())), 1);
+    let moved = dest.join("rec-a.mp4");
+    assert!(moved.is_file() && !take.exists() && keep_marker_path(&take).is_file());
+    assert_eq!(crate::drafts::sweep_edit_state_conn(&conn, |p| p == "E:/" || p.ends_with("other.mp4") || crate::drafts::state_source_present(p), 0.0), 0);
+
+    let mut follow = |from: &Path, to: &Path| crate::drafts::rebase_edit_state_file(&conn, from, to).map(|_| ());
+    rescue_marked_takes_following(&staging, &dest, &mut follow);
+    assert!(!keep_marker_path(&take).exists());
+    let new = moved.to_string_lossy().to_string();
+    assert_eq!(edit_state_read(&conn, "video", &new, 5, time).map(|r| r.1).as_deref(), Some("{\"v\":1}"));
+    assert!(edit_state_read(&conn, "video", &old, 5, time - 1).is_none());
+    let other = edit_state_read(&conn, "video", "E:/other.mp4", 1, 2).unwrap().1;
+    let other: serde_json::Value = serde_json::from_str(&other).unwrap();
+    assert_eq!(other["ops"][0]["path"], new.as_str());
+    assert_eq!(crate::drafts::edit_state_vetted_read(&conn, "video", "E:/other.mp4"), Some(vec![new]));
+    assert_eq!(crate::drafts::rebase_edit_state_file(&conn, &take, &moved), Ok(0), "a second run finds nothing");
     let _ = fs::remove_dir_all(&dir);
 }

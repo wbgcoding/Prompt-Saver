@@ -54,7 +54,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
                 if cut_off > 0 {
                     append_crash_log(&format!("start-up: removed {cut_off} cut-off copy file(s)"));
                 }
-                let moved = settle_marked_takes(&staging, &rescue_to, &attached, unreadable);
+                // Saved editor work follows a moved take.
+                let mut follow = |old: &Path, new: &Path| {
+                    let conn = db_conn_write(&h).ok_or_else(|| "db unavailable".to_string())?;
+                    crate::drafts::rebase_edit_state_file(&conn, old, new).map(|_| ())
+                };
+                let moved = settle_marked_takes(&staging, &rescue_to, &attached, unreadable, &mut follow);
                 if moved > 0 {
                     append_crash_log(&format!("start-up: moved {moved} recording(s) kept at the last session end"));
                 }
