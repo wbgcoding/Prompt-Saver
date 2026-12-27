@@ -1605,7 +1605,7 @@ export default {
     errFfmpegHashMismatch: "Téléchargement refusé : il ne correspond pas à sa somme de contrôle",
     errFfmpegInvalidExe: "Le fichier extrait n'est pas un programme valide. Réessayez plus tard.",
     errReleaseNotesTooLarge: "Les notes de version sont trop volumineuses ou incomplètes",
-    errPasswordTooLong: "Ce mot de passe est trop long",
+    errPasswordTooLong: "Ce mot de passe est trop long. La limite est de {n} octets : les lettres sans accent et les chiffres comptent une fois, les lettres accentuées deux fois, les autres caractères davantage.",
     errBackupNameTaken: "Une sauvegarde portant ce nom existe déjà",
     errFolderNotFound: "Ce dossier est introuvable",
     errRecordingFileNotFound: "Le fichier d'enregistrement est introuvable",

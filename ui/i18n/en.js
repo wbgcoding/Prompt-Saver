@@ -1608,7 +1608,7 @@ export default {
     errFfmpegHashMismatch: "Download rejected: it does not match its checksum",
     errFfmpegInvalidExe: "The extracted file is not a valid program. Try again later.",
     errReleaseNotesTooLarge: "The release notes are too large or incomplete",
-    errPasswordTooLong: "That password is too long",
+    errPasswordTooLong: "That password is too long. The limit is {n} bytes: plain letters and digits count once, accented letters twice, other characters more.",
     errBackupNameTaken: "A backup with that name already exists",
     errFolderNotFound: "That folder was not found",
     errRecordingFileNotFound: "The recording file was not found",

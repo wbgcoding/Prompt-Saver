@@ -1601,7 +1601,7 @@ export default {
     errFfmpegHashMismatch: "ダウンロードを拒否しました：チェックサムが一致しません",
     errFfmpegInvalidExe: "展開したファイルは有効なプログラムではありません。後でもう一度お試しください。",
     errReleaseNotesTooLarge: "リリースノートが大きすぎるか、不完全です",
-    errPasswordTooLong: "そのパスワードは長すぎます",
+    errPasswordTooLong: "そのパスワードは長すぎます。上限は {n} バイトです。半角の英数字は 1、アクセント付きの文字は 2、その他の文字はそれ以上として数えます。",
     errBackupNameTaken: "同じ名前のバックアップが既にあります",
     errFolderNotFound: "そのフォルダーが見つかりません",
     errRecordingFileNotFound: "録画ファイルが見つかりません",

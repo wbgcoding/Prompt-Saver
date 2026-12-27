@@ -1601,7 +1601,7 @@ export default {
     errFfmpegHashMismatch: "Download rejeitado: ele não corresponde à soma de verificação",
     errFfmpegInvalidExe: "O arquivo extraído não é um programa válido. Tente de novo mais tarde.",
     errReleaseNotesTooLarge: "As notas da versão são grandes demais ou estão incompletas",
-    errPasswordTooLong: "Essa senha é longa demais",
+    errPasswordTooLong: "Essa senha é longa demais. O limite é de {n} bytes: letras sem acento e algarismos contam uma vez, letras acentuadas duas, outros caracteres mais.",
     errBackupNameTaken: "Já existe um backup com esse nome",
     errFolderNotFound: "Essa pasta não foi encontrada",
     errRecordingFileNotFound: "O arquivo da gravação não foi encontrado",

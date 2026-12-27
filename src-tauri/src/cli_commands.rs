@@ -804,7 +804,8 @@ pub(super) fn cmd_settings_set(store: &mut Store, key: &str, value: &str) -> Out
     if crate::is_protected_folder_key(key)
         || crate::is_vault_key(key)
         || key == crate::BACKUP_PW_KEY
-        || crate::is_import_denied_flag(key)
+        // The key display is closed to files only; the command line still sets it.
+        || (crate::is_import_denied_flag(key) && !matches!(key, "keyOverlay" | "keyOverlayShortcutsOnly"))
         || crate::is_import_denied_value(key)
         // `varDefaults` is an on/off switch as well as the remembered text.
         || (crate::is_machine_text_key(key) && !(key == "varDefaults" && matches!(value, "true" | "false")))

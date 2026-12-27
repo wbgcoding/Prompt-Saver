@@ -1601,7 +1601,7 @@ export default {
     errFfmpegHashMismatch: "Descărcare respinsă: nu se potrivește cu suma de control",
     errFfmpegInvalidExe: "Fișierul extras nu este un program valid. Încearcă din nou mai târziu.",
     errReleaseNotesTooLarge: "Notele de lansare sunt prea mari sau incomplete",
-    errPasswordTooLong: "Parola este prea lungă",
+    errPasswordTooLong: "Parola este prea lungă. Limita este de {n} octeți: literele fără semne și cifrele se numără o dată, literele cu semne de două ori, alte caractere mai mult.",
     errBackupNameTaken: "Există deja o copie de rezervă cu acest nume",
     errFolderNotFound: "Acel folder nu a fost găsit",
     errRecordingFileNotFound: "Fișierul înregistrării nu a fost găsit",

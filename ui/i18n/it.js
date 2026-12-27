@@ -1601,7 +1601,7 @@ export default {
     errFfmpegHashMismatch: "Download rifiutato: non corrisponde al suo checksum",
     errFfmpegInvalidExe: "Il file estratto non è un programma valido. Riprova più tardi.",
     errReleaseNotesTooLarge: "Le note di rilascio sono troppo grandi o incomplete",
-    errPasswordTooLong: "Quella password è troppo lunga",
+    errPasswordTooLong: "Quella password è troppo lunga. Il limite è di {n} byte: le lettere senza accento e le cifre contano una volta, le lettere accentate due, gli altri caratteri di più.",
     errBackupNameTaken: "Esiste già un backup con quel nome",
     errFolderNotFound: "Cartella non trovata",
     errRecordingFileNotFound: "Il file della registrazione non è stato trovato",

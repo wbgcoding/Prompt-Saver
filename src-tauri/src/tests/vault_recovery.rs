@@ -194,10 +194,38 @@ fn a_backup_password_needs_the_minimum_length_and_a_matching_repeat() {
     assert_eq!(check_backup_password(&"x".repeat(15), &"x".repeat(15)), Ok(()));
     assert_eq!(check_backup_password(long, "a-long-enough-pX"), Err("password-mismatch".to_string()));
     assert_eq!(check_backup_password(long, ""), Err("password-mismatch".to_string()));
-    assert_eq!(check_backup_password(&"x".repeat(129), &"x".repeat(129)), Err("password too long".to_string()));
+    assert_eq!(check_backup_password(&"x".repeat(129), &"x".repeat(129)), Err("password too long (limit 128 bytes)".to_string()));
     // Characters count, not bytes: 15 two-byte letters pass, 8 do not.
     assert_eq!(check_backup_password(&"ü".repeat(15), &"ü".repeat(15)), Ok(()));
     assert_eq!(check_backup_password(&"ü".repeat(8), &"ü".repeat(8)), Err("password-too-short".to_string()));
+}
+
+// The limit is counted in bytes, as the key derivation reads them, and the refusal names it.
+#[test]
+fn an_over_long_password_is_refused_with_the_limit_in_the_message() {
+    let too_long = Err("password too long (limit 128 bytes)".to_string());
+    let umlauts = "ü".repeat(65);
+    assert_eq!(check_backup_password(&umlauts, &umlauts), too_long);
+    assert_eq!(check_backup_password(&"ü".repeat(64), &"ü".repeat(64)), Ok(()));
+    assert_eq!(check_backup_password(&"x".repeat(128), &"x".repeat(128)), Ok(()));
+}
+
+#[test]
+fn every_command_that_takes_a_password_checks_the_one_limit() {
+    let src = vault_source() + &include_str!("../vault_renew.rs").replace("\r\n", "\n");
+    for (function, value) in [
+        ("secret_vault_unlock", "&password"),
+        ("secret_recovery_save", "&password"),
+        ("secret_recovery_unlock", "&new_password"),
+        ("secret_vault_renew", "&password"),
+        ("secret_vault_renew", "chosen"),
+        ("check_backup_password", "password"),
+        ("import_all", "restore_password"),
+    ] {
+        let body = src.split(&format!("fn {function}(")).nth(1).and_then(|s| s.split("\n}\n").next()).expect(function);
+        assert!(body.contains(&format!("check_password_length({value})?")), "{function} takes {value} without the length check");
+    }
+    assert!(!src.contains("PW_MAX"), "one limit constant");
 }
 
 #[test]

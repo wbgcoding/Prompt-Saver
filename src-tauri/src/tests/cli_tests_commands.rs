@@ -466,6 +466,19 @@ fn settings_set_refuses_non_finite_numbers_and_clamps_the_rest() {
 }
 
 #[test]
+fn settings_set_still_switches_the_key_display() {
+    let mut store = fixture_store();
+    let dir = std::env::temp_dir();
+    for key in ["keyOverlay", "keyOverlayShortcutsOnly"] {
+        for value in [true, false] {
+            let set = run_cmd(&mut store, &dir, &["settings", "set", key, &value.to_string(), "--yes"]);
+            assert_eq!(set.code, 0, "{key} {value}");
+            assert_eq!(store.settings.ui_flags.get(key), Some(&value), "{key}");
+        }
+    }
+}
+
+#[test]
 fn settings_set_refuses_every_key_with_its_own_dedicated_writer() {
     let mut store = fixture_store();
     let dir = std::env::temp_dir();
