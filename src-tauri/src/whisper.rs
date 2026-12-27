@@ -555,6 +555,7 @@ pub(crate) fn read_against_pin(path: &Path, asset: &WhisperAsset, progress: &mut
 
 // Whether a model file that just failed to load is damaged and may be removed. A file this run
 // already verified and that has not changed since is not: `read`, the full hash, is not asked.
+#[cfg_attr(not(feature = "whisper"), allow(dead_code))]
 pub(crate) fn damaged_since_verified(path: &Path, asset: &WhisperAsset, read: &mut dyn FnMut() -> std::io::Result<bool>) -> bool {
     if pinned_key(path, asset).is_ok_and(|key| is_pinned(&key)) {
         return false;
