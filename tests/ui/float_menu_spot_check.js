@@ -65,6 +65,9 @@ function make(works, spot) {
     open: async () => { await sb.openMenu(); },
     settle: async () => { await later(); await later(); },
     close: async () => { await sb.closeMenu(); await later(); await later(); },
+    openNow: () => { sb.openMenu(); },
+    closeNow: () => { sb.closeMenu(); },
+    isOpen: () => sb.menuOpen,
     size: async () => { await clicks[0](); await later(); await later(); },
     drag: (dx, dy) => { win.x += dx; win.y += dy; },
   };
@@ -128,6 +131,20 @@ const at = (m, want, text) => {
   await m.size();
   await m.close();
   at(m, [510, 300], "dragged away from the edge, size button, close");
+
+  // A right-click while the closing menu still shrinks the window must not open over it.
+  m = make([MAIN], [400, 300]);
+  await m.open();
+  await m.settle();
+  m.closeNow();
+  m.openNow();
+  await m.settle();
+  await m.settle();
+  if (m.isOpen()) problems.push("a right-click during the close left a menu open over the pill-sized window");
+  if (m.win.w !== 100 || m.win.h !== 40) problems.push(`the window is ${m.win.w}x${m.win.h} after the close, expected 100x40`);
+  await m.open();
+  if (!m.isOpen()) problems.push("the menu no longer opens after a close");
+  await m.close();
 
   if (problems.length) {
     console.error("float_menu_spot_check: FAILED\n  " + problems.join("\n  "));

@@ -728,8 +728,11 @@ async function pillSpot(st) {
   } catch { return null; }
 }
 
+// True while closeMenu is still shrinking the window back to the pill.
+let menuClosing = false;
+
 async function openMenu() {
-  if (menuOpen) return;
+  if (menuOpen || menuClosing) return;
   menuOpen = true;
   mediaBar.classList.add("hidden");
   // Lock the pill to its current on-screen size (not a fresh measurement) so opening the menu
@@ -765,6 +768,11 @@ async function openMenu() {
 async function closeMenu() {
   if (!menuOpen) return;
   menuOpen = false;
+  menuClosing = true;
+  try { await shrinkToPill(); } finally { menuClosing = false; }
+}
+
+async function shrinkToPill() {
   const st = menuState;
   menuState = null;
   menu.classList.add("hidden");

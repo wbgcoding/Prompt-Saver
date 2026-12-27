@@ -100,6 +100,13 @@ const finished = require("./finish_guard.js")();
   await Promise.all([closeOn, closeOff, folders]);
   check("the second close toggle follows the first", started, ["set_ui_flag:1", "set_ui_flag:3", "set_ui_flag:2"]);
 
+  // Two quick clicks on any one switch are stored in the order made.
+  started.length = 0;
+  const on = orderedInvoke("set_ui_flag", { v: 1, key: "folders", enabled: true });
+  const off = orderedInvoke("set_ui_flag", { v: 2, key: "folders", enabled: false });
+  check("the second click on a switch waits for the first", started, ["set_ui_flag:1"]);
+  await Promise.all([on, off]);
+
   // Commands outside the table are not chained.
   started.length = 0;
   delays = { "copy_text:1": 40 };

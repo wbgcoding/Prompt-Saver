@@ -197,7 +197,47 @@ section(() => {
 section(() => {
   const gf = read("gridFolders.js");
   const src = extractBlock(gf, "export function pickTileFolderColor(");
-  check(/await saveFolder\(now, \{ color: hex \}\)\)\) await renderGrid\(\)/.test(src), "a failed colour save refetches and redraws the grid");
+  check(/if \(await saveFolder\(now, \{ color: hex \}\)\) await renderGrid\(true\);\s*else await renderGrid\(\);/.test(src),
+    "a colour save redraws the grid, a failed one refetches first");
+});
+
+// Archiving a tile: the write runs inside writeState, and the tag lands on the prompt of the list
+// as it is after the write, not on an object a refetch has replaced.
+later(async () => {
+  const gm = read("gridMenus.js");
+  const from = gm.indexOf("const p = prompts.find((x) => x.id === id);\n      if (!p) return;\n      const tag = await ensureArchiveTagName();");
+  const body = gm.slice(from, gm.indexOf("invalidateLibrarySearch();", from));
+  const prompts = [{ id: "a", tags: ["x"] }];
+  let guarded = false;
+  const sb = run("globalThis.go = async (id) => {" + body + "};", {
+    prompts, tagKey: (s) => s.toLowerCase(), ensureArchiveTagName: async () => "Archive", assignSettings() {}, errToast() {},
+    writeState: async (write) => { guarded = true; return write(); },
+    invoke: async () => { prompts[0] = { id: "a", tags: ["x", "new"] }; return {}; },
+  });
+  await sb.go("a");
+  check(guarded, "archiving drops state answers asked before the write");
+  check(String(prompts[0].tags) === "x,new,Archive", "the archive tag lands on the current prompt, got " + prompts[0].tags);
+});
+
+// A palette change drops state answers asked before the stored colours were rewritten.
+later(async () => {
+  const code = extractBlock(read("expertMenuControls.js"), "export async function remapPaletteColors(").replace("export ", "") + "\nglobalThis.go = remapPaletteColors;";
+  const order = [];
+  const sb = run(code, {
+    COLORS: ["", "#222222"], PALETTE_LEN: 1, assignPrompts() {}, assignSettings() {}, loadPalette() {}, errToast() {},
+    writeState: async (write) => { order.push("cut"); const r = await write(); order.push("done"); return r; },
+    invoke: async (cmd) => { order.push(cmd); return { prompts: [], settings: {} }; },
+  });
+  await sb.go(["#111111"]);
+  check(String(order) === "cut,remap_colors,done,get_state", "the colour rewrite is a guarded write, got " + order);
+});
+
+// The global search never shows the attached file of a locked prompt.
+section(() => {
+  const code = extractBlock(read("globalSearch.js"), "export function gsAttachmentHits(").replace("export ", "") + "\nglobalThis.go = gsAttachmentHits;";
+  const file = { id: "a", name: "", file_path: "C:/x/salary.pdf" };
+  const hits = (locked) => run(code, { prompts: [{ ...file, locked }], editPrompt() {} }).go("salary").length;
+  check(hits(true) === 0 && hits(false) === 1, "only an unlocked prompt is found by its file path");
 });
 
 // 78. The plus key becomes a name the backend parser accepts (never a bare "+" that the

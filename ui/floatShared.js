@@ -516,7 +516,8 @@ const ORDERED_KEYS = {
   set_bars: () => "set_bars",
   set_auto_update: () => "set_auto_update",
   set_always_on_top: () => "set_always_on_top",
-  set_ui_flag: (a) => a?.key === "minimizeOnClose" ? "minimizeOnClose" : undefined,
+  // Per switch: two quick clicks on the same one must be stored in order, others stay parallel.
+  set_ui_flag: (a) => a?.key === "minimizeOnClose" ? "minimizeOnClose" : "flag:" + (a && a.key),
   set_autostart: () => "set_autostart",
   set_start_minimized: () => "set_start_minimized",
   set_favorite: () => "set_favorite",
