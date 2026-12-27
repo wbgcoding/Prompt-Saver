@@ -496,7 +496,7 @@ pub(crate) fn show_pending_take(staging: &Path, path: Option<String>) {
     let Some(shown) = shown else { return };
     // A converted copy took the raw file's place.
     if let Some(before) = before.filter(|b| *b != shown && b.with_extension("") == shown.with_extension("")) {
-        let _ = fs::remove_file(keep_marker_path(&before));
+        log_err("keep marker of a converted take", fs::remove_file(keep_marker_path(&before)));
     }
     let parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
     mark_takes_for_keep(&undecided_take_files(staging, Some(shown), &parts));
@@ -504,7 +504,7 @@ pub(crate) fn show_pending_take(staging: &Path, path: Option<String>) {
 
 // The dialog decided against keeping these files where they are (discard, or attach to a new
 // prompt): their markers go.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn release_recording_take(app: AppHandle, path: String, take: Option<String>) {
     release_take(&data_dir(&app).join("recordings"), &path, take.as_deref());
 }
@@ -513,7 +513,7 @@ pub(crate) fn release_take(staging: &Path, path: &str, take: Option<&str>) {
     let mut parts = REC_RESULT_PARTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
     parts.retain(|p| Some(p.take.as_str()) == take);
     for file in undecided_take_files(staging, Some(PathBuf::from(path)), &parts) {
-        let _ = fs::remove_file(keep_marker_path(&file));
+        log_err("keep marker of a released take", fs::remove_file(keep_marker_path(&file)));
     }
 }
 
