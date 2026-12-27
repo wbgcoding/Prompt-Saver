@@ -42,7 +42,7 @@ const sandbox = {
   document: { createElement: (tag) => new El(tag) },
   LANG_DIALOG: { ocr: state(), speech: state() },
   langDialogKind: "ocr",
-  renderLangsLoading() {}, pollElevatedCaps() {}, loadLangCaps() {}, pollLangInstall() {},
+  rememberOpener() {}, renderLangsLoading() {}, pollElevatedCaps() {}, loadLangCaps() {}, pollLangInstall() {},
   startLangInstall() {},
 };
 vm.createContext(sandbox);

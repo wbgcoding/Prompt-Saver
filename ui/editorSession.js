@@ -10,7 +10,7 @@ import { confirmDialog } from "./dialog.js";
 import { armVaultRelock, patchPromptTile, renderGrid } from "./views.js";
 import { hasMarkdownSyntax } from "./markdown.js";
 import { mediaKind } from "./media.js";
-import { dropLateVoice, stopVoice, voiceState, voiceTargetEl } from "./dictation.js";
+import { dropLateVoice, stopVoice, voiceFinished, voiceState, voiceTargetEl } from "./dictation.js";
 import { placeTile, pollMissingFiles, rotateState } from "./tiles.js";
 import { refreshLastEdited, renderLibrary } from "./library.js";
 import { isHistoryTabOpen, renderJournal } from "./journal.js";
@@ -192,7 +192,12 @@ export async function confirmDiscardIfDirty() {
   if (editorLocked()) return confirmDiscardLocked();
   commitTagInput();
   const isNew = modalState && modalState.mode !== "edit";
-  if (!isNew && modalSnapshot() === modalInitial) return true;
+  if (!isNew && modalSnapshot() === modalInitial) {
+    if (voiceState === "idle" || voiceTargetEl !== modal.text) return true;
+    // A phrase still on the way is a change too.
+    if (!(await finishDictation())) return false;
+    if (modalSnapshot() === modalInitial) return true;
+  }
   // Save is the primary answer (Enter saves), Discard the second way out, Keep editing stays.
   const answer = await confirmDialog({
     title: t("discardTitle"),
@@ -250,11 +255,34 @@ function focusEditorText(rotating) {
   else focusModalText();
 }
 
+// How long a save or close waits for the phrase still being transcribed.
+const VOICE_SAVE_WAIT_MS = 20000;
+// Stops the dictation into this dialog and holds it until the last phrase is in the field; the
+// save button shows the wait. False when the dialog was locked or replaced meanwhile.
+async function finishDictation() {
+  const session = modalSession;
+  const label = modal.confirm.textContent;
+  modalSaving = true;
+  modal.confirm.disabled = true;
+  modal.confirm.textContent = t("voiceSaveWaiting");
+  let complete = false;
+  try {
+    stopVoice();
+    complete = await voiceFinished(VOICE_SAVE_WAIT_MS);
+  } finally {
+    modalSaving = false;
+    modal.confirm.disabled = false;
+    modal.confirm.textContent = label;
+  }
+  if (!complete) failToast(t("voiceEndMissing"));
+  return !!modalState && !editorLocked() && session === modalSession;
+}
+
 export async function confirmModal() {
   if (!modalState || modalSaving || editorLocked()) return;
   // Saving ends a dictation session targeting this dialog's text field (one of the five stop
   // paths), so the recognizer never keeps listening into a field that just closed.
-  if (voiceState !== "idle" && voiceTargetEl === modal.text) stopVoice();
+  if (voiceState !== "idle" && voiceTargetEl === modal.text && !(await finishDictation())) return;
   commitTagInput();
   if (!modal.name.value.trim()) { pointAtMissing(() => modal.name.focus()); return; }
   if (filePreviewPending) {

@@ -197,6 +197,8 @@ export default {
     voicePopAllSettings: "Tous les réglages",
     voiceBtnTip: "Saisie vocale\nClic droit : paramètres",
     voiceStopTitle: "Arrêter la saisie vocale",
+    voiceSaveWaiting: "Fin de la dictée…",
+    voiceEndMissing: "Enregistré sans la fin de la dictée : elle n'était pas prête à temps.",
     voiceLoadingModel: "Chargement du modèle … {n} %",
     voiceLangsManage: "Gérer les packs vocaux de Windows…",
     voiceOnlineTitle: "Autoriser la reconnaissance en ligne ?",

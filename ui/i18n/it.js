@@ -220,6 +220,8 @@ export default {
     voicePopAllSettings: "Tutte le impostazioni",
     voiceBtnTip: "Input vocale\nClic destro: impostazioni",
     voiceStopTitle: "Interrompi input vocale",
+    voiceSaveWaiting: "Fine della dettatura…",
+    voiceEndMissing: "Salvato senza la fine della dettatura: non era pronta in tempo.",
     voiceLoadingModel: "Caricamento del modello … {n} %",
     voiceLangsManage: "Gestisci pacchetti vocali di Windows…",
     voiceOnlineTitle: "Consenti il riconoscimento online?",

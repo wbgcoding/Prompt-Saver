@@ -1,6 +1,6 @@
 // The help view: search, tabs, collapsed sections and deep links.
 import { HELP_CONTENT } from "./help.js";
-import { $, debounced, LANG, rememberOpener, t, txt } from "./core.js";
+import { $, debounced, hideRestoringFocus, LANG, rememberOpener, t, txt } from "./core.js";
 import { glide, holdPlace, unrollBox } from "./motion.js";
 import { pushContent } from "./scenes.js";
 import { HELP_SKETCHES } from "./helpSketches.js";
@@ -344,11 +344,12 @@ export function openHelp() {
 export function bindHelpView() {
   const helpEl = $("help");
   $("help-open").addEventListener("click", openHelp);
-  $("help-close").addEventListener("click", () => helpEl.classList.add("hidden"));
+  $("help-close").addEventListener("click", () => hideRestoringFocus(helpEl));
   helpEl.addEventListener("pointerdown", (e) => {
-    if (e.target === helpEl) helpEl.classList.add("hidden");
+    if (e.target === helpEl) hideRestoringFocus(helpEl);
   });
-  const renderHelpDebounced = debounced(renderHelp);
+  // The best hits come first, so a new query starts at the top.
+  const renderHelpDebounced = debounced(() => { renderHelp(); $("help-body").scrollTop = 0; });
   $("help-search").addEventListener("input", (e) => { helpQuery = e.target.value; renderHelpDebounced(); });
   return { helpEl };
 }

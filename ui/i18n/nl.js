@@ -220,6 +220,8 @@ export default {
     voicePopAllSettings: "Alle instellingen",
     voiceBtnTip: "Spraakinvoer\nRechtsklik: instellingen",
     voiceStopTitle: "Spraakinvoer stoppen",
+    voiceSaveWaiting: "Dicteren afronden…",
+    voiceEndMissing: "Opgeslagen zonder het einde van het dictaat: het was niet op tijd klaar.",
     voiceLoadingModel: "Model wordt geladen … {n} %",
     voiceLangsManage: "Windows-spraakpakketten beheren…",
     voiceOnlineTitle: "Online herkenning toestaan?",

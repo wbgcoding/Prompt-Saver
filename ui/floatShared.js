@@ -953,3 +953,10 @@ export function rotationSignature(p) {
 export function rotateBadgeLabel(info) {
   return info ? `${info.pos}/${info.total}` : "";
 }
+
+// An Escape that only cancels an input method composition never reaches a handler that would
+// close a window or a dialog. Capture on the window runs before every other listener.
+export function holdComposingEscape(e) {
+  if (e.key === "Escape" && e.isComposing) e.stopImmediatePropagation();
+}
+if (typeof window !== "undefined") window.addEventListener?.("keydown", holdComposingEscape, true);

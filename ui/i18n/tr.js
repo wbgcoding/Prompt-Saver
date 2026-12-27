@@ -220,6 +220,8 @@ export default {
     voicePopAllSettings: "Tüm ayarlar",
     voiceBtnTip: "Sesle giriş\nSağ tık: ayarlar",
     voiceStopTitle: "Sesle girişi durdur",
+    voiceSaveWaiting: "Dikte tamamlanıyor…",
+    voiceEndMissing: "Dikte sonu olmadan kaydedildi: zamanında hazır olmadı.",
     voiceLoadingModel: "Model yükleniyor … %{n}",
     voiceLangsManage: "Windows konuşma paketlerini yönet…",
     voiceOnlineTitle: "Çevrimiçi tanımaya izin verilsin mi?",

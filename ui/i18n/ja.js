@@ -220,6 +220,8 @@ export default {
     voicePopAllSettings: "すべての設定",
     voiceBtnTip: "音声入力\n右クリック：設定",
     voiceStopTitle: "音声入力を停止",
+    voiceSaveWaiting: "音声入力を終了中…",
+    voiceEndMissing: "音声入力の最後の部分は間に合わず、含めずに保存しました。",
     voiceLoadingModel: "モデルを読み込み中 … {n} %",
     voiceLangsManage: "Windows 音声パックの管理…",
     voiceOnlineTitle: "オンライン認識を許可しますか？",

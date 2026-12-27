@@ -492,6 +492,8 @@ pub(crate) fn refresh_after_import(app: &AppHandle, settings: &Settings) {
     rearm_hotkeys(app);
     sync_float_windows(app);
     notify_float_settings(app);
+    // The float buttons read their own prompt again: its name, text and picture may have changed.
+    let _ = app.emit("prompts-reloaded", ());
 }
 
 #[tauri::command]

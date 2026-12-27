@@ -35,6 +35,15 @@
 - **Copy history refresh**: an open history shows a copy made by hotkey, floating button, tray or grid right away.
 - **Copy history counts**: "Most used" counts the prompts it lists, and a search or filter without hits says so instead of "Nothing copied yet".
 - **Media details off**: media is no longer measured, and ffmpeg is no longer offered for it, while the details are switched off.
+- **Voice input and saving**: saving or closing the editor waits for the last spoken phrase instead of dropping it.
+- **Spoken punctuation**: a comma, bracket, hyphen or line break said on its own no longer leaves a stray blank, and Chinese and Japanese phrases join without blanks.
+- **Floating buttons**: a button now takes over changes from folder sync, the command line or an import at once.
+- **Tray search**: typing with an input method passes on the whole word, and Escape also cancels the quick search that is still opening.
+- **Input methods**: Escape while composing text no longer closes a window or dialog.
+- **Introduction**: its hints follow a grid that is drawn again meanwhile.
+- **Help search**: a new search starts at the best hits instead of further down the list.
+- **Keyboard**: closing the help, language, speech model or update dialog with its X or a click beside it puts the focus back where it was.
+- **Screen readers**: floating buttons no longer say "Copied!" when settings change.
 - **Repeating video overlay**: picture and sound now repeat in every pass of an exported video, instead of the picture standing still and the sound ending after the first.
 - **Text recognition**: a frame around a single line of text now reads it, instead of answering that no text was found.
 - **Language pack notice**: "Later" now brings the notice back after a week, instead of hiding that update for good.

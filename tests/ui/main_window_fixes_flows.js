@@ -816,7 +816,8 @@ section(() => {
   const el = (rects) => ({ getClientRects: () => Array(rects).fill({}) });
   const page = { "#input": el(1), "#grid .tile:not(.folder-tile)": el(1), "#library-btn": el(0) };
   const sb = run(extractBlock(tour, "export async function openTour(").replace("export ", ""), {
-    TOUR_STEPS: steps, tourSteps: [], tourStep: 0, tourKeydown: () => {}, renderTourStep: () => {},
+    TOUR_STEPS: steps, tourSteps: [], tourStep: 0, tourWatch: null, tourKeydown: () => {},
+    MutationObserver: class { observe() {} }, renderTourStep: () => {},
     $: () => ({ classList: { remove: () => {} } }),
     document: { querySelector: (s) => page[s] || null, addEventListener: () => {} },
   });
