@@ -40,6 +40,43 @@ function fakeEl(attrs) {
   return el;
 }
 
+// A second window whose first run is still waiting for the default folder when the
+// language changes: the newer language stays and the saved camera values still arrive.
+async function bootRace(code, base, i18n, I18N, expect) {
+  const listeners = {};
+  const els = {};
+  let release = null;
+  const settings = { language: "en", ui_texts: { recordingDir: "E:/saved" }, ui_values: {} };
+  const sandbox = {
+    ...base,
+    document: { ...base.document, documentElement: {}, getElementById: (id) => (els[id] ||= fakeEl()) },
+  };
+  sandbox.window = sandbox;
+  sandbox.__TAURI__ = {
+    ...base.__TAURI__,
+    core: {
+      invoke: (cmd) => {
+        if (cmd === "get_settings") return Promise.resolve(JSON.parse(JSON.stringify(settings)));
+        if (cmd === "default_recording_dir") return new Promise((r) => { release = () => r("D:/default"); });
+        return Promise.resolve(null);
+      },
+    },
+    event: { listen: (name, fn) => { listeners[name] = fn; return Promise.resolve(() => {}); } },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox, { filename: "camera.js" });
+  const tick = () => new Promise((r) => setTimeout(r, 300));
+  await tick();
+  settings.language = "de";
+  listeners["language-changed"]("de");
+  await tick();
+  release();
+  await tick();
+  expect("switch during start: start button", els["cam-start-btn"].textContent, I18N.de.cameraStart);
+  expect("switch during start: document language", sandbox.document.documentElement.lang, "de");
+  expect("switch during start: saved folder applied", els["cam-folder-path"].textContent, "E:/saved");
+}
+
 const finished = require("../finish_guard.js")();
 async function main() {
   globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {} };
@@ -123,6 +160,8 @@ async function main() {
   expect("after settings-changed: folder", els["cam-folder-path"].textContent, "E:/takes");
   expect("after settings-changed: tooltip", els["cam-folder-path"].title, "E:/takes");
   expect("after settings-changed: microphone kept", els["cam-audio-select"].value, "mic-2");
+
+  await bootRace(code, sandbox, i18n, I18N, expect);
 
   finished();
   if (problems.length) {

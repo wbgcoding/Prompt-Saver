@@ -33,7 +33,7 @@ import { loadRecording } from "./videoLoad.js";
     invoke("video_editor_source").catch(() => null),
   ]);
   try {
-    if (themeName != null && themeVars != null) applyTheme(themeName, themeVars);
+    if (!VE.themePushed && themeName != null && themeVars != null) applyTheme(themeName, themeVars);
   } catch (_) {}
   try {
     if (loadedSettings != null) {

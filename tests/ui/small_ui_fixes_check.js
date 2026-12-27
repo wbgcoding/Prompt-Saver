@@ -257,6 +257,36 @@ later(async () => {
   }
 });
 
+// windowChrome.js lightbox: zooming out with the button still held ends the drag, and the click
+// that follows leaves the viewer open.
+later(async () => {
+  const src = read("windowChrome.js");
+  const code = "let lbScale = 1, lbX = 0, lbY = 0, lbDrag = null;\n"
+    + ["export function lbMedia", "export function lbApply", "export function lbToLocal", "export function wireLightbox"]
+      .map((m) => extractBlock(src, m).replace(/export /g, "")).join("\n")
+    + "\n;globalThis.wire = wireLightbox; globalThis.state = () => ({ lbScale, lbX, lbY });";
+  const handlers = {};
+  let closed = 0;
+  const media = { style: {}, classList: { contains: () => false }, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const stage = { classList: { toggle() {}, add() {}, remove() {} }, addEventListener: (t, f) => { handlers[t] = f; }, closest: () => null };
+  const els = { "lightbox-img": media, "lightbox-stage": stage, "lightbox-close": { addEventListener() {} } };
+  const sandbox = run(code, { $: (id) => els[id], closeLightbox() { closed++; } });
+  sandbox.wire();
+  const at = (x) => ({ target: stage, clientX: x, clientY: 30, pointerId: 1, preventDefault() {} });
+  handlers.wheel({ ...at(40), deltaY: -1 });
+  handlers.pointerdown(at(40));
+  handlers.wheel({ ...at(40), deltaY: 1 });
+  handlers.pointermove(at(90));
+  const st = sandbox.state();
+  check(st.lbScale === 1 && st.lbX === 0 && st.lbY === 0, `the drag ends at 100 %, got ${st.lbScale} ${st.lbX} ${st.lbY}`);
+  handlers.pointerup(at(90));
+  handlers.click(at(90));
+  check(closed === 0, "the click that ends a drag keeps the viewer open");
+  handlers.pointerdown(at(5));
+  handlers.click(at(5));
+  check(closed === 1, "a plain backdrop click still closes it");
+});
+
 // hotkeys.js prettyAccel: named keys and Alt follow the UI language.
 later(async () => {
   const src = read("hotkeys.js");
@@ -468,6 +498,22 @@ later(async () => {
   check(picks.length > 0 && !pop.classList.contains("hidden"), "a click opens the list with the pinned search");
   picks[0]?.onPick();
   check(input.value === "tag:work" && pop.classList.contains("hidden"), "the pinned search is entered and the list is closed");
+}
+
+// The list of recent searches takes its name when it opens, so it follows a language switch.
+{
+  const doc = { body: fakeEl("body"), createElement: (t) => fakeEl(t) };
+  const input = fakeEl("input");
+  let name = "A";
+  input.getAttribute = (k) => (k === "aria-label" ? name : ""); input.value = "";
+  run(extractBlock(read("windowChrome.js"), "export function wireSearchSuggest(").replace("export ", "") + ";wireSearchSuggest(input);", {
+    document: doc, window: fakeEl("window"), input, searchSuggestSeq: 0, flag: () => true, rememberSearch() {}, placePopover: (p) => p.classList.remove("hidden"), placeBelow() {}, t: (k) => k,
+    pinnedList: () => [], recentList: () => ["term"], setTimeout: (fn) => fn(), clearTimeout() {},
+    recentRow: () => fakeEl("div"), Event: class { constructor(type) { this.type = type; } },
+  });
+  name = "B";
+  input.dispatch("pointerdown", {});
+  check(doc.body.children[0].attrs["aria-label"] === "B", `the list is named like its field, got ${doc.body.children[0].attrs["aria-label"]}`);
 }
 
 // A confidential entry shows no picture while the vault is closed, in the grid and in the library.

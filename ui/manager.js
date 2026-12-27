@@ -1150,7 +1150,8 @@ window.addEventListener("focus", () => {
 });
 
 listen("manager-kind", (e) => setKind(String(e.payload)));
-listen("theme-changed", (e) => applyTheme(e.payload?.theme, e.payload?.vars));
+let themePushed = false; // a pushed theme is newer than the answer the boot read waits for
+listen("theme-changed", (e) => { themePushed = true; applyTheme(e.payload?.theme, e.payload?.vars); });
 listen("language-changed", () => { invoke("get_settings").then((s) => { settings = s; return loadTexts(s); }).catch(() => {}); });
 listen("settings-changed", () => { invoke("get_settings").then((s) => { settings = s; renderEmpty(); }).catch(() => {}); });
 
@@ -1163,7 +1164,7 @@ listen("settings-changed", () => { invoke("get_settings").then((s) => { settings
   try {
     const [theme, vars, s] = await Promise.all([invoke("current_theme"), invoke("theme_vars"), invoke("get_settings")]);
     settings = s;
-    applyTheme(theme, vars);
+    if (!themePushed) applyTheme(theme, vars);
     await loadTexts(s);
   } catch (err) {
     errToast(err);

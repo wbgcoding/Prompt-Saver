@@ -309,7 +309,6 @@ export function wireSearchSuggest(input, opts = {}) {
   const popId = `search-suggest-${++searchSuggestSeq}`;
   pop.id = popId;
   pop.setAttribute("role", "listbox");
-  pop.setAttribute("aria-label", input.getAttribute("aria-label") || input.placeholder || "");
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
   input.setAttribute("aria-controls", popId);
@@ -389,6 +388,8 @@ export function wireSearchSuggest(input, opts = {}) {
     pop.style.width = "";
     pop.style.minWidth = `${Math.min(220, r.width)}px`;
     pop.style.maxWidth = `${r.width}px`;
+    // Read on every open: a language switch renames the field, not the list.
+    pop.setAttribute("aria-label", input.getAttribute("aria-label") || input.placeholder || "");
     input.setAttribute("aria-expanded", "true");
     placePopover(pop, r);
   };
@@ -470,9 +471,13 @@ export function closeLightbox() {
 }
 export function wireLightbox() {
   const stage = $("lightbox-stage");
+  let dragged = false; // the click that ends a drag must not close the viewer
   $("lightbox-close").addEventListener("click", closeLightbox);
   // Backdrop click closes only when not zoomed (a zoomed click may be a pan).
-  stage.addEventListener("click", (e) => { if (lbScale === 1 && e.target === stage) closeLightbox(); });
+  stage.addEventListener("click", (e) => {
+    if (dragged) { dragged = false; return; }
+    if (lbScale === 1 && e.target === stage) closeLightbox();
+  });
   stage.addEventListener("wheel", (e) => {
     e.preventDefault();
     // Keep the point under the cursor fixed instead of zooming to the media's centre:
@@ -486,6 +491,7 @@ export function wireLightbox() {
     if (lbScale < 1.001) lbScale = 1; // float drift after many notches must not leave 1.0000000000000002
     if (lbScale === 1) {
       lbX = 0; lbY = 0;
+      endDrag(); // a held button would go on moving a picture that cannot be dragged back
     } else {
       lbApply(); // commit the new scale so the rect below reflects it
       const after = lbToLocal(e.clientX, e.clientY);
@@ -495,8 +501,10 @@ export function wireLightbox() {
     lbApply();
   }, { passive: false });
   stage.addEventListener("pointerdown", (e) => {
+    dragged = false;
     if (lbScale <= 1 || e.target.closest(".lightbox-close")) return;
     lbDrag = { x: e.clientX, y: e.clientY };
+    dragged = true;
     stage.classList.add("grabbing");
     stage.setPointerCapture?.(e.pointerId);
   });

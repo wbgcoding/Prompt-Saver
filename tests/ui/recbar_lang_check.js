@@ -42,6 +42,7 @@ async function main() {
   const listeners = {};
   const settings = { language: "en" };
   const els = {};
+  const slow = { lang: "", gate: null, release: null };
   // The titled/labelled elements recbar.html carries, as the real page would list them.
   const titled = [
     ["stop-btn", "recBarStop"], ["cancel-btn", "recBarCancel"], ["continue-btn", "recBarContinue"],
@@ -68,7 +69,13 @@ async function main() {
       addEventListener() {},
     },
     __shared: shared,
-    __imp: (f) => f === "floattheme.js" ? Promise.resolve({ applyFloatTheme() {} }) : import(pathToFileURL(path.join(uiDir, f)).href),
+    __imp: async (f) => {
+      if (f === "floattheme.js") return { applyFloatTheme() {} };
+      const mod = await import(pathToFileURL(path.join(uiDir, f)).href);
+      if (f !== "i18n.js") return mod;
+      // One language file can be held back, as a first, slow load would be.
+      return { LANGS: mod.LANGS, fullTexts: async (lang) => { if (lang === slow.lang) await slow.gate; return mod.fullTexts(lang); } };
+    },
   };
   sandbox.window = sandbox;
   sandbox.addEventListener = () => {};
@@ -122,6 +129,20 @@ async function main() {
   await tick(700);
   expect("switched back (en): stop title", els["stop-btn"].title, I18N.en.recBarStop);
   for (const [id, el, key] of warnTexts) expect(`switched back (en): ${id} text`, el.textContent, I18N.en[key]);
+
+  // French is still loading when the user is back on German: French must not land last.
+  slow.lang = "fr";
+  slow.gate = new Promise((r) => { slow.release = r; });
+  settings.language = "fr";
+  listeners["language-changed"]("fr");
+  await tick(300);
+  settings.language = "de";
+  listeners["language-changed"]("de");
+  await tick(700);
+  slow.release();
+  await tick(700);
+  expect("quick double switch: stop title", els["stop-btn"].title, I18N.de.recBarStop);
+  expect("quick double switch: document language", sandbox.document.documentElement.lang, "de");
 
   finished();
   if (problems.length) {

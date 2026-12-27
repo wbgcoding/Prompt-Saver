@@ -1204,7 +1204,9 @@ listen("merge-hint", async (e) => {
   }
 });
 
-listen("theme-changed", (e) => applyFloatTheme(e.payload?.theme, e.payload?.vars));
+// Set by the first pushed theme: it is newer than the answer the boot read waits for.
+let themePushed = false;
+listen("theme-changed", (e) => { themePushed = true; applyFloatTheme(e.payload?.theme, e.payload?.vars); });
 // Language switched in the settings: re-translate the pill texts in place.
 listen("language-changed", () => applySettings().catch(() => {}));
 // An expert setting changed: re-read it here too, or a feature switched on while this pill is
@@ -1232,7 +1234,8 @@ appWin.onScaleChanged(() => {
 (async () => {
   // A transient IPC failure must not leave the pill blank: guard each step independently.
   try {
-    applyFloatTheme(await invoke("current_theme"), await invoke("theme_vars"));
+    const theme = await invoke("current_theme"), vars = await invoke("theme_vars");
+    if (!themePushed) applyFloatTheme(theme, vars);
   } catch (_) {}
   applySettings().catch(() => {});
   loadName().catch(() => {});

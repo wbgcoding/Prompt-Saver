@@ -164,6 +164,58 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 - **Dictation in Turkish**: an invented closing line written in lower case is now filtered out like the capitalised one.
 - **Own speech model files**: a file that was replaced and added again now shows its real size, and the memory check uses it.
 - **Text recognition**: after installing the matching language pack in Windows, the automatic language uses it right away instead of only after a restart.
+- **Theme**: a window that is still loading no longer goes back to the old theme when the theme is changed at that moment.
+- **Language**: after two quick language switches the recording bar, the screenshot overlay and the camera window no longer stay in the earlier language.
+- **Full-size picture view**: zooming back to 100 % while still dragging no longer leaves the picture off centre or closes the view.
+- **Screen readers**: the list of recent searches is announced in the current language after a language switch.
+
+### Changed
+
+- **MIT License**: Prompt Saver is now open source. You may use, change, share and sell it, as long as the license text stays with it.
+
+### Improved
+
+- **Shared backup folder**: two computers or copies of the app that use the same backup folder now each keep to their own schedule and their own number of backups, and the list marks the backups of the other library.
+- **Backup folder out of reach**: the settings now say so. Backups made in the data folder meanwhile, and ones a cut-off folder change left behind, move to the chosen folder as soon as it is back.
+- **Attachments stay**: the clean-up no longer deletes a file that only a backup in an earlier folder, on a drive that just dropped, or one still being written needs.
+- **Restoring a backup**: refused while an export, a conversion or a camera recording runs, instead of cutting it off.
+- **Taking over your library**: a message now says if the backups could not be copied along.
+- **Tile with a file and a preview picture**: copies the file again after a restart, not its preview.
+- **Data folder on a network drive**: the database now uses a mode made for network drives, and a computer that may only read the folder no longer changes it. A banner appears when another computer takes the folder over meanwhile.
+- **Vault timeout**: the copy history now drops the text and pictures of confidential prompts as soon as the vault locks.
+- **Vault timeout**: an open grid folder holding a confidential prompt, and an enlarged picture of one, now close when the vault locks.
+- **GIF from a long recording**: converting is faster, and the colours come only from the 30 seconds the GIF shows.
+- **Exports stay**: a video exported into the folder the app captures into, where an edit of a fresh recording lands without an export folder, is no longer removed by the automatic clean-up.
+- **Sound keeps recording**: if Windows switches to a sound device that cannot be opened, the recording goes on with the previous one instead of losing that sound.
+- **Recordings stay**: the folder the app captures into can no longer be chosen as the recording folder or the video export folder, and recordings already saved there are kept when you change or reset the setting or take over another library.
+- **Restoring from the command line**: the answer now says how many unreadable entries were left out, and a backup of which no entry opens is refused.
+- **Restoring a backup**: if its content cannot be checked beforehand, the question now says so.
+- **Taking over your library**: if the attachment paths cannot be updated, a message now says that the files still lie in the old folder and that you must keep it.
+- **Taking over your library**: the window, tray and hotkeys keep responding while large attachments are copied.
+- **Data folder**: taking over or moving your library can be tried again after a failure; the attachments the failed try had copied are removed, so they no longer block the next one.
+- **Long passwords**: a password over the limit of 128 bytes is now refused with a message that names the limit, instead of "enter a password" or being cut off unnoticed in the backup password fields. A full backup made in demo mode no longer carries the folder path of the sample files.
+- **Key display in recordings**: importing settings or restoring a backup can no longer switch it on or widen it to every key, so a file cannot make typed passwords show up in your videos.
+- **Media manager**: "Delete forever" no longer damages a recording that is still open, a folder that cannot be reached is reported instead of looking empty, a failed background job now says so, and the file dialog lists every picture and video type that drag and drop takes.
+- The backup list folds by month, and an open month starts with its three newest backups, with a button for the rest.
+- **A tidier expert menu**: switches for dragging onto views and for the tray search show only where they work, the mouse wheel switch stays without the capture tools, two small groups moved into their neighbors, and picking a color no longer saves on every mouse move.
+- **Backups have their own section**: the list moved out of "Troubleshooting" into "Backups", with the number of backups in its title.
+- **Accessibility**: color fields stay visible in Windows contrast mode; with large Windows text the speech model dialog fits, the shortcut list stays readable in a small window, and the media manager and video editor no longer cut off buttons; screen readers get a name for every field, and the small x on a tag is easier to hit.
+- **Easier to read in every color theme**: text on buttons, links, warnings and the favorite star now stands out clearly from its background, also with your own theme colors.
+- **One name per feature**: labels, messages and the help now call each feature by the same word everywhere, for example "Voice input", "Text recognition" and "Color picker".
+- **Smooth motion**: menus slide out of their button and back in, dialogs, lists and tabs open, close and move smoothly instead of jumping, the settings gear turns as the settings open, a shown password unrolls across its field, a refused entry shakes once, and the statistics charts draw themselves. The "Animations" setting turns this off.
+- **Movement that shows the way**: views and settings pages push each other aside while the window glides to its new size, a tile grows into its editor and goes back to its place, a dropped tile glides from the pointer into its cell, a new color theme fades in, and the tiles rise one after the other when the app starts.
+- **Smoother folding**: sections, groups and lists open and close without stutter, and their arrows turn along with them. Rows that depend on another setting, such as "Start in the background" under autostart, unfold and fold up instead of popping in, also under the switches of the expert menu, which no longer redraw the whole page. "Advanced options" in the editor open in one single motion, the editor glides to its new size when you switch "Rotation" on or off, and the About window no longer jumps in width when its license list closes. The quick voice settings of the microphone button fold their rows the same way and stay at that button.
+- **More room to read**: the header of the help and the settings shrinks as you scroll and shows how far down the page you are.
+- **Dropping files**: a folder opens as you drag a file closer and takes it in.
+- **Quick voice settings**: a second right-click on the microphone button closes them again.
+- **Tidier windows**: the backup manager puts each button beside its text and shows long explanations as tooltips, and tooltips that only repeated a label are gone.
+- **Calmer retention settings**: "Retention" on the backups page is now one table that shows for each kind of data how much it holds, how long it is kept and a button to clean up now. Explanations show as tooltips.
+- **Copy history**: the sort field now stands at the end of the filter row, so the list starts one line higher.
+- **Search everything**: chips under the field limit the search to one kind, for example only settings.
+- **Help and command line guide**: checked line by line against the app and corrected in about 80 places. `settings get` now says when a setting was never changed, and the similarity threshold shows whether or not the hint on saving is on.
+
+### Fixed
+
 - **Recording result**: closing the dialog while the video editor still asks about its unsaved work no longer throws the new recording away.
 - **Record button**: a double click on stop no longer opens the choice for a new recording.
 - **Next recording**: the sound of the take before stops as soon as the new one is being converted.
