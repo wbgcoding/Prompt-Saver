@@ -238,6 +238,8 @@ mod parallel_tests;
 mod registry_tests;
 mod crypto_fixtures;
 mod media_files_tests;
+mod take_keep;
+mod takeover_media;
 mod video_editor_tests;
 mod views_tests;
 mod clipwatch_tests;

@@ -426,6 +426,8 @@ export function bindCapture() {
     recLateOutput = "";
     const work = recWork;
     const take = recTakeKey;
+    // At once: a kill from here on must not bring the discarded take back.
+    if (shouldDelete) invoke("release_recording_take", { path, take }).catch(() => {});
     invoke("cancel_recording_convert").catch(() => {});
     invoke("cancel_recording_crop").catch(() => {});
     if (recProgressOff) { recProgressOff(); recProgressOff = null; }
@@ -855,6 +857,8 @@ export function bindCapture() {
       // Reuses the path a picked or dropped video already takes. Attaching counts as saving: mark
       // it before closeRecModal() so the close does not delete the file under the new editor.
       recSavedOrAttached = true;
+      // Only the shown file: the parts keep their markers until the save has moved them.
+      invoke("release_recording_take", { path, take: null }).catch(() => {});
       keepRecParts(false);
       closeRecModal();
       if (path) openFileCreate(path);

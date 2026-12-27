@@ -40,7 +40,8 @@ pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std:
         if entry.file_type()?.is_dir() {
             copy_dir_all(&entry.path(), &target)?;
         } else if !target.exists() {
-            fs::copy(entry.path(), &target)?;
+            // Whole or not at all: a cut-off copy would read as other content and stop every retry.
+            copy_file_atomic(&entry.path(), &target)?;
         } else if !(target.is_file() && same_content(&entry.path(), &target)?) {
             let message = format!("{} is already there with other content", target.display());
             return Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, message));
@@ -199,6 +200,39 @@ pub(crate) fn data_dir_cleanup_allowed(dir: &Path, last_old: Option<&Path>, live
 // attachments (files/) and raw recordings not saved elsewhere yet (recordings/).
 const MEDIA_SUBDIRS: [&str; 2] = ["files", "recordings"];
 
+// Attachments and recordings of `current` into `new`, for a folder move and for adopting another
+// library. In place before the store goes live, so a failure leaves the store in use as it was.
+pub(crate) fn copy_media_subdirs(current: &Path, new: &Path) -> Result<(), String> {
+    for sub in MEDIA_SUBDIRS {
+        let from = current.join(sub);
+        if !from.is_dir() {
+            continue;
+        }
+        // Copying a directory into its own descendant would recurse forever, and a later
+        // cleanup of the old folder would delete the new one along with it.
+        if path_is_inside_dir(new, &from) {
+            return Err(format!("the new folder lies inside {sub}/, which has to be copied"));
+        }
+        copy_dir_all(&from, &new.join(sub)).map_err(|e| format!("copy {sub}/: {e}"))?;
+    }
+    Ok(())
+}
+
+// Points what the live store names below `old` at the same files in `new`, and saves it.
+pub(crate) fn rebase_live_store_media(app: &AppHandle, store: &mut Store, old: &Path, new: &Path) -> Result<(), String> {
+    if store.prompts_locked {
+        return Err("the stored prompts are unreadable and cannot be rewritten".to_string());
+    }
+    let changed = rebase_store_media(&mut store.prompts, &mut store.trash, &mut store.settings, old, new);
+    if (changed.prompts && !save_prompts(app, store))
+        || (changed.trash && !save_trash(app, store))
+        || (changed.settings && !save_settings(app, &store.settings))
+    {
+        return Err("the updated paths could not be saved".to_string());
+    }
+    Ok(())
+}
+
 // A path split into its components for comparison: either separator, no empty or "." parts, and
 // a leading verbatim marker dropped. Case is kept; callers compare it folded, like Windows does.
 pub(crate) fn split_path_parts(p: &str) -> Vec<String> {
@@ -356,18 +390,7 @@ pub(crate) fn move_store_dir(
         // by absolute path and the cleanup deletes the old copies. Copying them before the store
         // also means a failure leaves no data.db behind that a retry would take for a library
         // to adopt.
-        for sub in MEDIA_SUBDIRS {
-            let from = current.join(sub);
-            if !from.is_dir() {
-                continue;
-            }
-            // Copying a directory into its own descendant would recurse forever, and the
-            // cleanup would delete the new folder along with it.
-            if path_is_inside_dir(new, &from) {
-                return Err(format!("the new folder lies inside {sub}/, which has to be copied"));
-            }
-            copy_dir_all(&from, &new.join(sub)).map_err(|e| format!("copy {sub}/: {e}"))?;
-        }
+        copy_media_subdirs(current, new)?;
         // Bring the local backup history along, or the Backup panel shows no snapshots at the new
         // location while the old backups/ folder is offered for deletion. A copy that fails does not
         // stop the move, but then the old folder keeps the only copy and is not offered. Another file
@@ -523,20 +546,7 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
     let mut rebind = || lock(&state).forget_written_rows();
     // After the pointer write data_dir() answers with the new folder, so these saves land there.
     let mut rebase = || -> Result<(), String> {
-        {
-            let mut guard = lock(&state);
-            let store = &mut *guard;
-            if store.prompts_locked {
-                return Err("the stored prompts are unreadable and cannot be rewritten".to_string());
-            }
-            let changed = rebase_store_media(&mut store.prompts, &mut store.trash, &mut store.settings, &current, &new);
-            if (changed.prompts && !save_prompts(app, store))
-                || (changed.trash && !save_trash(app, store))
-                || (changed.settings && !save_settings(app, &store.settings))
-            {
-                return Err("the updated paths could not be saved".to_string());
-            }
-        }
+        rebase_live_store_media(app, &mut lock(&state), &current, &new)?;
         // Saved editor work names its source file too. Losing it only costs the saved edits, so a
         // failure here does not keep the old folder.
         if let Some(c) = db_conn(app) {
@@ -553,6 +563,8 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
         // really in the new folder. Saves stay refused while it is read, as for a takeover reload.
         swap_in_fresh_store(&state, || load_store(app));
         crate::search_index::warm_up_in_background(app);
+        crate::apply_capture_tools_state(app);
+        crate::store::refresh_after_store_swap(app);
     }
     // Re-run the lock decision for the folder just entered, like a fresh load_store(), so a
     // move into or out of a folder someone else holds takes effect at once.

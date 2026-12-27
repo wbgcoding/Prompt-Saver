@@ -155,6 +155,8 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
                         block_shutdown(&app, hwnd);
                     }
                     if action == SessionAction::StopAndFlush {
+                        // Ahead of the stop, which can take up the time Windows grants.
+                        super::keep_undecided_takes(&super::data_dir(&app).join("recordings"));
                         finish_recording(&app);
                     }
                 }

@@ -1353,6 +1353,10 @@ pub(crate) fn convert_recording_blocking(
         ffmpeg_error_json(classify_ffmpeg_error(&text), None, &text)
     })?;
     if dst != src {
+        // The keep marker follows the result before the source goes.
+        if crate::media_files::keep_marker_path(src).is_file() {
+            let _ = fs::write(crate::media_files::keep_marker_path(&dst), b"");
+        }
         if format == "gif" {
             // A GIF is capped at 30 s and has no audio, so the full-length source holds footage the
             // result lacks: it goes to the discard folder (where it can be restored until the
@@ -1363,7 +1367,9 @@ pub(crate) fn convert_recording_blocking(
         } else {
             // Microphone, key and camera files follow a result that got another name.
             crate::media_files::move_mic_sidecar_alongside(src, &dst);
-            let _ = fs::remove_file(src);
+            if fs::remove_file(src).is_ok() {
+                let _ = fs::remove_file(crate::media_files::keep_marker_path(src));
+            }
         }
     }
     Ok(dst.to_string_lossy().to_string())
