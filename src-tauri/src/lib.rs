@@ -835,7 +835,7 @@ pub fn run() {
                 // task-kill leaves it for other_instance_running() to prune
                 // opportunistically the next time anything checks.
                 unregister_running_instance(&default_data_dir(app));
-                // The timer thread is normally parked for hours; tell it to leave
+                // The job threads are normally parked for hours; tell them to leave
                 // rather than tearing the process down around a sleeping thread.
                 scheduler::shutdown(Duration::from_millis(SCHEDULER_STOP_WAIT_MS));
                 // Connections handed to a close thread still have their checkpoint to run.

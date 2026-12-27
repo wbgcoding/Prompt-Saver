@@ -30,8 +30,8 @@ pub(crate) fn write_snip_preview(jpeg: &[u8], gen: u64) -> Option<String> {
 }
 
 // Leftovers from a crash mid-session sit in the OS temp dir and nothing else cleans them:
-// the snip preview only deletes its own in-memory-tracked predecessor, and update.cmd leaves
-// its staging folder. Swept at startup and then slowly.
+// the snip preview only deletes its own in-memory-tracked predecessor, and an update cut off
+// halfway leaves its staging folder. Swept at startup and then slowly.
 // A snip preview lives minutes, so anything older than this was abandoned, while a file
 // another running instance (PROMPT_SAVER_ALLOW_MULTI) uses is far younger.
 pub(crate) const STALE_TEMP_FILE_AGE: Duration = Duration::from_secs(3600);

@@ -1043,7 +1043,7 @@ pub(crate) fn lang_check_interval(kind: ocr::CapKind) -> Duration {
 }
 
 // Background watcher for "an installed language pack is now updatable": one registration per
-// kind on the shared scheduler thread, like auto-backup, update-check and temp-sweep.
+// kind with a scheduler thread of its own, like auto-backup, update-check and temp-sweep.
 // Notification only; it never installs anything itself (elevation always needs the frontend's
 // confirmDialog explanation first). A round only lists what is due in one event, so multiple
 // due packages are never processed in parallel.
