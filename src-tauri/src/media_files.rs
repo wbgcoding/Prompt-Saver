@@ -569,7 +569,7 @@ pub(crate) fn move_take_with_sidecars(
 // A recorded video still in a capture folder, where a keep marker means something.
 fn is_staged_take(path: &std::path::Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    let video = path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["mp4", "webm", "gif"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+    let video = path.extension().and_then(|e| e.to_str()).is_some_and(|e| VIDEO_FORMATS.iter().any(|x| e.eq_ignore_ascii_case(x)));
     video && name.starts_with("rec-") && path.parent().and_then(|d| d.file_name()).is_some_and(|d| d.eq_ignore_ascii_case("recordings"))
 }
 

@@ -178,6 +178,29 @@ fn a_take_moved_before_its_sidecars_brings_them_along_at_the_next_start() {
 }
 
 #[test]
+fn an_avi_take_whose_sidecar_could_not_follow_stays_marked() {
+    let dir = scratch_dir("keep", "avi");
+    let staging = dir.join("recordings");
+    let dest = dir.join("videos");
+    let blocker = dest.join("rec-1.mic.wav");
+    fs::create_dir_all(&staging).unwrap();
+    fs::create_dir_all(blocker.join("in the way")).unwrap();
+    let take = staging.join("rec-1.avi");
+    let mic = staging.join("rec-1.mic.wav");
+    fs::write(&take, b"video").unwrap();
+    fs::write(&mic, b"sound").unwrap();
+    let target = dest.join("rec-1.avi");
+    let _ = move_take_with_sidecars(&take, &target, |from, to| fs::rename(from, to));
+    assert!(target.is_file() && mic.is_file());
+    let marker = keep_marker_path(&take);
+    assert_eq!(fs::read_to_string(&marker).ok(), Some(target.to_string_lossy().into_owned()), "the sidecar is left without a marker");
+    fs::remove_dir_all(&blocker).unwrap();
+    rescue_marked_takes(&staging, &dest);
+    assert!(blocker.is_file() && !mic.exists() && !marker.exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_take_attached_in_an_unsaved_editor_is_kept_at_quit() {
     let _serial = SHOWN_TAKE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let dir = scratch_dir("keep", "editor");
