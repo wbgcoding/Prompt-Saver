@@ -202,7 +202,9 @@ TRAY_PROBE = """
     // The filter row at the very top hands the first keystroke to the quick
     // launcher: what was typed travels along, the tray list itself stays as it was.
     // Characters typed before the launcher has focus are passed on once, not lost,
-    // and never start a second hand-off.
+    // and never start a second hand-off. The activation closed the menu, so it is opened anew.
+    window.__FIRE__('tray-open');
+    await sleep(80);
     const field = document.getElementById('tray-search');
     if (!field || field.hidden) errs.push('the search field is missing or hidden while traySearch is on');
     field.value = 'alpha';
