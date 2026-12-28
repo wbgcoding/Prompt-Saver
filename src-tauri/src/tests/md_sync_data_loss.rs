@@ -518,3 +518,77 @@ fn a_library_that_could_not_be_read_takes_no_file_and_reads_it_again_later() {
     rig.a.poll(&rig.dir);
     assert_eq!(rig.a.get(&id).unwrap().text, "from B");
 }
+
+// The user deletes the prompt while the round is reading the changed files.
+struct DeleteMidRound<'a> {
+    inst: &'a SyncInst,
+    id: &'a str,
+}
+
+impl SyncRoundHost for DeleteMidRound<'_> {
+    fn before_apply(&self) {
+        self.inst.delete(self.id);
+    }
+    fn on_replace(&self, _settings: &Settings, _old: &Prompt, _updated: &Prompt) {}
+    fn save(&self, _store: &Store, _prompts_changed: bool, _settings_changed: bool, _trash_changed: bool) {}
+    fn rows_owed(&self) -> bool {
+        false
+    }
+    fn on_trashed(&self, _ids: &[String]) {}
+    fn write_due(&self, _store: &Store) {}
+    fn notify(&self, _refresh: StoreSyncRefresh<'_>) {}
+}
+
+#[test]
+fn an_outside_edit_outlives_a_delete_made_while_it_was_read() {
+    let rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    let file = rig.dir.join(format!("{id}.md"));
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    let host = DeleteMidRound { inst: &rig.a, id: &id };
+    rig.a.run(|| sync_poll_core(&rig.a.db, &rig.dir, &host));
+    assert!(rig.a.in_trash(&id), "the round reached the apply step");
+    rig.a.flush(&rig.dir);
+    assert!(fs::read_to_string(&file).is_ok_and(|t| t.contains("from B")), "the edit left the folder unread");
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).map(|p| p.text), Some("from B".to_string()));
+}
+
+#[test]
+fn a_folder_that_comes_back_is_read_before_it_is_written() {
+    let mut rig = Rig::new();
+    let id = rig.a.add("Shared", "start");
+    rig.settle();
+    rig.a.restart();
+    let away = rig.dir.with_extension("away");
+    fs::rename(&rig.dir, &away).unwrap();
+    rig.a.start(&rig.dir);
+    fs::rename(&away, &rig.dir).unwrap();
+    rig.b.edit(&id, |p| p.text = "from B".into());
+    rig.b.step(&rig.dir);
+    let file = rig.dir.join(format!("{id}.md"));
+    // A save gets in ahead of the next round.
+    assert_eq!(rig.a.flush(&rig.dir), 1, "the write waits");
+    assert!(fs::read_to_string(&file).unwrap().contains("from B"), "the older text went over the newer file");
+    assert!(rig.conflict_copies().is_empty());
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    rig.tick(30);
+    rig.a.poll(&rig.dir);
+    assert_eq!(rig.a.get(&id).unwrap().text, "from B");
+    assert_eq!(rig.a.flush(&rig.dir), 0);
+    // A folder that does not exist is still made by the write.
+    let mut other = Rig::new();
+    other.a.add("Mine", "text");
+    other.a.restart();
+    fs::remove_dir_all(&other.dir).unwrap();
+    other.a.start(&other.dir);
+    assert_eq!(other.a.flush(&other.dir), 0);
+    assert!(other.dir.is_dir());
+}

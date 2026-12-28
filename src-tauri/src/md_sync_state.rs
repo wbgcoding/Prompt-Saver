@@ -202,7 +202,8 @@ pub(crate) struct SyncListing {
 impl SyncListing {
     pub(crate) fn read(dir: &Path) -> Option<SyncListing> {
         let mut entries = HashMap::new();
-        for e in fs::read_dir(dir).ok()?.flatten() {
+        for e in fs::read_dir(dir).ok()? {
+            let e = e.ok()?;
             let stamp = match e.file_type() {
                 Ok(t) if !t.is_symlink() => e.metadata().ok().map(|m| sync_stamp_from_meta(&m)),
                 _ => None,

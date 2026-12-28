@@ -147,6 +147,12 @@ pub(crate) fn sync_write_all_core(
     if sync_state().booting.load(Ordering::SeqCst) {
         return 1;
     }
+    // A folder that was away at the start and is back may hold newer texts: it is read first.
+    if sync_state().learn_due.load(Ordering::SeqCst) && dir.is_dir() {
+        sync_state().write_failed.store(true, Ordering::SeqCst);
+        SYNC_WAKE.notify_one();
+        return 1;
+    }
     sync_write_all_now_core(dir, prompts, settings, is_live, current, agreed)
 }
 
@@ -676,7 +682,8 @@ pub(crate) fn sync_sweep_orphans_checked(dir: &Path, wanted: &std::collections::
     let Ok(entries) = fs::read_dir(dir) else { return };
     // Compared as the file system does: a file renamed only in case is still wanted.
     let wanted: std::collections::HashSet<String> = wanted.iter().map(|n| n.to_ascii_lowercase()).collect();
-    for e in entries.flatten() {
+    // A share that drops out repeats its error without end: the listing stops at the first one.
+    for e in entries.map_while(Result::ok) {
         let name = e.file_name().to_string_lossy().to_string();
         if name.strip_suffix(".deleted").is_some_and(sync_safe_id) {
             let path = e.path();

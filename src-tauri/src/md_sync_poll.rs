@@ -335,7 +335,9 @@ pub(crate) fn sync_scan_folder_with(
     let mut tombs: Vec<PathBuf> = Vec::new();
     let mut present: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut files = 0usize;
-    for entry in entries.flatten() {
+    for entry in entries {
+        // Half a listing would pass every file it lacks for deleted, so the round fails instead.
+        let entry = entry?;
         let path = entry.path();
         let ext = path.extension().and_then(|e| e.to_str());
         if ext == Some("deleted") {
@@ -761,6 +763,8 @@ fn sync_settle_restore(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) 
 pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
     let store_lock = || db.lock().unwrap_or_else(|e| e.into_inner());
     let dir = dir.to_path_buf();
+    // A folder that is back is read whole before a save may write into it.
+    let _hold = (sync_state().learn_due.load(Ordering::SeqCst) && dir.is_dir()).then(sync_hold_writes_for_activation);
     sync_learn_returned_folder(db, &dir, host);
     sync_note_folder(db, &dir, host);
     // Ahead of the run lock: the write takes it itself.
@@ -941,13 +945,13 @@ pub(crate) fn sync_poll_core(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRound
         sync_requeue_candidates(&dir, &candidates);
         return;
     }
-    // A prompt that changed or appeared since the files were judged is judged again next round.
+    // A prompt that changed, appeared or went since the files were judged is judged again next round.
     let (candidates, stale): (Vec<_>, Vec<_>) = candidates.into_iter().partition(|(stem, _, is_new)| {
         store
             .prompts
             .iter()
             .find(|p| &p.id == stem)
-            .is_none_or(|p| !*is_new && read_renders.get(stem) == Some(&sync_render_hash(p, &store.settings)))
+            .map_or(*is_new, |p| !*is_new && read_renders.get(stem) == Some(&sync_render_hash(p, &store.settings)))
     });
     sync_requeue_candidates(&dir, &stale);
     if candidates.is_empty() {
