@@ -157,7 +157,8 @@ def focus_trap_findings():
         # JS-built dialogs: the variable is built with role menu/dialog (movePop, tileFolderPop, ...).
         dialog_vars = set(re.findall(r'(\w+)\.setAttribute\(\s*"role"\s*,\s*"(?:menu|dialog)"\s*\)', src))
         for var in dialog_vars:
-            if not re.search(rf'(?<![\w.]){var}\b', args):
+            # main.js reaches the capture module's menus through its handle.
+            if not re.search(rf'(?<![\w.])(?:captureUi\.)?{var}\b', args):
                 bad.append(f"{jsfile}: '{var}' has role menu/dialog but no trapTabWithin(...) call traps Tab in it")
         html = (REPO / "ui" / htmlfile).read_text(encoding="utf-8")
         for ident in static_dialog_ids(html):

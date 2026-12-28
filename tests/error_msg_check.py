@@ -27,7 +27,7 @@ ALLOW = {
         "recording-too-young-to-continue", "not-media", "no-source",
         "sync-backup-failed: {e}", "sync-write-failed: {failed}", "too-large:{}",
         "sync-foreign-files:{list}|{more}",
-        "view-full:{deficit}", "view-full", "invalid-exe", "export-not-found",
+        "view-full:{deficit}", "view-full", "invalid-exe", "export-not-found", "recording-not-discarded",
         "too-large", "read-error", "bad-encoding", "voice-mic", "{}:{}",
     ],
     "an export graph only this app's own UI builds; a refusal shows the generic export failure": [

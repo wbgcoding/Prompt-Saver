@@ -538,7 +538,11 @@ $("ve-export-saveas").addEventListener("click", async () => {
   if (!src || button.disabled) return;
   const gen = VE.loadGen;
   button.disabled = true;
-  const moved = await invoke("save_recording_as", { srcPath: src }).catch((err) => { toast(/source-not-(allowed|picked)/.test(String(err)) ? t("veMoveNotAllowed") : errMessageLogged(err, t, "video")); return null; });
+  const moved = await invoke("save_recording_as", { srcPath: src }).catch((err) => {
+    const refused = /source-not-(allowed|picked)/.test(String(err));
+    toast(refused ? t("veMoveNotAllowed") : errMessageLogged(err, t, "video"));
+    return null;
+  });
   button.disabled = false;
   // Another recording or a newer export meanwhile: the status line and "Open file" are theirs now.
   if (moved && VE.loadGen === gen && VE.lastExport === src) {
