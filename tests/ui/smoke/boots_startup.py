@@ -143,8 +143,16 @@ TOUR_FIRSTRUN_PROBE = """
   try {
     const cm = document.getElementById('confirm-modal');
     for (let i = 0; i < 80 && !visible(cm); i++) await sleep(100);
-    if (visible(cm)) { document.getElementById('confirm-cancel').click(); await sleep(200); }
     const tourEl = document.getElementById('tour-modal');
+    // A recording saved while the start question waits: the hints come only after its dialog.
+    const recEl = document.getElementById('rec-modal');
+    if (mode === 'skip') recEl.classList.remove('hidden');
+    if (visible(cm)) { document.getElementById('confirm-cancel').click(); await sleep(200); }
+    if (mode === 'skip') {
+      await sleep(3000);
+      if (visible(tourEl)) errs.push(mode + ': the tour opened over the recording dialog');
+      recEl.classList.add('hidden');
+    }
     for (let i = 0; i < 80 && !visible(tourEl); i++) await sleep(100);
     if (!visible(tourEl)) {
       errs.push(mode + ': the tour did not open automatically with tourSeen unset');
@@ -155,6 +163,15 @@ TOUR_FIRSTRUN_PROBE = """
       if (document.querySelector('.tour-opt-row, .tour-setup-row, .tour-restore-btn, .tour-dot')) {
         errs.push(mode + ': the tour still renders a settings row or step dots');
       }
+      // A dialog opened while the hints run goes first.
+      window.__SMOKE_ARGS__ = [];
+      recEl.classList.remove('hidden');
+      await sleep(100);
+      if (visible(tourEl)) errs.push(mode + ': the tour stayed over a dialog opened later');
+      recEl.classList.add('hidden');
+      await sleep(100);
+      if (!visible(tourEl)) errs.push(mode + ': the tour did not come back after the dialog');
+      if (!document.getElementById('tour-pop').contains(document.activeElement)) errs.push(mode + ': the tour came back without the focus');
       for (let i = 0; i < 2; i++) {
         document.getElementById('tour-next').click(); // to the last hint
         await sleep(100);

@@ -27,6 +27,26 @@ export let tourStep = 0;
 let tourSteps = [];
 let tourTarget = null;
 let tourWatch = null; // follows a grid drawn again while the hints are open
+let tourAside = null; // hides the hints while a dialog or panel covers their controls
+
+// The dialogs and panels that lie over the window, the hints themselves left out.
+const otherOverlays = () => [...document.querySelectorAll(".overlay")].filter((el) => el.id !== "tour-modal");
+const isOpen = (el) => !el.classList.contains("hidden");
+
+// Settles once no dialog or panel is open: a recording started by its hotkey can bring its own
+// dialog up while the start questions are still being answered.
+export async function whenNoOverlay() {
+  while (otherOverlays().some(isOpen)) await new Promise((done) => setTimeout(done, 300));
+}
+
+// A dialog opened over the running hints goes first; they come back when it is closed. A
+// confirmation is the exception: it is short, and the hints stay under it.
+function stepAside() {
+  const covered = otherOverlays().some((el) => el.id !== "confirm-modal" && isOpen(el));
+  if (covered === $("tour-modal").classList.contains("hidden")) return;
+  $("tour-modal").classList.toggle("hidden", covered);
+  if (!covered) renderTourStep();
+}
 
 function clearTourTarget() {
   if (tourTarget) tourTarget.classList.remove("tour-target");
@@ -73,6 +93,7 @@ export function tourGoto(i) {
 // Keys while the hints are open: Tab stays inside the hint, Escape skips it (a short
 // notice says where to reopen it), the arrows and Enter step through.
 export function tourKeydown(e) {
+  if ($("tour-modal").classList.contains("hidden")) return; // set aside for a dialog
   // A confirmation dialog on top owns every key while it is open --
   // otherwise Escape would close both it and the hints underneath on one press.
   if (!$("confirm-modal").classList.contains("hidden")) return;
@@ -99,6 +120,9 @@ export async function openTour() {
   document.addEventListener("keydown", tourKeydown);
   tourWatch = new MutationObserver(placeTourHint);
   tourWatch.observe($("grid"), { childList: true });
+  tourAside?.disconnect();
+  tourAside = new MutationObserver(stepAside);
+  for (const el of otherOverlays()) tourAside.observe(el, { attributes: true, attributeFilter: ["class"] });
   renderTourStep();
 }
 
@@ -106,6 +130,8 @@ export function closeTour() {
   clearTourTarget();
   tourWatch?.disconnect();
   tourWatch = null;
+  tourAside?.disconnect();
+  tourAside = null;
   $("tour-modal").classList.add("hidden");
   document.removeEventListener("keydown", tourKeydown);
 }
