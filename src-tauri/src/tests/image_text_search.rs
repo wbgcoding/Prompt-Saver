@@ -248,3 +248,29 @@ fn adding_a_prompt_runs_copy_probe_and_ocr_off_the_runtime() {
         }
     }
 }
+
+// Windows unloads the recognition library once no thread keeps the multithreaded apartment open,
+// and a stored engine then points into nothing. A pool thread that sat idle ends that way.
+#[test]
+fn a_stored_engine_outlives_the_thread_that_made_it() {
+    let made = std::thread::spawn(|| {
+        ocr::ensure_winrt();
+        ocr::create_auto_engine().ok().map(|(engine, _)| engine)
+    })
+    .join()
+    .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let apartment = std::thread::spawn(|| {
+        let mut kind = Default::default();
+        let mut qualifier = Default::default();
+        unsafe { windows::Win32::System::Com::CoGetApartmentType(&mut kind, &mut qualifier) }.map_err(|e| e.to_string())
+    })
+    .join()
+    .unwrap();
+    assert!(apartment.is_ok(), "the apartment closed with its last thread: {apartment:?}");
+    let Some(engine) = made else {
+        println!("skipped: no recognition language is installed");
+        return;
+    };
+    assert!(engine.RecognizerLanguage().is_ok(), "the stored engine still answers");
+}
