@@ -416,8 +416,14 @@ def run(browser, tmp):
         }
         await openPop();
         const member = popEl() && popEl().querySelector('.folder-member-tile[data-id="p6"]');
+        // A cell whose centre the open folder covers takes no drop.
+        const over = popEl() && popEl().getBoundingClientRect();
+        const underPop = (r) => {
+          const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+          return !!over && x >= over.left && x <= over.right && y >= over.top && y <= over.bottom;
+        };
         const free = [...document.querySelectorAll('#grid .cell')].filter((c) => !c.querySelector('.tile')).map((c) => ({ c, r: c.getBoundingClientRect() }))
-          .find((x) => x.r.left > 0 && x.r.top > 0 && x.r.right < innerWidth && x.r.bottom < innerHeight);
+          .find((x) => x.r.left > 0 && x.r.top > 0 && x.r.right < innerWidth && x.r.bottom < innerHeight && !underPop(x.r));
         if (!member || !free) errs.push('251: no member or free cell for the drag-out (fixture)');
         else {
           window.__SMOKE_ARGS__.length = 0;
