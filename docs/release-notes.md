@@ -2,6 +2,11 @@
 
 ### Fixed
 
+- **Restoring a backup beside older leftovers**: edits from before the restore that lay in a file held by another program are kept under another name instead of being deleted by the next save.
+- **Folder sync, first start with a folder**: a prompt deleted before the folder was known no longer comes back from it.
+- **Attachments a backup needs** stay while the backups are being moved to another folder.
+- **Screenshot overlay**: the hint line sits at the bottom centre again.
+- **Discarded screenshots**: the clean-up table counts only the pictures, not the app's own notes beside them.
 - **Restore and full import**: a readable file a confidential prompt left in the sync folder is still removed afterwards.
 - **JSON import**: your own export of a confidential prompt with a picture is recognized as already present.
 - **Recordings after a folder change**: a take saved before the recording folder was changed keeps its microphone track in the video editor, and "Show in folder", conversion and export accept it. A microphone track that cannot be joined is reported.
