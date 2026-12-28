@@ -348,3 +348,17 @@ fn a_first_arm_retries_a_busy_clipboard_and_a_lost_copy_is_reported() {
     let end = &end[..end.find("\n}\n").unwrap()];
     assert!(end.contains("clipboard-write-failed"));
 }
+
+// A password manager may replace the content between the check and the read.
+#[cfg(windows)]
+#[test]
+fn a_text_marked_while_it_was_read_is_dropped() {
+    let asked = std::cell::Cell::new(0);
+    let marked_later = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 1
+    };
+    let text = || Some("secret words".to_string());
+    assert_eq!(clipwatch::read_unless_opted_out(marked_later, text), None);
+    assert_eq!(clipwatch::read_unless_opted_out(|| false, text), text());
+}

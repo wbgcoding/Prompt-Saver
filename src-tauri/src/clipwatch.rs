@@ -293,36 +293,54 @@ fn read_inbox_candidate() -> Option<String> {
     if unsafe { GetClipboardOwner() } == WATCHER_HWND.load(Ordering::Acquire) {
         return None;
     }
-    // Honour the opt-out formats password managers set: a plain "present at all" marker
-    // (KeePass, 1Password, ...) and Windows' own clipboard-history/cloud-sync opt-outs, where an
-    // explicit 0 means "do not include". Sources setting none of them rely on the heuristic below.
+    // Asked again after the read, so the owner check is part of it.
+    let opted_out = || unsafe { GetClipboardOwner() } == WATCHER_HWND.load(Ordering::Acquire) || source_opted_out();
+    read_unless_opted_out(opted_out, || {
+        // Text only; image/file payloads are ignored. Bracketed with SELF_READ in case ownership
+        // changed since the guard above. The block is measured first; an unmeasurable one (clipboard
+        // busy) is left to the reader below, which has its own retry.
+        if let Some(bytes) = clipboard_text_block_size() {
+            if !text_block_within_limit(bytes) {
+                return None;
+            }
+        }
+        SELF_READ.store(true, Ordering::Release);
+        let read = arboard::Clipboard::new().and_then(|mut c| c.get_text());
+        SELF_READ.store(false, Ordering::Release);
+        read.ok()
+    })
+}
+
+// Honour the opt-out formats password managers set: a plain "present at all" marker
+// (KeePass, 1Password, ...) and Windows' own clipboard-history/cloud-sync opt-outs, where an
+// explicit 0 means "do not include". Sources setting none of them rely on the password heuristic.
+fn source_opted_out() -> bool {
     unsafe {
         for name in ["ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore"] {
             let excl = RegisterClipboardFormatW(crate::win_windows::to_wide_nul(name).as_ptr());
             if excl != 0 && IsClipboardFormatAvailable(excl) != 0 {
-                return None;
+                return true;
             }
         }
         for name in ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
             let fmt = RegisterClipboardFormatW(crate::win_windows::to_wide_nul(name).as_ptr());
             let available = fmt != 0 && IsClipboardFormatAvailable(fmt) != 0;
             if super::dword_format_excludes(available, read_dword_format(fmt)) {
-                return None;
+                return true;
             }
         }
     }
-    // Text only; image/file payloads are ignored. Bracketed with SELF_READ in case ownership
-    // changed since the guard above. The block is measured first; an unmeasurable one (clipboard
-    // busy) is left to the reader below, which has its own retry.
-    if let Some(bytes) = clipboard_text_block_size() {
-        if !text_block_within_limit(bytes) {
-            return None;
-        }
+    false
+}
+
+// The text `read` returns, unless the source opted out before the read or has done so by the time
+// it is over: another write (a password manager) may land in between, and the read returns that.
+pub(crate) fn read_unless_opted_out(opted_out: impl Fn() -> bool, read: impl FnOnce() -> Option<String>) -> Option<String> {
+    if opted_out() {
+        return None;
     }
-    SELF_READ.store(true, Ordering::Release);
-    let read = arboard::Clipboard::new().and_then(|mut c| c.get_text());
-    SELF_READ.store(false, Ordering::Release);
-    read.ok()
+    let text = read()?;
+    (!opted_out()).then_some(text)
 }
 
 // `app` comes with the job (see start): a job still queued when stop() runs finds its app here
