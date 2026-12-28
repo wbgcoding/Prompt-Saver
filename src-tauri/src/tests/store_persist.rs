@@ -285,6 +285,8 @@ fn the_retry_tick_the_exit_flush_and_the_quit_warning_are_wired() {
     let lib = include_str!("../lib.rs");
     let exit = &lib[lib.find("RunEvent::Exit)").unwrap()..];
     assert!(exit.find("retry_pending_prompt_data").unwrap() < exit.find("flush_settings_at_exit").unwrap(), "prompts before settings at exit");
+    let last = exit.rfind("flush_settings_at_exit(app)").unwrap();
+    assert!(last > exit.find("sync_flush_on_exit(app)").unwrap(), "what the last folder write noted is saved too");
     assert!(lib.contains("bg_ops::confirm_quit_with_unsaved"));
     let quit = include_str!("../bg_ops.rs");
     assert!(quit.contains("\"bg-quit-unsaved\""));

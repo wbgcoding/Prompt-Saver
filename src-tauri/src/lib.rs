@@ -830,6 +830,8 @@ pub fn run() {
                 whisper_gpu::release_pool();
                 whisper_prehash::cancel();
                 md_sync::sync_flush_on_exit(app);
+                // The folder write notes in the settings which files agree with the library.
+                flush_settings_at_exit(app);
                 // Matches register_running_instance() in setup() above: an
                 // orderly exit un-registers this pid immediately; a crash or
                 // task-kill leaves it for other_instance_running() to prune
