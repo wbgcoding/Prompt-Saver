@@ -440,6 +440,7 @@ const gsHitId = (group, hit) => `${group.key}:${hit.id ?? hit.label}`;
 // query (late picture hits, "show more"): true = the row that is active now, or the identity
 // of the row to land on.
 export function gsRender(keep = null) {
+  if (!gsOpen) return; // a keystroke's delayed render must not refill a closed overlay
   const keepId = keep === true ? gsFlatRows[gsActive]?.id : keep;
   const q = gsQuery.trim();
   if (q.length >= 2 && gsAsksPrompts()) {
@@ -609,6 +610,11 @@ export function closeGlobalSearch() {
   if (back?.isConnected && back !== document.body && (!cur || cur === document.body || $("global-search").contains(cur))) {
     try { back.focus({ preventScroll: true }); } catch {}
   }
+  // A hit shows prompt text: none stays behind the closed overlay, where a later lock of the
+  // vault would not reach it.
+  $("gs-results").innerHTML = "";
+  gsFlatRows = [];
+  gsPromptReq = null;
 }
 
 export function toggleGlobalSearch() {

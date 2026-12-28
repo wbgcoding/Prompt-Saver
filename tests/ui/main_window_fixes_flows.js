@@ -287,11 +287,13 @@ section(() => {
     const overlay = { classList: { add() {} }, contains: (n) => n === overlayInner };
     const doc = { body: {}, activeElement: null };
     doc.activeElement = activeIs === "overlay" ? overlayInner : activeIs === "other" ? { x: 1 } : doc.body;
-    const sb = run("let gsOpen = true; let gsOpener = opener;\n" + fn + "\nglobalThis.close = closeGlobalSearch;", { opener, document: doc, $: () => overlay });
-    return { sb, log };
+    const results = { innerHTML: "<b>secret</b>" };
+    const sb = run("let gsOpen = true; let gsOpener = opener; let gsFlatRows = [1]; let gsPromptReq = {};\n" + fn + "\nglobalThis.close = closeGlobalSearch; globalThis.rest = () => [gsFlatRows.length, gsPromptReq];", { opener, document: doc, $: (id) => (id === "gs-results" ? results : overlay) });
+    return { sb, log, results };
   };
   let r = mk("overlay"); r.sb.close();
   check(r.log.join() === "opener", "focus inside the overlay returns to the opener");
+  check(r.results.innerHTML === "" && r.sb.rest().join() === "0,", "no hit text stays behind the closed overlay");
   r = mk("body"); r.sb.close();
   check(r.log.join() === "opener", "focus lost to the body returns to the opener");
   r = mk("other"); r.sb.close();
