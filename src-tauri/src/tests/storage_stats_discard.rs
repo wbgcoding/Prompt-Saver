@@ -468,17 +468,24 @@ fn a_converted_take_takes_its_mic_track_into_the_holding_area_too() {
 
 #[test]
 fn a_file_a_folder_row_counts_is_no_attachment_too() {
-    let shots = PathBuf::from(r"C:\Pictures\Screenshots");
-    let videos = PathBuf::from(r"D:\Videos\clips");
-    let paths: Vec<String> = [
-        r"c:/pictures/screenshots/Screenshot-1.png",
-        r"D:\Videos\clips\rec-1.mp4",
-        r"D:\Videos\clips\notes.txt",
-        r"D:\Videos\clips\sub\rec-2.mp4",
-        r"C:\Data\files\a.png",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
+    let root = scratch_dir("discard", "measured");
+    let (shots, videos) = (root.join("Screenshots"), root.join("clips"));
+    fs::create_dir_all(&shots).unwrap();
+    fs::create_dir_all(videos.join("sub")).unwrap();
+    let files = [
+        shots.join("Screenshot-1.png"),
+        videos.join("rec-1.mp4"),
+        videos.join("notes.txt"),
+        videos.join("sub").join("rec-2.mp4"),
+        root.join("a.png"),
+    ];
+    let mut paths: Vec<String> = Vec::new();
+    for file in &files {
+        fs::write(file, b"x").unwrap();
+        paths.push(file.to_string_lossy().into_owned());
+    }
+    // Another spelling of the same folder.
+    paths[0] = paths[0].to_uppercase().replace('\\', "/");
     assert_eq!(outside_measured_folders(&paths, &[shots], &[videos]), paths[2..].to_vec());
+    let _ = fs::remove_dir_all(&root);
 }

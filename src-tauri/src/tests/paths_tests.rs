@@ -427,6 +427,9 @@ fn the_recording_commands_check_the_path_text_before_they_open_it() {
     for sig in ["fn save_recording_as(", "fn save_recording_now(", "fn copy_recording_to_clipboard("] {
         let body = fn_body(&media, sig);
         assert!(body.contains("is_foreign_network_path(&src_path"), "{sig} asks the own-dir rule");
+        // The one file "Save as" just wrote was picked by the user and needs no check.
+        let picked = "    if is_saved_as_take(Path::new(&src_path)) {\n";
+        let body = body.find(picked).map_or(body, |at| &body[at + body[at..].find("\n    }\n").unwrap()..]);
         assert_text_check_first(body, sig, &[".is_file()", "spawn_blocking", "place_in_dir("]);
     }
     let discard = fn_body(&media, "fn discard_recording_file_in(");

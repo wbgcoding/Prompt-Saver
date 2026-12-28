@@ -129,7 +129,7 @@ fn the_data_folder_move_shuts_the_gate_while_the_flush_still_holds_the_store_loc
     let body = &src[start..];
     let lock = body.find("let store = lock(&state);").expect("the flush takes the store lock");
     let settings = body.find("if !save_settings(app, &store.settings)").expect("the flush saves the settings");
-    let gate = body.find("DATA_MOVE_IN_PROGRESS.store(true, Ordering::SeqCst);").expect("the flush shuts the gate");
+    let gate = body.find("close_gate_unless_saving(&DATA_MOVE_IN_PROGRESS)?;").expect("the flush shuts the gate");
     let block_end = body[lock..].find("\n        }\n").map(|i| i + lock).expect("the lock block ends");
     assert!(lock < settings && settings < gate && gate < block_end, "the gate is set inside the locked block, after the last save");
 }

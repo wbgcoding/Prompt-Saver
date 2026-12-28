@@ -1684,11 +1684,11 @@ pub(crate) fn set_aside_restored_leftovers(dir: &Path, scope: &str) {
                         Ok(()) => clear_leftover_marks(&path),
                         Err(e) => {
                             append_crash_log(&format!("backups set aside leftover {file}: {e}"));
-                            mark_leftover_superseded(&path);
+                            supersede_leftover(&path);
                         }
                     }
                 }
-                FallbackFile::Unread => mark_leftover_superseded(&path),
+                FallbackFile::Unread => supersede_leftover(&path),
                 FallbackFile::Absent | FallbackFile::Foreign => {}
             }
             drop_saved_leftovers(dir, &[kind]);

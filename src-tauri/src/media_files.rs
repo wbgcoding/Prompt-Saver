@@ -720,10 +720,7 @@ fn place_in_dir_with(
     Ok(dest)
 }
 
-// Beside a take that the session end could not move into the recordings folder at once, this
-// empty file says "keep it": the stale sweep leaves the take (and its sidecars) alone, and the
-// next start moves it into the recordings folder (rescue_marked_takes).
-const TIME_MARKER_SUFFIX: &str = ".mtime";
+pub(crate) const TIME_MARKER_SUFFIX: &str = ".mtime";
 
 pub(crate) fn time_marker_path(file: &Path) -> PathBuf {
     let mut name = file.as_os_str().to_os_string();
@@ -756,6 +753,9 @@ pub(crate) fn restore_write_time(held: &Path, restored: &Path) {
     let _ = fs::remove_file(marker);
 }
 
+// Beside a take that the session end could not move into the recordings folder at once, this
+// empty file says "keep it": the stale sweep leaves the take (and its sidecars) alone, and the
+// next start moves it into the recordings folder (rescue_marked_takes).
 const KEEP_MARKER_SUFFIX: &str = ".keep";
 
 pub(crate) fn keep_marker_path(file: &Path) -> PathBuf {

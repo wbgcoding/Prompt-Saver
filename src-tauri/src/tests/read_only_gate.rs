@@ -44,7 +44,8 @@ fn every_read_only_gated_writer_uses_the_write_connection() {
 #[test]
 fn every_new_claim_restarts_the_beat_that_clears_takeover_markers() {
     let src = include_str!("../store_data_dir_lock.rs").replace("\r\n", "\n");
-    assert!(src.contains("RefreshOutcome::Kept if beat == 2 => remove_takeover_markers(&path)"));
+    let kept = &src[src.find("RefreshOutcome::Kept => {").expect("the beat of a kept claim")..];
+    assert!(kept.find("if beat == 2 {").unwrap() < kept.find("remove_takeover_markers(&path)").unwrap());
     let owned_sets = src.matches("DATA_DIR_LOCK_OWNED.store(true, Ordering::Relaxed);").count();
     let resets = src.matches("DATA_DIR_LOCK_BEAT.store(0, Ordering::Relaxed);\n").count();
     assert!(owned_sets >= 1 && resets == owned_sets, "each place that takes ownership restarts the beat");

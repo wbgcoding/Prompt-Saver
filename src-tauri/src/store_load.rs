@@ -148,6 +148,13 @@ pub(crate) fn mark_leftover_superseded(path: &Path) {
     log_err("store_load mark leftover superseded", fs::write(superseded_marker(path), b""));
 }
 
+// The file stays, under its mark, until a later load sets it aside: no save may remove it any more.
+pub(crate) fn supersede_leftover(path: &Path) {
+    mark_leftover_superseded(path);
+    leftovers_unread().retain(|f| f != path);
+    leftovers_pending().retain(|f| f != path);
+}
+
 pub(crate) fn clear_leftover_marks(path: &Path) {
     leftovers_unread().retain(|f| f != path);
     let marker = superseded_marker(path);
@@ -358,8 +365,7 @@ pub(crate) fn drop_saved_leftovers(dir: &Path, kinds: &[&'static str]) {
     for (kind, file) in [("prompts", "prompts.json"), ("settings", "settings.json")] {
         let path = dir.join(file);
         if kinds.contains(&kind) && leftovers_unread().contains(&path) {
-            mark_leftover_superseded(&path);
-            leftovers_unread().retain(|f| *f != path);
+            supersede_leftover(&path);
         }
     }
     let mut pending = leftovers_pending();

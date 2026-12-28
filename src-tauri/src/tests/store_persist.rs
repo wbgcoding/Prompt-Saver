@@ -604,7 +604,7 @@ fn the_rename_the_remove_the_copy_and_the_exit_wait_for_the_closes() {
     for (file, anchor, window) in [
         (include_str!("../backups.rs").replace("\r\n", "\n"), "fn keep_machine_in_staged", 400),
         (include_str!("../snip_data_move.rs").replace("\r\n", "\n"), "fn remove_app_data_in", 200),
-        (include_str!("../data_cmds.rs").replace("\r\n", "\n"), "copy_live_store_files(&src, &dir, &mut landed)", 400),
+        (include_str!("../data_cmds.rs").replace("\r\n", "\n"), "copy_live_store_files(src, dst, &mut landed)", 400),
         (include_str!("../lib.rs").replace("\r\n", "\n"), "remove_own_temp_leftovers();", 400),
     ] {
         let at = file.find(anchor).unwrap_or_else(|| panic!("{anchor} is gone"));

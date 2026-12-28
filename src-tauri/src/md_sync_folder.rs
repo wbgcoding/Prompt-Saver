@@ -96,7 +96,7 @@ pub(crate) fn sync_note_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRou
         let switched = !store.settings.sync_folder.id.is_empty();
         sync_swap_folder(&mut store.settings, &folder);
         if switched {
-            store.settings.sync_folder.since = now_secs();
+            store.settings.sync_folder.since = sync_now_secs();
         }
         host.save(store, false, true, false);
         if !switched {

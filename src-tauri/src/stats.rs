@@ -754,6 +754,10 @@ pub(crate) fn scan_dir_stats_with(
             capped = true;
             break;
         }
+        // The note beside a discarded file is no file of the user's.
+        if entry.file_name().to_string_lossy().ends_with(crate::media_files::TIME_MARKER_SUFFIX) {
+            continue;
+        }
         if let Ok(meta) = entry.metadata() {
             if meta.is_file() {
                 count += 1;

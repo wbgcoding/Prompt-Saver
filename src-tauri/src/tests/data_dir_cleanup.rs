@@ -269,7 +269,7 @@ fn every_store_swap_site_warms_the_search_index_again() {
     let reload = source!("../store_data_dir_lock.rs");
     let at = reload.find("pub(crate) fn reload_after_takeover").unwrap();
     let body = &reload[at..at + reload[at..].find("\n}\n").unwrap()];
-    assert!(body.find("swap_in_fresh_store(").unwrap() < body.find(call).expect("the reload after a takeover warms the index"));
+    assert!(body.find("swap_after_takeover(").unwrap() < body.find(call).expect("the reload after a takeover warms the index"));
     let mv = source!("../snip_data_move.rs");
     let at = mv.find("swap_in_fresh_store(&state").expect("the folder switch swap");
     assert!(mv[at..].find(call).is_some_and(|n| n < 200), "the folder switch warms the index right after its swap");
