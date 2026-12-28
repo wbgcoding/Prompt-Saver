@@ -705,6 +705,7 @@ pub(crate) fn retained_snapshot_refs(data: &std::path::Path, chosen: Option<&str
     if !chosen.is_empty() && current == own && std::path::Path::new(chosen) != own {
         return unknown();
     }
+    let Some(_still) = snapshots_still() else { return unknown() };
     let mut refs = snapshot_file_refs(&own, data);
     let earlier = earlier_backup_dirs(data);
     // An earlier folder still holds snapshots; out of reach, what they name is unknown.
@@ -1756,7 +1757,7 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
         return Err("restore-recording-active".into());
     }
     // So would an export or a conversion.
-    if bg_ops_running_count() + take_moves_running() > 0 {
+    if bg_ops_running_besides("restore") + take_moves_running() > 0 {
         return Err("restore-jobs-running".into());
     }
     // A store another machine holds locked is not ours to overwrite.

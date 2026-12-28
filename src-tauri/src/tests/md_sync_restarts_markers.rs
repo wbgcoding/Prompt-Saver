@@ -1097,6 +1097,29 @@ fn multi_the_same_folder_at_a_new_path_keeps_its_marks() {
     let _ = fs::remove_dir_all(&moved);
 }
 
+// A delete still owed when the folder gets its id for the first time: the update from a version
+// without ids, and a sync switched on while the folder was away.
+#[test]
+fn multi_a_delete_owed_before_the_folder_had_an_id_still_reaches_it() {
+    for before in ["", "unknown"] {
+        let mut rig = Rig::new();
+        let id = rig.a.add("Doomed", "gone for good");
+        rig.settle();
+        rig.a.delete(&id);
+        {
+            let mut store = rig.a.lock();
+            store.settings.sync_folder.id = if before.is_empty() { String::new() } else { "?".to_string() };
+            store.settings.sync_folder.others.clear();
+            store.settings.sync_trash_marks.insert(id.clone(), 0);
+        }
+        rig.a.restart();
+        rig.a.start(&rig.dir);
+        rig.settle();
+        assert!(rig.a.in_trash(&id), "{before}: the file in the folder restored the prompt");
+        assert!(rig.b.get(&id).is_none(), "{before}: the delete never reached the other machine");
+    }
+}
+
 #[test]
 fn multi_a_file_renamed_only_in_case_stays_one_prompt() {
     let rig = Rig::new();
