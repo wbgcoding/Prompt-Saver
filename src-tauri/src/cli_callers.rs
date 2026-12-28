@@ -114,13 +114,25 @@ impl Drop for OwnedLockRelease {
     }
 }
 
-pub(crate) fn run_standalone(argv: &[String], cwd: &Path) -> i32 {
-    run_standalone_with(data_dir_headless, argv, cwd)
+pub(crate) fn run_standalone(argv: &[String], cwd: &Path, forward_again: impl FnOnce() -> Option<i32>) -> i32 {
+    run_standalone_forwarding(data_dir_headless, argv, cwd, forward_again)
 }
 
 // run_standalone with the folder supplied by the caller (asked only once the command needs a
 // store), so a test can point it at a folder of its own.
+#[cfg(test)]
 pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &[String], cwd: &Path) -> i32 {
+    run_standalone_forwarding(resolve_dir, argv, cwd, || None)
+}
+
+// `forward_again` asks for the running app once more after the wait for the write turn: one started
+// meanwhile holds the store in memory and would write over what this command changes.
+pub(crate) fn run_standalone_forwarding(
+    resolve_dir: impl FnOnce() -> PathBuf,
+    argv: &[String],
+    cwd: &Path,
+    forward_again: impl FnOnce() -> Option<i32>,
+) -> i32 {
     let parsed = match parse(argv) {
         Ok(p) => p,
         Err(e) => {
@@ -150,6 +162,9 @@ pub(crate) fn run_standalone_with(resolve_dir: impl FnOnce() -> PathBuf, argv: &
             errln(format_args!("another command is still changing the data, try again"));
             return 3;
         };
+        if let Some(code) = forward_again() {
+            return code;
+        }
         Some(turn)
     } else {
         None

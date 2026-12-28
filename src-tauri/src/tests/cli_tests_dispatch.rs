@@ -308,3 +308,24 @@ fn a_refused_always_on_top_write_is_an_error_and_keeps_the_old_value() {
     assert!(crate::keep_on_top_setting(&mut settings, !before, |_| true).is_ok());
     assert_eq!(settings.always_on_top, !before);
 }
+
+// The app may have been started while the command waited for its turn.
+#[test]
+fn a_write_is_handed_to_an_app_started_during_the_wait() {
+    let tmp = TempDir::new("forward-again");
+    ensure_test_schema(tmp.path());
+    let _g = crate::tests::DdlockGuard::capture();
+    let conn = db_conn_at(tmp.path()).unwrap();
+    let settings_row = |conn: &rusqlite::Connection| -> Option<String> {
+        conn.query_row("SELECT value FROM meta WHERE key = 'settings'", [], |r| r.get(0)).ok()
+    };
+    let before = settings_row(&conn);
+    let run = |answer: Option<i32>| {
+        let argv = args(&["settings", "set", "language", "de", "--yes"]);
+        crate::cli::run_standalone_forwarding(|| tmp.path().to_path_buf(), &argv, Path::new("."), move || answer)
+    };
+    assert_eq!(run(Some(0)), 0);
+    assert_eq!(settings_row(&conn), before, "the change belongs to the app");
+    assert_eq!(run(None), 0);
+    assert_ne!(settings_row(&conn), before);
+}

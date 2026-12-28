@@ -63,7 +63,7 @@ pub(crate) fn dispatch_from_launch_args() -> Option<i32> {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
 
     let rt = tokio::runtime::Builder::new_current_thread().enable_io().enable_time().build();
-    if let Ok(rt) = rt {
+    if let Ok(rt) = &rt {
         if let Some(code) = rt.block_on(try_forward(&argv, &cwd)) {
             return Some(code);
         }
@@ -93,7 +93,8 @@ pub(crate) fn dispatch_from_launch_args() -> Option<i32> {
         detach_parent_console();
         return None;
     }
-    Some(run_standalone(&argv, &cwd))
+    let forward_again = || rt.as_ref().ok().and_then(|rt| rt.block_on(try_forward(&argv, &cwd)));
+    Some(run_standalone(&argv, &cwd, forward_again))
 }
 
 // Set when this launch is a `screenshot` command that found no running instance.

@@ -101,12 +101,12 @@ fn standalone_restore_clears_picture_text_when_the_index_ended_up_off() {
 
 #[test]
 fn run_standalone_reports_bad_invocation_as_exit_one() {
-    let code = run_standalone(&args(&["not-a-command"]), Path::new("."));
+    let code = run_standalone(&args(&["not-a-command"]), Path::new("."), || None);
     assert_eq!(code, 1);
 }
 
 #[test]
 fn run_standalone_prints_help_and_exits_zero() {
-    let code = run_standalone(&args(&["--help"]), Path::new("."));
+    let code = run_standalone(&args(&["--help"]), Path::new("."), || None);
     assert_eq!(code, 0);
 }
