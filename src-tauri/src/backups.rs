@@ -276,8 +276,8 @@ pub(crate) struct SnapshotMove {
     pub(crate) left: usize,
 }
 
-// Only a folder that is certainly not there holds nothing: a dropped share answers "network path
-// not found" (53) or "network name not found" (67), which read as NotFound too.
+// Only a folder that is certainly not there holds nothing: a dropped share answers with a
+// "network not found" code, which reads as NotFound too.
 pub(crate) fn folder_is_missing(e: &std::io::Error) -> bool {
     e.kind() == std::io::ErrorKind::NotFound && !matches!(e.raw_os_error(), Some(53 | 67))
 }
