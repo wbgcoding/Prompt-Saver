@@ -43,6 +43,74 @@ fn moving_snapshots_carries_only_snapshot_folders() {
     assert!(!new.join("notes.txt").exists() && !new.join("not a snapshot").exists());
 }
 
+// What a quit leaves behind in the new folder, step by step: the folder, the first copy still
+// under its temp name, some files placed and the database not yet.
+#[test]
+fn a_move_cut_off_before_the_database_arrived_is_taken_up_again() {
+    let name = "2026-01-01_10-00-00";
+    let steps: [&[&str]; 3] = [&[], &["data.db.gz.copying"], &["count.txt", "data.db.gz.copying"]];
+    for (step, left_behind) in steps.iter().enumerate() {
+        let old = scratch_dir("bdir", &format!("move-cut-old-{step}"));
+        let new = scratch_dir("bdir", &format!("move-cut-new-{step}"));
+        diff_writes_common::fake_snapshot(&old, name);
+        fs::write(old.join(name).join("count.txt"), b"3").unwrap();
+        fs::create_dir_all(new.join(name)).unwrap();
+        for file in *left_behind {
+            let content: &[u8] = if *file == "count.txt" { b"3" } else { b"half" };
+            fs::write(new.join(name).join(file), content).unwrap();
+        }
+        assert_eq!(move_snapshots(&old, &new, None), SnapshotMove { moved: 1, left: 0 }, "step {step}");
+        assert_eq!(fs::read(new.join(name).join(BACKUP_DB_GZ)).unwrap(), b"x");
+        assert_eq!(fs::read(new.join(name).join("count.txt")).unwrap(), b"3");
+        assert!(!new.join(name).join("data.db.gz.copying").exists() && !old.join(name).exists());
+    }
+}
+
+#[test]
+fn a_folder_that_is_not_a_cut_off_copy_is_never_copied_into() {
+    let name = "2026-01-01_10-00-00";
+    // A database (the move got that far), another writer at work, a file of someone else.
+    for (step, file) in [BACKUP_DB_GZ, "data.db", "data.db.tmp", "photo.jpg"].into_iter().enumerate() {
+        let old = scratch_dir("bdir", &format!("move-keep-old-{step}"));
+        let new = scratch_dir("bdir", &format!("move-keep-new-{step}"));
+        diff_writes_common::fake_snapshot(&old, name);
+        fs::create_dir_all(new.join(name)).unwrap();
+        fs::write(new.join(name).join(file), b"theirs").unwrap();
+        assert_eq!(move_snapshots(&old, &new, None), SnapshotMove { moved: 0, left: 1 }, "{file}");
+        assert_eq!(fs::read(new.join(name).join(file)).unwrap(), b"theirs");
+        assert!(old.join(name).join(BACKUP_DB_GZ).exists());
+    }
+}
+
+#[test]
+fn a_resumed_copy_that_fails_removes_nothing() {
+    let name = "2026-01-01_10-00-00";
+    let old = scratch_dir("bdir", "move-fail-old");
+    let new = scratch_dir("bdir", "move-fail-new");
+    diff_writes_common::fake_snapshot(&old, name);
+    fs::write(old.join(name).join("count.txt"), b"3").unwrap();
+    fs::create_dir_all(new.join(name)).unwrap();
+    // Same name, other content: the copy stops there.
+    fs::write(new.join(name).join("count.txt"), b"other").unwrap();
+    assert_eq!(move_snapshots(&old, &new, None), SnapshotMove { moved: 0, left: 1 });
+    assert_eq!(fs::read(new.join(name).join("count.txt")).unwrap(), b"other");
+    assert!(old.join(name).join(BACKUP_DB_GZ).exists() && old.join(name).join("count.txt").exists());
+}
+
+// Cut off while the old folder was being removed: the copy in the new one is complete.
+#[test]
+fn a_half_removed_old_folder_leaves_the_complete_copy_alone() {
+    let name = "2026-01-01_10-00-00";
+    let old = scratch_dir("bdir", "move-removing-old");
+    let new = scratch_dir("bdir", "move-removing-new");
+    diff_writes_common::fake_snapshot(&new, name);
+    fs::write(new.join(name).join("count.txt"), b"3").unwrap();
+    fs::create_dir_all(old.join(name)).unwrap();
+    fs::write(old.join(name).join("count.txt"), b"3").unwrap();
+    assert_eq!(move_snapshots(&old, &new, None), SnapshotMove::default());
+    assert!(new.join(name).join(BACKUP_DB_GZ).exists() && new.join(name).join("count.txt").exists());
+}
+
 #[test]
 fn moving_snapshots_never_overwrites_a_snapshot_of_the_same_name() {
     let old = scratch_dir("bdir", "move-clash-old");

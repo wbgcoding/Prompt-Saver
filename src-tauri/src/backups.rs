@@ -282,9 +282,25 @@ pub(crate) fn folder_is_missing(e: &std::io::Error) -> bool {
     e.kind() == std::io::ErrorKind::NotFound && !matches!(e.raw_os_error(), Some(53 | 67))
 }
 
+// A copy into the new folder that a quit cut off: no database there yet, no writer at work, and
+// nothing in it that this snapshot does not bring. Any doubt says no.
+fn is_cut_off_copy(src: &std::path::Path, dest: &std::path::Path, owner: Option<&str>) -> bool {
+    let unfinished = [BACKUP_DB_GZ, "data.db", "data.db.tmp"].iter().all(|f| matches!(dest.join(f).try_exists(), Ok(false)));
+    let Ok(mut entries) = fs::read_dir(dest) else { return false };
+    unfinished
+        && snapshot_owner(dest, owner) == SnapshotOwner::Own
+        && entries.all(|entry| {
+            entry.is_ok_and(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                src.join(name.strip_suffix(".copying").unwrap_or(&name)).is_file()
+            })
+        })
+}
+
 // Carries every snapshot folder of `old` into `new`. A rename, or a copy then delete when the
-// drives differ. A snapshot whose name already exists in `new` stays in `old` untouched, as
-// does one that could not be copied; nothing else in `old` is touched. Only the snapshots of the
+// drives differ. A snapshot whose name already exists in `new` stays in `old` untouched (unless
+// that is the cut-off copy of an earlier try, which is taken up again), as does one that could
+// not be copied; nothing else in `old` is touched. Only the snapshots of the
 // library `owner` go along, and one still being packed counts as left: the next round fetches it.
 // So does whatever cannot be read, the old folder itself included: it may hold snapshots.
 pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path, owner: Option<&str>) -> SnapshotMove {
@@ -321,11 +337,15 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path, owner
             continue;
         }
         let dest = new.join(&name);
-        if dest.exists() {
-            out.left += 1;
-            continue;
-        }
-        let landed = fs::rename(&src, &dest).is_ok()
+        let resumed = match dest.try_exists() {
+            Ok(false) => false,
+            Ok(true) if is_cut_off_copy(&src, &dest, owner) => true,
+            _ => {
+                out.left += 1;
+                continue;
+            }
+        };
+        let landed = (!resumed && fs::rename(&src, &dest).is_ok())
             || match copy_dir_all(&src, &dest) {
                 // The whole copy is in the new folder, so the snapshot counts as moved even when
                 // the old one cannot be removed (a scanner or Explorer holds a file): counting it
@@ -336,7 +356,10 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path, owner
                     true
                 }
                 Err(_) => {
-                    log_err("backups remove dir all dest", fs::remove_dir_all(&dest));
+                    // Only what this round made is taken back.
+                    if !resumed {
+                        log_err("backups remove dir all dest", fs::remove_dir_all(&dest));
+                    }
                     false
                 }
             };
