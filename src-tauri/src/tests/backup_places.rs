@@ -306,3 +306,22 @@ fn a_dropped_share_is_unknown_not_a_missing_file() {
     let folder = scratch_dir("bplaces", "dropped").join(OLD);
     assert_eq!(probe_snapshot(&folder, &|_| dropped(53)), SnapshotProbe::Unknown);
 }
+
+#[test]
+fn a_snapshot_copy_places_the_owner_mark_first_and_the_database_last() {
+    let root = scratch_dir("bplaces", "order");
+    let src = root.join("src");
+    fs::create_dir_all(&src).unwrap();
+    for name in [BACKUP_DB_GZ, BACKUP_OWNER_FILE, "prompts.names.json"] {
+        fs::write(src.join(name), name).unwrap();
+    }
+    let mut placed = Vec::new();
+    place_snapshot_files(&src, &root.join("dest"), &mut placed).unwrap();
+    let order: Vec<_> = placed.iter().skip(1).filter_map(|p| p.file_name()).collect();
+    assert_eq!(order, [BACKUP_OWNER_FILE, "prompts.names.json", BACKUP_DB_GZ]);
+    // A folder in the database's place stops the copy there: the mark is already over.
+    let cut = root.join("cut");
+    fs::create_dir_all(cut.join(BACKUP_DB_GZ)).unwrap();
+    assert!(place_snapshot_files(&src, &cut, &mut Vec::new()).is_err());
+    assert!(cut.join(BACKUP_OWNER_FILE).is_file());
+}

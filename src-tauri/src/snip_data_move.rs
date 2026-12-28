@@ -38,12 +38,25 @@ pub(crate) fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path) -> std:
 
 // `placed` collects what this run created, folders before their content.
 fn copy_dir_placing(src: &Path, dst: &Path, placed: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    make_folder_placing(dst, placed)?;
+    copy_entries_placing(fs::read_dir(src)?, dst, placed)
+}
+
+fn make_folder_placing(dst: &Path, placed: &mut Vec<PathBuf>) -> std::io::Result<()> {
     let new_folder = !dst.is_dir();
     fs::create_dir_all(dst)?;
     if new_folder {
         placed.push(dst.to_path_buf());
     }
-    for entry in fs::read_dir(src)? {
+    Ok(())
+}
+
+fn copy_entries_placing(
+    entries: impl Iterator<Item = std::io::Result<fs::DirEntry>>,
+    dst: &Path,
+    placed: &mut Vec<PathBuf>,
+) -> std::io::Result<()> {
+    for entry in entries {
         let entry = entry?;
         let target = dst.join(entry.file_name());
         if entry.file_type()?.is_dir() {
@@ -60,12 +73,30 @@ fn copy_dir_placing(src: &Path, dst: &Path, placed: &mut Vec<PathBuf>) -> std::i
     Ok(())
 }
 
+// A snapshot folder in the order that keeps a cut-off copy safe: the owner mark first, so no other
+// library takes it for its own, and the database last, as it alone makes the folder a snapshot.
+pub(crate) fn place_snapshot_files(src: &Path, dst: &Path, placed: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    make_folder_placing(dst, placed)?;
+    let mut entries = fs::read_dir(src)?.collect::<std::io::Result<Vec<_>>>()?;
+    entries.sort_by_key(|e| {
+        let name = e.file_name();
+        if name == BACKUP_OWNER_FILE {
+            0
+        } else if name == BACKUP_DB_GZ || name == "data.db" {
+            2
+        } else {
+            1
+        }
+    });
+    copy_entries_placing(entries.into_iter().map(Ok), dst, placed)
+}
+
 // Copies one snapshot folder into the backup folder. A failure takes back what this run placed
 // and nothing else, as a second library may have finished its own snapshot in the same folder
 // meanwhile. A `resumed` copy keeps everything for the next try.
 pub(crate) fn copy_snapshot_dir(src: &Path, dst: &Path, resumed: bool) -> std::io::Result<()> {
     let mut placed = Vec::new();
-    let copied = copy_dir_placing(src, dst, &mut placed);
+    let copied = place_snapshot_files(src, dst, &mut placed);
     if copied.is_err() && !resumed {
         for path in placed.iter().rev() {
             if path.is_dir() {
