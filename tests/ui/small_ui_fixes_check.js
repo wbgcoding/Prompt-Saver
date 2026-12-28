@@ -551,3 +551,9 @@ Promise.race([Promise.all(pending), timedOut]).then(() => {
   }
   console.log("small_ui_fixes_check: clean");
 });
+
+// An escaped quote in a page is part of the class name, so no rule ever matches it.
+for (const page of require("fs").readdirSync(require("path").join(__dirname, "..", "..", "ui")).filter((f) => f.endsWith(".html"))) {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "ui", page), "utf8");
+  if (/<[^>]*=\\["']/.test(html)) { console.error(`FAIL ${page}: an attribute with an escaped quote`); process.exitCode = 1; }
+}
