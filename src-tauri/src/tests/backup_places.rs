@@ -174,9 +174,19 @@ fn a_restore_waits_for_jobs_and_camera_takes() {
     let src = include_str!("../backups.rs");
     let body = &src[src.find("pub(crate) fn restore_backup_core").unwrap()..];
     let write = body.find("data_dir_write_blocked(&app)").unwrap();
-    for guard in ["crate::camera::take_running(&app)", "bg_ops_running_count()"] {
+    // The panel lists its own restore as a job before the command starts.
+    for guard in ["crate::camera::take_running(&app)", "bg_ops_running_besides(\"restore\")"] {
         assert!(body.find(guard).is_some_and(|at| at < write), "{guard} is not asked");
     }
+}
+
+// A snapshot on its way from one folder to the other would be in neither listing.
+#[test]
+fn the_clean_up_reads_the_backup_folders_only_while_none_is_moved() {
+    let src = include_str!("../backups.rs");
+    let body = &src[src.find("pub(crate) fn retained_snapshot_refs").unwrap()..];
+    let still = body.find("snapshots_still()").expect("the reading holds off a move");
+    assert!(still < body.find("snapshot_file_refs(&own").unwrap());
 }
 
 // Everything the clean-up cannot read counts as "may still be named".

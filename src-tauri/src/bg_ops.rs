@@ -122,11 +122,17 @@ pub(crate) fn prune_finished_ops(ops: &mut HashMap<String, BgOp>, keep_min: f64)
 }
 
 pub(crate) fn bg_ops_running_count() -> usize {
+    bg_ops_running_besides("")
+}
+
+// The running jobs without those of one kind: a command that is listed as a job itself must not
+// wait for its own entry.
+pub(crate) fn bg_ops_running_besides(kind: &str) -> usize {
     bg_ops()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .values()
-        .filter(|o| matches!(o.phase, OpPhase::Running(_) | OpPhase::Indeterminate))
+        .filter(|o| o.kind != kind && matches!(o.phase, OpPhase::Running(_) | OpPhase::Indeterminate))
         .count()
 }
 

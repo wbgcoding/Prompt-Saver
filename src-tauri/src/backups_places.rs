@@ -114,6 +114,20 @@ pub(crate) fn set_earlier_backup_dir(data: &Path, dir: &Path, listed: bool) -> b
 // One mover at a time: the change of the folder, the start and the schedule may all want to.
 static MOVING: Mutex<()> = Mutex::new(());
 
+// Holds off a move while the folders are read: a snapshot on its way could be missed in both.
+// None while a long move is running.
+pub(crate) fn snapshots_still() -> Option<std::sync::MutexGuard<'static, ()>> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        match MOVING.try_lock() {
+            Ok(guard) => return Some(guard),
+            Err(std::sync::TryLockError::Poisoned(e)) => return Some(e.into_inner()),
+            Err(_) if std::time::Instant::now() >= deadline => return None,
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    }
+}
+
 // The move of a folder change: listed first, so a quit in the middle is finished by the next start.
 pub(crate) fn move_snapshots_listed(data: &Path, old: &Path, new: &Path) -> SnapshotMove {
     let _one = MOVING.lock().unwrap_or_else(|e| e.into_inner());

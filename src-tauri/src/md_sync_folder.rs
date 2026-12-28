@@ -79,6 +79,24 @@ pub(crate) fn sync_leave_folder(settings: &mut Settings) {
     sync_swap_folder(settings, SYNC_FOLDER_UNKNOWN);
 }
 
+// The folder gets its id for the first time, or the first time since the sync was pointed at it.
+// The marks held now were made for this very folder and stay; older ones kept for it come back.
+fn sync_name_folder(settings: &mut Settings, folder: &str) {
+    settings.sync_folder.id = folder.to_string();
+    let others = &mut settings.sync_folder.others;
+    let Some(pos) = others.iter().position(|f| f.id == folder) else { return };
+    let back = others.remove(pos);
+    for (id, mark) in back.trash_marks {
+        settings.sync_trash_marks.entry(id).or_insert(mark);
+    }
+    for (id, mark) in back.unmarks {
+        settings.sync_unmarks.entry(id).or_insert(mark);
+    }
+    for (id, seen) in back.tomb_seen {
+        settings.sync_tomb_seen.entry(id).or_insert(seen);
+    }
+}
+
 // Looks at which folder this is before anything in it is acted on.
 pub(crate) fn sync_note_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRoundHost) {
     let ready = |s: &Store| !s.prompts_locked && sync_enabled(&s.settings);
@@ -94,7 +112,11 @@ pub(crate) fn sync_note_folder(db: &Mutex<Store>, dir: &Path, host: &dyn SyncRou
             return;
         }
         let switched = !store.settings.sync_folder.id.is_empty();
-        sync_swap_folder(&mut store.settings, &folder);
+        if switched && store.settings.sync_folder.id != SYNC_FOLDER_UNKNOWN {
+            sync_swap_folder(&mut store.settings, &folder);
+        } else {
+            sync_name_folder(&mut store.settings, &folder);
+        }
         if switched {
             store.settings.sync_folder.since = sync_now_secs();
         }
