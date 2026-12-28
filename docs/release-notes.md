@@ -12,6 +12,14 @@
 - **Closing the app during a folder sync** keeps note of the files that were just written.
 - **Keyboard**: a recording bar or floating button that appears for the first time leaves the keyboard where it is.
 - **Search everything**: closed search results no longer stay in the window's memory after the password lock.
+- **Coloring several prompts**: a second color picked in the same open color field reaches the selected prompts too.
+- **Dropping a tile on a folder** and opening another view right away keeps the tile in the view it was dropped on.
+- **Speech model**: a model that failed to load ahead of time no longer keeps its place in memory.
+- **Chaining with Shift**: letting Shift go while a prompt still asks for its placeholders no longer throws the pick away.
+- **Prompt chain**: dragging a step while the chain changes no longer moves a different step.
+- **Camera recording**: Space pressed before the recording has really started no longer pauses it with a wrong clock.
+- **Recording result**: "Use as new button" no longer opens the old path when a save finished while the unsaved-work question was open.
+- **Video editor**: switching recordings quickly no longer shows the key presses of the previous one, and the error details of an earlier export are gone after loading another recording.
 - **Restoring a backup beside older leftovers**: edits from before the restore that lay in a file held by another program are kept under another name instead of being deleted by the next save.
 - **Folder sync, first start with a folder**: a prompt deleted before the folder was known no longer comes back from it.
 - **Attachments a backup needs** stay while the backups are being moved to another folder.
