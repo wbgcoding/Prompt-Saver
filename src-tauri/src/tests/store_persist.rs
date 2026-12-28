@@ -607,6 +607,7 @@ fn the_rename_the_remove_the_copy_and_the_exit_wait_for_the_closes() {
         (include_str!("../backups.rs").replace("\r\n", "\n"), "fn keep_machine_in_staged", 400),
         (include_str!("../snip_data_move.rs").replace("\r\n", "\n"), "fn remove_app_data_in", 200),
         (include_str!("../data_cmds.rs").replace("\r\n", "\n"), "copy_live_store_files(src, dst, &mut landed)", 400),
+        (include_str!("../snip_data_move.rs").replace("\r\n", "\n"), "checkpoint_dir(&data_dir(app))", 400),
         (include_str!("../lib.rs").replace("\r\n", "\n"), "remove_own_temp_leftovers();", 400),
     ] {
         let at = file.find(anchor).unwrap_or_else(|| panic!("{anchor} is gone"));
@@ -615,6 +616,9 @@ fn the_rename_the_remove_the_copy_and_the_exit_wait_for_the_closes() {
         let waits = if anchor.starts_with("fn ") { after } else { before };
         assert!(waits.contains("wait_for_closes(CLOSE_WAIT)"), "{anchor} must wait for the closes first");
     }
+    let scrub = include_str!("../data_cmds.rs").replace("\r\n", "\n");
+    let scrub = &scrub[scrub.find("pub(crate) fn finish_pending_scrub(").unwrap()..];
+    assert!(scrub.find("ConnectionHold::new()").unwrap() < scrub.find("db_conn_write(app)").unwrap(), "the repack is waited for");
 }
 
 #[test]

@@ -481,19 +481,20 @@ fn put_fresh_store(db: &Db, fresh: Store) {
     crate::store::mirror_minimize_to_tray(&store.settings);
 }
 
-// True while a takeover reload replaces the store; the write gates below refuse everything then.
-static STORE_RELOADING: AtomicBool = AtomicBool::new(false);
+// How many hold saves back while another library replaces the store in memory; the write gates
+// below refuse everything until the last one is done.
+static STORE_RELOADING: AtomicUsize = AtomicUsize::new(0);
 
-struct ReloadSaveBlock;
+pub(crate) struct ReloadSaveBlock;
 impl ReloadSaveBlock {
-    fn raise() -> Self {
-        STORE_RELOADING.store(true, Ordering::SeqCst);
+    pub(crate) fn raise() -> Self {
+        STORE_RELOADING.fetch_add(1, Ordering::SeqCst);
         Self
     }
 }
 impl Drop for ReloadSaveBlock {
     fn drop(&mut self) {
-        STORE_RELOADING.store(false, Ordering::SeqCst);
+        STORE_RELOADING.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -524,7 +525,7 @@ pub(crate) fn data_dir_lock_status() -> DataDirLockStatus {
 pub(crate) fn data_dir_write_blocked_quiet() -> bool {
     DEMO_TRANSITION_LOCKED.load(Ordering::Relaxed)
         || DATA_MOVE_IN_PROGRESS.load(Ordering::SeqCst)
-        || STORE_RELOADING.load(Ordering::SeqCst)
+        || STORE_RELOADING.load(Ordering::SeqCst) > 0
         || DATA_DIR_READONLY.load(Ordering::Relaxed)
 }
 
@@ -538,7 +539,7 @@ pub(crate) fn data_dir_write_blocked(app: &AppHandle) -> bool {
     }
     // The store is being replaced after a takeover: a save now would come from the stale copy.
     // Over within moments, so no read-only event.
-    if STORE_RELOADING.load(Ordering::SeqCst) {
+    if STORE_RELOADING.load(Ordering::SeqCst) > 0 {
         return true;
     }
     if !DATA_DIR_READONLY.load(Ordering::Relaxed) {

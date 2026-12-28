@@ -24,7 +24,7 @@ fn a_failed_flush_aborts_the_data_folder_move_and_authorises_no_cleanup() {
     let mut rebound = false;
     {
         let mut refuses = || -> Result<(), String> { Err("folder is read-only".to_string()) };
-        let mut rebind = || rebound = true;
+        let mut rebind = |_: bool| rebound = true;
         let moved = move_store_dir(&current, &new, &pointer, &mut refuses, &mut rebind, &mut || Ok(()));
         assert!(moved.is_err(), "a flush that could not persist the live state must fail the move");
     }
@@ -42,7 +42,7 @@ fn a_failed_flush_aborts_the_data_folder_move_and_authorises_no_cleanup() {
     // The same move with a flush that works goes all the way through.
     {
         let mut works = || -> Result<(), String> { Ok(()) };
-        let mut rebind = || rebound = true;
+        let mut rebind = |_: bool| rebound = true;
         let adopted = move_store_dir(&current, &new, &pointer, &mut works, &mut rebind, &mut || Ok(())).unwrap();
         assert!(!adopted, "a store copied across is the session's own: nothing to reload");
     }
@@ -89,7 +89,7 @@ fn the_data_folder_move_shuts_database_writes_between_flush_and_pointer() {
             seen.borrow_mut().push(("flush", shut()));
             Ok(())
         };
-        let mut rebind = || seen.borrow_mut().push(("rebind", shut()));
+        let mut rebind = |_: bool| seen.borrow_mut().push(("rebind", shut()));
         let mut rebase = || -> Result<(), String> {
             seen.borrow_mut().push(("rebase", shut()));
             Ok(())
@@ -106,14 +106,14 @@ fn the_data_folder_move_shuts_database_writes_between_flush_and_pointer() {
         DATA_MOVE_IN_PROGRESS.store(true, Ordering::SeqCst);
         Err("checkpoint failed".to_string())
     };
-    assert!(move_store_dir(&current, &new, &pointer, &mut flush, &mut || {}, &mut || Ok(())).is_err());
+    assert!(move_store_dir(&current, &new, &pointer, &mut flush, &mut |_| {}, &mut || Ok(())).is_err());
     assert!(!shut(), "a failed move must not leave database writes refused");
 
     // So does a copy that fails.
     std::fs::create_dir_all(current.join("files")).unwrap();
     let inside = current.join("files").join("deeper");
     std::fs::create_dir_all(&inside).unwrap();
-    assert!(move_store_dir(&current, &inside, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(())).is_err());
+    assert!(move_store_dir(&current, &inside, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(())).is_err());
     assert!(!shut());
 
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -152,7 +152,7 @@ fn moving_into_a_folder_with_a_store_reports_the_adoption_and_keeps_its_files() 
     std::fs::write(current.join("data.db"), b"this session").unwrap();
     std::fs::write(new.join("data.db"), b"the other library").unwrap();
     let mut works = || -> Result<(), String> { Ok(()) };
-    let mut rebind = || {};
+    let mut rebind = |_: bool| {};
     let adopted = move_store_dir(&current, &new, &pointer, &mut works, &mut rebind, &mut || Ok(())).unwrap();
     assert!(adopted, "an existing store in the target must be reported as adopted");
     assert_eq!(std::fs::read(new.join("data.db")).unwrap(), b"the other library");
@@ -324,7 +324,7 @@ fn move_case(tag: &str, files: &[(&str, &str)]) -> (PathBuf, Result<bool, String
     }
     std::fs::create_dir_all(root.join("pointer")).unwrap();
     let (current, new, pointer) = (root.join("old"), root.join("new"), root.join("pointer"));
-    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(()));
     (root, moved)
 }
 
@@ -400,7 +400,7 @@ fn a_backup_that_could_not_be_copied_keeps_the_old_folder() {
     touch(&old.join("data.db"));
     std::fs::create_dir_all(&pointer).unwrap();
     let held = hold_open(&snapshot, 0);
-    let moved = move_store_dir(&old, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    let moved = move_store_dir(&old, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(()));
     drop(held);
     assert_eq!(moved, Ok(false), "the library itself still moves");
     assert!(!new.join("backups/2026-01-01_10-00-00/data.db").exists());
@@ -417,7 +417,7 @@ fn a_file_attached_while_the_library_moves_comes_along() {
     touch(&old.join("files/a.png"));
     std::fs::create_dir_all(&pointer).unwrap();
     // The live store is told about its new folder after the copy, so this file came too late for it.
-    let mut attach = || {
+    let mut attach = |_: bool| {
         std::fs::write(old.join("files/late.png"), b"late").unwrap();
         std::fs::write(old.join("files/a.png"), b"written to its end").unwrap();
     };
@@ -438,7 +438,7 @@ fn a_late_file_that_cannot_be_copied_keeps_the_old_folder() {
     touch(&old.join("files/a.png"));
     std::fs::create_dir_all(&pointer).unwrap();
     let mut held = None;
-    let mut attach = || {
+    let mut attach = |_: bool| {
         std::fs::write(old.join("files/late.png"), b"late").unwrap();
         held = Some(hold_open(&old.join("files/late.png"), 0));
     };
@@ -514,7 +514,7 @@ fn a_move_that_cannot_write_the_pointer_leaves_no_library_to_adopt() {
     let nowhere = root.join("gone");
     touch(&nowhere);
     old_folder_offered(); // whatever an earlier test left
-    let moved = move_store_dir(&old, &new, &nowhere, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    let moved = move_store_dir(&old, &new, &nowhere, &mut || Ok(()), &mut |_| {}, &mut || Ok(()));
     assert!(moved.is_err());
     assert!(!new.join("data.db").exists(), "a retry would adopt it over newer changes");
     assert!(old.join("data.db").exists());
@@ -538,7 +538,7 @@ fn a_move_leaves_a_leftover_behind_that_the_database_already_holds() {
     let plan = StartupWrites { prompts_fallback: Some(super::diff_writes_common::numbered_prompts(2)), ..Default::default() };
     assert!(apply_startup_writes(&old, &mut conn, &written, plan, true).is_empty());
     drop(conn);
-    let moved = move_store_dir(&old, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    let moved = move_store_dir(&old, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(()));
     drop(held);
     assert_eq!(moved, Ok(false));
     assert!(leftover.exists(), "the removal was refused");
@@ -546,4 +546,61 @@ fn a_move_leaves_a_leftover_behind_that_the_database_already_holds() {
     old_folder_offered();
     drop_saved_leftovers(&old, &["prompts"]);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+// A folder that already holds a library: the store in memory is the other library until it is
+// swapped, so no save may pass from the pointer write on, not even between the two steps.
+#[test]
+fn a_move_into_another_library_refuses_saves_until_the_store_is_swapped() {
+    let _serial = DdlockGuard::capture();
+    let root = scratch_dir("move", "adopt-gap");
+    let (old, pointer) = (root.join("old"), root.join("pointer"));
+    std::fs::create_dir_all(&pointer).unwrap();
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(old.join("data.db"), b"mine").unwrap();
+    for (target, holds_library) in [("other", true), ("empty", false)] {
+        let new = root.join(target);
+        std::fs::create_dir_all(&new).unwrap();
+        if holds_library {
+            std::fs::write(new.join("data.db"), b"theirs").unwrap();
+        }
+        let mut refusal = None;
+        let mut rebase_open = None;
+        let mut rebind = |adopted: bool| refusal = adopted.then(ReloadSaveBlock::raise);
+        let mut rebase = || {
+            rebase_open = Some(!data_dir_write_blocked_quiet());
+            Ok(())
+        };
+        let adopted = move_store_dir(&old, &new, &pointer, &mut || Ok(()), &mut rebind, &mut rebase).unwrap();
+        assert_eq!(adopted, holds_library);
+        assert_eq!(data_dir_write_blocked_quiet(), holds_library, "{target}: before the swap");
+        assert_eq!(rebase_open, (!holds_library).then_some(true), "{target}: the rebase saves");
+        if holds_library {
+            swap_in_fresh_store(&Mutex::new(blank_store()), blank_store);
+            assert!(data_dir_write_blocked_quiet(), "the swap's own refusal must not lift this one");
+        }
+        drop(refusal);
+        assert!(!data_dir_write_blocked_quiet());
+    }
+    let work = include_str!("../snip_data_move.rs");
+    let work = &work[work.find("fn move_data_dir_blocking").unwrap()..];
+    let raise = work.find("adopted.then(crate::ReloadSaveBlock::raise)").expect("the refusal starts before the gate opens");
+    let swap = work.find("swap_in_fresh_store(&state").unwrap();
+    let lift = work.find("drop(refuse_saves)").expect("and ends after the swap");
+    assert!(raise < swap && swap < lift);
+    *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// Without the final checkpoint the copied file lacks what the log still holds, so a database that
+// cannot be opened for it ends the move.
+#[test]
+fn a_database_that_cannot_be_opened_for_the_last_checkpoint_ends_the_move() {
+    let dir = scratch_dir("move", "checkpoint");
+    std::fs::create_dir_all(dir.join("data.db")).unwrap();
+    assert!(checkpoint_dir(&dir).is_err());
+    std::fs::remove_dir(dir.join("data.db")).unwrap();
+    drop(db_conn_at(&dir).unwrap());
+    assert_eq!(checkpoint_dir(&dir), Ok(()));
+    let _ = std::fs::remove_dir_all(&dir);
 }

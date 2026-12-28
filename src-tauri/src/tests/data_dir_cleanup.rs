@@ -63,7 +63,7 @@ fn a_move_copies_attachments_and_recordings_and_runs_the_rebase() {
     fs::create_dir_all(&pointer).unwrap();
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
     let mut ran = false;
-    let adopted = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || {
+    let adopted = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || {
         ran = true;
         Ok(())
     })
@@ -87,7 +87,7 @@ fn a_failed_media_copy_aborts_before_the_pointer_is_written() {
     fs::create_dir_all(&pointer).unwrap();
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
     let mut rebased = false;
-    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || {
+    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || {
         rebased = true;
         Ok(())
     });
@@ -110,7 +110,7 @@ fn a_failed_store_copy_leaves_no_library_for_a_retry_to_adopt() {
     fs::create_dir_all(new.join("settings.json.copying")).unwrap();
     fs::create_dir_all(&pointer).unwrap();
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(()));
     assert!(moved.is_err());
     assert!(!new.join("data.db").exists(), "what landed must be taken back out");
     assert!(!new.join("data.db.copying").exists() && !new.join("settings.json").exists());
@@ -129,7 +129,7 @@ fn a_library_inside_the_old_media_folders_is_not_adopted() {
     touch(&new.join("data.db"));
     fs::create_dir_all(&pointer).unwrap();
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(()));
     assert!(moved.unwrap_err().contains("recordings/"));
     assert!(!pointer.join("datapath").exists());
     assert!(LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()).is_none());
@@ -146,7 +146,7 @@ fn a_target_inside_the_media_folders_is_refused() {
     fs::create_dir_all(&pointer).unwrap();
     let new = current.join("Files").join("nested");
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    assert!(move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(())).is_err());
+    assert!(move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(())).is_err());
     assert!(!pointer.join("datapath").exists() && LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()).is_none());
     let _ = fs::remove_dir_all(&root);
 }
@@ -162,14 +162,14 @@ fn a_target_inside_the_old_backups_folder_is_refused() {
     // The cleanup of the old folder removes backups/ whole, so a store living there would go with it.
     for new in [current.join("Backups").join("new"), current.join("backups")] {
         *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        assert!(move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(())).is_err());
+        assert!(move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(())).is_err());
         assert!(!new.join("data.db").exists() && !pointer.join("datapath").exists());
         assert!(LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()).is_none());
     }
     // An adopted store in there is refused as well.
     let adopt = current.join("backups").join("lib");
     touch(&adopt.join("data.db"));
-    assert!(move_store_dir(&current, &adopt, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(())).is_err());
+    assert!(move_store_dir(&current, &adopt, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(())).is_err());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -182,7 +182,7 @@ fn a_failed_rebase_keeps_the_old_folder_out_of_the_cleanup() {
     touch(&current.join("files/a.png"));
     fs::create_dir_all(&pointer).unwrap();
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Err("locked".to_string()));
+    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Err("locked".to_string()));
     assert_eq!(moved, Ok(false), "the move itself stands");
     assert!(pointer.join("datapath").is_file());
     assert!(LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()).is_none(), "the cleanup must be refused");
@@ -520,7 +520,7 @@ fn the_live_data_folder_is_never_cleaned_whatever_was_remembered() {
     // A move onto the same folder under another spelling is no move at all.
     let mut flushed = false;
     let mut flush = || { flushed = true; Ok(()) };
-    let mut rebind = || {};
+    let mut rebind = |_: bool| {};
     *LAST_OLD_DATA_DIR.lock().unwrap_or_else(|e| e.into_inner()) = None;
     assert_eq!(move_store_dir(&dir, &respelled, &dir.join("pointer"), &mut flush, &mut rebind, &mut || Ok(())), Ok(false));
     assert!(!flushed);

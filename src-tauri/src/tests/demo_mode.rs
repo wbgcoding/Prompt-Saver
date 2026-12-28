@@ -789,7 +789,7 @@ fn a_data_folder_move_drops_a_leftover_demo_record() {
         fs::create_dir_all(dir).unwrap();
     }
     fs::write(canonical.join(DEMO_POINTER_BACKUP), "an old folder").unwrap();
-    move_store_dir(&current, &new, &canonical, &mut || Ok(()), &mut || {}, &mut || Ok(())).unwrap();
+    move_store_dir(&current, &new, &canonical, &mut || Ok(()), &mut |_| {}, &mut || Ok(())).unwrap();
     assert!(!canonical.join(DEMO_POINTER_BACKUP).exists());
     let _ = fs::remove_dir_all(&root);
 }

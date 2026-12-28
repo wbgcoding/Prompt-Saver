@@ -108,7 +108,7 @@ fn a_move_that_cannot_write_its_pointer_takes_the_attachments_back() {
     let (current, new) = installed_and_portable("pointer");
     let pointer = current.parent().unwrap().join("pointer");
     fs::create_dir_all(pointer.join("datapath")).unwrap();
-    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut || {}, &mut || Ok(()));
+    let moved = move_store_dir(&current, &new, &pointer, &mut || Ok(()), &mut |_| {}, &mut || Ok(()));
     assert!(moved.is_err());
     assert!(!new.join("files").join("a.png").exists());
 }

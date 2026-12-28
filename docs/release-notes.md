@@ -7,6 +7,7 @@
 - **Folder sync, a folder that comes back**: a drive that was away at the start is read before anything is written to it, so an older library no longer replaces newer texts there.
 - **Folder sync, deleting while a change arrives**: a change made on another computer is kept when you delete the prompt at that very moment.
 - **Folder sync on a shaky network drive**: a folder that can only be listed in part no longer counts the missing files as deleted.
+- **Moving the data folder**: changing to a folder that already holds a library no longer mixes the two for a moment, and the database is only copied once nothing writes to it and its last changes are in it.
 - **AVI recordings**: a sound track that could not be moved along with its video is moved at the next start.
 - **Closing the app during a folder sync** keeps note of the files that were just written.
 - **Keyboard**: a recording bar or floating button that appears for the first time leaves the keyboard where it is.

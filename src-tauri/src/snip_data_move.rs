@@ -307,6 +307,12 @@ pub(crate) fn checkpoint_wal(c: &Connection, tries: u32) -> Result<(), String> {
     Err("the data folder is still in use".to_string())
 }
 
+// The final checkpoint of a move. A database that cannot be opened for it ends the move too.
+pub(crate) fn checkpoint_dir(dir: &Path) -> Result<(), String> {
+    let conn = db_conn_at(dir).ok_or("the database could not be opened for the final checkpoint")?;
+    checkpoint_wal(&conn, 10)
+}
+
 // Whether delete_data_dir may clean `dir`: only the folder the last move came from, and
 // never the folder the app is using right now, whatever the remembered one says.
 pub(crate) fn data_dir_cleanup_allowed(dir: &Path, last_old: Option<&Path>, live: &Path) -> bool {
@@ -474,7 +480,8 @@ pub(crate) fn rebase_store_media(
 // future launches at the new folder, and only then mark the old folder as the one
 // delete_data_dir may clean. Any failed step aborts the move with that permission unset,
 // since until the copy is complete the old folder may hold the only copy. flush persists the
-// live store into `current`; rebind runs once the process writes to a different file.
+// live store into `current`; rebind runs once the process writes to a different file and
+// is told whether the target's own library is adopted, while saves are still refused.
 // Returns whether the target already held a store that was adopted as is; the in-memory
 // store then describes the other library and must be reloaded. After a copy (not an adoption)
 // rebase repoints the stored attachment paths at the new folder; if it fails, the old folder
@@ -484,7 +491,7 @@ pub(crate) fn move_store_dir(
     new: &Path,
     pointer_dir: &Path,
     flush: &mut dyn FnMut() -> Result<(), String>,
-    rebind: &mut dyn FnMut(),
+    rebind: &mut dyn FnMut(bool),
     rebase: &mut dyn FnMut() -> Result<(), String>,
 ) -> Result<bool, String> {
     // The same folder under another spelling (casing, a trailing separator) is no
@@ -557,7 +564,7 @@ pub(crate) fn move_store_dir(
             format!("copy store: {}", e)
         })?;
     }
-    rebind();
+    rebind(adopted);
     // Point future launches at the new folder (pointer lives in the canonical dir).
     let pointer_written = write_bytes_atomic(&pointer_dir.join("datapath"), new.to_string_lossy().as_bytes());
     drop(gate);
@@ -704,16 +711,22 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
             // on every way out. The checkpoint opens its own connection, as db_conn now refuses.
             close_gate_unless_saving(&DATA_MOVE_IN_PROGRESS)?;
         }
+        // A job that already holds a connection would go on writing into the file being copied.
+        if !wait_for_closes(CLOSE_WAIT) {
+            return Err("the data folder is still in use".to_string());
+        }
         // Fold the WAL back into data.db so the single-file copy is complete
         // (recent copy_log appends can otherwise still live in data.db-wal).
-        if let Some(c) = db_conn_at(&data_dir(app)) {
-            checkpoint_wal(&c, 10)?;
-        }
-        Ok(())
+        checkpoint_dir(&data_dir(app))
     };
     // From the next db_conn on, "the database" is a different file (just copied or already
     // there), which the old folder's row hashes do not describe.
-    let mut rebind = || lock(&state).forget_written_rows();
+    // An adopted library is not the one in memory: no save may reach it until the swap below.
+    let mut refuse_saves = None;
+    let mut rebind = |adopted: bool| {
+        refuse_saves = adopted.then(crate::ReloadSaveBlock::raise);
+        lock(&state).forget_written_rows();
+    };
     // After the pointer write data_dir() answers with the new folder, so these saves land there.
     let mut rebase = || -> Result<(), String> {
         rebase_live_store_media(app, &mut lock(&state), &current, &new)?;
@@ -732,6 +745,7 @@ fn move_data_dir_blocking(app: &AppHandle, new: PathBuf) -> Result<String, Strin
         // the folder just left would be written over it (or merge both libraries). Load what is
         // really in the new folder. Saves stay refused while it is read, as for a takeover reload.
         swap_in_fresh_store(&state, || load_store(app));
+        drop(refuse_saves);
         crate::search_index::warm_up_in_background(app);
         crate::apply_capture_tools_state(app);
         crate::store::refresh_after_store_swap(app);
