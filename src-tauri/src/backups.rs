@@ -346,7 +346,7 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path, owner
             }
         };
         let landed = (!resumed && fs::rename(&src, &dest).is_ok())
-            || match copy_dir_all(&src, &dest) {
+            || match copy_snapshot_dir(&src, &dest, resumed) {
                 // The whole copy is in the new folder, so the snapshot counts as moved even when
                 // the old one cannot be removed (a scanner or Explorer holds a file): counting it
                 // as left behind would show a snapshot that exists twice as not moved. The
@@ -355,13 +355,7 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path, owner
                     log_err("backups remove dir all src", fs::remove_dir_all(&src));
                     true
                 }
-                Err(_) => {
-                    // Only what this round made is taken back.
-                    if !resumed {
-                        log_err("backups remove dir all dest", fs::remove_dir_all(&dest));
-                    }
-                    false
-                }
+                Err(_) => false,
             };
         if landed {
             out.moved += 1;

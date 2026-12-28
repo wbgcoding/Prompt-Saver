@@ -60,6 +60,25 @@ fn copy_dir_placing(src: &Path, dst: &Path, placed: &mut Vec<PathBuf>) -> std::i
     Ok(())
 }
 
+// Copies one snapshot folder into the backup folder. A failure takes back what this run placed
+// and nothing else, as a second library may have finished its own snapshot in the same folder
+// meanwhile. A `resumed` copy keeps everything for the next try.
+pub(crate) fn copy_snapshot_dir(src: &Path, dst: &Path, resumed: bool) -> std::io::Result<()> {
+    let mut placed = Vec::new();
+    let copied = copy_dir_placing(src, dst, &mut placed);
+    if copied.is_err() && !resumed {
+        for path in placed.iter().rev() {
+            if path.is_dir() {
+                // Stays while anything else is in it.
+                let _ = fs::remove_dir(path);
+            } else {
+                log_err("backups remove placed file", fs::remove_file(path));
+            }
+        }
+    }
+    copied
+}
+
 // Second pass over a folder already copied: brings along what was added or finished while the first
 // pass ran, by name and size only, so it stays quick for a large library.
 fn copy_late_files(src: &Path, dst: &Path) -> std::io::Result<()> {

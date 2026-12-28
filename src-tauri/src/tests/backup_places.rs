@@ -279,3 +279,18 @@ fn an_attachment_stays_while_the_backups_naming_it_cannot_be_read() {
     sweep(Some(""));
     assert!(!file.exists(), "nothing names it once that folder is not the choice");
 }
+
+#[test]
+fn a_failed_snapshot_copy_takes_back_only_what_it_placed() {
+    let root = scratch_dir("bplaces", "takeback");
+    let (src, dest) = (root.join("src"), root.join("dest"));
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    fs::write(src.join(BACKUP_OWNER_FILE), "ours").unwrap();
+    fs::write(src.join(BACKUP_DB_GZ), "mine").unwrap();
+    // Another library finished its snapshot here after this copy had found the name free.
+    fs::write(dest.join(BACKUP_DB_GZ), "theirs").unwrap();
+    fs::write(dest.join("foreign.txt"), "x").unwrap();
+    assert!(copy_snapshot_dir(&src, &dest, false).is_err());
+    assert_eq!(names(&dest), [BACKUP_DB_GZ, "foreign.txt"]);
+}
