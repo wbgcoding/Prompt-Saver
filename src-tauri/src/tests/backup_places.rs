@@ -92,6 +92,22 @@ fn a_folder_change_moves_own_snapshots_and_counts_the_one_being_written() {
 }
 
 #[test]
+fn an_old_folder_that_cannot_be_listed_stays_on_the_list() {
+    let data = library("unlisted");
+    let new = scratch_dir("bplaces", "unlisted-new");
+    // A plain file where the folder was: listing it fails, and not because it is missing.
+    let old = data.join("not-a-folder");
+    touch(&old);
+    assert!(set_earlier_backup_dir(&data, &old, true));
+    assert_eq!(move_snapshots_listed(&data, &old, &new), SnapshotMove { moved: 0, left: 1 });
+    assert_eq!(earlier_backup_dirs(&data), std::slice::from_ref(&old));
+    assert_eq!(move_snapshots(&data.join("gone"), &new, None), SnapshotMove::default(), "a missing folder holds nothing");
+    for code in [53, 67] {
+        assert!(!folder_is_missing(&std::io::Error::from_raw_os_error(code)), "a dropped share is not an empty folder");
+    }
+}
+
+#[test]
 fn snapshots_made_while_the_folder_was_away_follow_once_it_is_back() {
     let data = library("away");
     let chosen = data.join("usb");

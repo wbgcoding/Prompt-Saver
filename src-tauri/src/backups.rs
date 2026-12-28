@@ -276,22 +276,40 @@ pub(crate) struct SnapshotMove {
     pub(crate) left: usize,
 }
 
+// Only a folder that is certainly not there holds nothing: a dropped share answers "network path
+// not found" (53) or "network name not found" (67), which read as NotFound too.
+pub(crate) fn folder_is_missing(e: &std::io::Error) -> bool {
+    e.kind() == std::io::ErrorKind::NotFound && !matches!(e.raw_os_error(), Some(53 | 67))
+}
+
 // Carries every snapshot folder of `old` into `new`. A rename, or a copy then delete when the
 // drives differ. A snapshot whose name already exists in `new` stays in `old` untouched, as
 // does one that could not be copied; nothing else in `old` is touched. Only the snapshots of the
 // library `owner` go along, and one still being packed counts as left: the next round fetches it.
+// So does whatever cannot be read, the old folder itself included: it may hold snapshots.
 pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path, owner: Option<&str>) -> SnapshotMove {
     let mut out = SnapshotMove::default();
-    let Ok(entries) = fs::read_dir(old) else { return out };
+    let entries = match fs::read_dir(old) {
+        Ok(entries) => entries,
+        Err(e) => {
+            out.left = usize::from(!folder_is_missing(&e));
+            return out;
+        }
+    };
     log_err("backups create dir all new", fs::create_dir_all(new));
-    for entry in entries.flatten() {
+    for entry in entries {
+        let Ok(entry) = entry else {
+            out.left += 1;
+            continue;
+        };
         let name = entry.file_name().to_string_lossy().into_owned();
         let src = entry.path();
         if !is_own_snapshot(&src, owner) {
             continue;
         }
         if !is_snapshot_dir(&entry) {
-            if valid_backup_name(&name) && stamp_secs(&name).is_some() && src.join("data.db.tmp").exists() {
+            let stamped = valid_backup_name(&name) && stamp_secs(&name).is_some();
+            if stamped && probe_snapshot(&src, &|p| p.try_exists()) != SnapshotProbe::None {
                 out.left += 1;
             }
             continue;
