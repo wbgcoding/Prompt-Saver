@@ -2,7 +2,7 @@
 import { $, armButton, COLORS, debounced, DEFAULT_COLORS, demoActive, DISARM_MS, disarmButton, errToast, EXPERT_ACTIONS, flag, gateOpen, ICON_UNDO, invoke, putIcon, settings, settingsEl, shipsOn, showActiveTab, syncEdgeFade, t, toast } from "./core.js";
 import { EXPERT_SELECTS, EXPERT_TABS, EXPERT_VALUES, FLAG_GATES, flagLabelKey, groupFlags } from "./expertConfig.js";
 import { glide, unrollAll } from "./motion.js";
-import { dealColumns, holdScroll, watchColumns } from "./expertColumns.js";
+import { dealColumns, holdScroll, placeCard, watchColumns } from "./expertColumns.js";
 import { confirmDialog } from "./dialog.js";
 import { renderGrid, renderViews } from "./views.js";
 import { fitAllTiles } from "./tiles.js";
@@ -240,7 +240,7 @@ function fillExpertCards(stack, tabs, q) {
 
 // ---- A switch shows and hides rows ----
 
-const leavingRows = new WeakSet(); // rolled up or on their way there, no longer part of the page
+const leavingRows = new WeakSet(); // rows and cards rolled up or on their way there, no longer part of the page
 
 // What a row is known by, the same before and after a redraw; "" for one that cannot be told.
 function rowKey(row) {
@@ -322,13 +322,30 @@ export function foldExpertRows() {
   const built = document.createElement("div");
   fillExpertCards(built, [EXPERT_TABS[expertTab]], "");
   const cards = new Map([...stack.querySelectorAll(".expert-group")].map((card) => [card.dataset.group, card]));
-  const changes = [...built.children].map((card) => cards.has(card.dataset.group) && cardChange(cards.get(card.dataset.group), card));
-  if (changes.length !== cards.size || !changes.every(Boolean)) {
+  const wantedCards = [...built.children];
+  const changes = wantedCards.filter((card) => cards.has(card.dataset.group)).map((card) => cardChange(cards.get(card.dataset.group), card));
+  if (!changes.length || !changes.every(Boolean)) {
     renderExpert();
     return;
   }
   if (flag("voice") || flag("recAudioMic")) ensureVoiceInfo();
   const folds = [];
+  // A card is there only while it has rows, so the switch of its last one folds the whole card.
+  const groups = new Set(wantedCards.map((card) => card.dataset.group));
+  for (const [group, card] of cards) {
+    if (groups.has(group) || leavingRows.has(card)) continue;
+    leavingRows.add(card);
+    folds.push({ el: card, open: false });
+  }
+  const page = wantedCards.map((card) => cards.get(card.dataset.group) || card);
+  page.forEach((card, i) => {
+    card.dataset.order = String(i);
+    if (!cards.has(card.dataset.group)) {
+      card.classList.add("hidden");
+      placeCard(stack, page, card);
+    } else if (!leavingRows.delete(card)) return;
+    folds.push({ el: card, open: true });
+  });
   for (const { card, old, next, gone } of changes) {
     let last = card.querySelector(":scope > .expert-group-title");
     for (const [key, row] of next) {

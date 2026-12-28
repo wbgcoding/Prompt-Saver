@@ -610,13 +610,20 @@ GATES = r"""
     const delay = row('snipDelayMs');
     const other = cardOf(snap);
     say(painted(snap) && painted(delay) && other !== cardOf(delay), 'the rows of two cards are missing');
+    toggle('screenshot').scrollIntoView({ block: 'start', behavior: 'instant' }); // both cards in sight
     const tops = [cardOf(delay), other].map((el) => el.getBoundingClientRect().top);
     toggle('screenshot').click();
     await sleep(30);
-    say(other.isConnected && painted(snap) === MOTION && painted(delay) === MOTION, 'two cards do not fold as one');
+    say(other.isConnected === MOTION && painted(snap) === MOTION && painted(delay) === MOTION, 'two cards do not fold as one');
     if (MOTION) say([cardOf(delay), other].every((el, i) => Math.abs(el.getBoundingClientRect().top - tops[i]) < 3), 'one of two cards jumps');
     await rests();
     say(!row('snipEditSnap') && !row('snipDelayMs') && !moves(page), 'a row of two cards stays behind');
+    say(!other.isConnected, 'a card without rows stays');
+    toggle('screenshot').click();
+    await sleep(30);
+    say(painted(row('snipEditSnap')) && moves(cardOf(row('snipEditSnap'))) === MOTION, 'the emptied card ' + (MOTION ? 'pops in' : 'moves without motion'));
+    await rests();
+    say([cardOf(row('snipDelayMs')), cardOf(row('snipEditSnap'))].every((el, i) => Math.abs(el.getBoundingClientRect().top - tops[i]) < 1), 'the emptied card comes back at another place');
 
     // A shortcut field under its switch.
     await open('recStopHotkey');

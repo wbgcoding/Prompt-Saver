@@ -79,6 +79,20 @@ export function dealColumns(stack) {
   cards.forEach((card, i) => dealt.at.set(card.dataset.group, at[i]));
 }
 
+// Puts a card that a switch brought back into its column, below the cards that come before it.
+// `cards` are all cards of the view in reading order; the others are on screen already.
+export function placeCard(stack, cards, card) {
+  const columns = [...stack.querySelectorAll(".expert-column")];
+  const at = cards.indexOf(card);
+  const before = cards.slice(0, at).reverse();
+  const column = dealt.at.get(card.dataset.group) ?? Math.max(0, columns.indexOf(before[0]?.parentElement));
+  dealt.at.set(card.dataset.group, column);
+  const home = columns[column] || columns[0];
+  const above = before.find((other) => other.parentElement === home);
+  if (above) above.after(card);
+  else home.prepend(card);
+}
+
 // Deals again once the box has room for another number of columns. The cards are only moved, so
 // what they hold stays; focus and scroll position are put back.
 export function watchColumns(box) {
