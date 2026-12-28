@@ -284,6 +284,8 @@ pub(crate) async fn show_rec_bar(app: AppHandle, target_kind: String, id: i64) -
                 .shadow(false)
                 .inner_size(320.0, 56.0)
                 .visible(false)
+                // A new page would otherwise take the keyboard while it is still hidden.
+                .focused(false)
                 .build()
                 .map_err(|e| e.to_string())?,
         };

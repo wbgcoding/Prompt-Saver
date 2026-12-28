@@ -96,3 +96,17 @@ fn a_second_capture_request_leaves_a_session_still_building_alone() {
     assert_eq!(second_snip(false, false, false), SecondSnip::Reclaim, "a stale claim starts over");
     assert!(source!("../snip_window.rs").contains("let _building = Building::new();"));
 }
+
+// A page moves the keyboard to itself when it is made, even in a hidden window, unless told not to.
+#[test]
+fn a_new_bar_or_floating_button_does_not_take_the_keyboard() {
+    for (page, source) in [
+        ("recbar.html", include_str!("../rec_bar.rs")),
+        ("recoutline.html", include_str!("../rec_bar.rs")),
+        ("floating.html", include_str!("../floating_windows.rs")),
+        ("folder.html", include_str!("../floating_sync.rs")),
+    ] {
+        let builder = source.split(&format!("WebviewUrl::App(\"{page}\"")).nth(1).unwrap().split(".build()").next().unwrap();
+        assert!(builder.contains(".focused(false)"), "{page}");
+    }
+}

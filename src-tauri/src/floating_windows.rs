@@ -49,6 +49,7 @@ pub(crate) fn open_floating(app: &AppHandle, prompt: &Prompt, taken: &mut Vec<Re
         .minimizable(false)
         .shadow(false)
         .visible(false)
+        .focused(false)
         .on_page_load(reveal_when_loaded)
         .build();
 

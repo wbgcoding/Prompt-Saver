@@ -118,6 +118,7 @@ pub(crate) fn open_folder_window(app: &AppHandle, folder: &FloatFolder, taken: &
         .minimizable(false)
         .shadow(false)
         .visible(false)
+        .focused(false)
         .on_page_load(reveal_when_loaded)
         .build();
 
