@@ -503,19 +503,27 @@ __CALIBRATE__
   stage("singleEditSave");
 
   // 3b) One edit saved from the editor: the grid shows the new name on that tile alone, without
-  // asking the backend for the whole state again.
+  // asking the backend for the whole state again. The median of three: one stray pause of the
+  // machine is as long as the whole save.
   {
     const ed = await import("./editorSession.js");
     const target = document.querySelector("#grid .tile").dataset.id;
     const tileText = () => document.querySelector('#grid .tile[data-id="' + target + '"]').textContent;
-    await ed.editPrompt(target);
-    await waitFor(() => !document.getElementById("modal").classList.contains("hidden"), 5000);
-    document.getElementById("modal-name").value = "Edited once";
+    const hidden = () => document.getElementById("modal").classList.contains("hidden");
     const fetchesBefore = (window.__SMOKE_CALLS__ || []).filter((c) => c === "get_state").length;
-    t0 = performance.now();
-    document.getElementById("modal-confirm").click();
-    await waitFor(() => tileText().includes("Edited once"), 15000);
-    out.timings.singleEditSave = performance.now() - t0;
+    const saves = [];
+    for (const name of ["Edited once", "Edited twice", "Edited again"]) {
+      await ed.editPrompt(target);
+      await waitFor(() => !hidden(), 5000);
+      document.getElementById("modal-name").value = name;
+      t0 = performance.now();
+      document.getElementById("modal-confirm").click();
+      await waitFor(() => tileText().includes(name), 15000);
+      saves.push(performance.now() - t0);
+      await waitFor(hidden, 5000);
+      await sleep(300);
+    }
+    out.timings.singleEditSave = saves.sort((a, b) => a - b)[1];
     out.counts.singleEditSave = (window.__SMOKE_CALLS__ || []).filter((c) => c === "get_state").length - fetchesBefore;
     if (out.counts.singleEditSave !== 0) out.errors.push("an edit save fetched the state " + out.counts.singleEditSave + " time(s)");
     out.calib.push(calibrate());

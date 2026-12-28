@@ -382,26 +382,31 @@ EXPERT_CARDS = """
         const moved = Math.round(head.getBoundingClientRect().top) - y;
         if (moved) errs.push('cards: ' + step + ' a group moved its heading by ' + moved + 'px (' + before + ' -> ' + state() + ')');
       }
-      // A switch redraws the whole list: every card that is still there stays in its column.
+      // A switch folds its rows in place, a new search word redraws the list: either way every
+      // card that is still there stays in its column.
       const columns = () => new Map(cards().map((x) => [x.dataset.group,
         [...flags.querySelectorAll('.expert-column')].indexOf(x.parentElement)]));
       const switches = () => [...flags.querySelectorAll('.expert-column input[type=checkbox]')];
-      let redraws = 0;
+      const keptColumns = (was, what) => {
+        for (const [name, column] of columns()) {
+          if (was.has(name) && was.get(name) !== column) errs.push('cards: ' + what + ' moved ' + name + ' from column ' + was.get(name) + ' to ' + column);
+        }
+      };
       for (let i = 0; i < switches().length; i++) {
         for (const step of ['off', 'back']) {
           const was = columns();
-          const first = cards()[0];
           if (!switches()[i]) break;
           switches()[i].click();
           await sleep(200);
-          if (cards()[0] !== first) redraws++;
-          for (const [name, column] of columns()) {
-            if (was.has(name) && was.get(name) !== column) errs.push('cards: switch ' + i + ' ' + step + ' moved ' + name + ' from column ' + was.get(name) + ' to ' + column);
-          }
+          keptColumns(was, 'switch ' + i + ' ' + step);
         }
       }
-      if (!redraws) errs.push('cards: no switch redrew the list');
-      info.push('cards redraws=' + redraws);
+      const drawn = columns();
+      const firstCard = cards()[0];
+      document.getElementById('expert-search').dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(600);
+      if (cards()[0] === firstCard) errs.push('cards: the search field did not redraw the list');
+      keptColumns(drawn, 'a redraw');
       const order = titles().join('|');
       const button = cards()[cards().length - 1].querySelector('.expert-group-title-btn');
       button.focus({ preventScroll: true });

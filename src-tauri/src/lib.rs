@@ -168,7 +168,7 @@ use ocr_cmds::*;
 
 // Windows.Media.Ocr binding. It goes through the file system for the bitmap load
 // (StorageFile -> BitmapDecoder -> SoftwareBitmap) rather than IMemoryBufferByteAccess, which
-// keeps this module almost free of unsafe code; the one unsafe call is COM's RoInitialize.
+// keeps this module almost free of unsafe code; the unsafe calls only open the COM apartment.
 #[cfg(windows)]
 mod ocr;
 

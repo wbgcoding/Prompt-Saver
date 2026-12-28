@@ -197,6 +197,7 @@ pub(crate) fn apply_text_scale(app: &AppHandle, raw: f64) -> bool {
 
 #[cfg(windows)]
 fn read_system_text_scale() -> Option<f64> {
+    crate::ocr::keep_winrt_loaded();
     windows::UI::ViewManagement::UISettings::new().ok()?.TextScaleFactor().ok()
 }
 

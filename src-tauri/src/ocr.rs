@@ -14,14 +14,28 @@ use windows::Globalization::Language;
 use windows::Graphics::Imaging::{BitmapDecoder, SoftwareBitmap};
 use windows::Media::Ocr::OcrEngine;
 use windows::Storage::{FileAccessMode, StorageFile};
+use windows::Win32::System::Com::CoIncrementMTAUsage;
 use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+
+// Holds the multithreaded apartment open for the rest of the run. Without it the apartment closes
+// with the last thread in it (an idle pool thread ends after seconds), Windows unloads the WinRT
+// libraries, and every object or factory stored for later points into nothing.
+pub(crate) fn keep_winrt_loaded() {
+    static HELD: OnceLock<()> = OnceLock::new();
+    HELD.get_or_init(|| {
+        // The cookie is never given back: the hold is meant to last until the process ends.
+        let held = unsafe { CoIncrementMTAUsage() };
+        super::log_err("hold the apartment open", held.map(|_| ()).map_err(std::io::Error::other));
+    });
+}
 
 // COM must be initialized once per thread that calls into WinRT, never on the UI thread.
 // OCR calls run in spawn_blocking on reused pool threads, so a thread-local guard keeps it
 // to once per thread.
 pub(crate) fn ensure_winrt() {
+    keep_winrt_loaded();
     thread_local! {
         static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
