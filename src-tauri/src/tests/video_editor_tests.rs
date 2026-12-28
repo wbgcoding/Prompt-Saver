@@ -576,7 +576,8 @@ fn a_batch_gif_is_limited_like_the_editors_gif() {
     let out = run_batch_job_blocking(&ffmpeg, &src.to_string_lossy(), &dest.to_string_lossy(), 1000, "gif", false, None, my_gen, |_| {}).unwrap();
     let probe = probe_recording_blocking(&ffmpeg, Path::new(&out)).unwrap();
     assert!(probe.width < 2560 && probe.height < 1440, "{}x{}", probe.width, probe.height);
-    assert!((probe.fps - 15.0).abs() < 1.0, "{}", probe.fps);
+    // A GIF counts its delays in hundredths of a second: 15 a second become 6 or 7 of them.
+    assert!((14.0..17.0).contains(&probe.fps), "{}", probe.fps);
     let _ = fs::remove_dir_all(&dir);
 }
 
