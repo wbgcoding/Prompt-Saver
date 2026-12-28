@@ -272,12 +272,10 @@ mod real {
         let (load_app, load_dir, load_abort, load_progress) = (app.clone(), dir, abort.clone(), progress.clone());
         let spawned = std::thread::Builder::new().name("whisper-preload".into()).spawn(move || {
             loader_run.lower_this_thread();
-            let loaded = engine::load_engine(&load_app, model, &load_dir, load_abort, use_gpu, epoch, &load_progress).map(|built| {
-                // The model stays in memory, idle, for the keep time: the pool takes the worker
-                // when the engine is dropped, the cache is told the session is over.
-                drop(built);
-                engine::release_model();
-            });
+            let loaded = engine::load_engine(&load_app, model, &load_dir, load_abort, use_gpu, epoch, &load_progress).map(drop);
+            // The model stays in memory, idle, for the keep time: the pool takes the worker when the
+            // engine is dropped, the cache is told the session is over, after a failed load too.
+            engine::release_model();
             let _ = tx.send(loaded);
         });
         if spawned.is_err() {
