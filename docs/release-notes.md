@@ -4,6 +4,13 @@
 
 - **Text recognition after a break**: recognizing text, or dictating with the Windows recognition, some time after the last use can no longer end the app without a message.
 - **Introduction hints** give way to an open dialog, such as a recording just finished, and come back when it is closed.
+- **Folder sync, a folder that comes back**: a drive that was away at the start is read before anything is written to it, so an older library no longer replaces newer texts there.
+- **Folder sync, deleting while a change arrives**: a change made on another computer is kept when you delete the prompt at that very moment.
+- **Folder sync on a shaky network drive**: a folder that can only be listed in part no longer counts the missing files as deleted.
+- **AVI recordings**: a sound track that could not be moved along with its video is moved at the next start.
+- **Closing the app during a folder sync** keeps note of the files that were just written.
+- **Keyboard**: a recording bar or floating button that appears for the first time leaves the keyboard where it is.
+- **Search everything**: closed search results no longer stay in the window's memory after the password lock.
 - **Restoring a backup beside older leftovers**: edits from before the restore that lay in a file held by another program are kept under another name instead of being deleted by the next save.
 - **Folder sync, first start with a folder**: a prompt deleted before the folder was known no longer comes back from it.
 - **Attachments a backup needs** stay while the backups are being moved to another folder.
