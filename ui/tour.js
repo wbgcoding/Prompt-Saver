@@ -31,18 +31,18 @@ let tourAside = null; // hides the hints while a dialog or panel covers their co
 
 // The dialogs and panels that lie over the window, the hints themselves left out.
 const otherOverlays = () => [...document.querySelectorAll(".overlay")].filter((el) => el.id !== "tour-modal");
-const isOpen = (el) => !el.classList.contains("hidden");
+const overlayShown = (el) => !el.classList.contains("hidden");
 
 // Settles once no dialog or panel is open: a recording started by its hotkey can bring its own
 // dialog up while the start questions are still being answered.
 export async function whenNoOverlay() {
-  while (otherOverlays().some(isOpen)) await new Promise((done) => setTimeout(done, 300));
+  while (otherOverlays().some(overlayShown)) await new Promise((done) => setTimeout(done, 300));
 }
 
 // A dialog opened over the running hints goes first; they come back when it is closed. A
 // confirmation is the exception: it is short, and the hints stay under it.
 function stepAside() {
-  const covered = otherOverlays().some((el) => el.id !== "confirm-modal" && isOpen(el));
+  const covered = otherOverlays().some((el) => el.id !== "confirm-modal" && overlayShown(el));
   if (covered === $("tour-modal").classList.contains("hidden")) return;
   $("tour-modal").classList.toggle("hidden", covered);
   if (!covered) renderTourStep();

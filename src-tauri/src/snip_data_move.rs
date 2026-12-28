@@ -309,7 +309,7 @@ pub(crate) fn checkpoint_wal(c: &Connection, tries: u32) -> Result<(), String> {
 
 // The final checkpoint of a move. A database that cannot be opened for it ends the move too.
 pub(crate) fn checkpoint_dir(dir: &Path) -> Result<(), String> {
-    let conn = db_conn_at(dir).ok_or("the database could not be opened for the final checkpoint")?;
+    let conn = db_conn_at(dir).ok_or("the data folder is still in use")?;
     checkpoint_wal(&conn, 10)
 }
 
