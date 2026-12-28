@@ -40,13 +40,27 @@ fn random_library_id() -> String {
     raw.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-// Whether this library made the snapshot. One without a mark comes from an older version and
-// counts as own.
-pub(crate) fn is_own_snapshot(folder: &Path, owner: Option<&str>) -> bool {
+#[derive(Debug, PartialEq)]
+pub(crate) enum SnapshotOwner {
+    Own,
+    Foreign,
+    // A mark is there but cannot be read just now (a placeholder while offline, a flaky share).
+    Unknown,
+}
+
+// Whose snapshot it is. One without a mark comes from an older version and counts as own.
+pub(crate) fn snapshot_owner(folder: &Path, owner: Option<&str>) -> SnapshotOwner {
     match fs::read_to_string(folder.join(BACKUP_OWNER_FILE)) {
-        Ok(mark) => Some(mark.trim()) == owner,
-        Err(_) => true,
+        Ok(mark) if Some(mark.trim()) == owner => SnapshotOwner::Own,
+        Ok(_) => SnapshotOwner::Foreign,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => SnapshotOwner::Own,
+        Err(_) => SnapshotOwner::Unknown,
     }
+}
+
+// Certainly this library's: what may be counted, moved or thinned.
+pub(crate) fn is_own_snapshot(folder: &Path, owner: Option<&str>) -> bool {
+    snapshot_owner(folder, owner) == SnapshotOwner::Own
 }
 
 pub(crate) fn mark_snapshot(folder: &Path, owner: Option<&str>) {

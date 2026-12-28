@@ -59,6 +59,23 @@ fn thinning_leaves_the_snapshots_of_another_library() {
     assert!(root.join(NEWER).exists() && !root.join(OLD).exists());
 }
 
+// A folder in the mark's place: the read fails, and not because there is no mark.
+#[test]
+fn a_snapshot_whose_mark_cannot_be_read_is_left_alone() {
+    let root = scratch_dir("bplaces", "unreadable-mark");
+    fake_snapshot(&root, OLD);
+    fs::create_dir_all(root.join(OLD).join(BACKUP_OWNER_FILE)).unwrap();
+    marked(&root, NEWER, "ours");
+    marked(&root, "2026-01-03_10-00-00", "ours");
+    assert_eq!(snapshot_owner(&root.join(OLD), Some("ours")), SnapshotOwner::Unknown);
+    assert_eq!(own_snapshot_stamps(&root, Some("ours")).len(), 2);
+    rotate_backups_at(&root, 1, None, &["2026-01-03_10-00-00"]);
+    assert_eq!(names(&root), [OLD, "2026-01-03_10-00-00"]);
+    let new = scratch_dir("bplaces", "unreadable-mark-new");
+    assert_eq!(move_snapshots(&root, &new, Some("ours")), SnapshotMove { moved: 1, left: 1 });
+    assert_eq!(names(&root), [OLD]);
+}
+
 #[test]
 fn the_start_up_clean_up_leaves_what_another_library_is_writing() {
     let root = scratch_dir("bplaces", "incomplete");

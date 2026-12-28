@@ -304,11 +304,17 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path, owner
         };
         let name = entry.file_name().to_string_lossy().into_owned();
         let src = entry.path();
-        if !is_own_snapshot(&src, owner) {
-            continue;
+        let stamped = valid_backup_name(&name) && stamp_secs(&name).is_some();
+        match snapshot_owner(&src, owner) {
+            SnapshotOwner::Own => {}
+            SnapshotOwner::Foreign => continue,
+            // It stays, and the folder stays on the list until the mark can be read.
+            SnapshotOwner::Unknown => {
+                out.left += usize::from(stamped);
+                continue;
+            }
         }
         if !is_snapshot_dir(&entry) {
-            let stamped = valid_backup_name(&name) && stamp_secs(&name).is_some();
             if stamped && probe_snapshot(&src, &|p| p.try_exists()) != SnapshotProbe::None {
                 out.left += 1;
             }
@@ -442,7 +448,7 @@ pub(crate) fn list_backups_impl(app: &AppHandle) -> Vec<BackupInfo> {
     let dir = backups_dir(app);
     let mut list = list_backups_impl_at(&dir);
     for item in &mut list {
-        item.foreign = !is_own_snapshot(&dir.join(&item.name), owner.as_deref());
+        item.foreign = snapshot_owner(&dir.join(&item.name), owner.as_deref()) == SnapshotOwner::Foreign;
     }
     list
 }
