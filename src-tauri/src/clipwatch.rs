@@ -550,11 +550,20 @@ fn write_plain_copy(text: &str, secret: bool) -> bool {
     }
 }
 
+// Takes the session out of `slot` only while it is still the one `epoch` names.
+pub(crate) fn take_if_epoch<T>(slot: &mut Option<T>, epoch: u64, epoch_of: impl Fn(&T) -> u64) -> Option<T> {
+    if slot.as_ref().is_some_and(|s| epoch_of(s) == epoch) {
+        slot.take()
+    } else {
+        None
+    }
+}
+
 // Ends the running session when its promise cannot be made. With `rewrite` the text goes to the
 // clipboard as a plain copy (private when the session was secret); a failed re-arm also tells
 // the UI the session is gone, or the tile badge stays "active". The first arm never reached the UI.
-fn end_session_with_plain_write(is_first: bool, rewrite: bool) {
-    let dropped = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
+fn end_session_with_plain_write(epoch: u64, is_first: bool, rewrite: bool) {
+    let dropped = take_if_epoch(&mut SESSION.lock().unwrap_or_else(|e| e.into_inner()), epoch, |s| s.epoch);
     if let Some(session) = dropped {
         if rewrite {
             // The vault may have timed out since the text was opened.
@@ -580,9 +589,10 @@ fn end_session_with_plain_write(is_first: bool, rewrite: bool) {
 fn open_and_promise(hwnd: isize, is_first: bool, attempt: u32) {
     // A session that ended while this message was queued (a foreign copy, the
     // end message, the timeout) must not empty the clipboard it no longer owns.
-    if SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_none_or(|s| s.ending) {
+    // One armed while the clipboard is being opened brings its own arm message.
+    let Some(epoch) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|s| !s.ending).map(|s| s.epoch) else {
         return;
-    }
+    };
     let opened = unsafe { OpenClipboard(hwnd) != 0 };
     if !opened {
         // A re-arm runs right after the pasting app's own render returned, while that app
@@ -599,7 +609,7 @@ fn open_and_promise(hwnd: isize, is_first: bool, attempt: u32) {
         // has reached the real clipboard yet, so fall back to a plain untracked write (as arm() does
         // when the watcher is not running). A failed re-arm keeps the text already delivered, but
         // must tell the UI the session is gone, or the tile badge stays "active".
-        end_session_with_plain_write(is_first, is_first);
+        end_session_with_plain_write(epoch, is_first, is_first);
         return;
     }
     let live = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| (s.privacy.secret, s.epoch));
@@ -631,9 +641,7 @@ fn open_and_promise(hwnd: isize, is_first: bool, attempt: u32) {
     if !promised {
         // The clipboard was emptied but nothing is promised: a paste would yield nothing while the
         // tile says "active". End the session and leave the text there as a plain copy.
-        if SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|s| s.epoch == epoch) {
-            end_session_with_plain_write(is_first, true);
-        }
+        end_session_with_plain_write(epoch, is_first, true);
         return;
     }
     let now = tick();
@@ -995,8 +1003,11 @@ unsafe extern "system" fn wndproc(hwnd: isize, msg: u32, w: usize, l: isize) -> 
             0
         }
         WM_APP_END => {
-            KillTimer(hwnd, TIMER_REARM);
-            KillTimer(hwnd, TIMER_END);
+            // A late message for an older session must not cancel the pending retry of a newer one.
+            if SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|s| s.epoch as usize == w) {
+                KillTimer(hwnd, TIMER_REARM);
+                KillTimer(hwnd, TIMER_END);
+            }
             let _ = std::panic::catch_unwind(|| handle_app_end(hwnd, 0, w));
             0
         }

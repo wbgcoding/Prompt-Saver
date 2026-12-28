@@ -109,7 +109,7 @@ fn a_refused_clipboard_promise_ends_the_session() {
     // must never decide whether the promise stands.
     assert!(!src.contains("SetClipboardData(CF_UNICODETEXT, 0) != 0"));
     assert!(src.contains("promised = IsClipboardFormatAvailable(CF_UNICODETEXT) != 0;"));
-    assert!(src.contains("end_session_with_plain_write(is_first, true);"));
+    assert!(src.contains("end_session_with_plain_write(epoch, is_first, true);"));
     assert!(src.contains("if AddClipboardFormatListener(hwnd) == 0 {"));
 }
 
@@ -361,4 +361,14 @@ fn a_text_marked_while_it_was_read_is_dropped() {
     let text = || Some("secret words".to_string());
     assert_eq!(clipwatch::read_unless_opted_out(marked_later, text), None);
     assert_eq!(clipwatch::read_unless_opted_out(|| false, text), text());
+}
+
+#[cfg(windows)]
+#[test]
+fn ending_an_older_session_leaves_the_newer_one() {
+    let mut slot = Some(2u64);
+    assert_eq!(clipwatch::take_if_epoch(&mut slot, 1, |e| *e), None);
+    assert_eq!(slot, Some(2));
+    assert_eq!(clipwatch::take_if_epoch(&mut slot, 2, |e| *e), Some(2));
+    assert_eq!(slot, None);
 }
