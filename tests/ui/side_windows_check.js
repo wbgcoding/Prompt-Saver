@@ -95,7 +95,7 @@ async function main() {
   const calls = [];
   const keys = {};
   const t = {
-    calls, searchEl: { value: "" }, setTimeout: () => 1, clearTimeout() {}, HANDOFF_MAX_MS: 3000,
+    calls, closed: false, searchEl: { value: "" }, setTimeout: () => 1, clearTimeout() {}, HANDOFF_MAX_MS: 3000,
     handover: null, tailSent: false, tailTimer: 0, rows: [], active: -1,
     close: () => calls.push("close"), setActive() {}, activate() {},
     invoke: async (cmd, args) => { calls.push(args ? `${cmd} ${args.query}` : cmd); },

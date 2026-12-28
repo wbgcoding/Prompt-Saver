@@ -22,15 +22,22 @@ let rows = []; // flattened, in visual order: { id, el }
 let active = -1;
 let closed = true; // hidden until the first open
 
+// A closed menu is only hidden: its field keeps neither the text nor the keyboard.
+function release() {
+  closed = true;
+  searchEl.value = "";
+  searchEl.blur();
+}
+
 function close() {
   if (closed) return;
-  closed = true;
+  release();
   invoke("tray_window_close").catch(() => { closed = false; });
 }
 
 function activate(id) {
   if (closed) return;
-  closed = true;
+  release();
   invoke("tray_window_activate", { id }).catch(() => { closed = false; });
 }
 
@@ -215,6 +222,7 @@ function cancelHandover() {
   handover.then(() => invoke("launcher_close")).catch(() => {});
 }
 function onSearchInput(e) {
+  if (closed) { searchEl.value = ""; return; }
   // A half-composed input method text is not passed on; compositionend hands over the whole word.
   if (handover || e?.isComposing) return;
   handover = invoke("tray_open_launcher", { query: searchEl.value }).catch(() => {});
@@ -222,6 +230,7 @@ function onSearchInput(e) {
 }
 
 document.addEventListener("keydown", (e) => {
+  if (closed) { e.preventDefault(); return; }
   if (e.isComposing) return; // the IME owns its own keys
   // Once the launcher has the typed text the rows are no longer in play: an Enter
   // that lands before the focus moves must not activate the first row (a favourite,
@@ -294,7 +303,7 @@ async function openMenu() {
   syncDocLang();
   openedAt = Date.now();
   await invoke("tray_window_reveal").catch(() => {});
-  if (plan.searchOn) searchEl.focus();
+  if (plan.searchOn && !closed) searchEl.focus();
 }
 
 async function boot() {

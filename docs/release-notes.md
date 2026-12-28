@@ -11,6 +11,7 @@
 - **AVI recordings**: a sound track that could not be moved along with its video is moved at the next start.
 - **Closing the app during a folder sync** keeps note of the files that were just written.
 - **Keyboard**: a recording bar or floating button that appears for the first time leaves the keyboard where it is.
+- **Tray menu**: once closed, it takes no more keys and forgets the typed filter text, so nothing typed into a password question can end up in it. Opening it again right away no longer closes the new menu.
 - **Search everything**: closed search results no longer stay in the window's memory after the password lock.
 - **Coloring several prompts**: a second color picked in the same open color field reaches the selected prompts too.
 - **Dropping a tile on a folder** and opening another view right away keeps the tile in the view it was dropped on.

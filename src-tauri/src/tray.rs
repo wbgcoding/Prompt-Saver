@@ -703,7 +703,25 @@ pub(crate) fn build_tray_window(app: &AppHandle) -> Option<tauri::WebviewWindow>
         .build()
         .ok()?;
     let _ = win.set_background_color(Some(tauri::webview::Color(0, 0, 0, 0)));
+    // Between opens the window is hidden and must not hold the keyboard: what the user types then
+    // belongs to the main window in front of them, a password question for one.
+    let app2 = app.clone();
+    win.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Focused(true)) {
+            let visible = |label: &str| app2.get_webview_window(label).is_some_and(|w| w.is_visible().unwrap_or(false));
+            if hidden_menu_yields(visible(TRAY_WIN_LABEL), visible("main")) {
+                if let Some(main) = app2.get_webview_window("main") {
+                    let _ = main.set_focus();
+                }
+            }
+        }
+    });
     Some(win)
+}
+
+// Whether a menu window that was just given the keyboard passes it on to the main window.
+pub(crate) fn hidden_menu_yields(menu_visible: bool, main_visible: bool) -> bool {
+    !menu_visible && main_visible
 }
 
 // Warm-up shortly after launch, only while the custom menu is on (the native popup
@@ -836,6 +854,10 @@ pub(crate) fn tray_window_reveal(app: AppHandle) {
 }
 
 fn hide_tray_window(app: &AppHandle) {
+    // A plan nobody has taken yet belongs to a newer open: this close is about the one before.
+    if TRAY_WIN_PENDING.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
+        return;
+    }
     // A watchdog still pending for this open must not bring the menu back.
     TRAY_WIN_SHOWN.store(true, Ordering::SeqCst);
     if let Some(win) = app.get_webview_window(TRAY_WIN_LABEL) {

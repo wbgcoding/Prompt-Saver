@@ -246,8 +246,20 @@ fn tray_menu_window_is_reused_and_revealed_by_its_page() {
 }
 ").expect("end of tray_window_close");
     assert!(!src[c..d].contains(".close()"), "closing the menu only hides the warm window");
+    let e = src.find("fn hide_tray_window").expect("hide_tray_window");
+    let hide = &src[e..e + src[e..].find("\n}\n").expect("end of hide_tray_window")];
+    let newer = hide.find("TRAY_WIN_PENDING").expect("a late close leaves a newer open alone");
+    assert!(newer < hide.find("win.hide()").expect("hides the window"));
     let js = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/tray.js")).expect("ui/tray.js");
     assert!(js.contains("listen(\"tray-open\"") && js.contains("invoke(\"tray_window_reveal\")"));
+}
+
+// A hidden menu window that is handed the keyboard passes it on to the main window on screen.
+#[test]
+fn a_hidden_tray_menu_gives_the_keyboard_to_the_main_window() {
+    assert!(hidden_menu_yields(false, true));
+    assert!(!hidden_menu_yields(true, true), "an open menu keeps it");
+    assert!(!hidden_menu_yields(false, false), "nothing to give it to");
 }
 
 #[test]
