@@ -6,7 +6,7 @@ import { stopEditStateAutosave, armEditStateAutosave, saveEditStateNow, loadReco
 import { addAlignedCameraOverlay, syncOverlayAddButtons } from "./videoOverlays.js";
 import { clampPan, applyPreviewTransform, renderRects, clearLiveOverlays, renderSnapGuides } from "./videoPreview.js";
 import { stopDragAutoscroll } from "./videoPlayback.js";
-import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, defaultAudio, invoke, listen, loadTexts, settings, t, toast, videoEl } from "./videoCore.js";
+import { $, EXPORT_PROGRESS_EVENT, HEX_RE, VE, applyTheme, assignSettings, defaultAudio, invoke, listen, loadTexts, settings, showExportErrorDetails, t, toast, videoEl } from "./videoCore.js";
 import { hasEdits, opOf, updateNudgeHint } from "./videoOps.js";
 import { drawWave, layoutTrack, waveColors } from "./videoTimeline.js";
 import { applyDefaultScale } from "./videoEditPanel.js";
@@ -76,6 +76,7 @@ export function resetForNewSource() {
   VE.panPx = { x: 0, y: 0 };
   applyPreviewTransform();
   $("ve-export-status").textContent = "";
+  showExportErrorDetails("");
   $("ve-export-progress-row").classList.add("hidden");
   $("ve-export-saveas").classList.add("hidden");
   $("ve-export-done-row").classList.add("hidden");

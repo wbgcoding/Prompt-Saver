@@ -298,13 +298,17 @@ export async function loadRecording(path, originDir, overlayPath) {
   // probe. Failing to read it just leaves the "keys" overlay with nothing to show.
   VE.keySidecar = null;
   if (probe && probe.has_keys_sidecar) {
+    let keys = null;
+    let chars = null;
     try {
-      VE.keySidecar = await invoke("read_key_sidecar", { path });
-      VE.keyChars = await invoke("key_labels");
+      keys = await invoke("read_key_sidecar", { path });
+      chars = await invoke("key_labels");
     } catch {
-      VE.keySidecar = null;
+      keys = null;
     }
     if (VE.loadGen !== myGen) return;
+    VE.keySidecar = keys;
+    if (chars) VE.keyChars = chars;
   }
   $("ve-stage-msg").classList.add("hidden");
   setZoom(fitZoom());

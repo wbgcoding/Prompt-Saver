@@ -1894,16 +1894,18 @@ async function zoomRangeCheck() {
 // The waveform of the previous recording is wiped on a switch: a silent source never draws over it.
 async function waveResetCheck() {
   const drawn = [];
+  const details = [];
   const el = () => ({ classList: { add() {} }, textContent: "" });
   const sb = vm.createContext({
     VE: { dur: 60000, peaks: { 0: { values: [1] }, 1: { values: [1] } }, audio: {} }, $: el, dismissConfirm() {},
     veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {}, syncAudioButtons() {}, showPanel() {},
     syncOverlayAddButtons() {}, stopDragAutoscroll() {}, renderSnapGuides() {},
-    applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
+    showExportErrorDetails: (raw) => details.push(raw), applyPreviewTransform() {}, drawWave: (track) => drawn.push(`${track}:${sb.VE.peaks[track] || sb.VE.dur ? "old" : "empty"}`), defaultAudio: () => ({}),
   });
   vm.runInContext(extractBlock("resetForNewSource", "function resetForNewSource() {"), sb);
   sb.resetForNewSource();
   expect("new source: both waveforms are cleared", drawn.join() === "0:empty,1:empty", drawn.join());
+  expect("new source: the error details of the last export are gone", details.join("|") === "" && details.length === 1, JSON.stringify(details));
 }
 
 // An export left running by a closed editor keeps reporting; its ticks must not move the bar of
@@ -2007,6 +2009,29 @@ async function muxDraftCheck() {
   expect("mux: the draft is keyed by the rewritten file", !!store.row && store.row.size === 20 && store.row.mtime === 2, JSON.stringify(store.row));
 }
 
+// The key data of a slower, older load never replaces that of the recording loaded after it.
+async function lateKeysCheck() {
+  const store = draftStore(null, {}, false);
+  const answers = {};
+  const invoke = store.sb.invoke;
+  store.sb.invoke = (cmd, args) => {
+    if (cmd === "probe_recording") return Promise.resolve({ has_keys_sidecar: true });
+    if (cmd === "read_key_sidecar") return new Promise((done) => { answers[args.path] = done; });
+    if (cmd === "key_labels") return Promise.resolve({ a: "A" });
+    return invoke(cmd, args);
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 5));
+  const first = store.sb.loadRecording("C:/a.mp4");
+  await settle();
+  const second = store.sb.loadRecording("C:/b.mp4");
+  await settle();
+  answers["C:/b.mp4"]("keys of b");
+  await second;
+  answers["C:/a.mp4"]("keys of a");
+  await first;
+  expect("key data: the newer recording keeps its own", store.sb.VE.keySidecar === "keys of b" && store.sb.VE.keyChars.a === "A", String(store.sb.VE.keySidecar));
+}
+
 async function emptyDraftCheck() {
   const scale = { tool: "scale", w: 640, h: 360 };
   const store = draftStore(draftRow([]), { ve: { baseOps: [scale] } }, false);
@@ -2069,7 +2094,7 @@ async function earlyCameraCheck() {
 }
 
 const finished = require("./finish_guard.js")();
-cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(micMuxNoticeCheck).then(muxDraftCheck).then(emptyDraftCheck).then(cancelledDraftCheck).then(missingSourceCheck).then(earlyCameraCheck).then(() => {
+cameraOverlayRaceCheck().then(() => Promise.all(pending)).then(exportIdleCheck).then(exportLoadRaceCheck).then(closeChecks).then(closeAskChecks).then(bootRaceCheck).then(lateKeepCheck).then(noRealEditCheck).then(audioDraftCheck).then(failedDraftSaveCheck).then(probeSizeCheck).then(scaleEstimateCheck).then(colorDotKeysCheck).then(duplicateLimitCheck).then(clipAnchorCheck).then(fieldRefreshCheck).then(scaleCapCheck).then(extensionSwapCheck).then(reprobeCheck).then(seekedRedrawCheck).then(nudgeEdgeCheck).then(originalViewCheck).then(rectButtonCheck).then(languageRefreshCheck).then(zoomRangeCheck).then(waveResetCheck).then(micMuxNoticeCheck).then(muxDraftCheck).then(emptyDraftCheck).then(lateKeysCheck).then(cancelledDraftCheck).then(missingSourceCheck).then(earlyCameraCheck).then(() => {
 finished();
 if (problems.length) {
   console.log(`${problems.length} problem(s):`);

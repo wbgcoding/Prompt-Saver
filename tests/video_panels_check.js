@@ -105,7 +105,7 @@ for (const [handle, to, wantX, wantW] of [["e", 1200, 100, 900], ["w", -200, 0, 
   move(sb, 40, 40);
   let stopped = 0;
   Object.assign(sb, {
-    dismissConfirm() {}, veOriginalToggle: { reset() {} }, updateNudgeHint() {}, clearLiveOverlays() {},
+    dismissConfirm() {}, veOriginalToggle: { reset() {} }, updateNudgeHint() {}, showExportErrorDetails() {}, clearLiveOverlays() {},
     stopDragAutoscroll: () => { stopped++; }, stopEditStateAutosave() {}, renderClipList() {}, renderOverlayList() {},
     showPanel() {}, syncAudioButtons() {}, syncOverlayAddButtons() {}, updateExportNote() {}, defaultAudio: () => ({}),
     exportRun: null, setProgress() {}, afterOpsChanged() {}, videoEl: {}, drawWave() {}, layoutTrack() {},
