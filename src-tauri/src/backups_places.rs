@@ -53,7 +53,7 @@ pub(crate) fn snapshot_owner(folder: &Path, owner: Option<&str>) -> SnapshotOwne
     match fs::read_to_string(folder.join(BACKUP_OWNER_FILE)) {
         Ok(mark) if Some(mark.trim()) == owner => SnapshotOwner::Own,
         Ok(_) => SnapshotOwner::Foreign,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => SnapshotOwner::Own,
+        Err(e) if folder_is_missing(&e) => SnapshotOwner::Own,
         Err(_) => SnapshotOwner::Unknown,
     }
 }
@@ -209,6 +209,20 @@ pub(crate) enum SnapshotProbe {
     Packed(PathBuf),
     // Being written, or not readable just now: what it names is unknown.
     Unknown,
+}
+
+// The "network not found" codes of a dropped share read as NotFound, so `try_exists` answers "no"
+// for them: only what is certainly not there counts as missing.
+pub(crate) fn presence_from<T>(asked: std::io::Result<T>) -> std::io::Result<bool> {
+    match asked {
+        Ok(_) => Ok(true),
+        Err(e) if folder_is_missing(&e) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+pub(crate) fn snapshot_file_exists(path: &Path) -> std::io::Result<bool> {
+    presence_from(fs::metadata(path))
 }
 
 // What the attachment clean-up may take a folder in the backup folder for. `exists` answers with an

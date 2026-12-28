@@ -285,14 +285,16 @@ pub(crate) fn folder_is_missing(e: &std::io::Error) -> bool {
 // A copy into the new folder that a quit cut off: no database there yet, no writer at work, and
 // nothing in it that this snapshot does not bring. Any doubt says no.
 fn is_cut_off_copy(src: &std::path::Path, dest: &std::path::Path, owner: Option<&str>) -> bool {
-    let unfinished = [BACKUP_DB_GZ, "data.db", "data.db.tmp"].iter().all(|f| matches!(dest.join(f).try_exists(), Ok(false)));
+    let databases = [BACKUP_DB_GZ, "data.db", "data.db.tmp"];
+    let unfinished = databases.iter().all(|f| matches!(snapshot_file_exists(&dest.join(f)), Ok(false)));
     let Ok(mut entries) = fs::read_dir(dest) else { return false };
     unfinished
         && snapshot_owner(dest, owner) == SnapshotOwner::Own
         && entries.all(|entry| {
             entry.is_ok_and(|e| {
                 let name = e.file_name().to_string_lossy().into_owned();
-                src.join(name.strip_suffix(".copying").unwrap_or(&name)).is_file()
+                // The listing may show a database the query above could not see.
+                !databases.contains(&name.as_str()) && src.join(name.strip_suffix(".copying").unwrap_or(&name)).is_file()
             })
         })
 }
@@ -331,7 +333,7 @@ pub(crate) fn move_snapshots(old: &std::path::Path, new: &std::path::Path, owner
             }
         }
         if !is_snapshot_dir(&entry) {
-            if stamped && probe_snapshot(&src, &|p| p.try_exists()) != SnapshotProbe::None {
+            if stamped && probe_snapshot(&src, &snapshot_file_exists) != SnapshotProbe::None {
                 out.left += 1;
             }
             continue;
@@ -675,7 +677,7 @@ pub(crate) fn snapshot_file_refs(backups: &std::path::Path, data: &std::path::Pa
     let entries = match fs::read_dir(backups) {
         Ok(entries) => entries,
         Err(e) => {
-            out.all_unknown = e.kind() != std::io::ErrorKind::NotFound;
+            out.all_unknown = !folder_is_missing(&e);
             return out;
         }
     };
@@ -685,7 +687,7 @@ pub(crate) fn snapshot_file_refs(backups: &std::path::Path, data: &std::path::Pa
             continue;
         };
         let folder = entry.path();
-        let db = match probe_snapshot(&folder, &|p| p.try_exists()) {
+        let db = match probe_snapshot(&folder, &snapshot_file_exists) {
             SnapshotProbe::Packed(db) => db,
             SnapshotProbe::None => continue,
             // It may name any attachment: a backup being packed, or a drive that dropped.
@@ -697,7 +699,7 @@ pub(crate) fn snapshot_file_refs(backups: &std::path::Path, data: &std::path::Pa
         let meta = match fs::metadata(&db) {
             Ok(meta) => meta,
             Err(e) => {
-                out.all_unknown |= e.kind() != std::io::ErrorKind::NotFound;
+                out.all_unknown |= !folder_is_missing(&e);
                 continue;
             }
         };

@@ -294,3 +294,15 @@ fn a_failed_snapshot_copy_takes_back_only_what_it_placed() {
     assert!(copy_snapshot_dir(&src, &dest, false).is_err());
     assert_eq!(names(&dest), [BACKUP_DB_GZ, "foreign.txt"]);
 }
+
+#[test]
+fn a_dropped_share_is_unknown_not_a_missing_file() {
+    let dropped = |code| presence_from::<()>(Err(std::io::Error::from_raw_os_error(code)));
+    for code in [53, 67] {
+        assert!(dropped(code).is_err(), "{code} read as an answer");
+    }
+    assert_eq!(presence_from::<()>(Err(std::io::ErrorKind::NotFound.into())).ok(), Some(false));
+    assert_eq!(presence_from(Ok(())).ok(), Some(true));
+    let folder = scratch_dir("bplaces", "dropped").join(OLD);
+    assert_eq!(probe_snapshot(&folder, &|_| dropped(53)), SnapshotProbe::Unknown);
+}
