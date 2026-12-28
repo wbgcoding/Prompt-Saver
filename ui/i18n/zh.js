@@ -1588,6 +1588,7 @@ export default {
     errUpdaterHashMismatch: "更新被拒绝：下载内容与校验和不匹配",
     errUpdateRecordingActive: "正在录制。请先结束录制，再安装更新。",
     errRestoreRecordingActive: "正在录制。请先结束录制，再恢复备份。",
+    errRestoreEditorOpen: "编辑器仍处于打开状态。请保存并关闭后再恢复备份。",
     errRestoreJobsRunning: "后台任务仍在运行。请等它们完成后再恢复备份。",
     errUpdateJobsRunning: "后台任务仍在运行。请等它们完成后再安装更新。",
     errUpdateEditorOpen: "编辑器仍处于打开状态。请保存并关闭后再安装更新。",

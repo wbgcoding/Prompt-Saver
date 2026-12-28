@@ -1592,6 +1592,7 @@ export default {
     errUpdaterHashMismatch: "Mise à jour refusée : le téléchargement ne correspond pas à sa somme de contrôle",
     errUpdateRecordingActive: "Un enregistrement est en cours. Terminez-le, puis installez la mise à jour.",
     errRestoreRecordingActive: "Un enregistrement est en cours. Terminez-le, puis restaurez la sauvegarde.",
+    errRestoreEditorOpen: "Un éditeur est encore ouvert. Enregistrez et fermez-le, puis restaurez la sauvegarde.",
     errRestoreJobsRunning: "Des tâches d'arrière-plan sont encore en cours. Laissez-les se terminer, puis restaurez la sauvegarde.",
     errUpdateJobsRunning: "Des tâches d'arrière-plan sont encore en cours. Laissez-les se terminer, puis installez la mise à jour.",
     errUpdateEditorOpen: "Un éditeur est encore ouvert. Enregistrez et fermez-le, puis installez la mise à jour.",

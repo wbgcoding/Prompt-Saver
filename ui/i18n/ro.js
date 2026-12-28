@@ -1588,6 +1588,7 @@ export default {
     errUpdaterHashMismatch: "Actualizare respinsă: descărcarea nu corespunde sumei sale de control",
     errUpdateRecordingActive: "O înregistrare este în curs. Încheie-o, apoi instalează actualizarea.",
     errRestoreRecordingActive: "O înregistrare este în curs. Încheie-o, apoi restaurează copia de rezervă.",
+    errRestoreEditorOpen: "Un editor este încă deschis. Salvează și închide-l, apoi restaurează copia de rezervă.",
     errRestoreJobsRunning: "Încă rulează sarcini în fundal. Așteaptă să se termine, apoi restaurează copia de rezervă.",
     errUpdateJobsRunning: "Încă rulează sarcini în fundal. Așteaptă să se termine, apoi instalează actualizarea.",
     errUpdateEditorOpen: "Un editor este încă deschis. Salvează și închide-l, apoi instalează actualizarea.",

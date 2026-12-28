@@ -1588,6 +1588,7 @@ export default {
     errUpdaterHashMismatch: "Aktualizacja odrzucona: pobrany plik nie zgadza się z sumą kontrolną",
     errUpdateRecordingActive: "Trwa nagrywanie. Zakończ je, a potem zainstaluj aktualizację.",
     errRestoreRecordingActive: "Trwa nagrywanie. Zakończ je, a potem przywróć kopię zapasową.",
+    errRestoreEditorOpen: "Edytor jest jeszcze otwarty. Zapisz i zamknij go, a potem przywróć kopię zapasową.",
     errRestoreJobsRunning: "Zadania w tle jeszcze trwają. Poczekaj, aż się zakończą, a potem przywróć kopię zapasową.",
     errUpdateJobsRunning: "Zadania w tle jeszcze trwają. Poczekaj, aż się zakończą, a potem zainstaluj aktualizację.",
     errUpdateEditorOpen: "Edytor jest jeszcze otwarty. Zapisz i zamknij go, a potem zainstaluj aktualizację.",

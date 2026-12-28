@@ -1588,6 +1588,7 @@ export default {
     errUpdaterHashMismatch: "Actualización rechazada: la descarga no coincide con su suma de comprobación",
     errUpdateRecordingActive: "Hay una grabación en curso. Termínala y luego instala la actualización.",
     errRestoreRecordingActive: "Hay una grabación en curso. Termínala y luego restaura la copia de seguridad.",
+    errRestoreEditorOpen: "Aún hay un editor abierto. Guarda y ciérralo, luego restaura la copia de seguridad.",
     errRestoreJobsRunning: "Aún hay tareas en segundo plano. Espera a que terminen y luego restaura la copia de seguridad.",
     errUpdateJobsRunning: "Aún hay tareas en segundo plano. Espera a que terminen y luego instala la actualización.",
     errUpdateEditorOpen: "Aún hay un editor abierto. Guarda y ciérralo, luego instala la actualización.",

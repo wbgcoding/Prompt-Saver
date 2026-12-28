@@ -1788,6 +1788,16 @@ pub(crate) fn snapshot_and_swap(
     Ok(())
 }
 
+// The relaunch that follows a restore would cut a running take short, abandon an export or a
+// conversion, and close an open editor without the question it asks about unsaved edits.
+pub(crate) fn restore_blocker(recording: bool, switching: bool, jobs: usize, editor: bool) -> Option<&'static str> {
+    update_blocker(recording, switching, jobs, editor).map(|why| match why {
+        "recording-active" => "restore-recording-active",
+        "jobs-running" => "restore-jobs-running",
+        _ => "restore-editor-open",
+    })
+}
+
 // Everything a restore does except the relaunch. The command line and the receiver call this,
 // answer their caller, and only then restart: a restart inside the call drops the connection
 // before any answer is written, and a script would read a working restore as a failure.
@@ -1796,14 +1806,11 @@ pub(crate) fn restore_backup_core(app: AppHandle, state: State<'_, Db>, name: St
         return Err("bad-name".into());
     }
     valid_scope(&scope)?;
-    // The relaunch that follows a restore would cut a running take short.
     let recording = recording_active(&app) || crate::camera::take_running(&app);
-    if update_blocker(recording, REC_STARTING.load(Ordering::SeqCst), 0, false).is_some() {
-        return Err("restore-recording-active".into());
-    }
-    // So would an export or a conversion.
-    if bg_ops_running_besides("restore") + take_moves_running() > 0 {
-        return Err("restore-jobs-running".into());
+    let jobs = bg_ops_running_besides("restore") + take_moves_running();
+    let editor = crate::video_editor::editor_is_open(&app) || crate::snip::snip_editor_has_edits();
+    if let Some(why) = restore_blocker(recording, REC_STARTING.load(Ordering::SeqCst), jobs, editor) {
+        return Err(why.into());
     }
     // A store another machine holds locked is not ours to overwrite.
     if data_dir_write_blocked(&app) {

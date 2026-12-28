@@ -1595,6 +1595,7 @@ export default {
     errUpdaterHashMismatch: "Update abgelehnt: Der Download stimmt nicht mit seiner Prüfsumme überein",
     errUpdateRecordingActive: "Eine Aufnahme läuft. Beende sie und installiere dann das Update.",
     errRestoreRecordingActive: "Eine Aufnahme läuft. Beende sie und stelle dann die Sicherung wieder her.",
+    errRestoreEditorOpen: "Ein Editor ist noch offen. Speichere und schließe ihn, dann stelle die Sicherung wieder her.",
     errRestoreJobsRunning: "Hintergrundaufgaben laufen noch. Warte, bis sie fertig sind, und stelle dann die Sicherung wieder her.",
     errUpdateJobsRunning: "Hintergrundaufgaben laufen noch. Warte, bis sie fertig sind, und installiere dann das Update.",
     errUpdateEditorOpen: "Ein Editor ist noch offen. Speichere und schließe ihn, dann installiere das Update.",

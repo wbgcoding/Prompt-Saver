@@ -1588,6 +1588,7 @@ export default {
     errUpdaterHashMismatch: "Güncelleme reddedildi: indirilen dosya sağlama toplamıyla eşleşmiyor",
     errUpdateRecordingActive: "Bir kayıt sürüyor. Önce onu bitirin, sonra güncellemeyi yükleyin.",
     errRestoreRecordingActive: "Bir kayıt sürüyor. Önce onu bitirin, sonra yedeği geri yükleyin.",
+    errRestoreEditorOpen: "Bir düzenleyici hâlâ açık. Kaydedip kapatın, sonra yedeği geri yükleyin.",
     errRestoreJobsRunning: "Arka plan işleri hâlâ çalışıyor. Bitmelerini bekleyin, sonra yedeği geri yükleyin.",
     errUpdateJobsRunning: "Arka plan işleri hâlâ çalışıyor. Bitmelerini bekleyin, sonra güncellemeyi yükleyin.",
     errUpdateEditorOpen: "Bir düzenleyici hâlâ açık. Kaydedip kapatın, sonra güncellemeyi yükleyin.",

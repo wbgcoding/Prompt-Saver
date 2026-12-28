@@ -1588,6 +1588,7 @@ export default {
     errUpdaterHashMismatch: "更新は拒否されました：ダウンロード内容がチェックサムと一致しません",
     errUpdateRecordingActive: "録画中です。録画を終えてから更新をインストールしてください。",
     errRestoreRecordingActive: "録画中です。録画を終えてからバックアップを復元してください。",
+    errRestoreEditorOpen: "エディターがまだ開いています。保存して閉じてからバックアップを復元してください。",
     errRestoreJobsRunning: "バックグラウンド処理がまだ実行中です。完了してからバックアップを復元してください。",
     errUpdateJobsRunning: "バックグラウンド処理がまだ実行中です。完了してから更新をインストールしてください。",
     errUpdateEditorOpen: "エディターがまだ開いています。保存して閉じてから更新をインストールしてください。",

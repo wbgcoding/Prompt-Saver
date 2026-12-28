@@ -1588,6 +1588,7 @@ export default {
     errUpdaterHashMismatch: "Aggiornamento rifiutato: il download non corrisponde al suo checksum",
     errUpdateRecordingActive: "Una registrazione è in corso. Terminala, poi installa l'aggiornamento.",
     errRestoreRecordingActive: "Una registrazione è in corso. Terminala, poi ripristina il backup.",
+    errRestoreEditorOpen: "Un editor è ancora aperto. Salva e chiudilo, poi ripristina il backup.",
     errRestoreJobsRunning: "Ci sono ancora attività in background. Attendi che finiscano, poi ripristina il backup.",
     errUpdateJobsRunning: "Ci sono ancora attività in background. Attendi che finiscano, poi installa l'aggiornamento.",
     errUpdateEditorOpen: "Un editor è ancora aperto. Salva e chiudilo, poi installa l'aggiornamento.",

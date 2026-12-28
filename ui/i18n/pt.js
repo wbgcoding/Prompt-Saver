@@ -1588,6 +1588,7 @@ export default {
     errUpdaterHashMismatch: "Atualização rejeitada: o download não corresponde à sua soma de verificação",
     errUpdateRecordingActive: "Uma gravação está em andamento. Termine-a e depois instale a atualização.",
     errRestoreRecordingActive: "Uma gravação está em andamento. Termine-a e depois restaure o backup.",
+    errRestoreEditorOpen: "Ainda há um editor aberto. Salve e feche-o e depois restaure o backup.",
     errRestoreJobsRunning: "Ainda há tarefas em segundo plano. Aguarde o término e depois restaure o backup.",
     errUpdateJobsRunning: "Ainda há tarefas em segundo plano. Aguarde o término e depois instale a atualização.",
     errUpdateEditorOpen: "Ainda há um editor aberto. Salve e feche-o e depois instale a atualização.",

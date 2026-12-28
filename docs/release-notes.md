@@ -23,6 +23,7 @@
 - **Video editor**: switching recordings quickly no longer shows the key presses of the previous one, and the error details of an earlier export are gone after loading another recording.
 - **Restoring a backup beside older leftovers**: edits from before the restore that lay in a file held by another program are kept under another name instead of being deleted by the next save.
 - **Folder sync, first start with a folder**: a prompt deleted before the folder was known no longer comes back from it.
+- **Restoring a backup** waits until an open video editor, or a screenshot with unsaved edits, is closed, and says so. The restart used to drop those edits without asking.
 - **Attachments a backup needs** stay while the backups are being moved to another folder.
 - **Screenshot overlay**: the hint line sits at the bottom centre again.
 - **Discarded screenshots**: the clean-up table counts only the pictures, not the app's own notes beside them.

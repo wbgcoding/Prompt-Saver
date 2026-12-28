@@ -1588,6 +1588,7 @@ export default {
     errUpdaterHashMismatch: "Update geweigerd: de download komt niet overeen met de controlesom",
     errUpdateRecordingActive: "Er loopt een opname. Rond die af en installeer daarna de update.",
     errRestoreRecordingActive: "Er loopt een opname. Rond die af en herstel daarna de back-up.",
+    errRestoreEditorOpen: "Er is nog een editor open. Sla op, sluit hem en herstel daarna de back-up.",
     errRestoreJobsRunning: "Er lopen nog achtergrondtaken. Wacht tot ze klaar zijn en herstel daarna de back-up.",
     errUpdateJobsRunning: "Er lopen nog achtergrondtaken. Wacht tot ze klaar zijn en installeer daarna de update.",
     errUpdateEditorOpen: "Er is nog een editor open. Sla op, sluit hem en installeer daarna de update.",

@@ -59,6 +59,7 @@ export const ERROR_MSG_KEYS = {
   "backup-dir-inside": "errBackupDirInside",
   "restore-recording-active": "errRestoreRecordingActive",
   "restore-jobs-running": "errRestoreJobsRunning",
+  "restore-editor-open": "errRestoreEditorOpen",
   "jobs-running": "errUpdateJobsRunning",
   "editor-open": "errUpdateEditorOpen",
   "unsaved-changes": "errUpdateUnsaved",

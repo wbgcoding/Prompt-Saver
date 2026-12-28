@@ -1595,6 +1595,7 @@ export default {
     errUpdaterHashMismatch: "Update rejected: the download does not match its checksum",
     errUpdateRecordingActive: "A recording is running. Finish it, then install the update.",
     errRestoreRecordingActive: "A recording is running. Finish it, then restore the backup.",
+    errRestoreEditorOpen: "An editor is still open. Save and close it, then restore the backup.",
     errRestoreJobsRunning: "Background jobs are still running. Let them finish, then restore the backup.",
     errUpdateJobsRunning: "Background jobs are still running. Let them finish, then install the update.",
     errUpdateEditorOpen: "An editor is still open. Save and close it, then install the update.",

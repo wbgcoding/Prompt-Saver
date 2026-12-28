@@ -241,6 +241,21 @@ fn a_restore_waits_for_jobs_and_camera_takes() {
     }
 }
 
+#[test]
+fn a_restore_waits_for_an_open_editor() {
+    assert_eq!(restore_blocker(false, false, 0, true), Some("restore-editor-open"));
+    assert_eq!(restore_blocker(true, false, 1, true), Some("restore-recording-active"));
+    assert_eq!(restore_blocker(false, true, 0, false), Some("restore-recording-active"));
+    assert_eq!(restore_blocker(false, false, 1, true), Some("restore-jobs-running"));
+    assert_eq!(restore_blocker(false, false, 0, false), None);
+    let src = include_str!("../backups.rs");
+    let body = &src[src.find("pub(crate) fn restore_backup_core").unwrap()..];
+    let write = body.find("data_dir_write_blocked(&app)").unwrap();
+    for guard in ["editor_is_open(&app)", "snip_editor_has_edits()"] {
+        assert!(body.find(guard).is_some_and(|at| at < write), "{guard} is not asked");
+    }
+}
+
 // A snapshot on its way from one folder to the other would be in neither listing.
 #[test]
 fn the_clean_up_reads_the_backup_folders_only_while_none_is_moved() {
