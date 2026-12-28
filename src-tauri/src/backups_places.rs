@@ -6,7 +6,7 @@ use super::*;
 pub(crate) const BACKUP_OWNER_FILE: &str = "owner.txt";
 const OWNER_META: &str = "backup_owner";
 // Folders that still hold own snapshots after a change of the backup folder: a JSON object, path to
-// the time (seconds) it was listed.
+// the time (seconds) it was listed or last reached.
 const EARLIER_META: &str = "backup_dirs_earlier";
 // An earlier folder nobody could reach for this long is given up: a drive lost for good must not
 // keep the attachment clean-up waiting for ever.
@@ -119,7 +119,23 @@ pub(crate) fn set_earlier_backup_dir(data: &Path, dir: &Path, listed: bool) -> b
     } else {
         dirs.retain(|d, _| !path_matches_configured_dir(Path::new(d), dir));
     }
-    let Ok(json) = serde_json::to_string(&dirs) else { return false };
+    write_earlier(data, &dirs)
+}
+
+// A folder in reach that keeps snapshots behind starts its waiting time again. Written once a
+// day at most, not on every round.
+fn renew_earlier_backup_dir(data: &Path, key: &str) {
+    let mut dirs = read_earlier(data);
+    let now = now_secs() as i64;
+    let Some(since) = dirs.get_mut(key).filter(|since| now - **since > 86_400) else { return };
+    *since = now;
+    if !write_earlier(data, &dirs) {
+        append_crash_log("backups_places renew: not saved");
+    }
+}
+
+fn write_earlier(data: &Path, dirs: &std::collections::BTreeMap<String, i64>) -> bool {
+    let Ok(json) = serde_json::to_string(dirs) else { return false };
     db_conn_at(data).is_some_and(|conn| {
         conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)", params![EARLIER_META, json]).is_ok()
     })
@@ -162,8 +178,8 @@ pub(crate) fn gather_snapshots(data: &Path, current: &Path) {
     if !path_matches_configured_dir(current, &own) && own.is_dir() {
         move_snapshots(&own, current, owner.as_deref());
     }
-    for (dir, since) in read_earlier(data) {
-        let dir = PathBuf::from(dir);
+    for (key, since) in read_earlier(data) {
+        let dir = PathBuf::from(&key);
         if !dir.is_dir() {
             if now_secs() as i64 - since > EARLIER_GIVE_UP_SECS {
                 set_earlier_backup_dir(data, &dir, false);
@@ -173,6 +189,8 @@ pub(crate) fn gather_snapshots(data: &Path, current: &Path) {
         let left = if path_matches_configured_dir(&dir, current) { 0 } else { move_snapshots(&dir, current, owner.as_deref()).left };
         if left == 0 {
             set_earlier_backup_dir(data, &dir, false);
+        } else {
+            renew_earlier_backup_dir(data, &key);
         }
     }
 }

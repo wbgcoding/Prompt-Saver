@@ -139,6 +139,34 @@ fn snapshots_made_while_the_folder_was_away_follow_once_it_is_back() {
     assert_eq!(names(&chosen), [OLD]);
 }
 
+#[test]
+fn an_earlier_folder_is_given_up_only_after_nobody_reached_it_for_long() {
+    let data = library("give-up");
+    let (old, current) = (scratch_dir("bplaces", "give-up-old"), scratch_dir("bplaces", "give-up-new"));
+    // The same name on both sides: the snapshot stays behind.
+    fake_snapshot(&old, OLD);
+    fake_snapshot(&current, OLD);
+    let listed_days_ago = |dir: &Path, days: i64| {
+        let at = now_secs() as i64 - days * 86_400;
+        let json = serde_json::to_string(&std::collections::BTreeMap::from([(dir.to_string_lossy().into_owned(), at)])).unwrap();
+        let conn = db_conn_at(&data).unwrap();
+        conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('backup_dirs_earlier', ?1)", params![json]).unwrap();
+    };
+    listed_days_ago(&old, 200);
+    gather_snapshots(&data, &current);
+    let away = data.join("unplugged");
+    fs::rename(&old, &away).unwrap();
+    gather_snapshots(&data, &current);
+    assert_eq!(earlier_backup_dirs(&data), std::slice::from_ref(&old), "it was in reach just now");
+    // A clock set back reads as a time still to come.
+    listed_days_ago(&old, -30);
+    gather_snapshots(&data, &current);
+    assert_eq!(earlier_backup_dirs(&data), std::slice::from_ref(&old));
+    listed_days_ago(&old, 200);
+    gather_snapshots(&data, &current);
+    assert!(earlier_backup_dirs(&data).is_empty(), "never reached since then");
+}
+
 // The clean-up of attachments asks every folder that still holds snapshots.
 #[test]
 fn an_attachment_named_only_in_an_earlier_backup_folder_stays() {
