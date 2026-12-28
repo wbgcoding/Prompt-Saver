@@ -29,7 +29,7 @@ import { bindDictation, closeLangsModal, closeVoicePop, voicePop, wireDictation 
 import { bindEditor, restoreComposerDraft, saveComposerDraftNow, saveDraftNow, draftLastSaved, closeModal, confirmDiscardIfDirty, editPrompt, openModal, promptToModal, rebaseModalOnStored, setupDragDrop, wireEditor } from "./editor.js";
 import { buildFolderTile, cacheFloatingState, closeTileFolderPop, openTileFolderPop, tileFolderList, tileFolderPop, tileFolderPopId, wireGridFolders } from "./gridFolders.js";
 import { bgOpsPop, closeBgOpsPop, wireBgOps } from "./bgOps.js";
-import { bindTour, openTour, wireTour } from "./tour.js";
+import { bindTour, openTour, whenNoOverlay, wireTour } from "./tour.js";
 import { bindGlobalSearch, closeGlobalSearch } from "./globalSearch.js";
 import { bindCaptureEntrypoints, captureUi, requestEditImage } from "./captureUi.js";
 import { bindGridMenus, closeCtx, closeMovePop, closeMoveToFolderPop, closeToolbarMenu, movePop, moveToFolderPop, toolbarMenu, wireGridMenus } from "./gridMenus.js";
@@ -558,6 +558,7 @@ async function maybeOpenFirstRunTour(sealWarned) {
   if (sealWarned) return; // retried next launch: tourSeen was never written
   if (stateFlag("tourSeen")) return;
   if (!flag("firstRunTour")) return;
+  await whenNoOverlay();
   await openTour();
 }
 

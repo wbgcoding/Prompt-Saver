@@ -11,6 +11,7 @@ All notable changes to **Prompt Saver**. Download the latest version from the
 ### Fixed
 
 - **Text recognition after a break**: recognizing text, or dictating with the Windows recognition, some time after the last use can no longer end the app without a message.
+- **Introduction hints** give way to an open dialog, such as a recording just finished, and come back when it is closed.
 - **Restoring a backup beside older leftovers**: edits from before the restore that lay in a file held by another program are kept under another name instead of being deleted by the next save.
 - **Folder sync, first start with a folder**: a prompt deleted before the folder was known no longer comes back from it.
 - **Attachments a backup needs** stay while the backups are being moved to another folder.
