@@ -85,15 +85,18 @@ export function buildBatchColors(wrapId = "lib-batch-colors") {
   const run = (color, ids) => (grid ? doGridBatch : doBatch)("color", { color }, ids);
   // The free picker's SV field fires onPick on every drag frame (cheap for the editor's local
   // preview); a batch write per frame would spam the backend and clear the selection
-  // mid-drag, so settle before committing. The ids are those of the pick, one timer per bar.
+  // mid-drag, so settle before committing. The ids are those of the opening: the first colour
+  // clears the selection, a second one still means the same prompts. One timer per bar.
   let timer = 0;
-  const debouncedRun = (color) => {
-    const ids = [...(grid ? gridSelected : libSelected)];
+  const debouncedRun = (color, ids) => {
     if (!ids.length) return;
     clearTimeout(timer);
     timer = setTimeout(() => run(color, ids), 200);
   };
-  buildSwatches(wrap, "", (color) => run(color), (anchor, cur) => openColorPop(anchor, cur, debouncedRun));
+  buildSwatches(wrap, "", (color) => run(color), (anchor, cur) => {
+    const ids = [...(grid ? gridSelected : libSelected)];
+    openColorPop(anchor, cur, (color) => debouncedRun(color, ids));
+  });
 }
 export function fillBatchViews(selId = "lib-batch-view") {
   const sel = $(selId);

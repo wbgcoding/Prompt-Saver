@@ -39,7 +39,7 @@ later(async () => {
   const sel = [];
   const sandbox = run(code + "\n;globalThis.pick = toggleChainPick;", {
     isTextPrompt: () => true,
-    chainPicking: new Set(),
+    chainPicking: new Set(), afterPicks: null,
     chainSel: sel, chainTexts: new Map(), chainRaw: new Map(), chainSecret: new Set(),
     chainMode: true,
     refreshChainUi: () => {}, pushChainClipboard: () => {},

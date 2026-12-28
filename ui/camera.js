@@ -618,6 +618,7 @@ function stopRecording() {
 
 startBtn.addEventListener("click", startRecording);
 pauseBtn.addEventListener("click", () => {
+  if (pauseBtn.classList.contains("hidden")) return; // the Space key before the recorder has started
   // Stopped, the stop event still to come.
   if (!recorder || recorder.state === "inactive") return;
   if (paused) {

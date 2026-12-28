@@ -306,6 +306,7 @@ export function startChainStepDrag(down, row, list) {
     if (!dragging) return;
     e.stopPropagation();
     if (!commit || !target) return;
+    if (!list.isConnected) return; // redrawn during the drag: the positions no longer fit
     let to = rows().indexOf(target.el) + (target.after ? 1 : 0);
     if (to > from) to -= 1;
     if (to === from) return;
@@ -327,6 +328,11 @@ export function startChainStepDrag(down, row, list) {
 // keeps the tile visibly picked with its text gone. One in-flight pick/unpick per id at a
 // time.
 export const chainPicking = new Set();
+let afterPicks = null;
+// Runs `fn` once no pick waits for an answer any more, at once when none does.
+export function afterChainPicks(fn) {
+  if (chainPicking.size) afterPicks = fn; else fn();
+}
 export async function toggleChainPick(p, beforeAsk) {
   if (!isTextPrompt(p)) return; // only text buttons chain
   const pickId = p.id;
@@ -372,6 +378,11 @@ export async function toggleChainPick(p, beforeAsk) {
     pushChainClipboard(peeked ? p.id : null, peekedIndex, beforeAsk);
   } finally {
     chainPicking.delete(pickId);
+    if (afterPicks && !chainPicking.size) {
+      const fn = afterPicks;
+      afterPicks = null;
+      fn();
+    }
   }
 }
 

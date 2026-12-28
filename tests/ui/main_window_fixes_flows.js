@@ -267,7 +267,7 @@ section(() => {
   check(/window\.addEventListener\("blur", endShiftChain\)/.test(src), "blur ends the Shift chain");
   const calls = [];
   const sb = run("let shiftChain = true; let chainSel = [];\n" + body + "\nglobalThis.end = endShiftChain; globalThis.state = () => shiftChain;", {
-    setChainMode: (v) => calls.push(["mode", v]), flag: () => true, setChainLock: () => calls.push(["lock"]), chainSel: [],
+    chainMode: true, afterChainPicks: (fn) => fn(), setChainMode: (v) => calls.push(["mode", v]), flag: () => true, setChainLock: () => calls.push(["lock"]), chainSel: [],
   });
   sb.end();
   check(sb.state() === false && calls.length === 1 && calls[0][0] === "mode" && calls[0][1] === false, "an empty chain is switched off");

@@ -130,6 +130,10 @@ async function main() {
   await wait();
   // Pause is offered once the recorder reports it is running.
   expect("no pause button before the start event", els["cam-pause-btn"].classList.contains("hidden"), true);
+  // The Space key presses the button even while it is hidden.
+  const pauseTitle = els["cam-pause-btn"].title;
+  els["cam-pause-btn"].click();
+  expect("no pause before the start event", els["cam-pause-btn"].title, pauseTitle);
   held.onstart();
   expect("pause button after the start event", els["cam-pause-btn"].classList.contains("hidden"), false);
   holdStart = false;

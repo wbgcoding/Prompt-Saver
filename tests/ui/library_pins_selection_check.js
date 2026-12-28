@@ -126,10 +126,10 @@ const setTags = (...lists) => { sandbox.prompts.length = 0; lists.forEach((l, i)
   api.updateBatchBar();
   check($("lib-batch-count").textContent === "selectedCount 3 0", `batch bar with partial hits: ${$("lib-batch-count").textContent}`);
 
-  // A free colour keeps the ids of the moment it was picked, one timer per bar.
+  // A free colour keeps the ids of the moment its picker was opened, one timer per bar.
+  sandbox.gridSelected.add("g1");
   api.buildBatchColors("lib-batch-colors");
   api.buildBatchColors("grid-batch-colors");
-  sandbox.gridSelected.add("g1");
   picks[0]("#111");
   picks[1]("#222");
   sandbox.libSelected.clear();

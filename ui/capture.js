@@ -909,9 +909,11 @@ export function bindCapture() {
     if (recActionBusy()) return; // the file is still moving
     const path = pendingRecPath;
     const take = recTakeKey;
+    const settled = recSavedOrAttached;
     confirmDiscardOrProceed(() => {
-      // A newer take may own the dialog by the time the question is answered.
-      if (pendingRecPath !== path || recTakeKey !== take) return;
+      // By the time the question is answered a newer take may own the dialog, or a save that was
+      // started before it may have moved the file.
+      if (recActionBusy() || recSavedOrAttached !== settled || pendingRecPath !== path || recTakeKey !== take) return;
       // Reuses the path a picked or dropped video already takes. Attaching counts as saving: mark
       // it before closeRecModal() so the close does not delete the file under the new editor.
       recSavedOrAttached = true;

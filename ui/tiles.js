@@ -816,17 +816,21 @@ export async function placeTile(id, col, row, held) {
   // with, so that drop is refused.
   const onFolder = gridEl.querySelector(`.cell[data-col="${col}"][data-row="${row}"] > .folder-tile`);
   const folderThere = onFolder ? folderById(onFolder.dataset.folderId) : null;
+  let view = activeView();
   // A member of a folder on this view has no tile: placing it takes it out of the folder.
-  if (foldersOfView(activeView().id).some((f) => (f.members || []).includes(id))) {
+  if (foldersOfView(view.id).some((f) => (f.members || []).includes(id))) {
     held?.put();
     return folderThere ? false : takeOutOfFolder(id, [col, row]);
   }
   if (folderThere) {
-    const from = layoutOf(activeView())[id];
+    const from = layoutOf(view)[id];
     if (!from) return false;
     if (!(await saveFolder(folderThere, { cell: [from[0], from[1]] }))) return false;
+    // Another view may be open by now: the tile still belongs to the one it was dropped on.
+    const viewId = view.id;
+    view = settings.views.find((v) => v.id === viewId);
+    if (!view) { held?.put(); return false; }
   }
-  const view = activeView();
   const writes = [];
   // Off by default: placing a prompt drops it from every other view it sits in first (one
   // placement). On, a prompt can sit in several views at once (same object, same data).
@@ -865,7 +869,7 @@ export async function placeTile(id, col, row, held) {
   writes.push(invoke("set_layout", { viewId: view.id, cols: view.cols, rows: view.rows, layout }));
   const settled = writeState(() => Promise.allSettled(writes));
   // The dropped tile and what it pushed out of the cell glide over.
-  const drawn = flipRows(gridEl, () => { held?.put(); return moveTileDom(id, col, row); }, id, held?.from);
+  const drawn = flipRows(gridEl, () => { held?.put(); return activeView().id === view.id && moveTileDom(id, col, row); }, id, held?.from);
   if (!drawn) await renderGrid(true);
   const failed = (await settled).find((r) => r.status === "rejected");
   if (!failed) return true;
