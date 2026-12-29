@@ -539,6 +539,33 @@ later(async () => {
   check(box2.drag({ id: "a", file_path: "C:/a.pdf", text: "" }) === "C:/a.pdf" && box2.drag({ id: "a", file_path: "C:/a.pdf", text: "", locked: true }) === "", "a locked entry hands out no path");
 }
 
+// A preset swatch of the batch bar drops the free colour that still waits for its timer.
+later(async () => {
+  const src = extractBlock(readLibrary(), "function buildBatchColors(");
+  for (const [bar, writer] of [["lib-batch-colors", "doBatch"], ["grid-batch-colors", "doGridBatch"]]) {
+    let now = 0, timers = [], preset, free, pick;
+    const writes = [];
+    const writeTo = (name) => (action, extra) => { writes.push(`${name} ${action} ${extra.color}`); };
+    const box = run(src + "\n;globalThis.build = buildBatchColors;", {
+      COLORS: ["#111111", "#222222"], $: () => fakeEl(),
+      libSelected: new Set(["a", "b"]), gridSelected: new Set(["a", "b"]),
+      doBatch: writeTo("doBatch"), doGridBatch: writeTo("doGridBatch"),
+      buildSwatches: (wrap, sel, onPreset, onFree) => { preset = onPreset; free = onFree; },
+      openColorPop: (anchor, cur, onPick) => { pick = onPick; },
+      setTimeout: (fn, ms) => timers.push({ fn, at: now + ms }),
+      clearTimeout: (id) => { if (id) timers[id - 1].fn = null; },
+    });
+    const advance = (ms) => { now += ms; for (const tm of timers) if (tm.fn && tm.at <= now) { const fn = tm.fn; tm.fn = null; fn(); } };
+    box.build(bar);
+    free(fakeEl("button"), "#000000");
+    pick("#aaaaaa");
+    advance(100);
+    preset("#222222");
+    advance(300);
+    check(writes.join() === `${writer} color #222222`, `${bar}: the preset clicked last stays, got ${writes.join()}`);
+  }
+});
+
 // A section awaiting a promise that never settles would let node drain its loop and exit 0 unseen.
 let guard;
 const timedOut = new Promise((resolve) => { guard = setTimeout(() => { problems.push("an async check never finished"); resolve(); }, 3000); });

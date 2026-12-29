@@ -93,7 +93,8 @@ export function buildBatchColors(wrapId = "lib-batch-colors") {
     clearTimeout(timer);
     timer = setTimeout(() => run(color, ids), 200);
   };
-  buildSwatches(wrap, "", (color) => run(color), (anchor, cur) => {
+  // A preset also drops a free colour still waiting, which would write over it.
+  buildSwatches(wrap, "", (color) => { clearTimeout(timer); run(color); }, (anchor, cur) => {
     const ids = [...(grid ? gridSelected : libSelected)];
     openColorPop(anchor, cur, (color) => debouncedRun(color, ids));
   });
