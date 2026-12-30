@@ -225,6 +225,8 @@ fn a_restore_leaves_an_undo_snapshot_of_the_library_it_replaced() {
 fn a_restore_whose_undo_snapshot_cannot_be_written_changes_nothing() {
     for scope in SCOPES {
         let (dir, _) = fixture(&format!("no-undo-{scope}"), 2);
+        // The library's own mark is written once, by the first backup of any kind.
+        ensure_backup_owner_id(&dir).unwrap();
         let live = fs::read(dir.join("data.db")).unwrap();
         let list = backup_list(&dir);
         let refused = {

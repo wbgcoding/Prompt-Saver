@@ -30,7 +30,7 @@ fn the_library_id_is_made_once_and_written_into_each_snapshot() {
     assert_eq!(id.len(), 32);
     assert_eq!(ensure_backup_owner_id(&data).as_deref(), Some(id.as_str()));
     let root = data.join("backups");
-    let made = backup_pack(backup_snapshot(&data, &root).unwrap(), &root, 5, None, true).unwrap();
+    let made = backup_pack(backup_snapshot(&data).unwrap(), &root, 5, None, true).unwrap();
     assert_eq!(fs::read_to_string(root.join(made).join(BACKUP_OWNER_FILE)).unwrap(), id);
 }
 
@@ -177,7 +177,7 @@ fn an_attachment_named_only_in_an_earlier_backup_folder_stays() {
     let conn = db_conn_at(&data).unwrap();
     conn.execute("INSERT INTO prompts(id, ord, data) VALUES (?1, 0, ?2)", params![p.id, enc_str(&serde_json::to_string(&p).unwrap())]).unwrap();
     let old = scratch_dir("bplaces", "earlier-old");
-    backup_pack(backup_snapshot(&data, &old).unwrap(), &old, 5, None, true).unwrap();
+    backup_pack(backup_snapshot(&data).unwrap(), &old, 5, None, true).unwrap();
     conn.execute("DELETE FROM prompts", []).unwrap();
     drop(conn);
     let none = std::collections::HashSet::new();
@@ -285,7 +285,7 @@ fn an_attachment_stays_while_the_backups_naming_it_cannot_be_read() {
     let conn = db_conn_at(&data).unwrap();
     conn.execute("INSERT INTO prompts(id, ord, data) VALUES (?1, 0, ?2)", params![p.id, enc_str(&serde_json::to_string(&p).unwrap())]).unwrap();
     let elsewhere = scratch_dir("bplaces", "refs-elsewhere");
-    backup_pack(backup_snapshot(&data, &elsewhere).unwrap(), &elsewhere, 5, None, true).unwrap();
+    backup_pack(backup_snapshot(&data).unwrap(), &elsewhere, 5, None, true).unwrap();
     conn.execute("DELETE FROM prompts", []).unwrap();
     drop(conn);
     let chosen = elsewhere.to_string_lossy().into_owned();

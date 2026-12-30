@@ -110,8 +110,14 @@ fn backup_releases_the_store_lock_before_packing() {
     let mut free_while_paused = false;
     let name = backup_released(guard, &dir, &root, 5, None, true, || {
         free_while_paused = store.try_lock().is_ok();
+        // The backup folder may lie on a slow drive: nothing asks it while the store is locked.
+        assert!(!root.exists(), "the backup folder was touched under the lock");
+        assert_eq!(raw_copies(&dir), 1);
+        assert!(backup_pending(&dir));
+        assert!(retained_snapshot_refs(&dir, Some("")).all_unknown, "the copy may name any attachment");
     })
     .unwrap();
+    assert_eq!(raw_copies(&dir), 0, "the raw copy must not be left behind");
     assert!(free_while_paused, "packing must run with the store lock released");
     let folder = root.join(&name);
     assert!(folder.join(BACKUP_DB_GZ).exists());
@@ -121,6 +127,11 @@ fn backup_releases_the_store_lock_before_packing() {
     let n: i64 = Connection::open(&check).unwrap().query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get(0)).unwrap();
     assert_eq!(n, 1);
     // A failing snapshot frees the lock too.
+    let guard = store.lock().unwrap();
+    std::fs::write(dir.join("no-folder"), b"x").unwrap();
+    let failed = backup_released(guard, &dir, &dir.join("no-folder"), 5, None, true, || {});
+    assert!(failed.is_err(), "a backup folder that cannot be made");
+    assert_eq!(raw_copies(&dir), 0, "a failed backup leaves no raw copy either");
     let guard = store.lock().unwrap();
     let err = backup_released(guard, &dir.join("nowhere"), &root, 5, None, true, || {}).unwrap_err();
     assert_eq!(err, "no-store");
@@ -209,12 +220,10 @@ fn a_locked_store_keeps_every_snapshot_and_takes_none_by_itself() {
     assert!(!rotation_allowed_for(&locked));
     do_backup_at(&dir, &root, 10, None, rotation_allowed_for(&locked)).unwrap();
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 13);
-    // A full disk while packing: nothing is rotated and the half-made folder goes.
-    let pending = backup_snapshot(&dir, &root).unwrap();
-    std::fs::create_dir_all(pending.folder.join("data.db.gz.part")).unwrap();
-    let folder = pending.folder.clone();
+    // A failure while packing: nothing is rotated and the half-made folder goes.
+    let pending = backup_snapshot(&dir).unwrap();
+    std::fs::remove_file(&pending.tmp).unwrap();
     assert!(backup_pack(pending, &root, 10, None, true).is_err());
-    assert!(!folder.exists());
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 13);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -277,4 +286,43 @@ fn startup_cleanup_removes_leftovers_and_keeps_complete_snapshots() {
     }
     assert!(good.join(BACKUP_DB_GZ).exists(), "a complete snapshot is never touched");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn raw_copies(dir: &std::path::Path) -> usize {
+    std::fs::read_dir(dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(STAGED_BACKUP_PREFIX)).count()
+}
+
+#[test]
+fn the_raw_copy_of_a_cut_off_backup_is_the_apps_to_remove() {
+    let dir = scratch_dir("stream", "stale-raw-copy");
+    std::fs::create_dir_all(&dir).unwrap();
+    let raw = format!("{STAGED_BACKUP_PREFIX}-{}", gen_id());
+    assert!(is_store_side_file(&raw));
+    assert!(!is_store_side_file(&format!("{STAGED_BACKUP_PREFIX}-mine")));
+    std::fs::write(dir.join(&raw), b"x").unwrap();
+    std::fs::write(dir.join("data.db"), b"x").unwrap();
+    remove_stale_staged_backups(&dir, Duration::from_secs(3600));
+    assert!(dir.join(&raw).exists(), "a running backup keeps its copy");
+    remove_stale_staged_backups(&dir, Duration::ZERO);
+    assert!(!dir.join(&raw).exists());
+    assert!(dir.join("data.db").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// These need a running app, so the order is read from the source.
+#[test]
+fn the_backup_folder_is_looked_up_before_the_store_is_locked() {
+    let backups = include_str!("../backups.rs");
+    let callers = include_str!("../cli_callers.rs");
+    for (src, from, lookups) in [
+        (backups, "pub(crate) fn auto_backup_tick", &["backups_dir(app), newest_backup_age(app)"][..]),
+        (backups, "pub(crate) async fn create_backup", &["backups_dir(&app)"][..]),
+        (callers, "let incoming = match &cmd", &["crate::backups_dir(app)"][..]),
+    ] {
+        let body = &src[src.find(from).unwrap()..];
+        let locked = body.find("= lock(&state)").unwrap();
+        for lookup in lookups {
+            assert!(body.find(lookup).is_some_and(|at| at < locked), "{from}: {lookup}");
+        }
+    }
 }

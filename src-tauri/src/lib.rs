@@ -100,6 +100,8 @@ use settings_cmds::*;
 mod stats;
 use stats::*;
 
+mod backup_staging;
+use backup_staging::*;
 mod backups;
 use backups::*;
 mod backups_places;

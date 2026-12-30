@@ -468,8 +468,8 @@ fn a_new_backup_whose_name_sorts_oldest_survives_with_its_attachment() {
         .unwrap()
         .execute("INSERT INTO prompts VALUES (?1, 0, ?2)", rusqlite::params![p.id, serde_json::to_string(&p).unwrap()])
         .unwrap();
-    let pending = backup_snapshot(&data, &root).unwrap();
-    let base = fs::read_dir(&root).unwrap().flatten().next().unwrap().file_name().to_string_lossy().to_string();
+    let pending = backup_snapshot(&data).unwrap();
+    let base = pending.stamp.clone();
     let neighbour = root.join(format!("{base}-2"));
     super::diff_writes_common::fake_snapshot(&root, &format!("{base}-2"));
     let made = backup_pack(pending, &root, 1, None, true).unwrap();
@@ -516,7 +516,7 @@ fn a_backup_from_before_a_folder_move_keeps_and_finds_its_attachment() {
         .unwrap()
         .execute("INSERT INTO prompts VALUES (?1, 0, ?2)", rusqlite::params![p.id, serde_json::to_string(&p).unwrap()])
         .unwrap();
-    backup_pack(backup_snapshot(&data, &root).unwrap(), &root, 5, None, true).unwrap();
+    backup_pack(backup_snapshot(&data).unwrap(), &root, 5, None, true).unwrap();
     let empty = std::collections::HashSet::new();
     sweep_orphan_files_in(&data.join("files"), &empty, || Some(std::collections::HashSet::new()), || snapshot_file_refs(&root, &data));
     assert!(here.exists(), "the backup needs it");

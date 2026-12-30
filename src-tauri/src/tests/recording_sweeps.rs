@@ -644,7 +644,7 @@ fn the_recording_sweep_spares_what_a_kept_backup_names() {
         .unwrap()
         .execute("INSERT INTO prompts VALUES (?1, 0, ?2)", rusqlite::params![p.id, serde_json::to_string(&p).unwrap()])
         .unwrap();
-    let pending = backup_snapshot(&data, &root).unwrap();
+    let pending = backup_snapshot(&data).unwrap();
     backup_pack(pending, &root, 5, None, true).unwrap();
     let mut store = super::data_lock_common::blank_store();
     store.settings.ui_texts.insert("backupDir".into(), root.to_string_lossy().to_string());

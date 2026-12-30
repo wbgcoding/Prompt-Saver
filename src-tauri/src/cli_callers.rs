@@ -477,8 +477,9 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             Cmd::Import { path, confirmed: true, .. } => Some(super::commands::read_import(&cwd, path)),
             _ => None,
         };
+        let backup_root = matches!(cmd, Cmd::BackupCreate { .. }).then(|| crate::backups_dir(app));
         let mut store = lock(&state);
-        if let Cmd::BackupCreate { keep, json } = &cmd {
+        if let (Cmd::BackupCreate { keep, json }, Some(root)) = (&cmd, backup_root) {
             if crate::DATA_DIR_READONLY.load(Ordering::Relaxed) {
                 return (Outcome::err(3, "the store refused the write (locked or unavailable)\n"), None);
             }
@@ -488,7 +489,6 @@ pub(super) async fn run_in_process_inner(app: &AppHandle, argv: Vec<String>, cwd
             let gfs = gfs_from_settings(&store.settings);
             crate::merge_pending_float_pos(&mut store.settings);
             crate::flush_settings(app, &store.settings);
-            let root = crate::backups_dir_for(&dir, &store.settings);
             let rotate = crate::rotation_allowed_for(&store);
             let done = crate::backup_released(store, &dir, &root, keep, gfs, rotate, || {});
             return match done {

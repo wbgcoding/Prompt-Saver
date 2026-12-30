@@ -769,7 +769,8 @@ pub(crate) fn is_store_side_file(name: &str) -> bool {
         return true;
     }
     // A staged restore: the fixed name of older builds or the one with an id, and its companions.
-    if let Some(rest) = lower.strip_prefix(crate::backups::STAGED_RESTORE_PREFIX) {
+    // A backup's raw copy is named the same way.
+    if let Some(rest) = lower.strip_prefix(STAGED_BACKUP_PREFIX).or_else(|| lower.strip_prefix(crate::backups::STAGED_RESTORE_PREFIX)) {
         let rest = ["-wal", "-shm", "-journal"].iter().find_map(|s| rest.strip_suffix(s)).unwrap_or(rest);
         return rest.is_empty()
             || rest.strip_prefix("-p").and_then(|id| id.split_once('_')).is_some_and(|(a, b)| digits(a) && digits(b));

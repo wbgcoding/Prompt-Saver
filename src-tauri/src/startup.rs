@@ -366,6 +366,8 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         // A quit or crash mid-pack leaves raw copies and folders without a snapshot.
         cleanup_incomplete_backups(&backups_dir(&handle), Duration::from_secs(60), backup_owner_id(&data_dir(&handle)).as_deref());
         remove_stale_staged_restores(&data_dir(&handle), Duration::from_secs(60));
+        // The command line may still be packing one onto a slow drive.
+        remove_stale_staged_backups(&data_dir(&handle), Duration::from_secs(3600));
         // Temp files of an interrupted atomic write, in the data folder and in the markdown sync
         // folder (which other computers would otherwise get).
         sweep_atomic_temps(&data_dir(&handle), Duration::from_secs(3600));

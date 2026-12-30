@@ -742,6 +742,10 @@ pub(crate) fn snapshot_file_refs(backups: &std::path::Path, data: &std::path::Pa
 // reach, or a choice that cannot be read (None), leaves the references unknown.
 pub(crate) fn retained_snapshot_refs(data: &std::path::Path, chosen: Option<&str>) -> SnapshotRefs {
     let unknown = || SnapshotRefs { all_unknown: true, ..Default::default() };
+    // A backup not yet in its folder may name any attachment.
+    if backup_pending(data) {
+        return unknown();
+    }
     let Some(chosen) = chosen.map(str::trim) else { return unknown() };
     let own = data.join("backups");
     let current = resolve_backups_dir(data, chosen);
@@ -807,6 +811,8 @@ pub(crate) fn auto_backup_tick(app: &AppHandle) {
     }
     // Off the store lock: snapshots may cross drives here.
     gather_snapshots(&data_dir(app), &backups_dir(app));
+    // So may the chosen backup folder, which is asked for its place and its newest snapshot.
+    let (data, root, newest_age) = (data_dir(app), backups_dir(app), newest_backup_age(app));
     // The lock is held across the point-in-time copy, like the manual "backup now" command, so no
     // write races with the VACUUM read.
     let state = app.state::<Db>();
@@ -814,7 +820,7 @@ pub(crate) fn auto_backup_tick(app: &AppHandle) {
     let on = store.settings.ui_flags.get("autoBackup") != Some(&false);
     let keep = ui_value(&store.settings, "backupKeep") as usize;
     let interval_h = ui_value(&store.settings, "backupIntervalH") as u64;
-    let due = auto_backup_is_due(rotation_allowed_for(&store), newest_backup_age(app), interval_h);
+    let due = auto_backup_is_due(rotation_allowed_for(&store), newest_age, interval_h);
     if on && due {
         // A snapshot copies data.db, so anything still collected has to be in it.
         merge_pending_float_pos(&mut store.settings);
@@ -823,7 +829,7 @@ pub(crate) fn auto_backup_tick(app: &AppHandle) {
         // one has no such call site, so it needs its own signal here.
         let gfs = gfs_from_settings(&store.settings);
         // Point-in-time copy under the lock, packing after it is released.
-        match backup_released(store, &data_dir(app), &backups_dir(app), keep, gfs, true, || {}) {
+        match backup_released(store, &data, &root, keep, gfs, true, || {}) {
             Ok(_) => {
                 let _ = app.emit_to("main", "backup-done", ());
             }
@@ -986,99 +992,38 @@ pub(crate) fn do_backup(app: &AppHandle, keep: usize, gfs: Option<GfsConfig>, ro
 // The restore's safety snapshot: rotation never drops `protect`, the snapshot about to be
 // restored.
 pub(crate) fn do_backup_protecting_at(dir: &std::path::Path, root: &std::path::Path, keep: usize, gfs: Option<GfsConfig>, protect: &str, rotate: bool) -> Result<String, String> {
-    let pending = backup_snapshot(dir, root)?;
+    let pending = backup_snapshot(dir)?;
     backup_pack_protecting(pending, root, keep, gfs, Some(protect), rotate)
 }
 
 // Split out of do_backup() for the command line's headless path: the same snapshot, naming
 // and rotation logic from two already-resolved folders instead of an AppHandle.
 pub(crate) fn do_backup_at(dir: &std::path::Path, root: &std::path::Path, keep: usize, gfs: Option<GfsConfig>, rotate: bool) -> Result<String, String> {
-    let pending = backup_snapshot(dir, root)?;
+    let pending = backup_snapshot(dir)?;
     backup_pack(pending, root, keep, gfs, rotate)
 }
 
-// A claimed snapshot folder holding the vacuumed, still unpacked copy.
-pub(crate) struct PendingBackup {
-    pub(crate) name: String,
-    pub(crate) folder: PathBuf,
-    pub(crate) tmp: PathBuf,
-}
-
-// Phase one: claim the folder and take the point-in-time copy (VACUUM INTO reads one
-// consistent state). Callers hold the store lock across this so no write lands mid-copy;
-// everything after (compression, names, rotation) touches only the copy and runs without it.
-pub(crate) fn backup_snapshot(dir: &std::path::Path, root: &std::path::Path) -> Result<PendingBackup, String> {
-    let src = dir.join("data.db");
-    if !src.exists() {
-        return Err("no-store".into());
-    }
-    // restore_backup refuses to inflate a snapshot past MAX_INFLATED (a defense against a hostile
-    // crafted .gz). Without this check a store that grew past that ceiling would back up fine and
-    // only reveal it can never be restored the day it is needed. Checked on the uncompressed size
-    // (gzip only shrinks it). A cheap early exit only: data.db alone can under-report content in
-    // an uncheckpointed data.db-wal, so the post-VACUUM check below is what gates the backup.
-    if let Ok(meta) = fs::metadata(&src) {
-        if too_large_to_restore(meta.len()) {
-            return Err("store-too-large-for-backup".into());
-        }
-    }
-    // Two snapshots inside the same second (two quick manual backups, or the hour a DST fallback
-    // repeats) must not share a folder: create_dir_all would reuse it and silently overwrite the
-    // earlier snapshot. create_dir fails on an existing directory, so claiming the name is the
-    // check, with no race. stamp_secs() reads only the first three time fields, so the suffix
-    // leaves the snapshot's age intact for rotation and the GFS tiers.
-    fs::create_dir_all(root).map_err(|e| e.to_string())?;
-    let base = local_stamp();
-    let mut name = base.clone();
-    let mut folder = root.join(&name);
-    let mut n = 2;
-    loop {
-        match fs::create_dir(&folder) {
-            Ok(()) => break,
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                if n > 99 {
-                    return Err("backup-name-taken".into());
-                }
-                name = format!("{base}-{n}");
-                folder = root.join(&name);
-                n += 1;
-            }
-            Err(e) => return Err(e.to_string()),
-        }
-    }
-    mark_snapshot(&folder, ensure_backup_owner_id(dir).as_deref());
-    let tmp = folder.join("data.db.tmp");
-    log_err("backups remove file tmp", fs::remove_file(&tmp));
-    // As with the packed-copy failure below: a folder was already claimed, so any failure before
-    // a real snapshot exists must remove it, or the list offers a restore from one never written.
-    if let Err(e) = vacuum_and_check_size(&src, &tmp) {
-        log_err("backups remove dir all folder", fs::remove_dir_all(&folder));
-        return Err(e);
-    }
-    Ok(PendingBackup { name, folder, tmp })
-}
-
-// Phase two: compress the copy, record count and names, rotate. Works on files only, so it
-// needs no store lock. On any failure the claimed folder is removed.
+// Phase two: claim the snapshot folder, compress the copy into it, record count and names,
+// rotate. Works on files only, so it needs no store lock: this is the part that waits for a slow
+// or absent backup drive. On any failure the claimed folder is removed.
 pub(crate) fn backup_pack(pending: PendingBackup, root: &std::path::Path, keep: usize, gfs: Option<GfsConfig>, rotate: bool) -> Result<String, String> {
     backup_pack_protecting(pending, root, keep, gfs, None, rotate)
 }
 
 pub(crate) fn backup_pack_protecting(pending: PendingBackup, root: &std::path::Path, keep: usize, gfs: Option<GfsConfig>, protect: Option<&str>, rotate: bool) -> Result<String, String> {
-    let PendingBackup { name, folder, tmp } = pending;
-    let dest = folder.join(BACKUP_DB_GZ);
-    // Compress the vacuumed copy, then drop the raw one: never leave both behind.
-    let packed = gzip_to(&tmp, &dest);
+    let (name, folder) = claim_backup_folder(&pending, root)?;
+    let tmp = &pending.tmp;
+    let packed = gzip_to(tmp, &folder.join(BACKUP_DB_GZ));
     // The count and names are taken from the vacuumed copy while it is unpacked, so the list
     // never has to decompress a snapshot for either.
     let mut counted = None;
-    if let Ok(conn) = Connection::open(&tmp) {
+    if let Ok(conn) = Connection::open(tmp) {
         if let Ok(n) = conn.query_row("SELECT COUNT(*) FROM prompts", [], |r| r.get::<_, i64>(0)) {
             log_err("backups write BACKUP_COUNT_FILE", fs::write(folder.join(BACKUP_COUNT_FILE), n.max(0).to_string()));
             counted = Some(n);
         }
     }
-    let items = read_prompt_names(&tmp);
+    let items = read_prompt_names(tmp);
     // An empty list is cached only for a snapshot that really holds no prompt: a failed read
     // looks the same and must not be pinned.
     if !items.is_empty() || counted == Some(0) {
@@ -1087,7 +1032,6 @@ pub(crate) fn backup_pack_protecting(pending: PendingBackup, root: &std::path::P
     // The app version that made this snapshot, so the content viewer can show it without
     // guessing from the running build. Plain text like the count file: a version is not sensitive.
     log_err("backups write BACKUP_VERSION_FILE", fs::write(folder.join(BACKUP_VERSION_FILE), APP_VERSION));
-    log_err("backups remove file tmp", fs::remove_file(&tmp));
     if let Err(e) = packed {
         // No snapshot is better than a folder that looks like one: the list reads folders, and an
         // empty one would offer a restore that cannot work.
@@ -1113,7 +1057,7 @@ pub(crate) fn backup_released<G>(
     rotate: bool,
     between: impl FnOnce(),
 ) -> Result<String, String> {
-    let pending = backup_snapshot(dir, root);
+    let pending = backup_snapshot(dir);
     drop(guard);
     let pending = pending?;
     between();
@@ -1196,6 +1140,8 @@ pub(crate) async fn create_backup(app: AppHandle, keep: usize) -> Result<String,
     // Off the async runtime: the lock wait, the VACUUM and the compression all block. The store
     // lock is held only across the point-in-time copy.
     tauri::async_runtime::spawn_blocking(move || {
+        // Before the lock: the chosen folder may lie on a drive that answers slowly.
+        let (data, root) = (data_dir(&app), backups_dir(&app));
         let state = app.state::<Db>();
         let mut store = lock(&state); // no writes race with the VACUUM read
         let gfs = gfs_from_settings(&store.settings);
@@ -1203,7 +1149,7 @@ pub(crate) async fn create_backup(app: AppHandle, keep: usize) -> Result<String,
         merge_pending_float_pos(&mut store.settings);
         flush_settings(&app, &store.settings);
         let rotate = rotation_allowed_for(&store);
-        backup_released(store, &data_dir(&app), &backups_dir(&app), keep, gfs, rotate, || {})
+        backup_released(store, &data, &root, keep, gfs, rotate, || {})
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1243,8 +1189,17 @@ pub(crate) const STAGED_RESTORE_PREFIX: &str = "data.db.restoring";
 // Start-up sweep of staged backup copies a quit or crash left beside the live store (the
 // copy, its -wal/-shm and the older fixed name). Anything younger than `min_age` is left.
 pub(crate) fn remove_stale_staged_restores(dir: &std::path::Path, min_age: Duration) {
+    remove_stale_copies(dir, STAGED_RESTORE_PREFIX, min_age);
+}
+
+// The same for the raw copy of a backup that was cut short.
+pub(crate) fn remove_stale_staged_backups(dir: &std::path::Path, min_age: Duration) {
+    remove_stale_copies(dir, STAGED_BACKUP_PREFIX, min_age);
+}
+
+fn remove_stale_copies(dir: &std::path::Path, prefix: &str, min_age: Duration) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-        if !entry.file_name().to_string_lossy().starts_with(STAGED_RESTORE_PREFIX) {
+        if !entry.file_name().to_string_lossy().starts_with(prefix) {
             continue;
         }
         let old_enough = entry
