@@ -610,6 +610,7 @@ export default {
     mmRestored: "Hersteld.",
     mmRestoreFailed: "Het bestand kon niet worden hersteld.",
     mmDeleteNowAsk: "Dit bestand definitief verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    mmDeleteUsedAsk: "Nog in gebruik in prompts: {names}. Het bestand ontbreekt daar dan. Toch verwijderen?",
     mmDeleteFailed: "Het bestand kon niet worden verwijderd.",
     mmDeleteFailedN: "Niet verwijderd: {n}.",
     mmCopyFailed: "Het bestand kon niet worden gekopieerd.",

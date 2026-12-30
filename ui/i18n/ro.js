@@ -610,6 +610,7 @@ export default {
     mmRestored: "Restaurat.",
     mmRestoreFailed: "Fișierul nu a putut fi restaurat.",
     mmDeleteNowAsk: "Ștergi definitiv acest fișier? Acțiunea nu poate fi anulată.",
+    mmDeleteUsedAsk: "Încă folosit în prompturi: {names}. Fișierul va lipsi acolo. Ștergi oricum?",
     mmDeleteFailed: "Fișierul nu a putut fi șters.",
     mmDeleteFailedN: "Neșterse: {n}.",
     mmCopyFailed: "Fișierul nu a putut fi copiat.",

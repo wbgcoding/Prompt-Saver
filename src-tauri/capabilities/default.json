@@ -369,6 +369,7 @@
     "allow-media-copy-image",
     "allow-media-preview-image",
     "allow-media-discard",
+    "allow-media-used-by",
     "allow-media-list-discarded",
     "allow-media-restore",
     "allow-media-delete-now",

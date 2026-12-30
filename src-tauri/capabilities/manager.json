@@ -36,6 +36,7 @@
     "allow-media-copy-image",
     "allow-media-delete-now",
     "allow-media-discard",
+    "allow-media-used-by",
     "allow-media-export-in-main",
     "allow-media-list-discarded",
     "allow-media-open-in-main",

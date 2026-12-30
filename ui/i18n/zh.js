@@ -610,6 +610,7 @@ export default {
     mmRestored: "已恢复。",
     mmRestoreFailed: "无法恢复该文件。",
     mmDeleteNowAsk: "永久删除此文件？此操作无法撤销。",
+    mmDeleteUsedAsk: "仍有提示词在使用：{names}。删除后那里将缺少该文件。仍要删除吗？",
     mmDeleteFailed: "无法删除该文件。",
     mmDeleteFailedN: "未能删除：{n}。",
     mmCopyFailed: "无法复制该文件。",

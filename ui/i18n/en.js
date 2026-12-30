@@ -588,6 +588,7 @@ export default {
     mmRestored: "Restored.",
     mmRestoreFailed: "Could not restore the file.",
     mmDeleteNowAsk: "Delete this file permanently? This cannot be undone.",
+    mmDeleteUsedAsk: "Still used in prompts: {names}. The file will be missing there. Delete anyway?",
     mmDeleteFailed: "Could not delete the file.",
     mmDeleteFailedN: "Not deleted: {n}.",
     mmCopyFailed: "Could not copy the file.",

@@ -610,6 +610,7 @@ export default {
     mmRestored: "Ripristinato.",
     mmRestoreFailed: "Impossibile ripristinare il file.",
     mmDeleteNowAsk: "Eliminare definitivamente questo file? L'operazione non si può annullare.",
+    mmDeleteUsedAsk: "Ancora usato nei prompt: {names}. Lì il file mancherà. Eliminare comunque?",
     mmDeleteFailed: "Impossibile eliminare il file.",
     mmDeleteFailedN: "Non eliminati: {n}.",
     mmCopyFailed: "Impossibile copiare il file.",

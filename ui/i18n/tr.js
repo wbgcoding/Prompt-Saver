@@ -610,6 +610,7 @@ export default {
     mmRestored: "Geri yüklendi.",
     mmRestoreFailed: "Dosya geri yüklenemedi.",
     mmDeleteNowAsk: "Bu dosya kalıcı olarak silinsin mi? Bu geri alınamaz.",
+    mmDeleteUsedAsk: "Hâlâ istemlerde kullanılıyor: {names}. Dosya orada eksik olacak. Yine de silinsin mi?",
     mmDeleteFailed: "Dosya silinemedi.",
     mmDeleteFailedN: "Silinemeyen: {n}.",
     mmCopyFailed: "Dosya kopyalanamadı.",

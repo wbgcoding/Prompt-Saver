@@ -38,7 +38,7 @@ const restoring = new Set();
 const selected = new Set();
 let kind = "video";
 const UNDO_TOAST_MS = 5000;
-const fill = (k) => k;
+const fill = (k, v) => (v && v.names ? k + ":" + v.names : k);
 const t = (k) => k;
 `;
 
@@ -52,6 +52,7 @@ function makeSandbox(invokeFn) {
   };
   vm.createContext(sb);
   vm.runInContext(prefix + extractBlock("async function restoreNames(entries, announce) {")
+    + extractBlock("async function usedFilesMayGo(asked, names) {")
     + extractBlock("async function discardNames(names) {"), sb);
   return sb;
 }
@@ -77,6 +78,24 @@ const finished = require("../finish_guard.js")();
     if (undo) await undo.action.onClick();
     check("partial undo: only the moved file is restored", restoredNames(sb), ["a"]);
     check("partial undo: no restore failure notice", msgs(sb).includes("mmRestoreFailed"), false);
+  }
+
+  // A file prompts still use is deleted only after a yes to a question that names them.
+  for (const [answer, sent] of [[false, 0], [true, 1]]) {
+    const sb = makeSandbox(async (cmd) => (cmd === "media_used_by" ? ["P1", "P2", "P3", "P4"] : [[{ name: "a", held: "a" }], 24]));
+    const asked = [];
+    sb.confirmDialog = async (o) => { asked.push(o.message); await sleep(20); return answer; };
+    const first = sb.discardNames(["a"]);
+    await sb.discardNames(["a"]);
+    await first;
+    check("used file: asked once, with the names", asked, ["mmDeleteUsedAsk:P1, P2, P3 (+1)"]);
+    check(`used file: answer ${answer}`, sb.calls.filter((c) => c[0] === "media_discard").length, sent);
+  }
+  {
+    const sb = makeSandbox(async (cmd) => (cmd === "media_used_by" ? ["P1"] : [[{ name: "a", held: "a" }], 24]));
+    sb.confirmDialog = async () => { vm.runInContext('kind = "screenshots"', sb); return true; };
+    await sb.discardNames(["a"]);
+    check("used file: nothing goes after the section was switched", sb.calls.filter((c) => c[0] === "media_discard").length, 0);
   }
 
   // A double click on the per-row restore sends one call and no failure notice.
@@ -257,6 +276,7 @@ const finished = require("../finish_guard.js")();
       invoke(cmd, args) {
         sb.calls.push([cmd, args]);
         if (cmd === "media_discard") return Promise.resolve([[{ name: "a", held: "a" }], 24]);
+        if (cmd === "media_used_by") return Promise.resolve([]);
         if (cmd === "list_media") return new Promise((r) => sb.lists.push(r));
         return Promise.resolve(true);
       },
@@ -264,7 +284,8 @@ const finished = require("../finish_guard.js")();
     vm.createContext(sb);
     vm.runInContext(prefix.replace("const selected", "let selected") + "let epoch = 0, lastListAt = 0, viewPrefs = {};\n"
       + src.slice(src.indexOf("async function loadList("), src.indexOf("async function probeMissing("))
-      + extractBlock("async function restoreNames(entries, announce) {") + extractBlock("async function discardNames(names) {"), sb);
+      + extractBlock("async function restoreNames(entries, announce) {") + extractBlock("async function usedFilesMayGo(asked, names) {")
+      + extractBlock("async function discardNames(names) {"), sb);
     const gone = sb.discardNames(["a"]);
     await sleep(5);
     const newer = sb.loadList();

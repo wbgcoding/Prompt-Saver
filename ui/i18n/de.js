@@ -588,6 +588,7 @@ export default {
     mmRestored: "Wiederhergestellt.",
     mmRestoreFailed: "Die Datei konnte nicht wiederhergestellt werden.",
     mmDeleteNowAsk: "Diese Datei endgültig löschen? Das lässt sich nicht rückgängig machen.",
+    mmDeleteUsedAsk: "Noch in Prompts verwendet: {names}. Nach dem Löschen fehlt die Datei dort. Trotzdem löschen?",
     mmDeleteFailed: "Die Datei konnte nicht gelöscht werden.",
     mmDeleteFailedN: "Nicht gelöscht: {n}.",
     mmCopyFailed: "Die Datei konnte nicht kopiert werden.",

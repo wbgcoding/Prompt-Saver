@@ -871,6 +871,17 @@ const discarding = new Set();
 // Same for a restore: the per-row button or the undo notice clicked twice.
 const restoring = new Set();
 
+// Whether files a prompt still uses may go. A failed look is no reason to block the delete: the
+// files stay restorable for a while.
+async function usedFilesMayGo(asked, names) {
+  let users = [];
+  try { users = (await invoke("media_used_by", { kind: asked, names })) || []; } catch (_) { /* see above */ }
+  if (!users.length) return true;
+  const more = users.length > 3 ? ` (+${users.length - 3})` : "";
+  const message = fill("mmDeleteUsedAsk", { names: users.slice(0, 3).join(", ") + more });
+  return !!(await confirmDialog({ title: t("mmDelete"), message, confirmLabel: t("mmDelete") }));
+}
+
 async function discardNames(names) {
   names = names.filter((n) => byName(n) && !discarding.has(n));
   if (!names.length) return;
@@ -878,8 +889,10 @@ async function discardNames(names) {
   let done;
   for (const n of names) discarding.add(n);
   try {
+    // The section may have been switched while the question was open.
+    if (!(await usedFilesMayGo(asked, names)) || asked !== kind) return;
     try {
-      [done] = await invoke("media_discard", { kind, names });
+      [done] = await invoke("media_discard", { kind: asked, names });
     } catch (err) {
       errToast(err);
       return;

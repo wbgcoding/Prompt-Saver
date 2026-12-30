@@ -253,7 +253,7 @@ fn every_manager_command_is_registered_and_reaches_only_validated_names() {
     let src = include_str!("../media_manager.rs");
     for cmd in [
         "open_media_manager", "list_media", "media_probe", "media_poster", "media_reveal", "media_play", "media_copy_file",
-        "media_copy_image", "media_discard", "media_list_discarded", "media_restore", "media_delete_now", "media_open_in_main",
+        "media_copy_image", "media_used_by", "media_discard", "media_list_discarded", "media_restore", "media_delete_now", "media_open_in_main",
         "media_export_in_main", "media_open_setting",
     ] {
         assert!(lib.contains(&format!("media_manager::{cmd},")), "{cmd} is not in the handler list");
@@ -512,4 +512,20 @@ fn a_restored_file_has_the_write_time_it_had_before_the_discard() {
         assert!(!time_marker_path(&discard_trash_dir(&dir).join(&moved[0].held)).exists(), "the marker leaves with its file");
         let _ = fs::remove_dir_all(&dir);
     }
+}
+
+#[test]
+fn the_manager_knows_which_prompts_use_a_file() {
+    let root = Path::new(r"C:\Clips");
+    let prompt = |name: &str, file: &str, icon: &str| Prompt { name: name.into(), file_path: file.into(), icon_path: icon.into(), ..Default::default() };
+    let prompts = [
+        prompt("attached", r"c:\clips\REC-a.mp4", ""),
+        prompt("picture", "", "C:/Clips/rec-a.mp4"),
+        prompt("both", r"C:\Clips\rec-a.mp4", r"C:\Clips\rec-b.mp4"),
+        prompt("elsewhere", r"C:\Other\rec-a.mp4", ""),
+        prompt("plain", "", ""),
+    ];
+    let names = ["rec-a.mp4".to_string(), "rec-b.mp4".to_string()];
+    assert_eq!(prompts_using(&prompts, root, &names), ["attached", "picture", "both"]);
+    assert!(prompts_using(&prompts, root, &["rec-c.mp4".to_string()]).is_empty());
 }

@@ -777,7 +777,7 @@ section(() => {
 // restore and delete address a file by kind and name alone, and a permanent delete asks first.
 section(() => {
   const src = read("manager.js");
-  const discard = extractBlock(src, "async function discardNames(names) {");
+  const discard = extractBlock(src, "async function usedFilesMayGo(asked, names) {") + extractBlock(src, "async function discardNames(names) {");
   const restore = extractBlock(src, "async function restoreNames(entries, announce) {");
   const del = extractBlock(src, "async function deleteNow(name) {");
   const calls = [];
@@ -813,7 +813,7 @@ section(() => {
   later(async () => {
     await sb.d(["a.mp4"]);
     check(errs.length === 1 && !toasts.length, "a failed move shows its error and no undo toast");
-    check(calls.length === 0, "a failed move did not go on to restore or delete anything");
+    check(calls.every(([c]) => c === "media_used_by"), "a failed move did not go on to restore or delete anything");
     failMove = false;
     await sb.d(["a.mp4"]);
     check(toasts.includes("mmDeletedUndo"), "a successful move announces itself with the undo toast");

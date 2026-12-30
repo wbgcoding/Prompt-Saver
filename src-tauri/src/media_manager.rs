@@ -751,6 +751,19 @@ fn notify_folder_changed(app: &AppHandle, kind: MediaKind) {
     let _ = app.emit_to("main", "manager-changed", kind.as_str());
 }
 
+// The names of the prompts that show or carry one of the files, each once.
+pub(crate) fn prompts_using(prompts: &[Prompt], root: &Path, names: &[String]) -> Vec<String> {
+    let files: std::collections::HashSet<String> = names.iter().map(|n| crate::pending_key(&root.join(n).to_string_lossy())).collect();
+    let uses = |path: &str| !path.is_empty() && files.contains(&crate::pending_key(path));
+    prompts.iter().filter(|p| uses(&p.file_path) || uses(&p.icon_path)).map(|p| p.name.clone()).collect()
+}
+
+#[tauri::command(async)]
+pub(crate) fn media_used_by(state: State<'_, Db>, kind: String, names: Vec<String>) -> Result<Vec<String>, String> {
+    let (_, root) = kind_and_root(&state, &kind)?;
+    Ok(prompts_using(&lock(&state).prompts, &root, &names))
+}
+
 // Moves the named files to the holding folder; what moved and the hours it stays there.
 #[tauri::command(async)]
 pub(crate) fn media_discard(app: AppHandle, state: State<'_, Db>, kind: String, names: Vec<String>) -> Result<(Vec<Discarded>, f64), String> {

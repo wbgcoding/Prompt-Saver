@@ -653,6 +653,7 @@ const RESULTS = {
   })),
   media_poster: (a) => (/\.avi$/i.test(a.name) ? null : "POSTER:" + a.name),
   media_list_discarded: () => window.__MM_DISCARDED__ || [],
+  media_used_by: () => [],
   media_discard: (a) => [(a.names || []).length, 24],
   media_restore: () => true,
   media_delete_now: () => true,
