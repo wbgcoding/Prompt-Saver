@@ -360,7 +360,7 @@ fn path_commands_refuse_a_foreign_network_path_before_touching_it() {
 fn sidecar_relocation_failures_reach_the_crash_log() {
     let src = source!("../media_files.rs");
     let body = src.split("pub(crate) fn move_mic_sidecar_alongside").nth(1).unwrap();
-    let body = body.split("pub(crate) fn place_in_dir").next().unwrap();
+    let body = body.split("pub(crate) fn sidecars_of_replaced").next().unwrap();
     assert!(!body.contains("eprintln!"), "stderr is lost in a release build");
     assert_eq!(body.matches("append_crash_log(").count(), 3, "mic, key-overlay and camera failures are all logged");
 }
@@ -564,7 +564,7 @@ fn recording_saves_move_off_the_runtime() {
     let body = fn_body(&src, "async fn save_recording_as(");
     let focus = body.find("win.set_focus()").expect("the dialog hands focus back");
     let last = body.rfind("spawn_blocking").expect("a blocking worker");
-    let moved = body.find("move_take_with_sidecars(").expect("save_recording_as moves the file");
+    let moved = body.find("save_take_over(").expect("save_recording_as moves the file");
     assert!(focus < last, "the move has its own worker after the dialog one");
     assert!(last < moved, "the move must run on that worker");
 }

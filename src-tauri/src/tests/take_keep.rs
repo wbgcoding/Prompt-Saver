@@ -462,3 +462,49 @@ fn the_rescue_removes_the_partial_copy_left_at_the_noted_place() {
     assert!(dest.join("rec-a.mp4").is_file(), "the take is in the recordings folder");
     let _ = fs::remove_dir_all(&dir);
 }
+
+// "Save as" onto an older recording: its microphone track would be mixed into the new video.
+#[test]
+fn saving_over_a_recording_takes_its_old_side_files_along() {
+    let dir = scratch_dir("takekeep", "save-over");
+    fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, text: &str| fs::write(dir.join(name), text).unwrap();
+    let read = |name: &str| fs::read_to_string(dir.join(name)).ok();
+    let gone = std::cell::RefCell::new(Vec::new());
+    let recycle = |p: &Path| {
+        gone.borrow_mut().push(p.file_name().unwrap().to_string_lossy().into_owned());
+        fs::remove_file(p).map_err(|e| e.to_string())
+    };
+    let save = |from: &str, to: &str| save_take_over(&dir.join(from), &dir.join(to), |a, b| fs::rename(a, b), &recycle);
+    let old = |stem: &str| {
+        for ext in ["mp4", "mic.wav", KEYS_SIDECAR_EXT, CAM_SIDECAR_EXT] {
+            write(&format!("{stem}.{ext}"), "old");
+        }
+    };
+
+    // The new take brings a microphone track only: that one replaces the old, the others go.
+    old("a");
+    write("new.mp4", "new");
+    write("new.mic.wav", "new");
+    save("new.mp4", "a.mp4").unwrap();
+    assert_eq!((read("a.mp4").as_deref(), read("a.mic.wav").as_deref()), (Some("new"), Some("new")));
+    assert_eq!(*gone.borrow(), [format!("a.{KEYS_SIDECAR_EXT}"), format!("a.{CAM_SIDECAR_EXT}")]);
+    gone.borrow_mut().clear();
+
+    // A move that fails takes nothing away.
+    old("b");
+    assert!(save("missing.mp4", "b.mp4").is_err());
+    // Another video of the same name still owns them.
+    write("b.webm", "other");
+    write("new.mp4", "new");
+    save("new.mp4", "b.mp4").unwrap();
+    // Saved onto itself, or beside side files without a recording that is replaced.
+    old("c");
+    save("c.mp4", "c.mp4").unwrap();
+    write("d.mic.wav", "mine");
+    write("new.mp4", "new");
+    save("new.mp4", "d.mp4").unwrap();
+    assert!(gone.borrow().is_empty(), "{:?}", gone.borrow());
+    assert!(read("b.mic.wav").is_some() && read("c.mic.wav").is_some() && read("d.mic.wav").is_some());
+    let _ = fs::remove_dir_all(&dir);
+}

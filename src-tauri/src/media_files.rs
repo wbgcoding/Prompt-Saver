@@ -685,6 +685,47 @@ pub(crate) fn move_mic_sidecar_alongside(old_video: &std::path::Path, new_video:
     }
 }
 
+// The microphone, key and camera files of the recording a "Save as" is about to replace, as far as
+// the new take brings none of its own: by name alone they would pass for the new video's. None
+// when the take is saved onto itself, or while another video of that name still owns them.
+pub(crate) fn sidecars_of_replaced(src: &Path, dst: &Path) -> Vec<PathBuf> {
+    if !dst.is_file() || same_file(src, dst) {
+        return Vec::new();
+    }
+    let owned_by_another = VIDEO_FORMATS.iter().map(|ext| dst.with_extension(ext)).any(|v| v.is_file() && !same_file(&v, dst) && !same_file(&v, src));
+    if owned_by_another {
+        return Vec::new();
+    }
+    ["mic.wav", KEYS_SIDECAR_EXT, CAM_SIDECAR_EXT]
+        .iter()
+        .filter(|ext| !sidecar_path(src, ext).is_file())
+        .map(|ext| sidecar_path(dst, ext))
+        .filter(|old| old.is_file())
+        .collect()
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
+}
+
+// "Save as": the take moves, then what the replaced recording left goes to the recycle bin. One
+// that cannot go there stays, it is never deleted.
+pub(crate) fn save_take_over(
+    src: &Path,
+    dst: &Path,
+    mover: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+    recycle: &dyn Fn(&Path) -> Result<(), String>,
+) -> std::io::Result<()> {
+    let left_over = sidecars_of_replaced(src, dst);
+    move_take_with_sidecars(src, dst, mover)?;
+    for old in left_over {
+        if let Err(e) = recycle(&old) {
+            append_crash_log(&format!("a file of the replaced recording could not be moved to the recycle bin, left in place: {e}"));
+        }
+    }
+    Ok(())
+}
+
 // Shared by Save/Copy: a file already in the target folder (e.g. Copy after a Save) keeps its
 // name; otherwise it moves in under a name that never overwrites anything.
 pub(crate) fn place_in_dir(src: &std::path::Path, dir: &std::path::Path) -> std::io::Result<PathBuf> {
@@ -829,7 +870,7 @@ pub(crate) async fn save_recording_as(app: AppHandle, state: State<'_, Db>, win:
             let held = TakeMove::begin()?;
             tauri::async_runtime::spawn_blocking(move || {
                 let _held = held;
-                move_take_with_sidecars(&move_src, &move_dest, move_tracked_export_output).map_err(|e| e.to_string())?;
+                save_take_over(&move_src, &move_dest, move_tracked_export_output, &crate::recycle::recycle_file).map_err(|e| e.to_string())?;
                 Ok::<(), String>(())
             })
             .await
