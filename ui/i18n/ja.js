@@ -610,7 +610,7 @@ export default {
     mmRestored: "復元しました。",
     mmRestoreFailed: "ファイルを復元できませんでした。",
     mmDeleteNowAsk: "このファイルを完全に削除しますか？ 元に戻せません。",
-    mmDeleteUsedAsk: "プロンプトで使用中です: {names}。削除するとそこでファイルが見つからなくなります。削除しますか？",
+    mmDeleteUsedAsk: "プロンプトで使用中です：{names}。削除するとそこでファイルが見つからなくなります。削除しますか？",
     mmDeleteFailed: "ファイルを削除できませんでした。",
     mmDeleteFailedN: "削除できなかった件数：{n}。",
     mmCopyFailed: "ファイルをコピーできませんでした。",
