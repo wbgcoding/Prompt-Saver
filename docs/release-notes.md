@@ -23,6 +23,9 @@
 - **Video editor**: switching recordings quickly no longer shows the key presses of the previous one, and the error details of an earlier export are gone after loading another recording.
 - **Restoring a backup beside older leftovers**: edits from before the restore that lay in a file held by another program are kept under another name instead of being deleted by the next save.
 - **Folder sync, first start with a folder**: a prompt deleted before the folder was known no longer comes back from it.
+- **Backup folder on a slow network drive**: the backup is copied on this computer first and written to the drive afterwards, so the app no longer hangs meanwhile. This takes a little extra space for a moment.
+- **"Save as" over an older recording**: its microphone track, key presses and camera data go to the recycle bin with it instead of being mixed into the new video.
+- **Media manager**: deleting a file that prompts still use asks first and names them.
 - **Restoring a backup** waits until an open video editor, or a screenshot with unsaved edits, is closed, and says so. The restart used to drop those edits without asking.
 - **Attachments a backup needs** stay while the backups are being moved to another folder.
 - **Screenshot overlay**: the hint line sits at the bottom centre again.
