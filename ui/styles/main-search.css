@@ -183,6 +183,7 @@
    Close. Wide enough that the longest locale never wraps a button label. */
 .modal.about-box {
   max-width: min(32.8571429rem, 92vw);
+  /* motion-ok: one small dialog, only the way back glides, checked frame by frame */
   transition: transform var(--motion-panel) var(--ease-out), width var(--motion-panel) var(--ease-move), max-width var(--motion-panel) var(--ease-move);
 }
 /* Wide at once, so the list unrolls in its final width; only the way back glides. */
