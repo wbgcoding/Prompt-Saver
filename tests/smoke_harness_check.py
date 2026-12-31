@@ -63,6 +63,12 @@ proc, calls = chrome(["<html>done</html>"])
 if len(calls) != 1:
     problems.append(f"finished page ran {len(calls)} times, expected 1")
 
+# Both kinds of page name their motion setting, so the one of the machine never decides.
+for motion, flag in ((False, "--force-prefers-reduced-motion"), (True, "--force-prefers-no-reduced-motion")):
+    proc, calls = chrome(["<html></html>"], motion=motion)
+    if [a for a in calls[0] if a.startswith("--force-prefers")] != [flag]:
+        problems.append(f"motion={motion}: the browser is not started with {flag} alone")
+
 # A dump without the verdict marker is retried once.
 proc, calls = chrome(["<html></html>", '<html><pre id="SMOKE">[]</pre></html>'],
                      done_marker='<pre id="SMOKE">')

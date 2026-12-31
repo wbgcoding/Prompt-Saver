@@ -157,8 +157,10 @@ def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_mark
              f"--user-data-dir={prof}", "--allow-file-access-from-files",
              f"--window-size={viewport_window(browser, window_size)}", f"--virtual-time-budget={budget_ms}",
              # Transitions stand still under virtual time, so the pages run with reduced motion and
-             # show every end state at once. "motion" is for a page that checks an animation itself.
-             *([] if motion else ["--force-prefers-reduced-motion"]), "--dump-dom", uri],
+             # show every end state at once. "motion" is for a page that checks an animation itself; it
+             # is asked for by name, because a Windows with animations off would switch it off too.
+             "--force-prefers-no-reduced-motion" if motion else "--force-prefers-reduced-motion",
+             "--dump-dom", uri],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     # On a loaded machine a headless start can hang or end without dumping the page. That is a
     # browser failure, not a page verdict (it hits a random page each time), so it gets exactly
