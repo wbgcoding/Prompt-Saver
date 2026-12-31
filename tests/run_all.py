@@ -50,7 +50,7 @@ def lower_priority():
 SKIP = {
     "python tests/vm/cdp.py list": "VM helper, needs the test VM",
 }
-SLOW = ("smoke_test.py", "perf_hot_paths.py", "tests/layout/", "expert_rows_test.py",
+SLOW = ("smoke_test.py", "perf_hot_paths.py", "modal_scroll_test.py", "expert_rows_test.py",
         "select_picker_test.py", "minor_layout_test.py", "backup_page_test.py", "contrast_check.py")
 
 
