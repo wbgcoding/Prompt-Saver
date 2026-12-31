@@ -789,7 +789,7 @@ export function updateViewDropHover(x, y, copy) {
       hit.classList.add("tab-drop");
     }
   }
-  drag.ghost?.classList.toggle("will-copy", !!copy && !!hit);
+  drag.ghost?.el.classList.toggle("will-copy", !!copy && !!hit);
 }
 
 // Serialises view-tab drops: two dragged onto a tab back to back could both reach the

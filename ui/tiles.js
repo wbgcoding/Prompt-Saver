@@ -5,6 +5,7 @@ import { BUBBLE_MS, dblClickMs } from "./copyDefaults.js";
 import { applyChainToTile, chainMode, toggleChainPick } from "./chain.js";
 import { applyVideoPrefs, buildMediaBar, mediaKind } from "./media.js";
 import { fitText, fontStack } from "./fonts.js";
+import { followPointer } from "./dragFollow.js";
 import { swapIcon, flipRows } from "./motion.js";
 import { FLAG_GATES } from "./expertConfig.js";
 import { applyCopySizeLevel, dragOutModKey, fileUri, rotateBadgeLabel, rotationSignature } from "./floatShared.js";
@@ -938,42 +939,29 @@ export function wireTiles() {
         dropLibraryFront(true);
         flushGridDirty();
       }
-      // Live ghost: a clone of the tile follows the cursor.
-      const r = drag.el.getBoundingClientRect();
-      // Kept within the tile: one still gliding may have left the point that was pressed.
-      drag.offX = Math.min(Math.max(drag.startX - r.left, 0), r.width);
-      drag.offY = Math.min(Math.max(drag.startY - r.top, 0), r.height);
-      drag.ghost = drag.el.cloneNode(true);
-      drag.ghost.classList.add("drag-ghost");
-      drag.ghost.classList.remove("dragging");
-      drag.ghost.style.width = `${r.width}px`;
-      drag.ghost.style.height = `${r.height}px`;
-      // A cloned <video> would autoplay and decode while following the cursor, which makes
-      // video-tile drags stutter.
-      drag.ghost.querySelectorAll("video").forEach((v) => {
-        v.removeAttribute("autoplay");
-        v.removeAttribute("src");
-      });
+      // The picture goes first: the copy must not carry the pause marks below.
+      drag.ghost = followPointer(drag.el, drag.startX, drag.startY);
       drag.el.querySelectorAll("video").forEach((v) => {
         if (!v.paused) {
           v.pause();
           v.dataset.resume = "1";
         }
       });
-      document.body.appendChild(drag.ghost);
     }
-    drag.at = { x: e.clientX - drag.offX, y: e.clientY - drag.offY };
-    drag.ghost.style.transform = `translate(${drag.at.x}px, ${drag.at.y}px)`;
-    setHoverCell(cellAt(e.clientX, e.clientY));
+    // One look at the page per move, before anything is changed: reading after a write makes the
+    // browser lay the page out again, and the picture would wait for it.
+    const cell = cellAt(e.clientX, e.clientY);
+    setHoverCell(cell);
     dragPoint = { clientX: e.clientX, clientY: e.clientY };
-    armFolderDrop(e); // Hovering the middle of a tile with Shift held offers a folder
+    armFolderDrop(e, cell); // Hovering the middle of a tile with Shift held offers a folder
     // An already-placed tile (not a folder, not fresh from the library) can also be dropped on a
-    // view tab above.
-    if (flag("dragToView") && flag("multiView") && !drag.folderId && !drag.fromLibrary) {
+    // view tab above; over a cell there is no tab.
+    if (!cell && flag("dragToView") && flag("multiView") && !drag.folderId && !drag.fromLibrary) {
       updateViewDropHover(e.clientX, e.clientY, e.ctrlKey && optFlag("multiViewPrompt"));
     } else if (drag.viewTarget) {
       clearViewDropHover();
     }
+    drag.ghost.move(e);
   });
   // Pressing or releasing Shift while the pointer rests over a tile centre arms or drops the folder.
   const onShiftKey = (e) => {
@@ -984,7 +972,8 @@ export function wireTiles() {
   window.addEventListener("keyup", onShiftKey);
   window.addEventListener("pointerup", async (e) => {
     if (!drag) return;
-    const { id, moved, el, ghost, at, fromLibrary, folderId, viewTarget, viewTargetTitle } = drag;
+    const { id, moved, el, ghost, fromLibrary, folderId, viewTarget, viewTargetTitle } = drag;
+    const at = ghost?.at;
     // Looked up before the first write, while the styles are still those of the drag.
     const cell = moved ? cellAt(e.clientX, e.clientY) : null;
     assignDrag(null);

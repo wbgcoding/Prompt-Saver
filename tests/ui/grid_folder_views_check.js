@@ -51,7 +51,7 @@ section(() => {
         tileFolderPop: { classList: classes(), setAttribute() {}, getBoundingClientRect: () => rect(40, 40, 200, 200) },
         document: { body: { appendChild() {}, classList: classes() } },
         window: { addEventListener: (type, fn) => { on[type] = fn; } },
-        memberDrag: { id: "a", moved: true, offX: 0, offY: 0, el: { classList: classes() }, ghost: { style: {}, remove() {} } },
+        memberDrag: { id: "a", moved: true, el: { classList: classes() }, ghost: { move() {}, remove() {} } },
         assignMemberDrag: (v) => { sb.memberDrag = v; }, setHoverCell: (c) => hovered.push(c), endDragVisuals() {}, endMemberDragLayers() {},
         prompts: [], copyFolderMember: async () => {}, cellAt: () => ({ dataset: { col: "1", row: "1" } }),
         takeOutOfFolder: async (id, cell) => taken.push(id + " " + cell),

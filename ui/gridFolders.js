@@ -4,6 +4,7 @@ import { confirmDialog } from "./dialog.js";
 import { activeView, layoutOf, openMiniMenu, renderGrid, writeState } from "./views.js";
 import { recordToolUsage } from "./management.js";
 import { autoPasteDouble, autoPasteNow, cellAt, endDragVisuals, fitTilesShared, hasImage, imageOf, missingFiles, setHoverCell, showCopied, tileMedia, tileTypeIcon } from "./tiles.js";
+import { followPointer } from "./dragFollow.js";
 import { FOLDER_SVG } from "./floatShared.js";
 import { fontStack } from "./fonts.js";
 import { placePopover } from "./popover.js";
@@ -495,7 +496,7 @@ export function openTileFolderPop(pressed, anchor) {
 // without Shift: it names the key a new folder needs.
 let folderHintEl = null;
 function showFolderHint(on) {
-  if (!on && !folderHintEl) return;
+  if (on === !!folderHintEl?.classList.contains("show")) return; // runs on every move
   if (!folderHintEl) {
     folderHintEl = document.createElement("div");
     folderHintEl.className = "folder-drag-hint";
@@ -506,17 +507,17 @@ function showFolderHint(on) {
   folderHintEl.classList.toggle("show", on);
 }
 
-export function disarmFolder() {
-  showFolderHint(false);
+export function disarmFolder(hint = false) {
+  showFolderHint(hint);
   if (!folderArm) return;
   clearTimeout(folderArm.timer);
   folderArm.el.classList.remove("folder-arm", "folder-arming");
   folderArm.el.style.removeProperty("--arm-ms");
   assignFolderArm(null);
 }
-export function armFolderDrop(e) {
+export function armFolderDrop(e, cell = cellAt(e.clientX, e.clientY)) {
   if (!tileFoldersOn() || !drag || drag.folderId) return disarmFolder();
-  const host = cellAt(e.clientX, e.clientY)?.firstElementChild;
+  const host = cell?.firstElementChild;
   // By id too: a redraw during the drag gives the dragged prompt a new tile.
   if (!host || host === drag.el || (host.dataset.id && host.dataset.id === drag.id)) return disarmFolder();
   const r = host.getBoundingClientRect();
@@ -527,11 +528,7 @@ export function armFolderDrop(e) {
   if (!inside) return disarmFolder();
   // A new folder needs Shift; dropping onto an existing folder tile works without a key, and a
   // plain drop elsewhere just swaps the tiles.
-  if (!host.dataset.folderId && !e.shiftKey) {
-    disarmFolder();
-    if (host.dataset.id) showFolderHint(true);
-    return;
-  }
+  if (!host.dataset.folderId && !e.shiftKey) return disarmFolder(!!host.dataset.id);
   showFolderHint(false);
   if (folderArm && folderArm.el === host) return;
   disarmFolder();
@@ -617,20 +614,10 @@ export function wireGridFolders() {
       document.body.classList.add("drag-active");
       // A live ghost under the cursor, as in a tile drag: without it pulling a member out
       // shows nothing moving and reads as "not working".
-      const r = memberDrag.el.getBoundingClientRect();
-      memberDrag.offX = memberDrag.startX - r.left;
-      memberDrag.offY = memberDrag.startY - r.top;
-      const ghost = memberDrag.el.cloneNode(true);
-      ghost.classList.add("drag-ghost");
-      ghost.classList.remove("dragging");
-      ghost.style.width = `${r.width}px`;
-      ghost.style.height = `${r.height}px`;
-      document.body.appendChild(ghost);
-      memberDrag.ghost = ghost;
+      memberDrag.ghost = followPointer(memberDrag.el, memberDrag.startX, memberDrag.startY);
     }
-    memberDrag.ghost.style.transform =
-      `translate(${e.clientX - memberDrag.offX}px, ${e.clientY - memberDrag.offY}px)`;
     setHoverCell(overPop(e) ? null : cellAt(e.clientX, e.clientY));
+    memberDrag.ghost.move(e);
   });
   window.addEventListener("pointerup", async (e) => {
     if (!memberDrag) return;

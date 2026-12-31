@@ -584,6 +584,10 @@ body.win-maximized .win-ico-restore { display: inline; }
   transition: border-color var(--transition), background var(--transition);
 }
 /* Grid lines only appear while a tile is being dragged. */
+body.drag-active #grid { cursor: grabbing; }
+/* The tiles passed on the way neither lift nor light up: the cell alone marks the target, and
+   repainting them would hold the drag picture back. */
+body.drag-active .cell > .tile { pointer-events: none; }
 body.drag-active .cell { border-color: var(--border); }
 body.drag-active .cell.drag-over {
   border-color: var(--accent);
