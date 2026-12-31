@@ -587,6 +587,7 @@ pub(crate) async fn crop_recording_to_used_area(app: AppHandle, path: String) ->
 }
 
 // The crop still owed to `src`: the take's own (keyed by its path) or an earlier part's.
+#[allow(clippy::type_complexity)]
 pub(crate) fn pending_crop_rect(pending: &[(PathBuf, (u32, u32, u32, u32))], parts: &[RecordingPartInfo], src: &Path) -> Option<(u32, u32, u32, u32)> {
     let own = pending.iter().find(|(p, _)| p == src).map(|(_, rect)| *rect);
     own.or_else(|| parts.iter().find(|part| Path::new(&part.path) == src).and_then(|part| part.pending_crop))

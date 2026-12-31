@@ -624,10 +624,8 @@ fn load_store_inner(app: &AppHandle) -> Store {
         };
         // A read-only instance writes and removes nothing in the folder.
         let may_write = !DATA_DIR_READONLY.load(Ordering::Relaxed);
-        if may_write {
-            if store_locked {
-                keep_locked_backup(&dir, crate::copy::now_secs(), Some(&conn));
-            }
+        if may_write && store_locked {
+            keep_locked_backup(&dir, crate::copy::now_secs(), Some(&conn));
         }
         let startup_failures = apply_startup_writes(&dir, &mut conn, &store.written, startup, may_write);
         report_startup_failures(&startup_failures, &|event, kind| {

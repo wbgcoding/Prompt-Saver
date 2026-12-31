@@ -93,7 +93,7 @@ pub(crate) struct Clip {
 }
 
 impl Clip {
-    fn from_file_start(&self, filter: &str) -> String {
+    fn shift_from_file_start(&self, filter: &str) -> String {
         from_file_start(self.file_start_s, filter)
     }
 }
@@ -802,7 +802,7 @@ fn video_timeline(graph: &mut Graph, timeline: &Timeline<'_>, mains: &[Range], s
             // recording has; a square one passes unchanged.
             let squeeze = aspect.map_or(String::new(), |_| format!(",scale={w}:{h}"));
             let length = secs(clip.duration_ms);
-            let shift = clip.from_file_start("setpts");
+            let shift = clip.shift_from_file_start("setpts");
             let held = held_picture(&fps, clip.duration_ms);
             graph.push(format!("[{turned}]{shift}{held},trim=duration={length},scale=iw*sar:ih,scale={shown}:{h}:force_original_aspect_ratio=decrease,{unsampled}pad={shown}:{h}:(ow-iw)/2:(oh-ih)/2:color=black{squeeze}{resampled},setsar={sar},setpts=PTS-STARTPTS[{out}]"));
             out
@@ -1114,7 +1114,7 @@ fn audio_timeline(
             Entry::Main(range) => silence(range.end_ms - range.start_ms),
             Entry::Clip(clip) if clip_host && clip.has_audio => format!(
                 "amovie='{}',aresample=48000,aformat=channel_layouts=stereo,{}{FROM_ZERO},{PAD_SILENCE},atrim=0:{}",
-                path_arg(&clip.path), clip.from_file_start("asetpts"), secs(clip.duration_ms),
+                path_arg(&clip.path), clip.shift_from_file_start("asetpts"), secs(clip.duration_ms),
             ),
             Entry::Clip(clip) => silence(clip.duration_ms),
         };

@@ -526,7 +526,7 @@ impl Ticker {
         let wait = self.next.saturating_since(now);
         self.next = self.next + TICK;
         self.missed = if wait.is_zero() { self.missed + 1 } else { 0 };
-        if self.missed > 0 && self.missed % 50 == 0 { Duration::from_millis(5) } else { wait }
+        if self.missed > 0 && self.missed.is_multiple_of(50) { Duration::from_millis(5) } else { wait }
     }
 }
 

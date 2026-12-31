@@ -242,6 +242,7 @@ pub(crate) fn edit_state_discard_count(kind: &str, target: &str) -> u64 {
 }
 
 // Writes the row unless the target was thrown away since `since` was read.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn edit_state_write_unless_discarded(conn: &Connection, kind: &str, target: &str, size: i64, mtime: i64, ops: &str, vetted: &[String], updated_at: i64, since: u64) -> Result<(), String> {
     let discards = edit_state_discards();
     if discards.get(&edit_state_id(kind, target)).copied().unwrap_or(0) != since {

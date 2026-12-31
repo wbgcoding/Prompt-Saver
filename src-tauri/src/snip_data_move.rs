@@ -186,6 +186,7 @@ fn copy_file_atomic(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 // Flushing needs write access, which a copy of a read-only file does not give.
+#[allow(clippy::permissions_set_readonly_false)]
 fn flush_to_disk(path: &Path) -> std::io::Result<()> {
     let perms = fs::metadata(path)?.permissions();
     if perms.readonly() {

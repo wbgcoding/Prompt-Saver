@@ -154,7 +154,7 @@ pub(crate) fn parse_ffmpeg_probe(stderr: &str) -> Option<RecordingProbe> {
                 video_found = true;
                 let fields = video.split(',').map(str::trim);
                 (probe.width, probe.height) = fields.clone().find_map(ffmpeg_stream_size).unwrap_or((0, 0));
-                probe.sar = fields.clone().filter_map(ffmpeg_sample_aspect).last().filter(|(num, den)| num != den);
+                probe.sar = fields.clone().filter_map(ffmpeg_sample_aspect).next_back().filter(|(num, den)| num != den);
                 let rate = |unit: &str| {
                     fields.clone()
                         .filter_map(|field| field.strip_suffix(unit)?.parse::<f64>().ok())

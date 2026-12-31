@@ -423,8 +423,8 @@ fn decode(ffmpeg: &std::path::Path, file: &std::path::Path, args: &[&str]) -> Ve
 // The loudness of each tenth of a second.
 fn sound_levels(ffmpeg: &std::path::Path, file: &std::path::Path) -> Vec<f64> {
     let pcm = decode(ffmpeg, file, &["-vn", "-ac", "1", "-ar", "48000", "-f", "f32le"]);
-    let samples: Vec<f64> = pcm.chunks_exact(4).map(|b| f64::from(f32::from_le_bytes([b[0], b[1], b[2], b[3]]))).collect();
-    samples.chunks_exact(4800).map(|part| (part.iter().map(|s| s * s).sum::<f64>() / 4800.0).sqrt()).collect()
+    let samples: Vec<f64> = pcm.as_chunks::<4>().0.iter().map(|b| f64::from(f32::from_le_bytes(*b))).collect();
+    samples.as_chunks::<4800>().0.iter().map(|part| (part.iter().map(|s| s * s).sum::<f64>() / 4800.0).sqrt()).collect()
 }
 
 #[test]
@@ -465,7 +465,7 @@ fn a_repeating_overlay_is_heard_in_every_pass() {
 // The mean brightness of each 64x64 frame.
 fn frame_levels(ffmpeg: &std::path::Path, file: &std::path::Path) -> Vec<i64> {
     let gray = decode(ffmpeg, file, &["-an", "-fps_mode", "passthrough", "-pix_fmt", "gray", "-f", "rawvideo"]);
-    gray.chunks_exact(4096).map(|frame| frame.iter().map(|&p| i64::from(p)).sum::<i64>() / 4096).collect()
+    gray.as_chunks::<4096>().0.iter().map(|frame| frame.iter().map(|&p| i64::from(p)).sum::<i64>() / 4096).collect()
 }
 
 #[test]

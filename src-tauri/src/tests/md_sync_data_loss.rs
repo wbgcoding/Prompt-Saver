@@ -296,13 +296,8 @@ fn settings_imported_alone_keep_the_local_agreements() {
 // A live database and a snapshot, each with its own settings row, restored in one scope.
 fn restored_agreements(scope: &str, live: Option<HashMap<String, (u64, u64)>>) -> HashMap<String, (u64, u64)> {
     let tag = format!("agreed-{scope}-{}", live.is_some());
-    let mut snapshot = Settings::default();
-    snapshot.sync_agreed = HashMap::from([("x".to_string(), (2, 2))]);
-    let local = live.map(|agreed| {
-        let mut s = Settings::default();
-        s.sync_agreed = agreed;
-        s
-    });
+    let snapshot = Settings { sync_agreed: HashMap::from([("x".to_string(), (2, 2))]), ..Default::default() };
+    let local = live.map(|agreed| Settings { sync_agreed: agreed, ..Default::default() });
     let (target, staged) = consent_restore_pair(&tag, local.as_ref().unwrap_or(&Settings::default()), Some(&snapshot));
     if local.is_none() {
         drop(full_schema_db(&target, "target"));

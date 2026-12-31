@@ -237,7 +237,7 @@ fn a_shown_take_is_marked_at_once_and_a_discarded_one_never_comes_back() {
     release_take(&staging, &text(&converted), None);
     assert!(!keep_marker_path(&converted).exists());
     fs::write(keep_marker_path(&raw), b"").unwrap();
-    assert!(discard_recording_file_in(&[staging.clone()], &dest, &raw).is_some());
+    assert!(discard_recording_file_in(std::slice::from_ref(&staging), &dest, &raw).is_some());
     assert!(!keep_marker_path(&raw).exists());
     assert_eq!(source!("../../../ui/capture.js").matches("\"release_recording_take\"").count(), 2);
     assert!(source!("../ffmpeg.rs").contains("keep_marker_path(&dst)"), "a conversion carries the marker over");

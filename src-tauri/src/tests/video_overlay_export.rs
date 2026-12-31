@@ -528,7 +528,7 @@ fn export_video_real_ffmpeg_captions_of_different_letters_share_a_baseline() {
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .unwrap();
-        out.stdout.chunks_exact(200).rposition(|row| row.iter().any(|&p| p > 128)).expect("the caption is drawn")
+        out.stdout.as_chunks::<200>().0.iter().rposition(|row| row.iter().any(|&p| p > 128)).expect("the caption is drawn")
     };
     let (small, tall) = (baseline("x"), baseline("H"));
     let _ = fs::remove_dir_all(&dir);
