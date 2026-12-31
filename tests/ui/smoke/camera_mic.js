@@ -49,11 +49,17 @@ const PROBE = `(async () => {
   return errs;
 })()`;
 
+// The only files the page may ask for, by their address.
+const FILES = new Map(fs.readdirSync(ui, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+  .map((e) => path.join(e.parentPath || e.path, e.name))
+  .map((file) => [path.relative(ui, file).split(path.sep).join("/"), file]));
+FILES.set("tauri_stub.js", stub);
+
 async function main() {
   const server = http.createServer((req, res) => {
     const name = decodeURIComponent(req.url.split("?")[0]).slice(1);
-    const file = name === "tauri_stub.js" ? stub : path.join(ui, name);
-    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.statusCode = 404; res.end(); return; }
+    const file = FILES.get(name);
+    if (!file) { res.statusCode = 404; res.end(); return; }
     let body = fs.readFileSync(file);
     if (name === "camera.html") body = body.toString().replace("<script", '<script src="tauri_stub.js"></script>\n<script');
     res.setHeader("content-type", TYPES[path.extname(file)] || "application/octet-stream");

@@ -299,8 +299,9 @@ const groups = {
     html: "",
     async run(p) {
       const real = fs.readFileSync(path.join(UI, "snip.html"), "utf8");
-      const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(real)[1].replace(/<script[\s\S]*?<\/script>/g, "");
-      await p.js(`document.body.innerHTML = ${JSON.stringify(body)}; document.body.className = "pick"`);
+      const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(real)[1];
+      // Scripts put in through innerHTML never run, so only the markup counts here.
+      await p.run((html) => { document.body.innerHTML = html; document.body.className = "pick"; }, body);
       const boxes = async () => p.js('(() => { const h = document.querySelector("#snip-hint"), k = document.querySelector("#pick-history"); h.classList.remove("hidden"); k.classList.remove("hidden"); h.textContent = "Ein langer Hinweis zum Aufnehmen einer Farbe ".repeat(3); k.innerHTML = "<button class=pick-history-item></button>"; const a = h.getBoundingClientRect(), b = k.getBoundingClientRect(); return [a.top, a.width, b.bottom, innerWidth]; })()');
       for (const scale of [1, 2]) {
         await p.js(`document.documentElement.style.setProperty("--text-scale", "${scale}")`);
@@ -421,6 +422,16 @@ async function openPage(send, work, name, group) {
     if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description || out.exceptionDetails.text);
     return out.result.value;
   };
+  // Runs a function in the page; its values travel as arguments, never as part of the code.
+  const run = async (fn, ...values) => {
+    const { result: page } = await call("Runtime.evaluate", { expression: "globalThis" });
+    const out = await call("Runtime.callFunctionOn", {
+      functionDeclaration: String(fn), objectId: page.objectId, returnByValue: true,
+      arguments: values.map((value) => ({ value })),
+    });
+    if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description || out.exceptionDetails.text);
+    return out.result.value;
+  };
   await call("Emulation.setFocusEmulationEnabled", { enabled: true });
   await call("Page.navigate", { url: pathToFileURL(file).href });
   for (let i = 0; ; i++) {
@@ -430,6 +441,7 @@ async function openPage(send, work, name, group) {
   }
   return {
     js,
+    run,
     // Contrast mode, the system's reduced motion, the app's own animations switch.
     async mode({ forced = false, reduced = false, still = false } = {}) {
       await call("Emulation.setEmulatedMedia", { features: [
@@ -446,9 +458,15 @@ async function openPage(send, work, name, group) {
       if (neighbour) check(await this.css(neighbour, "background-color") !== light, `${neighbour} does not show as selected in contrast mode`);
     },
     // The value a running transition ends at.
-    css: (selector, property) => js(`document.getAnimations().forEach((a) => { if (a instanceof CSSTransition) a.finish(); }); getComputedStyle(document.querySelector(${JSON.stringify(selector)})).getPropertyValue(${JSON.stringify(property)})`),
+    css: (selector, property) => run((sel, prop) => {
+      document.getAnimations().forEach((a) => { if (a instanceof CSSTransition) a.finish(); });
+      return getComputedStyle(document.querySelector(sel)).getPropertyValue(prop);
+    }, selector, property),
     async hover(selector) {
-      const at = selector && await js(`(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+      const at = selector && await run((sel) => {
+        const b = document.querySelector(sel).getBoundingClientRect();
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+      }, selector);
       await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...(at || { x: 1, y: 1 }) });
     },
   };
