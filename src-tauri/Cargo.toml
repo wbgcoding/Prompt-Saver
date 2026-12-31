@@ -30,7 +30,7 @@ tauri-plugin-global-shortcut = "=2.4.1"
 # small standalone runtime that launch waits on it with, since nothing has
 # started Tauri's own runtime yet at that point. "sync" (Notify) and "macros"
 # (select!) drive the folder sync's wake-up and its loop.
-tokio = { version = "=1.54.2", features = ["time", "net", "rt", "sync", "macros"] }
+tokio = { version = "=1.55.0", features = ["time", "net", "rt", "sync", "macros"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 arboard = "=3.7.0"
@@ -59,7 +59,7 @@ jpeg-encoder = "=0.7.1"
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 # Extract ffmpeg.exe from its downloaded release zip. Deflate only:
 # gyan.dev's archive needs no other compression method.
-zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
+zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 # The window library under Tauri, for the test that drives real windows.
