@@ -643,13 +643,15 @@ window.__CAMX = { gum: 0, closes: 0, markGate: null, editor: null, pickDir: null
     window.__SMOKE_ARGS__ = [];
     btn.click();
     await until(() => callsFor('open_snip').length > 0, 40);
-    const left = JSON.stringify(window.__SMOKE_ARGS__);
+    // The clipboard look of the menu and the start-up report on held shortcuts are not the entry's own.
+    const made = () => JSON.stringify(window.__SMOKE_ARGS__.filter(([c]) => c !== 'clipboard_has_image' && c !== 'held_hotkeys'));
+    const left = made();
     window.__SMOKE_ARGS__ = [];
     await open();
     document.getElementById('ocr-menu-shot').click();
     await until(() => callsFor('open_snip').length > 0, 40);
     if (visible(pop)) errs.push('ocrmenu1: the menu stayed open after the screenshot entry');
-    const viaMenu = JSON.stringify(window.__SMOKE_ARGS__.filter(([c]) => c !== 'clipboard_has_image'));
+    const viaMenu = made();
     if (viaMenu !== left) errs.push('ocrmenu1: the screenshot entry made ' + viaMenu + ' instead of ' + left);
     if (!callsFor('set_snip_mode').some((a) => a && a.mode === 'ocr')) errs.push('ocrmenu1: the screenshot entry did not arm text recognition');
     if (!/Right-click: from a screenshot, a file or the clipboard/.test(btn.title)) errs.push('ocrmenu1: tooltip is ' + JSON.stringify(btn.title));
