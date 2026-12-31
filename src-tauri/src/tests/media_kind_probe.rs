@@ -184,6 +184,28 @@ fn ffmpeg_probe_ignores_a_bare_rotate_tag_and_counts_two_audio_streams() {
 }
 
 #[test]
+fn a_file_without_a_length_gets_it_from_the_end_of_its_picture() {
+    let headless = || parse_ffmpeg_probe(include_str!("fixtures/ffmpeg-no-duration.txt")).unwrap();
+    let mut probe = headless();
+    probe.start_secs = 0.5;
+    fill_missing_length(&mut probe, || Some(18.45));
+    assert_eq!(probe.duration_ms, 17_950);
+
+    let mut unread = headless();
+    fill_missing_length(&mut unread, || None);
+    assert_eq!(unread.duration_ms, 0);
+
+    let mut known = parse_ffmpeg_probe(include_str!("fixtures/ffmpeg-silent.txt")).unwrap();
+    fill_missing_length(&mut known, || panic!("a known length needs no second read"));
+    assert_eq!(known.duration_ms, 1000);
+
+    let mut sound_only = headless();
+    sound_only.width = 0;
+    fill_missing_length(&mut sound_only, || panic!("there is no picture to read"));
+    assert_eq!(sound_only.duration_ms, 0);
+}
+
+#[test]
 fn ffmpeg_probe_allows_missing_duration_and_rejects_unreadable_inputs() {
     let stderr = include_str!("fixtures/ffmpeg-no-duration.txt");
     let probe = parse_ffmpeg_probe(stderr).unwrap();

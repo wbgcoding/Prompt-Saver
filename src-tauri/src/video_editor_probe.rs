@@ -196,12 +196,23 @@ pub(crate) fn probe_recording_blocking(ffmpeg: &Path, src: &Path) -> Result<Reco
     let output = output_in_job(&mut cmd, Duration::from_secs(30)).map_err(|e| tool_run_error("ffmpeg", &e))?;
     let mut probe = parse_ffmpeg_probe(&String::from_utf8_lossy(&output.stderr))
         .ok_or_else(|| "could not read the recording".to_string())?;
+    fill_missing_length(&mut probe, || probe_picture_secs(ffmpeg, src));
     let sidecar = src.with_extension("mic.wav");
     if !probe.has_mic_track && sidecar.is_file() {
         probe.mic_sidecar = Some(sidecar.to_string_lossy().to_string());
     }
     probe.has_keys_sidecar = sidecar_path(src, KEYS_SIDECAR_EXT).is_file();
     Ok(probe)
+}
+
+// A camera take is written while it runs and its head never learns the length. It is then taken from
+// where the picture ends; a known length costs no second read.
+pub(crate) fn fill_missing_length(probe: &mut RecordingProbe, picture_end: impl FnOnce() -> Option<f64>) {
+    if probe.duration_ms > 0 || probe.width == 0 {
+        return;
+    }
+    let secs = picture_end().map_or(0.0, |end| end - probe.start_secs);
+    probe.duration_ms = (secs.max(0.0) * 1000.0).round() as u64;
 }
 
 // Where the picture of a file ends on the file's own clock, in seconds. The packets are only

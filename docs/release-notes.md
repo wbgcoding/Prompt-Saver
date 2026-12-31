@@ -3,6 +3,7 @@
 ### Fixed
 
 - **Moving a tile**: the picture of the tile stays closer to the mouse, and the tiles it passes no longer light up on the way.
+- **Camera recordings in the video editor** show their real length again. They used to open with a length of zero, so nothing could be cut.
 - **Text recognition after a break**: recognizing text, or dictating with the Windows recognition, some time after the last use can no longer end the app without a message.
 - **Introduction hints** give way to an open dialog, such as a recording just finished, and come back when it is closed.
 - **Folder sync, a folder that comes back**: a drive that was away at the start is read before anything is written to it, so an older library no longer replaces newer texts there.
