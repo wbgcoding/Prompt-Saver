@@ -66,3 +66,33 @@ def headless_args(browser):
         return ["--headless"]
     # edge-ok: a full browser is only started when no headless shell is installed
     return ["--headless=new"]
+
+
+# Under --virtual-time-budget an idle page jumps from timer to timer, so on a loaded machine the
+# whole budget is gone while real work (a module, a picture) is still under way, and the browser
+# dumps a page without a verdict. A short piece of real work every few virtual milliseconds makes
+# the budget last as long as the machine needs. It ends with the verdict, so a finished page
+# still burns the rest at once.
+_CLOCK_FEED = """<script data-clock-feed>
+(() => {
+  const done = () => { try { return document.getElementById("%(m)s") || top.document.getElementById("%(m)s"); } catch { return null; } };
+  const beat = setInterval(() => {
+    if (done()) { clearInterval(beat); return; }
+    let x = 0;
+    for (let i = 0; i < 300000; i++) x += i;
+    window.__CLOCK_FEED__ = x;
+  }, 10);
+})();
+</script>
+"""
+
+
+def feed_clock(page, marker="SMOKE"):
+    """Puts the clock feed in front of the first script of a generated test page, once."""
+    html = page.read_text(encoding="utf-8")
+    if "data-clock-feed" in html:
+        return
+    at = html.find("<script")
+    if at < 0:
+        at = max(html.find("</body>"), 0)
+    page.write_text(html[:at] + _CLOCK_FEED % {"m": marker} + html[at:], encoding="utf-8")

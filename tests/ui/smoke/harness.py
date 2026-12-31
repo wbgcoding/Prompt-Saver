@@ -6,11 +6,13 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 REPO = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tests"))
-from browser_path import headless_args, is_shell  # noqa: E402
+from browser_path import feed_clock, headless_args, is_shell  # noqa: E402
 # A dynamic import that was not preloaded never resolves under --virtual-time-budget,
 # and the language passes switch the UI language at run time, so every language file
 # is preloaded in the staged main page.
@@ -148,8 +150,17 @@ def viewport_window(browser, window_size):
     return f"{w - FRAME_W},{h - FRAME_H}"
 
 
+def _generated_page(uri):
+    """The file behind a page address, but never one of the repository's own."""
+    path = Path(url2pathname(urlsplit(uri).path))
+    return path if path.is_file() and REPO not in path.resolve().parents else None
+
+
 def run_chrome(browser, profile, window_size, budget_ms, uri, timeout, done_marker="<html", motion=False):
     budget_ms *= BUDGET_SCALE
+    page = _generated_page(uri)
+    if page and 'id="SMOKE"' in done_marker:
+        feed_clock(page)
 
     def once(prof):
         return subprocess.run(

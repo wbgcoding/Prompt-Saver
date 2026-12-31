@@ -33,7 +33,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 HERE = Path(__file__).parent
 sys.path.insert(0, str(REPO / "tests"))
-from browser_path import find_browser, headless_args  # noqa: E402
+from browser_path import feed_clock, find_browser, headless_args  # noqa: E402
 
 # The seven shipped colour worlds (ui/main.js BUILTIN_THEMES) plus, on the
 # main window only, three generated palettes exercising the colour editor's
@@ -474,6 +474,7 @@ def run_window(browser, tmp, name):
     html = html.replace("<script", '<script src="tauri_stub.js"></script>\n<script', 1)
     html = html.replace("</body>", js + "</body>")
     side.write_text(html, encoding="utf-8")
+    feed_clock(side, "RESULT")
     proc = subprocess.run(
         [browser, *headless_args(browser), "--disable-gpu", "--no-first-run",
          f"--user-data-dir={tmp / ('profile-' + name)}", "--allow-file-access-from-files",

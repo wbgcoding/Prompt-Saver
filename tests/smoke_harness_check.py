@@ -9,6 +9,8 @@ Run:  python tests/smoke_harness_check.py
 import os
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -68,6 +70,25 @@ for motion, flag in ((False, "--force-prefers-reduced-motion"), (True, "--force-
     proc, calls = chrome(["<html></html>"], motion=motion)
     if [a for a in calls[0] if a.startswith("--force-prefers")] != [flag]:
         problems.append(f"motion={motion}: the browser is not started with {flag} alone")
+
+# A generated page gets the clock feed once, in front of its first script, and only when it
+# writes a verdict; the feed looks for exactly that verdict.
+with tempfile.TemporaryDirectory(prefix="ps-smoke-feed-") as folder:
+    page = Path(folder) / "a page.html"
+    for marker, times in (("<html", 0), ('<pre id="SMOKE">', 1), ('<pre id="SMOKE">', 1)):
+        if not times:
+            page.write_text("<html><body><script>1</script></body></html>", encoding="utf-8")
+        run, calls = fake(['<html><pre id="SMOKE">[]</pre></html>'])
+        subprocess.run = run
+        try:
+            harness.run_chrome("chrome", "prof", "100,100", 1000, page.as_uri() + "#880x600", 5, done_marker=marker)
+        finally:
+            subprocess.run = real_run
+        html = page.read_text(encoding="utf-8")
+        if html.count("data-clock-feed") != times:
+            problems.append(f"marker {marker}: the page holds {html.count('data-clock-feed')} clock feeds, expected {times}")
+    if html.find("data-clock-feed") > html.find("<script>1") or 'getElementById("SMOKE")' not in html:
+        problems.append("the clock feed does not come first or does not look for the verdict")
 
 # A dump without the verdict marker is retried once.
 proc, calls = chrome(["<html></html>", '<html><pre id="SMOKE">[]</pre></html>'],

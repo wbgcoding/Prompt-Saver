@@ -24,7 +24,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
 sys.path.insert(0, str(REPO / "tests"))
-from browser_path import find_browser, headless_args  # noqa: E402
+from browser_path import feed_clock, find_browser, headless_args  # noqa: E402
 
 BROWSER_FLAGS = (0x00004000 | 0x08000000) if os.name == "nt" else 0
 
@@ -338,6 +338,7 @@ def run(browser, tmp, name, body, w, h):
         .replace("<script", pre + "\n<script", 1)
         .replace("</body>", probe + "</body>"),
         encoding="utf-8")
+    feed_clock(page)
     wrapper = tmp / f"wrap-{name}.html"
     wrapper.write_text(WRAPPER % (f"ui/{page.name}", w, h), encoding="utf-8")
     proc = subprocess.run(

@@ -23,7 +23,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tests"))
 from i18n_files import combined_source  # noqa: E402
-from browser_path import find_browser, headless_args  # noqa: E402
+from browser_path import feed_clock, find_browser, headless_args  # noqa: E402
 HERE = Path(__file__).parent
 
 # kind, key, tab title key, group title key, depth (0 = unindented, n = at least n)
@@ -836,6 +836,7 @@ def run(browser, tmp, name, probe, seed, size=(1280, 900), budget=60000, head=""
         .replace("</head>", head + "</head>", 1)
         .replace("</body>", probe + "</body>"),
         encoding="utf-8")
+    feed_clock(side)
     proc = subprocess.run(
         [browser, *headless_args(browser), "--force-prefers-reduced-motion", "--disable-gpu", "--no-first-run",
          f"--user-data-dir={tmp / ('profile-' + name + '-' + str(_runs))}",

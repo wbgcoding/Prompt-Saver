@@ -49,7 +49,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
 sys.path.insert(0, str(REPO / "tests"))
-from browser_path import find_browser, headless_args  # noqa: E402
+from browser_path import feed_clock, find_browser, headless_args  # noqa: E402
 # Cases are independent (own page, own profile): three browsers at a time, below normal
 # priority and hidden, results printed in the declared order.
 MAX_JOBS = 3
@@ -1062,6 +1062,7 @@ def run(browser, tmp, name, probe, w, h, lang):
         .replace("<script", pre + "\n<script", 1)
         .replace("</body>", probe + "</body>"),
         encoding="utf-8")
+    feed_clock(page)
     wrapper = tmp / f"wrap-{name}.html"
     wrapper.write_text(WRAPPER % (f"ui/{page.name}", w, h), encoding="utf-8")
     proc = subprocess.run(

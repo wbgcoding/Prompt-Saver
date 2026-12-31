@@ -25,7 +25,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).parent
 sys.path.insert(0, str(REPO / "tests"))
-from browser_path import find_browser, headless_args  # noqa: E402
+from browser_path import feed_clock, find_browser, headless_args  # noqa: E402
 
 # Shared by the three probes: the audit itself and the result hand-off.
 COMMON = """
@@ -228,6 +228,7 @@ def run(browser, tmp, name, probe, size, budget, pre=""):
         .replace("<script", '<script src="tauri_stub.js"></script>\n' + pre + "<script", 1)
         .replace("</body>", probe + "</body>"),
         encoding="utf-8")
+    feed_clock(side)
     proc = subprocess.run(
         [browser, *headless_args(browser), "--disable-gpu", "--no-first-run",
          f"--user-data-dir={tmp / ('profile-' + name)}", "--allow-file-access-from-files",
