@@ -2,7 +2,7 @@
 
 This file is generated at build time from the real dependency manifests (`cargo tree` for the Rust crates, `cargo metadata` for their licenses, plus the hand-maintained non-Rust parts) so it can never drift from what actually ships. Do not edit it by hand; edit `src-tauri/third-party-manual.json` or the crate dependencies instead, then rebuild. The same list is shown in the app itself, in About > Third-party licenses.
 
-214 components are listed below, one row per name, sorted by name; a name that ships in several versions lists them all.
+213 components are listed below, one row per name, sorted by name; a name that ships in several versions lists them all.
 
 | Name | Version | License |
 |---|---|---|
@@ -83,8 +83,8 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | infer | 0.22.0 | MIT |
 | itoa | 1.0.18 | MIT OR Apache-2.0 |
 | jpeg-encoder | 0.7.1 | (MIT OR Apache-2.0) AND IJG |
-| json-patch | 4.2.0 | MIT/Apache-2.0 |
-| jsonptr | 0.7.1 | MIT OR Apache-2.0 |
+| json-patch | 5.0.0 | MIT/Apache-2.0 |
+| jsonptr | 0.8.2 | MIT OR Apache-2.0 |
 | keyboard-types | 0.7.0, 0.8.3 | MIT OR Apache-2.0 |
 | libc | 0.2.191 | MIT OR Apache-2.0 |
 | libsqlite3-sys | 0.40.0 | MIT |
@@ -96,7 +96,7 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | miniz_oxide | 0.8.9, 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | mio | 1.2.6 | MIT |
 | moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 |
-| muda | 0.20.0 | Apache-2.0 OR MIT |
+| muda | 0.22.3 | Apache-2.0 OR MIT |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
@@ -106,8 +106,8 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | password-hash | 0.6.1 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
 | phc | 0.6.1 | Apache-2.0 OR MIT |
-| phf | 0.13.1 | MIT |
-| phf_shared | 0.13.1 | MIT |
+| phf | 0.14.0 | MIT |
+| phf_shared | 0.14.0 | MIT |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | plist | 1.10.3 | MIT |
 | png | 0.18.1 | MIT OR Apache-2.0 |
@@ -142,16 +142,15 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | siphasher | 1.0.4 | MIT OR Apache-2.0 |
 | smallvec | 1.16.4 | MIT OR Apache-2.0 |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
-| softbuffer | 0.4.8 | MIT OR Apache-2.0 |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | subtle | 2.6.1 | BSD-3-Clause |
-| tao | 0.37.2 | Apache-2.0 |
-| tauri | 2.12.7 | Apache-2.0 OR MIT |
+| tao | 0.38.0 | Apache-2.0 |
+| tauri | 2.13.1 | Apache-2.0 OR MIT |
 | tauri-plugin-global-shortcut | 2.4.1 | Apache-2.0 OR MIT |
 | tauri-plugin-single-instance | 2.5.5 | Apache-2.0 OR MIT |
-| tauri-runtime | 2.12.4 | Apache-2.0 OR MIT |
-| tauri-runtime-wry | 2.12.5 | Apache-2.0 OR MIT |
-| tauri-utils | 2.10.4 | Apache-2.0 OR MIT |
+| tauri-runtime | 2.13.1 | Apache-2.0 OR MIT |
+| tauri-runtime-wry | 2.14.0 | Apache-2.0 OR MIT |
+| tauri-utils | 2.11.1 | Apache-2.0 OR MIT |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 |
 | tiff | 0.11.3 | MIT |
 | time | 0.3.55 | MIT OR Apache-2.0 |
@@ -164,7 +163,7 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | toml_writer | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
 | tracing | 0.1.44 | MIT |
 | tracing-core | 0.1.36 | MIT |
-| tray-icon | 0.25.1 | MIT OR Apache-2.0 |
+| tray-icon | 0.27.0 | MIT OR Apache-2.0 |
 | typed-path | 0.13.0 | MIT OR Apache-2.0 |
 | typeid | 1.0.3 | MIT OR Apache-2.0 |
 | typenum | 1.20.1 | MIT OR Apache-2.0 |
@@ -203,7 +202,7 @@ This file is generated at build time from the real dependency manifests (`cargo 
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | winnow | 1.0.4 | MIT |
 | writeable | 0.6.4 | Unicode-3.0 |
-| wry | 0.57.1 | Apache-2.0 OR MIT |
+| wry | 0.58.2 | Apache-2.0 OR MIT |
 | yoke | 0.8.4 | Unicode-3.0 |
 | zerocopy | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerofrom | 0.1.8 | Unicode-3.0 |
